@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\TaskMind.APIs\TaskMind.APIs.csproj" />
+    <ProjectReference Include="..\..\TaskMind.Apps\TaskMind.Apps.csproj" />
   </ItemGroup>
 
 </Project>

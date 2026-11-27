@@ -13,7 +13,10 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     private readonly TaskMindApiClient _api = new();
     private string _email = string.Empty;
     private string _password = string.Empty;
+    private string _confirmPassword = string.Empty;
+    private string _citizenId = string.Empty;
     private string _selectedRole = "Tự nhận diện";
+    private string _authPage = "Login";
     private string _selectedSection = "Overview";
     private string _statusMessage = "Kết nối API TaskMind để bắt đầu.";
     private bool _isBusy;
@@ -33,6 +36,10 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     public MainViewModel()
     {
         LoginCommand = new AsyncRelayCommand(LoginAsync, () => !IsBusy);
+        RegisterCommand = new AsyncRelayCommand(RegisterAsync, () => !IsBusy);
+        ExitCommand = new RelayCommand(_ => System.Windows.Application.Current.Shutdown());
+        ShowRegistrationCommand = new RelayCommand(_ => ShowRegistration());
+        ShowLoginCommand = new RelayCommand(_ => ShowLogin());
         LogoutCommand = new RelayCommand(_ => Logout(), _ => IsAuthenticated);
         BackToLoginCommand = new RelayCommand(_ => ReturnToCredentialEntry());
         NavigateCommand = new RelayCommand(parameter =>
@@ -58,6 +65,10 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         new(["Tự nhận diện", "Admin", "AdminCompany", "AdminSchool", "Staff", "Teacher", "Student", "User"]);
 
     public ICommand LoginCommand { get; }
+    public ICommand RegisterCommand { get; }
+    public ICommand ExitCommand { get; }
+    public ICommand ShowRegistrationCommand { get; }
+    public ICommand ShowLoginCommand { get; }
     public ICommand LogoutCommand { get; }
     public ICommand BackToLoginCommand { get; }
     public ICommand NavigateCommand { get; }
@@ -66,8 +77,41 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     public ICommand SearchSkillsCommand { get; }
 
     public string Email { get => _email; set => SetProperty(ref _email, value); }
-    public string Password { get => _password; set => SetProperty(ref _password, value); }
+    public string Password
+    {
+        get => _password;
+        set
+        {
+            if (SetProperty(ref _password, value))
+                OnPropertyChanged(nameof(HasMatchingPasswords));
+        }
+    }
+    public string ConfirmPassword
+    {
+        get => _confirmPassword;
+        set
+        {
+            if (SetProperty(ref _confirmPassword, value))
+                OnPropertyChanged(nameof(HasMatchingPasswords));
+        }
+    }
+    public string CitizenId { get => _citizenId; set => SetProperty(ref _citizenId, value); }
     public string SelectedRole { get => _selectedRole; set => SetProperty(ref _selectedRole, value); }
+    public string AuthPage
+    {
+        get => _authPage;
+        private set
+        {
+            if (!SetProperty(ref _authPage, value))
+                return;
+            OnPropertyChanged(nameof(IsLoginPage));
+            OnPropertyChanged(nameof(IsRegisterPage));
+            OnPropertyChanged(nameof(AuthPageTitle));
+            OnPropertyChanged(nameof(AuthPageSubtitle));
+            OnPropertyChanged(nameof(IsCredentialEntryStep));
+            OnPropertyChanged(nameof(IsRoleSelectionStep));
+        }
+    }
     public string SelectedSection
     {
         get => _selectedSection;
@@ -117,8 +161,16 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
             OnPropertyChanged(nameof(IsRoleSelectionStep));
         }
     }
-    public bool IsCredentialEntryStep => !IsAccountSelectionRequired;
-    public bool IsRoleSelectionStep => IsAccountSelectionRequired;
+    public bool IsLoginPage => AuthPage == "Login";
+    public bool IsRegisterPage => AuthPage == "Register";
+    public bool IsCredentialEntryStep => IsLoginPage && !IsAccountSelectionRequired;
+    public bool IsRoleSelectionStep => IsLoginPage && IsAccountSelectionRequired;
+    public bool HasMatchingPasswords =>
+        !string.IsNullOrEmpty(Password) && Password == ConfirmPassword;
+    public string AuthPageTitle => IsRegisterPage ? "Tạo tài khoản TaskMind" : "Chào mừng trở lại";
+    public string AuthPageSubtitle => IsRegisterPage
+        ? "Đăng ký để bắt đầu xây dựng hồ sơ và tham gia cộng đồng."
+        : "Đăng nhập để tiếp tục tới không gian làm việc của bạn.";
     public string DisplayName
     {
         get => _displayName;
@@ -203,6 +255,60 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
             StatusMessage = $"Đã đăng nhập với vai trò {result.Role}.";
             await LoadDashboardAsync();
         });
+    }
+
+    private async Task RegisterAsync()
+    {
+        if (string.IsNullOrWhiteSpace(Email) ||
+            string.IsNullOrWhiteSpace(Password) ||
+            string.IsNullOrWhiteSpace(CitizenId))
+        {
+            StatusMessage = "Vui lòng nhập email, mật khẩu và mã số định danh.";
+            return;
+        }
+        if (!HasMatchingPasswords)
+        {
+            StatusMessage = "Mật khẩu xác nhận không khớp.";
+            return;
+        }
+        if (CitizenId.Length != 12 || CitizenId.Any(character => character is < '0' or > '9'))
+        {
+            StatusMessage = "Mã số định danh phải gồm đúng 12 chữ số.";
+            return;
+        }
+
+        await RunBusyAsync(async () =>
+        {
+            var request = new RegisterRequest(Email.Trim(), Password, CitizenId.Trim());
+            var result = await _api.PostAsync<RegisterRequest, RegisteredAccount>(
+                ApiBaseUrl, "auth/registrations", request);
+            AuthPage = "Login";
+            IsAccountSelectionRequired = false;
+            Password = string.Empty;
+            ConfirmPassword = string.Empty;
+            CitizenId = string.Empty;
+            StatusMessage = string.IsNullOrWhiteSpace(result.Message)
+                ? "Đăng ký thành công. Hãy kiểm tra email để xác minh tài khoản."
+                : result.Message;
+        });
+    }
+
+    private void ShowRegistration()
+    {
+        IsAccountSelectionRequired = false;
+        AuthPage = "Register";
+        Password = string.Empty;
+        ConfirmPassword = string.Empty;
+        StatusMessage = "Nhập thông tin để tạo tài khoản.";
+    }
+
+    private void ShowLogin()
+    {
+        IsAccountSelectionRequired = false;
+        AuthPage = "Login";
+        Password = string.Empty;
+        ConfirmPassword = string.Empty;
+        StatusMessage = "Nhập email và mật khẩu để đăng nhập.";
     }
 
     private async Task RefreshCurrentSectionAsync()
@@ -361,12 +467,17 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     }
 
     private sealed record LoginRequest(string Email, string Password, int? Role);
+    private sealed record RegisterRequest(string Email, string Password, string CitizenId);
     private sealed class LoginResult
     {
         public string Email { get; init; } = string.Empty;
         public string FullName { get; init; } = string.Empty;
         public string Role { get; init; } = string.Empty;
         public string AccessToken { get; init; } = string.Empty;
+    }
+    private sealed class RegisteredAccount
+    {
+        public string Message { get; init; } = string.Empty;
     }
     private sealed class ProjectPage
     {
