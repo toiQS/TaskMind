@@ -1,0 +1,295 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using TaskMind.ApplicationLayer.Commons;
+using TaskMind.ApplicationLayer.Features.Assessments;
+using TaskMind.ApplicationLayer.Features.Auths;
+using TaskMind.ApplicationLayer.Features.Billing;
+using TaskMind.ApplicationLayer.Features.Communication;
+using TaskMind.ApplicationLayer.Features.Organizations;
+using TaskMind.ApplicationLayer.Features.Projects;
+using TaskMind.ApplicationLayer.Features.Recruitment;
+using TaskMind.ApplicationLayer.Features.Skills;
+using TaskMind.DomainLayer.TaskMind.Domain.Entities;
+using TaskMind.DomainLayer.TaskMind.Domain.Enums;
+
+namespace TaskMind.Testing;
+
+[TestClass]
+public sealed class ApplicationLayerFlowTests
+{
+    private ApplicationLayerTestDbContext _db = null!;
+
+    [TestInitialize]
+    public void Initialize()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationLayerTestDbContext>()
+            .UseInMemoryDatabase($"TaskMind.{Guid.NewGuid()}")
+            .Options;
+        _db = new ApplicationLayerTestDbContext(options);
+    }
+
+    [TestCleanup]
+    public void Cleanup() => _db.Dispose();
+
+    [TestMethod]
+    [DataRow(-1, "")]
+    [DataRow(0, "Test")]
+    [DataRow(30, "   ")]
+    public async Task Assessment_Create_WithInvalidInput_ReturnsFailure(
+        int duration,
+        string title)
+    {
+        var handler = new CreateTestPaperHandler(
+            _db,
+            new TestSessionProvider(Guid.NewGuid()));
+
+        var result = await handler.Handle(
+            new CreateTestPaperCommand(TestOwnerType.Company, Guid.NewGuid(), title, duration),
+            CancellationToken.None);
+
+        Assert.IsTrue(result.IsFailed);
+    }
+
+    [TestMethod]
+    public async Task Assessment_Update_WithUnknownPaper_ReturnsNotFound()
+    {
+        var handler = new UpdateTestPaperHandler(
+            _db,
+            new TestSessionProvider(Guid.NewGuid()));
+
+        var result = await handler.Handle(
+            new UpdateTestPaperCommand(Guid.NewGuid(), "New title", 60),
+            CancellationToken.None);
+
+        Assert.IsTrue(result.IsNotFound);
+    }
+
+    [TestMethod]
+    public async Task Assessment_AddQuestion_WithUnknownPaper_ReturnsNotFound()
+    {
+        var handler = new AddTestQuestionHandler(
+            _db,
+            new TestSessionProvider(Guid.NewGuid()));
+
+        var result = await handler.Handle(
+            new AddTestQuestionCommand(
+                Guid.NewGuid(),
+                "Question?",
+                new[] { "A", "B", "C", "D" },
+                0,
+                5m),
+            CancellationToken.None);
+
+        Assert.IsTrue(result.IsNotFound);
+    }
+
+    [TestMethod]
+    [DataRow(0, 10)]
+    [DataRow(-1, 10)]
+    [DataRow(1, 0)]
+    [DataRow(1, -1)]
+    [DataRow(1, 101)]
+    public async Task Project_List_WithInvalidPaging_ReturnsFailure(int page, int pageSize)
+    {
+        var handler = new ListProjectsHandler(
+            _db,
+            new TestSessionProvider(null));
+
+        var result = await handler.Handle(
+            new ListProjectsQuery(null, null, null, page, pageSize),
+            CancellationToken.None);
+
+        Assert.IsTrue(result.IsFailed);
+    }
+
+    [TestMethod]
+    [DataRow("invalid")]
+    [DataRow("")]
+    [DataRow("BackedByRemote")]
+    public async Task Project_Create_WithInvalidSource_ReturnsFailure(string source)
+    {
+        var handler = new CreateProjectHandler(
+            _db,
+            new TestSessionProvider(Guid.NewGuid()));
+
+        var result = await handler.Handle(
+            new CreateProjectCommand(
+                new ProjectRequest("Project", "Description", source, null)),
+            CancellationToken.None);
+
+        Assert.IsTrue(result.IsFailed);
+    }
+
+    [TestMethod]
+    public async Task Organization_RequestCompany_WithMissingUser_ReturnsForbidden()
+    {
+        var handler = new RequestCompanyRegistrationHandler(
+            _db,
+            new TestSessionProvider(null));
+
+        var result = await handler.Handle(
+            new RequestCompanyRegistrationCommand(
+                new CompanyRegistrationDto(
+                    "Acme",
+                    "0123456789",
+                    "IT",
+                    "company@example.com",
+                    "0123456789",
+                    new OrganizationAddressDto("1 Street", "Hanoi", "Vietnam"))),
+            CancellationToken.None);
+
+        Assert.IsTrue(result.IsForbidden);
+    }
+
+    [TestMethod]
+    public async Task Organization_RequestSchool_WithMissingUser_ReturnsForbidden()
+    {
+        var handler = new RequestSchoolRegistrationHandler(
+            _db,
+            new TestSessionProvider(null));
+
+        var result = await handler.Handle(
+            new RequestSchoolRegistrationCommand(
+                new SchoolRegistrationDto(
+                    "TaskMind School",
+                    "Training",
+                    "school@example.com",
+                    "0123456789",
+                    new OrganizationAddressDto("1 Street", "Hanoi", "Vietnam"))),
+            CancellationToken.None);
+
+        Assert.IsTrue(result.IsForbidden);
+    }
+
+    [TestMethod]
+    [DataRow(0, 10)]
+    [DataRow(-1, 10)]
+    [DataRow(1, 0)]
+    [DataRow(1, 101)]
+    public async Task Billing_ListContracts_WithInvalidPaging_ReturnsFailure(
+        int page,
+        int pageSize)
+    {
+        var handler = new ListExchangeContractsHandler(
+            _db,
+            new TestSessionProvider(null));
+
+        var result = await handler.Handle(
+            new ListExchangeContractsQuery(Guid.NewGuid(), page, pageSize),
+            CancellationToken.None);
+
+        Assert.IsTrue(result.IsFailed);
+    }
+
+    [TestMethod]
+    public async Task Billing_CreateContract_WithInvalidCurrency_ReturnsFailure()
+    {
+        var handler = new CreateExchangeContractHandler(
+            _db,
+            new TestSessionProvider(Guid.NewGuid()));
+
+        var result = await handler.Handle(
+            new CreateExchangeContractCommand(
+                Guid.NewGuid(),
+                new CreateExchangeContractRequest(
+                    Guid.NewGuid(),
+                    100m,
+                    "BankTransfer",
+                    5m,
+                    "US")),
+            CancellationToken.None);
+
+        Assert.IsTrue(result.IsFailed);
+    }
+
+    [TestMethod]
+    public async Task Skill_CreateByAdmin_WithMissingSession_ReturnsForbidden()
+    {
+        var handler = new CreateSkillByAdminHandler(
+            _db,
+            new TestSessionProvider(null));
+
+        var result = await handler.Handle(
+            new CreateSkillByAdminCommand(
+                new SkillProposalRequest("C#", "Technology")),
+            CancellationToken.None);
+
+        Assert.IsTrue(result.IsForbidden);
+    }
+
+    [TestMethod]
+    public async Task Chat_CreateGroup_WithMissingSession_ReturnsForbidden()
+    {
+        var handler = new CreateChatGroupHandler(
+            _db,
+            new TestSessionProvider(null));
+
+        var result = await handler.Handle(
+            new CreateChatGroupCommand(new[] { Guid.NewGuid() }),
+            CancellationToken.None);
+
+        Assert.IsTrue(result.IsForbidden);
+    }
+
+    [TestMethod]
+    [DataRow(0, 10)]
+    [DataRow(-1, 10)]
+    [DataRow(1, 0)]
+    [DataRow(1, 101)]
+    public async Task Recruitment_ListJobPostings_WithInvalidPaging_ReturnsFailure(
+        int page,
+        int pageSize)
+    {
+        var handler = new ListCompanyJobPostingsHandler(
+            _db,
+            new TestSessionProvider(null));
+
+        var result = await handler.Handle(
+            new ListCompanyJobPostingsQuery(Guid.NewGuid(), null, page, pageSize),
+            CancellationToken.None);
+
+        Assert.IsTrue(result.IsFailed);
+    }
+
+    [TestMethod]
+    public async Task Recruitment_CreatePosting_WithMissingOwner_ReturnsForbidden()
+    {
+        var handler = new CreateJobPostingHandler(
+            _db,
+            new TestSessionProvider(null));
+
+        var result = await handler.Handle(
+            new CreateJobPostingCommand(
+                Guid.NewGuid(),
+                new JobPostingRequest("Backend Developer", Array.Empty<Guid>())),
+            CancellationToken.None);
+
+        Assert.IsTrue(result.IsForbidden);
+    }
+
+    [TestMethod]
+    public async Task Logout_WithUnknownAccount_ReturnsNotFound()
+    {
+        var handler = new LogoutHandler(
+            _db);
+
+        var result = await handler.Handle(
+            new LogoutCommand(Guid.NewGuid()),
+            CancellationToken.None);
+
+        Assert.IsTrue(result.IsNotFound);
+    }
+
+    private sealed class StubTokenService : IAuthenticationTokenService
+    {
+        public AuthenticationTokenPair CreateTokenPair(
+            Guid accountId,
+            string email,
+            AccountRole role) =>
+            new("access", DateTimeOffset.UtcNow.AddMinutes(15),
+                "refresh", DateTimeOffset.UtcNow.AddDays(7));
+
+        public string CreateOpaqueToken() => "opaque";
+        public string HashToken(string token) => $"hash:{token}";
+    }
+}
