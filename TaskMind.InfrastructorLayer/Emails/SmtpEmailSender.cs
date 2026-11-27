@@ -29,15 +29,15 @@ namespace TaskMind.InfrastructorLayer.Emails
 
             try
             {
-                using var client = new SmtpClient(_settings.Host, _settings.Port)
+                using var client = new SmtpClient(_settings.SmtpHost, _settings.SmtpPort)
                 {
                     Credentials = new NetworkCredential(_settings.Username, _settings.Password),
-                    EnableSsl = _settings.EnableSsl
+                    EnableSsl = true
                 };
 
                 using var message = new MailMessage
                 {
-                    From = new MailAddress(_settings.FromEmail, _settings.FromName),
+                    From = new MailAddress(_settings.From, _settings.FromName),
                     Subject = subject,
                     Body = htmlBody,
                     IsBodyHtml = true

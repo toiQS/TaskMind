@@ -41,15 +41,14 @@ public sealed class RequestPasswordResetHandler : IRequestHandler<RequestPasswor
             command.AccountId == Guid.Empty)
             return ServiceResult.Failure("Thông tin yêu cầu đặt lại mật khẩu không hợp lệ.");
 
-        var email = command.Email.Trim().ToUpperInvariant();
-        var accounts = await _dbContext.Accounts
+        var accounts = (await AccountEmailQueries.FindByEmailAsync(
+                _dbContext, command.Email, cancellationToken))
             .Where(account =>
-                account.Profile.Email.ToUpper() == email &&
                 (!command.Role.HasValue || account.Role == command.Role.Value) &&
                 (!command.AccountId.HasValue || account.Id == command.AccountId.Value) &&
                 account.IsVerified)
             .Take(2)
-            .ToListAsync(cancellationToken);
+            .ToList();
         if (accounts.Count != 1)
             return ServiceResult.Success(GenericResponse);
 
@@ -60,6 +59,7 @@ public sealed class RequestPasswordResetHandler : IRequestHandler<RequestPasswor
             DateTime.UtcNow.AddMinutes(30));
         if (!issueResult.IsSuccess)
             return ServiceResult.Error("Không thể tạo mã đặt lại mật khẩu.");
+        await using var transaction = await _dbContext.BeginTransactionAsync(cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         var sent = await _emailSender.SendAsync(
@@ -68,7 +68,14 @@ public sealed class RequestPasswordResetHandler : IRequestHandler<RequestPasswor
             $"<p>Mã đặt lại mật khẩu của bạn: <strong>{System.Net.WebUtility.HtmlEncode(rawToken)}</strong></p><p>Mã có hiệu lực trong 30 phút.</p>",
             cancellationToken);
         if (!sent)
+        {
+            await transaction.RollbackAsync(cancellationToken);
             _logger.LogError("Không gửi được email đặt lại mật khẩu cho tài khoản {AccountId}", account.Id);
+        }
+        else
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
 
         return ServiceResult.Success(GenericResponse);
     }
@@ -103,12 +110,11 @@ public sealed class ConfirmPasswordResetHandler : IRequestHandler<ConfirmPasswor
         if (!AuthRules.IsValidPassword(command.NewPassword))
             return ServiceResult.Failure("Mật khẩu phải có ít nhất 8 ký tự và tối đa 72 byte UTF-8.");
 
-        var email = command.Email.Trim().ToUpperInvariant();
         var tokenHash = _tokenService.HashToken(command.Token);
-        var account = await _dbContext.Accounts.SingleOrDefaultAsync(
-            candidate => candidate.Profile.Email.ToUpper() == email &&
-                         candidate.Security.PasswordResetTokenHash == tokenHash,
-            cancellationToken);
+        var candidates = await AccountEmailQueries.FindByEmailAsync(
+            _dbContext, command.Email, cancellationToken);
+        var account = candidates.SingleOrDefault(
+            candidate => candidate.Security.PasswordResetTokenHash == tokenHash);
         if (account is null || !account.IsVerified)
             return ServiceResult.Unauthorized("Mã đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.");
 

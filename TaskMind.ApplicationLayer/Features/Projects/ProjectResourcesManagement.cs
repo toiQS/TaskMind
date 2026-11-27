@@ -252,8 +252,9 @@ public sealed class RegisterProjectWorkspaceHandler
             workspace.Reactivate();
             workspace.Sync(baseRevisionId);
         }
+        var response = ProjectResourceMappings.ToDto(workspace);
         await _db.SaveChangesAsync(ct);
-        return ServiceResult<ProjectWorkspaceDto>.Success(ProjectResourceMappings.ToDto(workspace));
+        return ServiceResult<ProjectWorkspaceDto>.Success(response);
     }
 }
 
@@ -299,15 +300,16 @@ public sealed class PullProjectWorkspaceHandler
                 return ServiceResult<ProjectWorkspaceSnapshotDto>.Error("Môi trường trỏ tới revision không tồn tại.");
         }
         workspace.Sync(revisionId);
-        await _db.SaveChangesAsync(ct);
-        return ServiceResult<ProjectWorkspaceSnapshotDto>.Success(new ProjectWorkspaceSnapshotDto(
+        var response = new ProjectWorkspaceSnapshotDto(
             ProjectResourceMappings.ToDto(workspace),
             revision?.Id,
             revision?.ManifestHash,
             revision?.IsRedacted ?? false,
             revision is null || revision.IsRedacted
                 ? Array.Empty<RevisionFileEntryInput>()
-                : revision.Files.Select(ProjectResourceMappings.ToInput).ToArray()));
+                : revision.Files.Select(ProjectResourceMappings.ToInput).ToArray());
+        await _db.SaveChangesAsync(ct);
+        return ServiceResult<ProjectWorkspaceSnapshotDto>.Success(response);
     }
 }
 

@@ -43,8 +43,7 @@ public sealed class CreateSystemAdminHandler
         if (citizenId is null || !Profile.IsValidCitizenId(citizenId))
             return ServiceResult<SystemAdminDto>.Failure(
                 "Mã số định danh phải gồm đúng 12 chữ số ASCII.");
-        if (await _db.Accounts.AnyAsync(
-                item => item.Profile.Email.ToUpper() == email!.ToUpper(), ct))
+        if (await AccountEmailQueries.ExistsAsync(_db, email!, ct))
             return ServiceResult<SystemAdminDto>.Failure(
                 "Email đã được sử dụng bởi một tài khoản trong hệ thống.");
 
@@ -61,11 +60,11 @@ public sealed class CreateSystemAdminHandler
         if (!audit.IsSuccess || audit.Data is null)
             return ServiceResult<SystemAdminDto>.Error(audit.Message);
 
+        var response = new SystemAdminDto(
+            created.Data.Id, created.Data.Profile.Email, AccountRole.Admin.ToString());
         _db.Admins.Add(created.Data);
         _db.AuditLogs.Add(audit.Data);
         await _db.SaveChangesAsync(ct);
-        return ServiceResult<SystemAdminDto>.Success(
-            new SystemAdminDto(created.Data.Id, created.Data.Profile.Email, AccountRole.Admin.ToString()),
-            "Đã tạo tài khoản Admin hệ thống.");
+        return ServiceResult<SystemAdminDto>.Success(response, "Đã tạo tài khoản Admin hệ thống.");
     }
 }

@@ -425,11 +425,11 @@ public sealed class CreateSubscriptionInvoiceHandler
         if (!audit.IsSuccess || audit.Data is null)
             return ServiceResult<InvoiceDto>.Error(audit.Message);
 
+        var response = InvoiceMapping.ToDto(created.Data);
         _db.Invoices.Add(created.Data);
         _db.AuditLogs.Add(audit.Data);
         await _db.SaveChangesAsync(ct);
-        return ServiceResult<InvoiceDto>.Success(
-            InvoiceMapping.ToDto(created.Data), "Đã phát hành hoá đơn Subscription.");
+        return ServiceResult<InvoiceDto>.Success(response, "Đã phát hành hoá đơn Subscription.");
     }
 }
 

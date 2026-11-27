@@ -12,6 +12,15 @@ public sealed class LoginResultDto
     public DateTimeOffset RefreshTokenExpiresAtUtc { get; init; }
 }
 
+public sealed class LoginStepDto
+{
+    public Guid UserId { get; init; }
+    public bool RequiresRoleSelection { get; init; }
+    public IReadOnlyCollection<string> AvailableRoles { get; init; } = Array.Empty<string>();
+    public string? SelectionToken { get; init; }
+    public LoginResultDto? Authentication { get; init; }
+}
+
 public sealed class RegisteredAccountDto
 {
     public Guid AccountId { get; init; }

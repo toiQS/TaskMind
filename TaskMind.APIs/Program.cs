@@ -47,8 +47,9 @@ builder.Services.AddScoped<IApplicationDbContext>(
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentSessionProvider, CurrentSessionProvider>();
 builder.Services.AddScoped<IAuthenticationTokenService, JwtAuthenticationTokenService>();
+builder.Services.AddScoped<ILoginSelectionTokenService, LoginSelectionTokenService>();
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
-builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("Email"));
+builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("Mail"));
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 builder.Services.AddMediatR(configuration =>
     configuration.RegisterServicesFromAssembly(typeof(LoginCommand).Assembly));
@@ -77,6 +78,14 @@ builder.Services
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
+
+var adminSeed = builder.Configuration.GetSection("AdminSeed").Get<AdminSeedOptions>();
+if (adminSeed is not null)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    await SeededAdminInitializer.SeedAsync(dbContext, adminSeed);
+}
 
 app.MapDefaultEndpoints();
 

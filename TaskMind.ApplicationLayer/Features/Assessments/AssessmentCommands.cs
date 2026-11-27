@@ -47,9 +47,10 @@ public sealed class CreateTestPaperHandler :
         if (!createResult.IsSuccess || createResult.Data is null)
             return ServiceResult<TestPaperDto>.Failure(createResult.Message);
 
+        var response = AssessmentMappings.ToDto(createResult.Data);
         _dbContext.TestPapers.Add(createResult.Data);
         await _dbContext.SaveChangesAsync(cancellationToken);
-        return ServiceResult<TestPaperDto>.Success(AssessmentMappings.ToDto(createResult.Data));
+        return ServiceResult<TestPaperDto>.Success(response);
     }
 }
 
@@ -97,8 +98,9 @@ public sealed class UpdateTestPaperHandler :
         if (!updateResult.IsSuccess)
             return ServiceResult<TestPaperDto>.Failure(updateResult.Message);
 
+        var response = AssessmentMappings.ToDto(paper);
         await _dbContext.SaveChangesAsync(cancellationToken);
-        return ServiceResult<TestPaperDto>.Success(AssessmentMappings.ToDto(paper));
+        return ServiceResult<TestPaperDto>.Success(response);
     }
 }
 
@@ -137,8 +139,9 @@ public sealed class AddTestQuestionHandler :
             command.Prompt, command.Options, command.CorrectOptionIndex, command.Points);
         if (!added.IsSuccess || added.Data is null)
             return ServiceResult<TestQuestionDto>.Failure(added.Message);
+        var response = AssessmentMappings.ToDto(added.Data);
         await _dbContext.SaveChangesAsync(cancellationToken);
-        return ServiceResult<TestQuestionDto>.Success(AssessmentMappings.ToDto(added.Data));
+        return ServiceResult<TestQuestionDto>.Success(response);
     }
 }
 
@@ -217,10 +220,10 @@ public sealed class CreateSubmissionHandler :
         if (!createResult.IsSuccess || createResult.Data is null)
             return ServiceResult<SubmissionDto>.Failure(createResult.Message);
 
+        var response = AssessmentMappings.ToDto(createResult.Data, paper.Title);
         _dbContext.Submissions.Add(createResult.Data);
         await _dbContext.SaveChangesAsync(cancellationToken);
-        return ServiceResult<SubmissionDto>.Success(
-            AssessmentMappings.ToDto(createResult.Data, paper.Title));
+        return ServiceResult<SubmissionDto>.Success(response);
     }
 }
 
@@ -265,6 +268,7 @@ public sealed class SubmitSubmissionHandler :
             return ServiceResult<SubmissionDto>.Failure(result.Message);
 
         var title = paper.Title;
+        var response = AssessmentMappings.ToDto(submission, title);
         try
         {
             await _dbContext.SaveChangesAsync(cancellationToken);
@@ -274,7 +278,7 @@ public sealed class SubmitSubmissionHandler :
             return ServiceResult<SubmissionDto>.Failure(
                 "Bài nộp vừa được cập nhật bởi một yêu cầu khác. Hãy tải lại và thử lại.");
         }
-        return ServiceResult<SubmissionDto>.Success(AssessmentMappings.ToDto(submission, title));
+        return ServiceResult<SubmissionDto>.Success(response);
     }
 }
 
@@ -325,6 +329,7 @@ public sealed class GradeSubmissionHandler :
         if (!gradeResult.IsSuccess)
             return ServiceResult<SubmissionDto>.Failure(gradeResult.Message);
 
+        var response = AssessmentMappings.ToDto(submission, paper.Title);
         try
         {
             await _dbContext.SaveChangesAsync(cancellationToken);
@@ -335,9 +340,7 @@ public sealed class GradeSubmissionHandler :
                 "Bài nộp vừa được cập nhật bởi một yêu cầu khác. Hãy tải lại và thử lại.");
         }
 
-        return ServiceResult<SubmissionDto>.Success(
-            AssessmentMappings.ToDto(submission, paper.Title),
-            "Chấm điểm thành công.");
+        return ServiceResult<SubmissionDto>.Success(response, "Chấm điểm thành công.");
     }
 }
 

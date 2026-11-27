@@ -71,6 +71,7 @@ public sealed class RegisterHandler : IRequestHandler<RegisterCommand, ServiceRe
 
         _dbContext.Users.Add(user);
         _dbContext.Notifications.Add(welcomeNotificationResult.Data);
+        await using var transaction = await _dbContext.BeginTransactionAsync(cancellationToken);
         try
         {
             await _dbContext.SaveChangesAsync(cancellationToken);
@@ -82,6 +83,7 @@ public sealed class RegisterHandler : IRequestHandler<RegisterCommand, ServiceRe
                 ConstraintName: "IX_Accounts_User_Email"
             })
         {
+            await transaction.RollbackAsync(cancellationToken);
             return ServiceResult<RegisteredAccountDto>.Failure("Email đã được sử dụng.");
         }
 
@@ -91,8 +93,12 @@ public sealed class RegisterHandler : IRequestHandler<RegisterCommand, ServiceRe
             $"<p>Mã xác minh của bạn: <strong>{System.Net.WebUtility.HtmlEncode(rawToken)}</strong></p><p>Mã có hiệu lực trong 24 giờ.</p>",
             cancellationToken);
         if (!sent)
+        {
+            await transaction.RollbackAsync(cancellationToken);
             return ServiceResult<RegisteredAccountDto>.Error("Không gửi được email xác minh. Vui lòng yêu cầu gửi lại.");
+        }
 
+        await transaction.CommitAsync(cancellationToken);
         return ServiceResult<RegisteredAccountDto>.Success(new RegisteredAccountDto
         {
             AccountId = user.Id,

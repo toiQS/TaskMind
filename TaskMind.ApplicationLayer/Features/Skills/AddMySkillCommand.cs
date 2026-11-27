@@ -153,6 +153,15 @@ public sealed class AddMySkillHandler : IRequestHandler<AddMySkillCommand, Servi
 
         _dbContext.SkillHistoryEntries.Add(historyResult.Data);
         _dbContext.AuditLogs.Add(auditResult.Data);
+        var response = new UserSkillDto
+        {
+            SkillId = skill.Id,
+            Name = skill.SkillName,
+            Category = skill.Category.ToString(),
+            Level = level.ToString(),
+            EndorsementCount = 0,
+            EndorserIds = Array.Empty<Guid>()
+        };
         try
         {
             await _dbContext.SaveChangesAsync(cancellationToken);
@@ -174,14 +183,6 @@ public sealed class AddMySkillHandler : IRequestHandler<AddMySkillCommand, Servi
                     : "Kỹ năng vừa được thêm bởi một yêu cầu khác.");
         }
 
-        return ServiceResult<UserSkillDto>.Success(new UserSkillDto
-        {
-            SkillId = skill.Id,
-            Name = skill.SkillName,
-            Category = skill.Category.ToString(),
-            Level = level.ToString(),
-            EndorsementCount = 0,
-            EndorserIds = Array.Empty<Guid>()
-        }, "Đã thêm kỹ năng vào hồ sơ.");
+        return ServiceResult<UserSkillDto>.Success(response, "Đã thêm kỹ năng vào hồ sơ.");
     }
 }

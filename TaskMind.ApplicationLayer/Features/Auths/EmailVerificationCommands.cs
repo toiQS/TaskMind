@@ -48,6 +48,7 @@ public sealed class RequestEmailVerificationHandler : IRequestHandler<RequestEma
             DateTime.UtcNow.AddHours(24));
         if (!issueResult.IsSuccess)
             return ServiceResult.Error("Không thể tạo mã xác minh email.");
+        await using var transaction = await _dbContext.BeginTransactionAsync(cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         var sent = await _emailSender.SendAsync(
@@ -56,7 +57,14 @@ public sealed class RequestEmailVerificationHandler : IRequestHandler<RequestEma
             $"<p>Mã xác minh của bạn: <strong>{System.Net.WebUtility.HtmlEncode(rawToken)}</strong></p><p>Mã có hiệu lực trong 24 giờ.</p>",
             cancellationToken);
         if (!sent)
+        {
+            await transaction.RollbackAsync(cancellationToken);
             _logger.LogError("Không gửi được email xác minh cho tài khoản {AccountId}", account.Id);
+        }
+        else
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
 
         return ServiceResult.Success(GenericResponse);
     }

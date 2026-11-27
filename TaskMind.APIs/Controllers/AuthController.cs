@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Claims;
+using System.Text.Json.Serialization;
 using TaskMind.ApplicationLayer.Features.Auths;
 
 namespace TaskMind.APIs.Controllers;
@@ -30,9 +31,22 @@ public sealed class AuthController : ScaffoldControllerBase
     [HttpPost("auth/login")]
     [EndpointSummary("Login")]
     public async Task<IActionResult> Login(
-        [FromBody] LoginCommand request,
+        [FromBody] LoginRequest request,
         CancellationToken cancellationToken) =>
-        ToActionResult(await _sender.Send(request, cancellationToken));
+        ToActionResult(await _sender.Send(
+            new LoginCommand(request.Email, request.Password),
+            cancellationToken));
+
+    [AllowAnonymous]
+    [EnableRateLimiting("auth")]
+    [HttpPost("auth/login/roles")]
+    [EndpointSummary("Select Login Role")]
+    public async Task<IActionResult> SelectLoginRole(
+        [FromBody] SelectLoginRoleRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new SelectLoginRoleCommand(request.SelectionToken, request.Role),
+            cancellationToken));
 
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
@@ -149,3 +163,11 @@ public sealed class AuthController : ScaffoldControllerBase
     }
 
 }
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record LoginRequest(
+    string Email,
+    string Password);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SelectLoginRoleRequest(string SelectionToken, string Role);

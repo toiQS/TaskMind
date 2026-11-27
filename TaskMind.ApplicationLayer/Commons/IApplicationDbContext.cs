@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
 namespace TaskMind.ApplicationLayer.Commons
@@ -44,6 +45,7 @@ namespace TaskMind.ApplicationLayer.Commons
         public DbSet<CompanySkillReflectionRequest> CompanySkillReflectionRequests { get; }
         public DbSet<SkillHistoryEntry> SkillHistoryEntries { get; }
 
+        Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);
         Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     }
 }

@@ -106,6 +106,7 @@ public sealed class InviteOrganizationMemberHandler :
         if (!audit.IsSuccess || audit.Data is null)
             return ServiceResult<Guid>.Error(audit.Message);
         _db.AuditLogs.Add(audit.Data);
+        await using var transaction = await _db.BeginTransactionAsync(ct);
         await _db.SaveChangesAsync(ct);
 
         var safeToken = HtmlEncoder.Default.Encode(token);
@@ -116,8 +117,12 @@ public sealed class InviteOrganizationMemberHandler :
             $"<p>Mã lời mời có hiệu lực đến {expiresAt:O}:</p><p><strong>{safeToken}</strong></p>",
             ct);
         if (!sent)
+        {
+            await transaction.RollbackAsync(ct);
             return ServiceResult<Guid>.Error(
-                "Lời mời đã được lưu nhưng email chưa gửi được. Hãy thử gửi lại sau.");
+                "Không gửi được lời mời qua email; thay đổi chưa được lưu. Vui lòng thử lại.");
+        }
+        await transaction.CommitAsync(ct);
         return ServiceResult<Guid>.Success(invitation.Id, "Đã gửi lời mời qua email.");
     }
 }

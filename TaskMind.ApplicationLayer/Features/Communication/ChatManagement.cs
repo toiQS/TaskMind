@@ -405,12 +405,13 @@ public sealed class AdminChatAccessHandler
             admin.Id, $"AdminChatAccess: {safeReason}", "Chat", chat.Id);
         if (!audit.IsSuccess || audit.Data is null)
             return ServiceResult<AdminChatAccessDto>.Error(audit.Message);
+        var response = new AdminChatAccessDto(
+            new ChatGroupDto(chat.Id, chat.MemberIds.ToArray(), chat.CreateAt),
+            new ChatMessagesPageDto(rows, command.PageSize));
         _db.AuditLogs.Add(audit.Data);
         await _db.SaveChangesAsync(ct);
 
-        var group = new ChatGroupDto(chat.Id, chat.MemberIds.ToArray(), chat.CreateAt);
-        return ServiceResult<AdminChatAccessDto>.Success(
-            new AdminChatAccessDto(group, new ChatMessagesPageDto(rows, command.PageSize)));
+        return ServiceResult<AdminChatAccessDto>.Success(response);
     }
 }
 

@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.Extensions.Logging;
 using TaskMind.ApplicationLayer.Commons;
@@ -69,6 +70,9 @@ namespace TaskMind.InfrastructorLayer.Datas
         public DbSet<CompanySkillReflectionRequest> CompanySkillReflectionRequests { get; set; }
         public DbSet<SkillHistoryEntry> SkillHistoryEntries { get; set; }
 
+        public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default) =>
+            Database.BeginTransactionAsync(cancellationToken);
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -93,6 +97,9 @@ namespace TaskMind.InfrastructorLayer.Datas
         // thao tác coi như thất bại (throw ra ngoài) — không đảm bảo atomicity.
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
+            if (Database.CurrentTransaction is not null)
+                return await SaveChangesInternalAsync(cancellationToken);
+
             await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
             try
             {

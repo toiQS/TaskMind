@@ -15,7 +15,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     private string _password = string.Empty;
     private string _confirmPassword = string.Empty;
     private string _citizenId = string.Empty;
-    private string _selectedRole = "Tự nhận diện";
+    private string _selectedRole = string.Empty;
     private string _authPage = "Login";
     private string _selectedSection = "Overview";
     private string _statusMessage = "Kết nối API TaskMind để bắt đầu.";
@@ -32,6 +32,7 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     private int _projectCount;
     private int _skillCount;
     private string? _accessToken;
+    private string? _selectionToken;
 
     public MainViewModel()
     {
@@ -55,14 +56,15 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     private void ReturnToCredentialEntry()
     {
         IsAccountSelectionRequired = false;
-        SelectedRole = RoleOptions[0];
+        _selectionToken = null;
+        RoleOptions.Clear();
+        SelectedRole = string.Empty;
         StatusMessage = "Nhập email và mật khẩu để tiếp tục.";
     }
 
     public ObservableCollection<ProjectItem> Projects { get; } = new();
     public ObservableCollection<SkillItem> Skills { get; } = new();
-    public ObservableCollection<string> RoleOptions { get; } =
-        new(["Tự nhận diện", "Admin", "AdminCompany", "AdminSchool", "Staff", "Teacher", "Student", "User"]);
+    public ObservableCollection<string> RoleOptions { get; } = new();
 
     public ICommand LoginCommand { get; }
     public ICommand RegisterCommand { get; }
@@ -205,56 +207,79 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
 
     private async Task LoginAsync()
     {
-        if (IsCredentialEntryStep &&
-            (string.IsNullOrWhiteSpace(Email) || string.IsNullOrWhiteSpace(Password)))
+        if (IsRoleSelectionStep)
         {
-            StatusMessage = "Vui lòng nhập email và mật khẩu.";
+            if (string.IsNullOrWhiteSpace(_selectionToken) ||
+                !RoleOptions.Contains(SelectedRole))
+            {
+                StatusMessage = "Hãy chọn một vai trò hợp lệ.";
+                return;
+            }
+
+            await RunBusyAsync(async () =>
+            {
+                var result = await _api.PostAsync<SelectLoginRoleRequest, LoginResult>(
+                    ApiBaseUrl,
+                    "auth/login/roles",
+                    new SelectLoginRoleRequest(_selectionToken, SelectedRole));
+                await CompleteLoginAsync(result);
+            });
             return;
         }
-        if (IsRoleSelectionStep && SelectedRole == "Tự nhận diện")
+
+        if (string.IsNullOrWhiteSpace(Email) || string.IsNullOrWhiteSpace(Password))
         {
-            StatusMessage = "Hãy chọn vai trò tài khoản để tiếp tục.";
+            StatusMessage = "Vui lòng nhập email và mật khẩu.";
             return;
         }
 
         await RunBusyAsync(async () =>
         {
-            var role = IsRoleSelectionStep ? RoleOptions.IndexOf(SelectedRole) : (int?)null;
-            var body = new LoginRequest(Email.Trim(), Password, role);
-            LoginResult result;
-            try
+            var result = await _api.PostAsync<LoginRequest, LoginStepResult>(
+                ApiBaseUrl,
+                "auth/login",
+                new LoginRequest(Email.Trim(), Password));
+            if (result.RequiresRoleSelection)
             {
-                result = await _api.PostAsync<LoginRequest, LoginResult>(
-                    ApiBaseUrl, "auth/login", body);
-            }
-            catch (HttpRequestException exception) when (
-                IsCredentialEntryStep &&
-                exception.Message.Contains(
-                    "Email này liên kết với nhiều tài khoản.",
-                    StringComparison.Ordinal))
-            {
+                if (string.IsNullOrWhiteSpace(result.SelectionToken) ||
+                    result.AvailableRoles.Count < 2)
+                    throw new InvalidOperationException("API đăng nhập không trả về thông tin chọn vai trò hợp lệ.");
+
+                _selectionToken = result.SelectionToken;
+                ReplaceItems(RoleOptions, result.AvailableRoles);
                 SelectedRole = RoleOptions[0];
+                Password = string.Empty;
                 IsAccountSelectionRequired = true;
                 StatusMessage = "Email và mật khẩu hợp lệ. Chọn vai trò tài khoản để tiếp tục.";
                 return;
             }
-            if (string.IsNullOrWhiteSpace(result.AccessToken))
-                throw new InvalidOperationException("API đăng nhập không trả về access token.");
 
-            _accessToken = result.AccessToken;
-            _api.SetAccessToken(_accessToken);
-            DisplayName = string.IsNullOrWhiteSpace(result.FullName) ? result.Email : result.FullName;
-            AccountRole = result.Role;
-            ProfileEmail = result.Email;
-            ProfileName = DisplayName;
-            IsAccountSelectionRequired = false;
-            SelectedRole = RoleOptions[0];
-            IsAuthenticated = true;
-            Password = string.Empty;
-            SelectedSection = "Overview";
-            StatusMessage = $"Đã đăng nhập với vai trò {result.Role}.";
-            await LoadDashboardAsync();
+            if (result.Authentication is null)
+                throw new InvalidOperationException("API đăng nhập không trả về kết quả xác thực.");
+            await CompleteLoginAsync(result.Authentication);
         });
+    }
+
+    private async Task CompleteLoginAsync(LoginResult result)
+    {
+        if (string.IsNullOrWhiteSpace(result.AccessToken))
+            throw new InvalidOperationException("API đăng nhập không trả về access token.");
+
+        _selectionToken = null;
+        _accessToken = result.AccessToken;
+        _api.SetAccessToken(_accessToken);
+        DisplayName = string.IsNullOrWhiteSpace(result.FullName) ? result.Email : result.FullName;
+        AccountRole = result.Role;
+        ProfileEmail = result.Email;
+        ProfileName = DisplayName;
+        IsAccountSelectionRequired = false;
+        RoleOptions.Clear();
+        SelectedRole = string.Empty;
+        IsAuthenticated = true;
+        Password = string.Empty;
+        SelectedSection = "Overview";
+        StatusMessage = $"Đã đăng nhập với vai trò {result.Role}.";
+        await LoadDashboardAsync();
     }
 
     private async Task RegisterAsync()
@@ -296,6 +321,8 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     private void ShowRegistration()
     {
         IsAccountSelectionRequired = false;
+        _selectionToken = null;
+        RoleOptions.Clear();
         AuthPage = "Register";
         Password = string.Empty;
         ConfirmPassword = string.Empty;
@@ -305,6 +332,8 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
     private void ShowLogin()
     {
         IsAccountSelectionRequired = false;
+        _selectionToken = null;
+        RoleOptions.Clear();
         AuthPage = "Login";
         Password = string.Empty;
         ConfirmPassword = string.Empty;
@@ -466,8 +495,17 @@ public sealed class MainViewModel : ViewModelBase, IDisposable
         public string Category { get; init; } = string.Empty;
     }
 
-    private sealed record LoginRequest(string Email, string Password, int? Role);
+    private sealed record LoginRequest(string Email, string Password);
+    private sealed record SelectLoginRoleRequest(string SelectionToken, string Role);
     private sealed record RegisterRequest(string Email, string Password, string CitizenId);
+    private sealed class LoginStepResult
+    {
+        public Guid UserId { get; init; }
+        public bool RequiresRoleSelection { get; init; }
+        public IReadOnlyCollection<string> AvailableRoles { get; init; } = Array.Empty<string>();
+        public string? SelectionToken { get; init; }
+        public LoginResult? Authentication { get; init; }
+    }
     private sealed class LoginResult
     {
         public string Email { get; init; } = string.Empty;

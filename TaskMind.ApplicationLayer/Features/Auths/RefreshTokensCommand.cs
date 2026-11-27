@@ -47,6 +47,7 @@ public sealed class RefreshTokensHandler : IRequestHandler<RefreshTokensCommand,
             tokens.RefreshTokenExpiresAtUtc.UtcDateTime);
         if (!rotateResult.IsSuccess)
             return ServiceResult<LoginResultDto>.Error("Không thể làm mới phiên đăng nhập.");
+        var response = LoginHandler.CreateLoginResult(account, tokens);
 
         try
         {
@@ -57,8 +58,6 @@ public sealed class RefreshTokensHandler : IRequestHandler<RefreshTokensCommand,
             return ServiceResult<LoginResultDto>.Unauthorized("Refresh token đã được sử dụng hoặc bị thu hồi.");
         }
 
-        return ServiceResult<LoginResultDto>.Success(
-            LoginHandler.CreateLoginResult(account, tokens),
-            "Làm mới phiên đăng nhập thành công.");
+        return ServiceResult<LoginResultDto>.Success(response, "Làm mới phiên đăng nhập thành công.");
     }
 }
