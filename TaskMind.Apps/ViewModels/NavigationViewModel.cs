@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using TaskMind.Apps.Utilities;
+using TaskMind.Apps.ViewModels.Admins;
 
 namespace TaskMind.Apps.ViewModels
 {
@@ -45,16 +46,19 @@ namespace TaskMind.Apps.ViewModels
             CurrentView = viewModel;
         }
 
-        private void ShowRoleSelection()
+        public void ResetTo(object viewModel)
         {
-            var roleSelectionViewModel = new RoleSelectionViewModel();
-            roleSelectionViewModel.RoleSelected += role =>
-                NavigateTo(CreateDashboard(role.Value));
-            NavigateTo(roleSelectionViewModel);
+            ArgumentNullException.ThrowIfNull(viewModel);
+            _history.Clear();
+            _currentView = viewModel;
+            OnPropertyChanged(nameof(CurrentView));
+            OnPropertyChanged(nameof(CanGoBack));
+            CommandManager.InvalidateRequerySuggested();
         }
 
-        private static RoleDashboardViewModel CreateDashboard(string role) =>
-            role switch
+        private RoleDashboardViewModel CreateDashboard(string role)
+        {
+            RoleDashboardViewModel dashboard = role switch
             {
                 "Admin" => new AdminDashboardViewModel(),
                 "AdminCompany" => new AdminCompanyDashboardViewModel(),
@@ -65,6 +69,32 @@ namespace TaskMind.Apps.ViewModels
                 "User" => new UserDashboardViewModel(),
                 _ => throw new ArgumentOutOfRangeException(nameof(role), role, "Vai trò không được hỗ trợ.")
             };
+
+            dashboard.SwitchRoleRequested += () => ShowRoleSelection(resetHistory: true);
+            dashboard.LogoutRequested += Logout;
+            return dashboard;
+        }
+
+        private void ShowRoleSelection(bool resetHistory = false)
+        {
+            var roleSelectionViewModel = new RoleSelectionViewModel();
+            roleSelectionViewModel.RoleSelected += role =>
+                NavigateTo(CreateDashboard(role.Value));
+
+            if (resetHistory)
+                ResetTo(roleSelectionViewModel);
+            else
+                NavigateTo(roleSelectionViewModel);
+        }
+
+        private void Logout() => ResetTo(CreateLoginViewModel());
+
+        private LoginViewModel CreateLoginViewModel()
+        {
+            var loginViewModel = new LoginViewModel();
+            loginViewModel.LoginSucceeded += (_, _) => ShowRoleSelection();
+            return loginViewModel;
+        }
 
         private void GoBack()
         {

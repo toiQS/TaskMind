@@ -20,14 +20,17 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
 
         private Course() { }
 
-        private Course(Guid teacherId, Guid schoolId)
+        private Course(string name, Guid teacherId, Guid schoolId)
         {
+            SetName(name);
             TeacherId = teacherId;
             SchoolId = schoolId;
         }
 
-        public static Result<Course> Create(Teacher teacher, School school)
+        public static Result<Course> Create(string name, Teacher teacher, School school)
         {
+            if (string.IsNullOrWhiteSpace(name))
+                return Result<Course>.Failure("Tên khoá học không được để trống.");
             if (teacher is null || teacher.Id == Guid.Empty || !teacher.IsActive)
                 return Result<Course>.Failure("Giảng viên không hợp lệ hoặc đã ngừng hoạt động.");
             if (school is null || school.Id == Guid.Empty || school.Status != EntityStatus.Active)
@@ -35,7 +38,15 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
             if (teacher.SchoolId != school.Id)
                 return Result<Course>.Failure("Giảng viên phải thuộc cơ sở đào tạo của khoá học.");
 
-            return Result<Course>.Success(new Course(teacher.Id, school.Id));
+            return Result<Course>.Success(new Course(name.Trim(), teacher.Id, school.Id));
+        }
+
+        public Result UpdateDetails(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+                return Result.Failure("Tên khoá học không được để trống.");
+            SetName(name.Trim());
+            return Result.Success();
         }
 
         public Result AssignTeacher(Teacher teacher)

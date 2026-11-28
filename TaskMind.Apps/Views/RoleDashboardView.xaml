@@ -17,6 +17,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <StackPanel Orientation="Horizontal">
@@ -71,7 +72,16 @@
                     </ItemsControl>
                 </StackPanel>
 
-                <Border Grid.Row="3"
+                <StackPanel Grid.Row="3" Margin="0,0,0,14">
+                    <Button Content="⇄  Chuyển vai trò"
+                            Style="{StaticResource NavButton}"
+                            Command="{Binding SwitchRoleCommand}" />
+                    <Button Content="↪  Đăng xuất"
+                            Style="{StaticResource NavButton}"
+                            Command="{Binding LogoutCommand}" />
+                </StackPanel>
+
+                <Border Grid.Row="4"
                         Background="#111A2A"
                         BorderBrush="#293A52"
                         BorderThickness="1"

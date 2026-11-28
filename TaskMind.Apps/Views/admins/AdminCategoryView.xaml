@@ -1,0 +1,205 @@
+<UserControl x:Class="TaskMind.Apps.Views.Admins.AdminCategoryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer Background="#0B1220"
+                  VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="32,26,34,32">
+            <Grid>
+                <StackPanel>
+                    <TextBlock Text="{Binding Title}"
+                               Foreground="#EAF1FA"
+                               FontSize="25"
+                               FontWeight="Bold" />
+                    <TextBlock Text="{Binding Description}"
+                               Foreground="#9AAAC2"
+                               FontSize="13"
+                               TextWrapping="Wrap"
+                               Margin="0,6,0,0" />
+                </StackPanel>
+                <Border HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        Background="#142743"
+                        BorderBrush="#293A52"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="11,7">
+                    <TextBlock Text="ADMIN"
+                               Foreground="#BBD9FF"
+                               FontSize="10"
+                               FontWeight="SemiBold" />
+                </Border>
+            </Grid>
+
+            <Border Background="#101F34"
+                    BorderBrush="#21436B"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="11,8"
+                    Margin="0,18,0,18">
+                <TextBlock Text="{Binding DataNotice}"
+                           Foreground="#78B8FF"
+                           FontSize="10"
+                           FontWeight="SemiBold" />
+            </Border>
+
+            <ItemsControl ItemsSource="{Binding Metrics}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="4" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="#0F1929"
+                                BorderBrush="#1F3048"
+                                BorderThickness="1"
+                                CornerRadius="12"
+                                Padding="15"
+                                Margin="0,0,12,12">
+                            <StackPanel>
+                                <Grid>
+                                    <TextBlock Text="{Binding Title}"
+                                               Foreground="#9AAAC2"
+                                               FontSize="11"
+                                               TextWrapping="Wrap"
+                                               VerticalAlignment="Center" />
+                                    <Border Width="27"
+                                            Height="27"
+                                            CornerRadius="8"
+                                            Background="#142743"
+                                            HorizontalAlignment="Right">
+                                        <TextBlock Text="{Binding Symbol}"
+                                                   Foreground="#4D9FFF"
+                                                   FontSize="11"
+                                                   FontWeight="Bold"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                    </Border>
+                                </Grid>
+                                <TextBlock Text="{Binding Value}"
+                                           Foreground="#EAF1FA"
+                                           FontSize="24"
+                                           FontWeight="Bold"
+                                           Margin="0,13,0,3" />
+                                <TextBlock Text="{Binding Caption}"
+                                           Foreground="#78B8FF"
+                                           FontSize="10"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Grid Margin="0,5,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.35*" />
+                    <ColumnDefinition Width="0.9*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0"
+                        Background="#0F1929"
+                        BorderBrush="#1F3048"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        Padding="18"
+                        Margin="0,0,12,0">
+                    <StackPanel>
+                        <TextBlock Text="{Binding RecordsTitle}"
+                                   Foreground="#EAF1FA"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,12" />
+                        <ItemsControl ItemsSource="{Binding Records}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,7">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}"
+                                                       Foreground="#D6E0EE"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Detail}"
+                                                       Foreground="#8293AB"
+                                                       FontSize="10"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,3,8,0" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" HorizontalAlignment="Right">
+                                            <TextBlock Text="{Binding Status}"
+                                                       Foreground="#78B8FF"
+                                                       FontSize="10"
+                                                       HorizontalAlignment="Right" />
+                                            <TextBlock Text="{Binding Time}"
+                                                       Foreground="#60728C"
+                                                       FontSize="9"
+                                                       HorizontalAlignment="Right"
+                                                       Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1"
+                        Background="#0F1929"
+                        BorderBrush="#1F3048"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        Padding="18">
+                    <StackPanel>
+                        <TextBlock Text="Tác vụ quản trị"
+                                   Foreground="#EAF1FA"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,12" />
+                        <ItemsControl ItemsSource="{Binding Shortcuts}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="32" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="25"
+                                                Height="25"
+                                                CornerRadius="7"
+                                                Background="#142743"
+                                                VerticalAlignment="Top">
+                                            <TextBlock Text="{Binding Symbol}"
+                                                       Foreground="#4D9FFF"
+                                                       FontSize="10"
+                                                       FontWeight="Bold"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="{Binding Title}"
+                                                       Foreground="#D6E0EE"
+                                                       FontSize="11"
+                                                       FontWeight="SemiBold"
+                                                       TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Description}"
+                                                       Foreground="#8293AB"
+                                                       FontSize="10"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,3,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

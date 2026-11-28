@@ -1,7 +1,6 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Text.Json;
 using TaskMind.ApplicationLayer.Features.Projects;
 using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
@@ -164,7 +163,8 @@ public sealed class ProjectsAndCoursesController : ScaffoldControllerBase
 
     [HttpPost("projects/{projectId:guid}/course-links")]
     [EndpointSummary("Link Course")]
-    public IActionResult LinkCourse(Guid projectId, [FromBody] JsonElement request) => NotImplemented(nameof(LinkCourse));
+    public IActionResult LinkCourse(Guid projectId, [FromBody] CourseLinkRequest request) =>
+        NotImplemented(nameof(LinkCourse));
 
     [HttpDelete("projects/{projectId:guid}/course-links/{courseId:guid}")]
     [EndpointSummary("Unlink Course")]
@@ -173,30 +173,71 @@ public sealed class ProjectsAndCoursesController : ScaffoldControllerBase
     [HttpGet("schools/{schoolId:guid}/courses")]
     [EndpointSummary("List Courses")]
     [AllowAnonymous]
-    public IActionResult ListCourses(Guid schoolId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) => NotImplemented(nameof(ListCourses));
+    public async Task<IActionResult> ListCourses(
+        Guid schoolId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        ToActionResult(await _sender.Send(
+            new ListCoursesQuery(schoolId, page, pageSize), cancellationToken));
 
     [HttpPost("schools/{schoolId:guid}/courses")]
     [EndpointSummary("Create Course")]
-    public IActionResult CreateCourse(Guid schoolId, [FromBody] JsonElement request) => NotImplemented(nameof(CreateCourse));
+    public async Task<IActionResult> CreateCourse(
+        Guid schoolId,
+        [FromBody] CreateCourseRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new CreateCourseCommand(schoolId, request.Name, request.TeacherId),
+            cancellationToken));
 
     [HttpGet("courses/{courseId:guid}")]
     [EndpointSummary("Get Course")]
     [AllowAnonymous]
-    public IActionResult GetCourse(Guid courseId) => NotImplemented(nameof(GetCourse));
+    public async Task<IActionResult> GetCourse(
+        Guid courseId,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(new GetCourseQuery(courseId), cancellationToken));
 
     [HttpPatch("courses/{courseId:guid}")]
     [EndpointSummary("Update Course")]
-    public IActionResult UpdateCourse(Guid courseId, [FromBody] JsonElement request) => NotImplemented(nameof(UpdateCourse));
+    public async Task<IActionResult> UpdateCourse(
+        Guid courseId,
+        [FromBody] CourseRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new UpdateCourseCommand(courseId, request.Name), cancellationToken));
 
     [HttpPut("courses/{courseId:guid}/teacher")]
     [EndpointSummary("Assign Course Teacher")]
-    public IActionResult AssignCourseTeacher(Guid courseId, [FromBody] JsonElement request) => NotImplemented(nameof(AssignCourseTeacher));
+    public async Task<IActionResult> AssignCourseTeacher(
+        Guid courseId,
+        [FromBody] AssignCourseTeacherRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new AssignCourseTeacherCommand(courseId, request.TeacherId),
+            cancellationToken));
 
     [HttpPost("courses/{courseId:guid}/students")]
     [EndpointSummary("Add Course Student")]
-    public IActionResult AddCourseStudent(Guid courseId, [FromBody] JsonElement request) => NotImplemented(nameof(AddCourseStudent));
+    public async Task<IActionResult> AddCourseStudent(
+        Guid courseId,
+        [FromBody] CourseStudentRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new AddCourseStudentCommand(courseId, request.StudentId),
+            cancellationToken));
 
     [HttpDelete("courses/{courseId:guid}/students/{studentId:guid}")]
     [EndpointSummary("Remove Course Student")]
-    public IActionResult RemoveCourseStudent(Guid courseId, Guid studentId) => NotImplemented(nameof(RemoveCourseStudent));
+    public async Task<IActionResult> RemoveCourseStudent(
+        Guid courseId,
+        Guid studentId,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new RemoveCourseStudentCommand(courseId, studentId),
+            cancellationToken));
 }
+
+public sealed record CreateCourseRequest(string Name, Guid TeacherId);
+public sealed record CourseLinkRequest(Guid CourseId);

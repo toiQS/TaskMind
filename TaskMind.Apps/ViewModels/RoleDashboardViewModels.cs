@@ -1,24 +1,8 @@
 using System.Collections.ObjectModel;
+using TaskMind.Apps.Models;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels;
-
-public sealed record DashboardMetric(
-    string Title,
-    string Value,
-    string Caption,
-    string Symbol);
-
-public sealed record DashboardActivity(
-    string Title,
-    string Detail,
-    string Status,
-    string Time);
-
-public sealed record DashboardShortcut(
-    string Title,
-    string Description,
-    string Symbol);
 
 public abstract class RoleDashboardViewModel : ViewModelBase
 {
@@ -36,6 +20,8 @@ public abstract class RoleDashboardViewModel : ViewModelBase
         Metrics = new ObservableCollection<DashboardMetric>(metrics);
         Activities = new ObservableCollection<DashboardActivity>(activities);
         Shortcuts = new ObservableCollection<DashboardShortcut>(shortcuts);
+        SwitchRoleCommand = new RelayCommand(_ => SwitchRoleRequested?.Invoke());
+        LogoutCommand = new RelayCommand(_ => LogoutRequested?.Invoke());
     }
 
     public string RoleName { get; }
@@ -45,32 +31,11 @@ public abstract class RoleDashboardViewModel : ViewModelBase
     public ObservableCollection<DashboardMetric> Metrics { get; }
     public ObservableCollection<DashboardActivity> Activities { get; }
     public ObservableCollection<DashboardShortcut> Shortcuts { get; }
-}
+    public RelayCommand SwitchRoleCommand { get; }
+    public RelayCommand LogoutCommand { get; }
 
-public sealed class AdminDashboardViewModel : RoleDashboardViewModel
-{
-    public AdminDashboardViewModel() : base(
-        "Quản trị hệ thống",
-        "Theo dõi tình hình chung, phê duyệt tổ chức và vận hành nền tảng.",
-        ["Tổng quan", "Tài khoản", "Tổ chức", "Dự án", "Kỹ năng", "Hóa đơn"],
-        [
-            new("Tổng tài khoản", "1.284", "+8% tháng này", "U"),
-            new("Yêu cầu tổ chức", "12", "Cần xem xét", "O"),
-            new("Dự án hoạt động", "48", "Trên toàn hệ thống", "P"),
-            new("Doanh thu tháng", "128,5 tr", "+12% tháng này", "₫")
-        ],
-        [
-            new("Yêu cầu thành lập doanh nghiệp", "Công ty Ánh Dương · Hồ sơ đăng ký", "Chờ duyệt", "10 phút trước"),
-            new("Đề xuất kỹ năng mới", "Phân tích dữ liệu · Ứng viên đề xuất", "Chờ duyệt", "35 phút trước"),
-            new("Hóa đơn nền tảng", "Hóa đơn doanh nghiệp tháng 11", "Đang xử lý", "1 giờ trước")
-        ],
-        [
-            new("Duyệt tổ chức", "Xem yêu cầu doanh nghiệp và trường học.", "O"),
-            new("Quản lý kỹ năng", "Rà soát đề xuất và danh mục kỹ năng.", "K"),
-            new("Báo cáo hệ thống", "Tổng quan tài khoản, dự án và doanh thu.", "B")
-        ])
-    {
-    }
+    public event Action? SwitchRoleRequested;
+    public event Action? LogoutRequested;
 }
 
 public sealed class AdminCompanyDashboardViewModel : RoleDashboardViewModel

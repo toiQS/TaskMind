@@ -62,6 +62,7 @@ namespace TaskMind.InfrastructorLayer.Datas
         public DbSet<JobPosting> JobPostings { get; set; }
         public DbSet<Message> Messages { get; set; }
         public DbSet<OrganizationInvitation> OrganizationInvitations { get; set; }
+        public DbSet<Course> Courses { get; set; }
         public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
         public DbSet<Review> Reviews => Set<Review>();
         public DbSet<Certificate> Certificates => Set<Certificate>();

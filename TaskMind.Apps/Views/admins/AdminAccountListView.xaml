@@ -1,0 +1,481 @@
+<UserControl x:Class="TaskMind.Apps.Views.Admins.AdminAccountListView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:utilities="clr-namespace:TaskMind.Apps.Utilities">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </UserControl.Resources>
+    <Grid>
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <Border Background="#101F34"
+                        BorderBrush="#21436B"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="11,8"
+                        Margin="0,0,0,16">
+                    <TextBlock Text="{Binding DataNotice}"
+                               Foreground="#78B8FF"
+                               FontSize="10"
+                               FontWeight="SemiBold" />
+                </Border>
+
+                <UniformGrid Columns="5" Margin="0,0,0,8">
+                    <Border Background="#0F1929" BorderBrush="#1F3048" BorderThickness="1"
+                            CornerRadius="12" Padding="16" Margin="0,0,10,10">
+                        <StackPanel>
+                            <TextBlock Text="Tổng tài khoản" Foreground="#9AAAC2" FontSize="11" />
+                            <TextBlock Text="{Binding AccountCount}" Foreground="#EAF1FA"
+                                       FontSize="24" FontWeight="Bold" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Background="#0F1929" BorderBrush="#1F3048" BorderThickness="1"
+                            CornerRadius="12" Padding="16" Margin="0,0,10,10">
+                        <StackPanel>
+                            <TextBlock Text="Đang hoạt động" Foreground="#9AAAC2" FontSize="11" />
+                            <TextBlock Text="{Binding ActiveCount}" Foreground="#65D6A0"
+                                       FontSize="24" FontWeight="Bold" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Background="#0F1929" BorderBrush="#1F3048" BorderThickness="1"
+                            CornerRadius="12" Padding="16" Margin="0,0,10,10">
+                        <StackPanel>
+                            <TextBlock Text="Tạm khóa" Foreground="#9AAAC2" FontSize="11" />
+                            <TextBlock Text="{Binding PausedCount}" Foreground="#F4B860"
+                                       FontSize="24" FontWeight="Bold" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Background="#0F1929" BorderBrush="#1F3048" BorderThickness="1"
+                            CornerRadius="12" Padding="16" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="Bị cấm" Foreground="#9AAAC2" FontSize="11" />
+                            <TextBlock Text="{Binding BlockedCount}" Foreground="#FF7D86"
+                                       FontSize="24" FontWeight="Bold" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Background="#0F1929" BorderBrush="#1F3048" BorderThickness="1"
+                            CornerRadius="12" Padding="16" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="Đã xóa" Foreground="#9AAAC2" FontSize="11" />
+                            <TextBlock Text="{Binding DeletedCount}" Foreground="#8293AB"
+                                       FontSize="24" FontWeight="Bold" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+
+                <Border Background="#0F1929"
+                        BorderBrush="#1F3048"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        Padding="12"
+                        Margin="0,0,0,12">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="190" />
+                            <ColumnDefinition Width="170" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Style="{StaticResource InputBox}"
+                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Tìm theo mã tài khoản, tên hoặc email"
+                                 AutomationProperties.Name="Tìm kiếm tài khoản" />
+                        <ComboBox Grid.Column="1"
+                                  Style="{StaticResource RoleComboBox}"
+                                  ItemsSource="{Binding RoleFilters}"
+                                  DisplayMemberPath="Label"
+                                  SelectedItem="{Binding SelectedRoleFilter}"
+                                  Margin="10,0,0,0"
+                                  AutomationProperties.Name="Lọc theo vai trò" />
+                        <ComboBox Grid.Column="2"
+                                  Style="{StaticResource RoleComboBox}"
+                                  ItemsSource="{Binding StatusFilters}"
+                                  DisplayMemberPath="Label"
+                                  SelectedItem="{Binding SelectedStatusFilter}"
+                                  Margin="10,0,0,0"
+                                  AutomationProperties.Name="Lọc theo trạng thái" />
+                        <Button Grid.Column="3"
+                                Content="＋  Thêm quản trị viên"
+                                Style="{StaticResource PrimaryButton}"
+                                Command="{Binding OpenCreateAdminCommand}"
+                                Margin="10,0,0,0"
+                                Padding="14,10" />
+                    </Grid>
+                </Border>
+
+                <Grid Margin="4,0,8,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2.1*" />
+                        <ColumnDefinition Width="1.15*" />
+                        <ColumnDefinition Width="1.1*" />
+                        <ColumnDefinition Width="1.1*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="TÀI KHOẢN" Foreground="#60728C" FontSize="10" FontWeight="Bold" />
+                    <TextBlock Grid.Column="1" Text="VAI TRÒ" Foreground="#60728C" FontSize="10" FontWeight="Bold" />
+                    <TextBlock Grid.Column="2" Text="TRẠNG THÁI" Foreground="#60728C" FontSize="10" FontWeight="Bold" />
+                    <TextBlock Grid.Column="3" Text="XÁC MINH" Foreground="#60728C" FontSize="10" FontWeight="Bold" />
+                    <TextBlock Grid.Column="4" Text="THAO TÁC" Foreground="#60728C" FontSize="10" FontWeight="Bold"
+                               HorizontalAlignment="Right" />
+                </Grid>
+
+                <ItemsControl ItemsSource="{Binding FilteredAccounts}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="#0F1929"
+                                    BorderBrush="#1F3048"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="13,12"
+                                    Margin="0,0,0,8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2.1*" />
+                                        <ColumnDefinition Width="1.15*" />
+                                        <ColumnDefinition Width="1.1*" />
+                                        <ColumnDefinition Width="1.1*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding DisplayName}"
+                                                   Foreground="#EAF1FA"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Email}"
+                                                   Foreground="#8293AB"
+                                                   FontSize="10"
+                                                   Margin="0,3,0,0" />
+                                        <TextBlock Text="{Binding Id}"
+                                                   Foreground="#60728C"
+                                                   FontSize="9"
+                                                   Margin="0,3,0,0" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding RoleLabel}"
+                                               Foreground="#D6E0EE"
+                                               FontSize="11"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="2"
+                                               Text="{Binding StatusLabel}"
+                                               Foreground="#F4B860"
+                                               FontSize="11"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="3"
+                                               Text="{Binding VerificationLabel}"
+                                               Foreground="#9AAAC2"
+                                               FontSize="11"
+                                               VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="4"
+                                                Orientation="Horizontal"
+                                                VerticalAlignment="Center">
+                                        <Button Content="Chi tiết"
+                                                Style="{StaticResource LinkButton}"
+                                                Command="{Binding DataContext.ShowDetailsCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                CommandParameter="{Binding}"
+                                                Padding="8,6" />
+                                        <Button Content="Trạng thái"
+                                                Style="{StaticResource LinkButton}"
+                                                Command="{Binding DataContext.BeginStatusChangeCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                CommandParameter="{Binding}"
+                                            IsEnabled="{Binding CanChangeStatus}"
+                                                Padding="8,6" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="Không tìm thấy tài khoản phù hợp."
+                           Foreground="#8293AB"
+                           FontSize="11"
+                           HorizontalAlignment="Center"
+                           Margin="0,24,0,0"
+                           Visibility="{Binding HasNoFilteredAccounts, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <Grid Visibility="{Binding IsAnyDialogOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Border Background="#C9000000" />
+
+            <Grid Visibility="{Binding IsCreateDialogOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              VerticalAlignment="Center"
+                              HorizontalAlignment="Center"
+                              MaxHeight="760">
+                    <Border Width="500"
+                            Background="#0F1929"
+                            BorderBrush="#293A52"
+                            BorderThickness="1"
+                            CornerRadius="16"
+                            Padding="26"
+                            Margin="20">
+                        <StackPanel>
+                            <Grid>
+                                <StackPanel>
+                                    <TextBlock Text="Cấp quyền quản trị viên"
+                                               Foreground="#EAF1FA"
+                                               FontSize="19"
+                                               FontWeight="Bold" />
+                                    <TextBlock Text="Tạo tài khoản Admin hệ thống với quyền vận hành toàn nền tảng."
+                                               Foreground="#9AAAC2"
+                                               FontSize="11"
+                                               TextWrapping="Wrap"
+                                               Margin="0,6,0,0" />
+                                </StackPanel>
+                                <Button Content="✕"
+                                        Style="{StaticResource IconButton}"
+                                        Command="{Binding CloseCreateAdminCommand}"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Top" />
+                            </Grid>
+
+                            <Border Background="#101F34"
+                                    BorderBrush="#21436B"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="11,9"
+                                    Margin="0,18,0,18">
+                                <TextBlock Text="Dữ liệu mẫu · chưa gọi API · không tạo tài khoản thật"
+                                           Foreground="#78B8FF"
+                                           FontSize="10"
+                                           FontWeight="SemiBold" />
+                            </Border>
+
+                            <TextBlock Text="Email"
+                                       Foreground="#D6E0EE"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Margin="0,0,0,6" />
+                            <TextBox Style="{StaticResource InputBox}"
+                                     Text="{Binding NewAdminEmail, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="Email Admin mới" />
+
+                            <TextBlock Text="Mật khẩu (ít nhất 8 ký tự)"
+                                       Foreground="#D6E0EE"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Margin="0,15,0,6" />
+                            <PasswordBox Style="{StaticResource PasswordInput}"
+                                         utilities:PasswordBoxBinding.BoundPassword="{Binding NewAdminPassword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         AutomationProperties.Name="Mật khẩu Admin mới" />
+
+                            <TextBlock Text="Mã định danh (12 chữ số)"
+                                       Foreground="#D6E0EE"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Margin="0,15,0,6" />
+                            <TextBox Style="{StaticResource InputBox}"
+                                     Text="{Binding NewAdminCitizenId, UpdateSourceTrigger=PropertyChanged}"
+                                     MaxLength="12"
+                                     AutomationProperties.Name="Mã định danh Admin mới" />
+
+                            <TextBlock Text="Vai trò: Admin hệ thống"
+                                       Foreground="#9AAAC2"
+                                       FontSize="11"
+                                       Margin="0,14,0,0" />
+                            <TextBlock Text="Admin công ty/trường được tự cấp khi duyệt tổ chức, không tạo thủ công ở đây."
+                               Foreground="#8293AB"
+                               FontSize="10"
+                               TextWrapping="Wrap"
+                               Margin="0,6,0,0" />
+                            <TextBlock Text="{Binding CreateAdminMessage}"
+                                       Foreground="#F4B860"
+                                       FontSize="11"
+                                       TextWrapping="Wrap"
+                                       Margin="0,12,0,8" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Content="Đóng"
+                                        Style="{StaticResource QuietButton}"
+                                        Command="{Binding CloseCreateAdminCommand}"
+                                        Padding="14,10"
+                                        Margin="0,0,8,0" />
+                                <Button Content="Tạo Admin (xem trước)"
+                                        Style="{StaticResource PrimaryButton}"
+                                        Command="{Binding CreateAdminCommand}"
+                                        Padding="16,10" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </ScrollViewer>
+            </Grid>
+
+            <Grid Visibility="{Binding IsDetailsDialogOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Border Width="520"
+                        Background="#0F1929"
+                        BorderBrush="#293A52"
+                        BorderThickness="1"
+                        CornerRadius="16"
+                        Padding="26"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,18">
+                            <StackPanel>
+                                <TextBlock Text="Chi tiết tài khoản"
+                                           Foreground="#EAF1FA"
+                                           FontSize="19"
+                                           FontWeight="Bold" />
+                                <TextBlock Text="{Binding SelectedAccount.Id}"
+                                           Foreground="#8293AB"
+                                           FontSize="11"
+                                           Margin="0,5,0,0" />
+                            </StackPanel>
+                            <Button Content="✕"
+                                    Style="{StaticResource IconButton}"
+                                    Command="{Binding CloseDetailsCommand}"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Top" />
+                        </Grid>
+                        <TextBlock Text="{Binding SelectedAccount.DisplayName}"
+                                   Foreground="#EAF1FA"
+                                   FontSize="16"
+                                   FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding SelectedAccount.Email}"
+                                   Foreground="#9AAAC2"
+                                   FontSize="12"
+                                   Margin="0,4,0,16" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Vai trò" Foreground="#8293AB" Margin="0,5" />
+                            <TextBlock Grid.Column="1" Text="{Binding SelectedAccount.RoleLabel}"
+                                       Foreground="#D6E0EE" Margin="0,5" />
+                            <TextBlock Grid.Row="1" Text="Trạng thái" Foreground="#8293AB" Margin="0,5" />
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedAccount.StatusLabel}"
+                                       Foreground="#D6E0EE" Margin="0,5" />
+                            <TextBlock Grid.Row="2" Text="Xác minh" Foreground="#8293AB" Margin="0,5" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SelectedAccount.VerificationLabel}"
+                                       Foreground="#D6E0EE" Margin="0,5" />
+                            <TextBlock Grid.Row="3" Text="Ngày tạo" Foreground="#8293AB" Margin="0,5" />
+                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SelectedAccount.CreatedAtLabel}"
+                                       Foreground="#D6E0EE" Margin="0,5" />
+                            <TextBlock Grid.Row="4" Text="Tổ chức" Foreground="#8293AB" Margin="0,5" />
+                            <TextBlock Grid.Row="4" Grid.Column="1"
+                                       Text="{Binding SelectedAccount.OrganizationLabel}"
+                                       Foreground="#D6E0EE" Margin="0,5" />
+                            <TextBlock Grid.Row="5" Text="User gốc"
+                                       Foreground="#8293AB" Margin="0,5" />
+                            <TextBlock Grid.Row="5" Grid.Column="1"
+                                       Text="{Binding SelectedAccount.LinkedUserIdLabel}"
+                                       Foreground="#D6E0EE" Margin="0,5" />
+                        </Grid>
+                        <Border Background="#111A2A"
+                                CornerRadius="8"
+                                Padding="12"
+                                Margin="0,16,0,18">
+                            <StackPanel>
+                                <TextBlock Text="Lý do thao tác gần nhất"
+                                           Foreground="#8293AB"
+                                           FontSize="10" />
+                                <TextBlock Text="{Binding SelectedAccount.LastActionReasonLabel}"
+                                           Foreground="#D6E0EE"
+                                           FontSize="11"
+                                           TextWrapping="Wrap"
+                                           Margin="0,5,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="Đóng"
+                                    Style="{StaticResource QuietButton}"
+                                    Command="{Binding CloseDetailsCommand}"
+                                    Padding="14,10"
+                                    Margin="0,0,8,0" />
+                            <Button Content="Cập nhật trạng thái"
+                                    Style="{StaticResource PrimaryButton}"
+                                    Command="{Binding BeginStatusChangeCommand}"
+                                    CommandParameter="{Binding SelectedAccount}"
+                                    IsEnabled="{Binding SelectedAccount.CanChangeStatus}"
+                                    Padding="16,10" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Grid Visibility="{Binding IsStatusDialogOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Border Width="500"
+                        Background="#0F1929"
+                        BorderBrush="#293A52"
+                        BorderThickness="1"
+                        CornerRadius="16"
+                        Padding="26"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Cập nhật trạng thái tài khoản"
+                                           Foreground="#EAF1FA"
+                                           FontSize="19"
+                                           FontWeight="Bold" />
+                                <TextBlock Text="{Binding SelectedAccount.DisplayName}"
+                                           Foreground="#9AAAC2"
+                                           FontSize="11"
+                                           Margin="0,5,0,0" />
+                            </StackPanel>
+                            <Button Content="✕"
+                                    Style="{StaticResource IconButton}"
+                                    Command="{Binding CloseStatusDialogCommand}"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Top" />
+                        </Grid>
+                        <TextBlock Text="Trạng thái mới"
+                                   Foreground="#D6E0EE"
+                                   FontSize="11"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,6" />
+                        <ComboBox Style="{StaticResource RoleComboBox}"
+                                  ItemsSource="{Binding StatusChoices}"
+                                  DisplayMemberPath="Label"
+                                  SelectedItem="{Binding SelectedStatusChoice}" />
+                        <TextBlock Text="Lý do (bắt buộc, tối đa 500 ký tự)"
+                                   Foreground="#D6E0EE"
+                                   FontSize="11"
+                                   FontWeight="SemiBold"
+                                   Margin="0,15,0,6" />
+                        <TextBox Style="{StaticResource InputBox}"
+                                 Text="{Binding StatusChangeReason, UpdateSourceTrigger=PropertyChanged}"
+                                 MaxLength="500"
+                                 MinHeight="90"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto"
+                                 AutomationProperties.Name="Lý do đổi trạng thái" />
+                        <TextBlock Text="Thao tác chỉ cập nhật dữ liệu mẫu; chưa ghi AuditLog lên máy chủ."
+                                   Foreground="#8293AB"
+                                   FontSize="10"
+                                   TextWrapping="Wrap"
+                                   Margin="0,10,0,0" />
+                        <TextBlock Text="{Binding StatusChangeMessage}"
+                                   Foreground="#F4B860"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Margin="0,10,0,8" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="Hủy"
+                                    Style="{StaticResource QuietButton}"
+                                    Command="{Binding CloseStatusDialogCommand}"
+                                    Padding="14,10"
+                                    Margin="0,0,8,0" />
+                            <Button Content="Cập nhật (xem trước)"
+                                    Style="{StaticResource PrimaryButton}"
+                                    Command="{Binding ApplyStatusChangeCommand}"
+                                    Padding="16,10" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

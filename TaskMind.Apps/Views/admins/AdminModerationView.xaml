@@ -1,0 +1,76 @@
+<UserControl x:Class="TaskMind.Apps.Views.Admins.AdminModerationView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Background="#0B1220">
+        <Grid Margin="32,26,34,32">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Kiểm duyệt &amp; liên lạc"
+                               Foreground="#EAF1FA"
+                               FontSize="25"
+                               FontWeight="Bold" />
+                    <TextBlock Text="Đánh giá vi phạm và tin tuyển dụng; quản lý hội thoại ở danh mục riêng."
+                               Foreground="#9AAAC2"
+                               FontSize="13"
+                               TextWrapping="Wrap"
+                               Margin="0,6,0,0" />
+                </StackPanel>
+                <Border Background="#142743"
+                        CornerRadius="10"
+                        Padding="12,7"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding PendingCount}"
+                                   Foreground="#78B8FF"
+                                   FontSize="14"
+                                   FontWeight="Bold" />
+                        <TextBlock Text=" mục có thao tác"
+                                   Foreground="#BBD9FF"
+                                   FontSize="11"
+                                   Margin="5,1,0,0" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+            <StackPanel Grid.Row="1"
+                        Orientation="Horizontal"
+                        Margin="0,0,0,14">
+                <Button Content="Đánh giá"
+                        Command="{Binding ShowReviewsCommand}"
+                        Padding="14,10">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource NavButton}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsReviewsSelected}" Value="True">
+                                    <Setter Property="Background" Value="#142743" />
+                                    <Setter Property="Foreground" Value="#4D9FFF" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Content="Tuyển dụng"
+                        Command="{Binding ShowRecruitmentCommand}"
+                        Padding="14,10"
+                        Margin="8,0,0,0">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource NavButton}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsRecruitmentSelected}" Value="True">
+                                    <Setter Property="Background" Value="#142743" />
+                                    <Setter Property="Foreground" Value="#4D9FFF" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </StackPanel>
+            <ContentControl Grid.Row="2" Content="{Binding CurrentSubview}" />
+        </Grid>
+    </Grid>
+</UserControl>

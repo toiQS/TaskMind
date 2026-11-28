@@ -18,5 +18,10 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Commons.Cores
             UpdateAt = DateTime.UtcNow;
         }
 
+        protected void SetName(string name)
+        {
+            Name = name;
+            UpdateAt = DateTime.UtcNow;
+        }
     }
 }

@@ -2,13 +2,16 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:TaskMind.Apps.ViewModels"
+             xmlns:adminVm="clr-namespace:TaskMind.Apps.ViewModels.Admins"
              xmlns:views="clr-namespace:TaskMind.Apps.Views"
+             xmlns:adminViews="clr-namespace:TaskMind.Apps.Views.Admins"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Styles/Button.xaml" />
                 <ResourceDictionary Source="Styles/Text.xaml" />
+                <ResourceDictionary Source="Styles/ScrollBar.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <DataTemplate DataType="{x:Type vm:LoginViewModel}">
                 <views:LoginView />
@@ -16,8 +19,50 @@
             <DataTemplate DataType="{x:Type vm:RoleSelectionViewModel}">
                 <views:RoleSelectionView />
             </DataTemplate>
-            <DataTemplate DataType="{x:Type vm:AdminDashboardViewModel}">
-                <views:RoleDashboardView />
+            <DataTemplate DataType="{x:Type adminVm:AdminDashboardViewModel}">
+                <adminViews:AdminDashboardView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type adminVm:AdminOverviewViewModel}">
+                <adminViews:AdminOverviewView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type adminVm:AdminAccountsViewModel}">
+                <adminViews:AdminAccountsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type adminVm:AdminModerationViewModel}">
+                <adminViews:AdminModerationView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type adminVm:AdminReviewModerationViewModel}">
+                <adminViews:AdminWorkflowView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type adminVm:AdminRecruitmentModerationViewModel}">
+                <adminViews:AdminWorkflowView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type adminVm:AdminServicePackagesViewModel}">
+                <adminViews:AdminServicePackagesView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type adminVm:AdminConversationsViewModel}">
+                <adminViews:AdminConversationsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type adminVm:AdminAccountListViewModel}">
+                <adminViews:AdminAccountListView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type adminVm:AdminAccountRequestsViewModel}">
+                <adminViews:AdminAccountRequestsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type adminVm:AdminOrganizationsViewModel}">
+                <adminViews:AdminOrganizationsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type adminVm:AdminProjectsViewModel}">
+                <adminViews:AdminProjectsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type adminVm:AdminSkillsViewModel}">
+                <adminViews:AdminSkillsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type adminVm:AdminBillingViewModel}">
+                <adminViews:AdminBillingView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type adminVm:AdminWorkflowViewModel}">
+                <adminViews:AdminWorkflowView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:AdminCompanyDashboardViewModel}">
                 <views:RoleDashboardView />

@@ -34,6 +34,7 @@ namespace TaskMind.ApplicationLayer.Commons
         public DbSet<JobPosting> JobPostings { get; }
         public DbSet<Message> Messages { get; }
         public DbSet<OrganizationInvitation> OrganizationInvitations { get; }
+        public DbSet<Course> Courses { get; }
 
         public DbSet<AuditLog> AuditLogs { get; }
         public DbSet<Review> Reviews { get; }

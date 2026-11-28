@@ -49,6 +49,7 @@ internal sealed class ApplicationLayerTestDbContext : DbContext, IApplicationDbC
     public DbSet<JobPosting> JobPostings => Set<JobPosting>();
     public DbSet<Message> Messages => Set<Message>();
     public DbSet<OrganizationInvitation> OrganizationInvitations => Set<OrganizationInvitation>();
+    public DbSet<Course> Courses => Set<Course>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<Certificate> Certificates => Set<Certificate>();
