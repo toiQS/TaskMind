@@ -10,8 +10,12 @@
         MinHeight="620"
         MinWidth="900"
         WindowStartupLocation="CenterScreen"
+       
+        AllowsTransparency="True"
+        ResizeMode="CanResizeWithGrip"
         WindowStyle="None"
         Background="#0B1220"
         DataContext="{StaticResource NavigationViewModel}">
+    
     <ContentControl Content="{Binding CurrentView}" />
 </Window>

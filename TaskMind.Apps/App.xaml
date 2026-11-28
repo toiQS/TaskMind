@@ -16,6 +16,27 @@
             <DataTemplate DataType="{x:Type vm:RoleSelectionViewModel}">
                 <views:RoleSelectionView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:AdminDashboardViewModel}">
+                <views:RoleDashboardView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:AdminCompanyDashboardViewModel}">
+                <views:RoleDashboardView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:AdminSchoolDashboardViewModel}">
+                <views:RoleDashboardView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:StaffDashboardViewModel}">
+                <views:RoleDashboardView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:TeacherDashboardViewModel}">
+                <views:RoleDashboardView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:StudentDashboardViewModel}">
+                <views:RoleDashboardView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:UserDashboardViewModel}">
+                <views:RoleDashboardView />
+            </DataTemplate>
             <vm:NavigationViewModel x:Key="NavigationViewModel" />
         </ResourceDictionary>
     </Application.Resources>

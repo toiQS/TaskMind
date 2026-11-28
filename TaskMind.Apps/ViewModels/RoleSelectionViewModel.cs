@@ -48,12 +48,18 @@ public sealed class RoleSelectionViewModel : ViewModelBase
         private set => SetProperty(ref _statusMessage, value);
     }
 
+    public event Action<RoleOption>? RoleSelected;
+
     public RelayCommand ContinueCommand { get; }
 
     private void Continue()
     {
-        StatusMessage = SelectedRole is null
-            ? "Vui lòng chọn một vai trò để tiếp tục."
-            : "API xác nhận vai trò chưa được kết nối.";
+        if (SelectedRole is null)
+        {
+            StatusMessage = "Vui lòng chọn một vai trò để tiếp tục.";
+            return;
+        }
+
+        RoleSelected?.Invoke(SelectedRole);
     }
 }

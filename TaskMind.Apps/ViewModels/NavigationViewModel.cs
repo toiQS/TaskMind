@@ -12,7 +12,7 @@ namespace TaskMind.Apps.ViewModels
         {
             var loginViewModel = new LoginViewModel();
             loginViewModel.LoginSucceeded += (_, _) =>
-                NavigateTo(new RoleSelectionViewModel());
+                ShowRoleSelection();
 
             _currentView = loginViewModel;
             GoBackCommand = new RelayCommand(_ => GoBack(), _ => CanGoBack);
@@ -44,6 +44,27 @@ namespace TaskMind.Apps.ViewModels
             ArgumentNullException.ThrowIfNull(viewModel);
             CurrentView = viewModel;
         }
+
+        private void ShowRoleSelection()
+        {
+            var roleSelectionViewModel = new RoleSelectionViewModel();
+            roleSelectionViewModel.RoleSelected += role =>
+                NavigateTo(CreateDashboard(role.Value));
+            NavigateTo(roleSelectionViewModel);
+        }
+
+        private static RoleDashboardViewModel CreateDashboard(string role) =>
+            role switch
+            {
+                "Admin" => new AdminDashboardViewModel(),
+                "AdminCompany" => new AdminCompanyDashboardViewModel(),
+                "AdminSchool" => new AdminSchoolDashboardViewModel(),
+                "Staff" => new StaffDashboardViewModel(),
+                "Teacher" => new TeacherDashboardViewModel(),
+                "Student" => new StudentDashboardViewModel(),
+                "User" => new UserDashboardViewModel(),
+                _ => throw new ArgumentOutOfRangeException(nameof(role), role, "Vai trò không được hỗ trợ.")
+            };
 
         private void GoBack()
         {
