@@ -19,5 +19,7 @@ namespace TaskMind.Apps.Utilities
 
         protected void OnPropertyChanged([CallerMemberName] string propertyName = "") =>
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+
+
     }
 }

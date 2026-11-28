@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 
 namespace TaskMind.Apps.Utilities;
 
@@ -11,7 +12,7 @@ public static class PasswordBoxBinding
             typeof(string),
             typeof(PasswordBoxBinding),
             new FrameworkPropertyMetadata(
-                string.Empty,
+                null,
                 FrameworkPropertyMetadataOptions.BindsTwoWayByDefault,
                 OnBoundPasswordChanged));
 
@@ -23,10 +24,10 @@ public static class PasswordBoxBinding
             new PropertyMetadata(false));
 
     public static string GetBoundPassword(DependencyObject dependencyObject) =>
-        (string)dependencyObject.GetValue(BoundPasswordProperty);
+        dependencyObject.GetValue(BoundPasswordProperty) as string ?? string.Empty;
 
     public static void SetBoundPassword(DependencyObject dependencyObject, string value) =>
-        dependencyObject.SetValue(BoundPasswordProperty, value);
+        dependencyObject.SetCurrentValue(BoundPasswordProperty, value);
 
     private static void OnBoundPasswordChanged(
         DependencyObject dependencyObject, DependencyPropertyChangedEventArgs eventArgs)
@@ -44,8 +45,17 @@ public static class PasswordBoxBinding
     {
         if (sender is not PasswordBox passwordBox)
             return;
+
         passwordBox.SetValue(IsUpdatingProperty, true);
-        SetBoundPassword(passwordBox, passwordBox.Password);
-        passwordBox.SetValue(IsUpdatingProperty, false);
+        try
+        {
+            SetBoundPassword(passwordBox, passwordBox.Password);
+            BindingOperations.GetBindingExpression(
+                passwordBox, BoundPasswordProperty)?.UpdateSource();
+        }
+        finally
+        {
+            passwordBox.SetValue(IsUpdatingProperty, false);
+        }
     }
 }
