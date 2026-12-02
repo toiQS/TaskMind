@@ -1,0 +1,70 @@
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using TaskMind.ApplicationLayer.Commons;
+using TaskMind.ApplicationLayer.Features.Organizations;
+using TaskMind.DomainLayer.TaskMind.Domain.Entities;
+using TaskMind.DomainLayer.TaskMind.Domain.Enums;
+
+namespace TaskMind.ApplicationLayer.Features.Recruitment;
+
+public sealed class ListCompanyJobPostingsHandler
+    : IRequestHandler<ListCompanyJobPostingsQuery, ServiceResult<JobPostingPageDto>>
+{
+    private readonly IApplicationDbContext _db;
+    private readonly ICurrentSessionProvider _session;
+    public ListCompanyJobPostingsHandler(IApplicationDbContext db, ICurrentSessionProvider session)
+    {
+        _db = db;
+        _session = session;
+    }
+
+    public async Task<ServiceResult<JobPostingPageDto>> Handle(ListCompanyJobPostingsQuery query, CancellationToken ct)
+    {
+        if (!RecruitmentRules.TryPaging(query.Page, query.PageSize, out var skip))
+            return ServiceResult<JobPostingPageDto>.Failure("Page hoặc PageSize không hợp lệ.");
+        if (!RecruitmentRules.TryPostingStatus(query.Status, out var status))
+            return ServiceResult<JobPostingPageDto>.Failure("Trạng thái tin tuyển dụng không hợp lệ.");
+
+        var account = await RecruitmentRules.GetCurrentAccount(_db, _session, ct);
+        var isOwner = account is AdminCompany admin &&
+                      admin.CompanyId == query.CompanyId &&
+                      admin.IsVerified &&
+                      admin.Status == EntityStatus.Active;
+        var companyName = await _db.Companies.AsNoTracking()
+            .Where(company =>
+                company.Id == query.CompanyId &&
+                company.IsVerified &&
+                company.Status == EntityStatus.Active)
+            .Select(company => company.CompanyName)
+            .SingleOrDefaultAsync(ct);
+        if (companyName is null)
+            return ServiceResult<JobPostingPageDto>.NotFound("Không tìm thấy công ty đang hoạt động.");
+        if (!isOwner && status.HasValue && status.Value != JobPostingStatus.Open)
+            return ServiceResult<JobPostingPageDto>.Forbidden("Chỉ quản trị viên công ty mới có thể xem tin không công khai.");
+
+        var postings = _db.JobPostings.AsNoTracking().Where(item => item.CompanyId == query.CompanyId);
+        if (isOwner)
+        {
+            if (status.HasValue) postings = postings.Where(item => item.PostingStatus == status.Value);
+        }
+        else
+        {
+            postings = postings.Where(item => item.PostingStatus == JobPostingStatus.Open);
+        }
+
+        var total = await postings.CountAsync(ct);
+        var rows = await postings.OrderByDescending(item => item.CreateAt).ThenBy(item => item.Id)
+            .Skip(skip).Take(query.PageSize)
+            .ToListAsync(ct);
+        var items = rows.Select(item => new JobPostingDto(
+            item.Id,
+            item.CompanyId,
+            companyName,
+            item.Title,
+            item.RequiredSkillIds.ToArray(),
+            item.PostingStatus.ToString(),
+            item.CreateAt)).ToArray();
+        return ServiceResult<JobPostingPageDto>.Success(new JobPostingPageDto(items, query.Page, query.PageSize, total));
+    }
+}

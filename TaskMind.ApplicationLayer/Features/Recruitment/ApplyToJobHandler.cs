@@ -1,0 +1,66 @@
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using TaskMind.ApplicationLayer.Commons;
+using TaskMind.ApplicationLayer.Features.Organizations;
+using TaskMind.DomainLayer.TaskMind.Domain.Entities;
+using TaskMind.DomainLayer.TaskMind.Domain.Enums;
+
+namespace TaskMind.ApplicationLayer.Features.Recruitment;
+
+public sealed class ApplyToJobHandler : IRequestHandler<ApplyToJobCommand, ServiceResult<Guid>>
+{
+    private readonly IApplicationDbContext _db;
+    private readonly ICurrentSessionProvider _session;
+    public ApplyToJobHandler(IApplicationDbContext db, ICurrentSessionProvider session)
+    {
+        _db = db;
+        _session = session;
+    }
+
+    public async Task<ServiceResult<Guid>> Handle(ApplyToJobCommand command, CancellationToken ct)
+    {
+        var user = await RecruitmentRules.GetCurrentUser(_db, _session, ct);
+        if (user is null) return ServiceResult<Guid>.Forbidden("Chỉ người dùng đã xác minh mới có thể ứng tuyển.");
+        var posting = await _db.JobPostings.SingleOrDefaultAsync(item => item.Id == command.JobPostingId, ct);
+        if (posting is null || posting.PostingStatus != JobPostingStatus.Open)
+            return ServiceResult<Guid>.NotFound("Tin tuyển dụng không tồn tại hoặc không còn mở.");
+        var companyActive = await _db.Companies.AnyAsync(company =>
+            company.Id == posting.CompanyId && company.IsVerified && company.Status == EntityStatus.Active, ct);
+        if (!companyActive) return ServiceResult<Guid>.NotFound("Không tìm thấy công ty đang tuyển dụng.");
+        if (await _db.JobApplications.AnyAsync(item =>
+                item.JobPostingId == posting.Id && item.UserId == user.Id, ct))
+            return ServiceResult<Guid>.Failure("Bạn đã ứng tuyển vào tin tuyển dụng này.");
+        var application = JobApplication.Apply(posting, user.Id);
+        if (!application.IsSuccess || application.Data is null)
+            return ServiceResult<Guid>.Failure(application.Message);
+        _db.JobApplications.Add(application.Data);
+        var administratorIds = await _db.AdminCompanies.AsNoTracking()
+            .Where(item => item.CompanyId == posting.CompanyId &&
+                           item.IsVerified &&
+                           item.Status == EntityStatus.Active)
+            .Select(item => item.Id)
+            .ToListAsync(ct);
+        foreach (var administratorId in administratorIds)
+        {
+            var notification = Notification.Create(
+                administratorId,
+                "Hồ sơ ứng tuyển mới",
+                $"Đã nhận được hồ sơ mới cho tin tuyển dụng {posting.Title}.",
+                NotificationType.System);
+            if (!notification.IsSuccess || notification.Data is null)
+                return ServiceResult<Guid>.Error(notification.Message);
+            _db.Notifications.Add(notification.Data);
+        }
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException exception) when (RecruitmentRules.IsUniqueViolation(
+                   exception, "IX_JobApplications_JobPostingId_UserId"))
+        {
+            return ServiceResult<Guid>.Failure("Bạn đã ứng tuyển vào tin tuyển dụng này.");
+        }
+        return ServiceResult<Guid>.Success(application.Data.Id, "Đã gửi hồ sơ ứng tuyển.");
+    }
+}
