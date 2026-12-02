@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using TaskMind.Apps.Utilities;
 using TaskMind.Apps.ViewModels.Admins;
+using TaskMind.Apps.ViewModels.Companies;
 
 namespace TaskMind.Apps.ViewModels
 {
@@ -61,7 +62,7 @@ namespace TaskMind.Apps.ViewModels
             RoleDashboardViewModel dashboard = role switch
             {
                 "Admin" => new AdminDashboardViewModel(),
-                "AdminCompany" => new AdminCompanyDashboardViewModel(),
+                "AdminCompany" => new CompanyDashboardViewModel(),
                 "AdminSchool" => new AdminSchoolDashboardViewModel(),
                 "Staff" => new StaffDashboardViewModel(),
                 "Teacher" => new TeacherDashboardViewModel(),

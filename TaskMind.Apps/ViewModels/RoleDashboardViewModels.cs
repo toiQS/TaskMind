@@ -38,32 +38,6 @@ public abstract class RoleDashboardViewModel : ViewModelBase
     public event Action? LogoutRequested;
 }
 
-public sealed class AdminCompanyDashboardViewModel : RoleDashboardViewModel
-{
-    public AdminCompanyDashboardViewModel() : base(
-        "Quản trị doanh nghiệp",
-        "Quản lý dự án, đội ngũ, tuyển dụng và hợp đồng của doanh nghiệp.",
-        ["Tổng quan", "Dự án", "Nhân sự", "Tuyển dụng", "Hợp đồng"],
-        [
-            new("Dự án đang chạy", "12", "3 dự án gần hoàn thành", "P"),
-            new("Thành viên", "34", "Đội ngũ doanh nghiệp", "T"),
-            new("Tin tuyển dụng", "5", "2 tin đang mở", "J"),
-            new("Hợp đồng", "8", "1 cần theo dõi", "H")
-        ],
-        [
-            new("Ứng viên mới", "Vị trí Product Designer · 4 hồ sơ", "Mới", "18 phút trước"),
-            new("Cập nhật dự án", "Nền tảng học tập · Có bản cập nhật mới", "Đang chạy", "45 phút trước"),
-            new("Hợp đồng trao đổi", "Dự án GreenTech · Chờ xác nhận", "Cần xử lý", "2 giờ trước")
-        ],
-        [
-            new("Quản lý dự án", "Theo dõi thành viên và tiến độ dự án.", "P"),
-            new("Tuyển dụng", "Quản lý tin đăng và hồ sơ ứng tuyển.", "J"),
-            new("Hợp đồng", "Theo dõi hợp đồng và hóa đơn.", "H")
-        ])
-    {
-    }
-}
-
 public sealed class AdminSchoolDashboardViewModel : RoleDashboardViewModel
 {
     public AdminSchoolDashboardViewModel() : base(

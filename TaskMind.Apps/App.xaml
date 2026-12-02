@@ -3,8 +3,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:TaskMind.Apps.ViewModels"
              xmlns:adminVm="clr-namespace:TaskMind.Apps.ViewModels.Admins"
+             xmlns:companyVm="clr-namespace:TaskMind.Apps.ViewModels.Companies"
              xmlns:views="clr-namespace:TaskMind.Apps.Views"
              xmlns:adminViews="clr-namespace:TaskMind.Apps.Views.Admins"
+             xmlns:companyViews="clr-namespace:TaskMind.Apps.Views.Companies"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
         <ResourceDictionary>
@@ -64,8 +66,26 @@
             <DataTemplate DataType="{x:Type adminVm:AdminWorkflowViewModel}">
                 <adminViews:AdminWorkflowView />
             </DataTemplate>
-            <DataTemplate DataType="{x:Type vm:AdminCompanyDashboardViewModel}">
-                <views:RoleDashboardView />
+            <DataTemplate DataType="{x:Type companyVm:CompanyDashboardViewModel}">
+                <companyViews:CompanyDashboardView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type companyVm:CompanyOverviewViewModel}">
+                <companyViews:CompanyOverviewView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type companyVm:CompanyProjectsViewModel}">
+                <companyViews:CompanyProjectsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type companyVm:CompanyStaffViewModel}">
+                <companyViews:CompanyStaffView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type companyVm:CompanyRecruitmentViewModel}">
+                <companyViews:CompanyRecruitmentView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type companyVm:CompanyContractsViewModel}">
+                <companyViews:CompanyContractsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type companyVm:CompanyConversationsViewModel}">
+                <companyViews:CompanyConversationsView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:AdminSchoolDashboardViewModel}">
                 <views:RoleDashboardView />
