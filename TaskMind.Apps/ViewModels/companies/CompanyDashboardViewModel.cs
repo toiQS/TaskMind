@@ -8,10 +8,11 @@ namespace TaskMind.Apps.ViewModels.Companies;
 public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
 {
     private readonly Dictionary<string, ViewModelBase> _sectionCache = new(StringComparer.Ordinal);
+    private readonly Guid _currentUserId;
     private CompanyDashboardMenuItem _selectedSection;
     private ViewModelBase _currentSection;
 
-    public CompanyDashboardViewModel() : base(
+    public CompanyDashboardViewModel(Guid? currentUserId = null) : base(
         "Quản trị doanh nghiệp",
         "Quản lý dự án, đội ngũ, tuyển dụng và hoạt động của doanh nghiệp.",
         Array.Empty<string>(),
@@ -19,13 +20,17 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
         Array.Empty<DashboardActivity>(),
         Array.Empty<DashboardShortcut>())
     {
+        _currentUserId = currentUserId ?? CompanyInformationViewModel.DemoInitialAdminUserId;
         Sections =
         [
             new("Overview", "Tổng quan", "T"),
+            new("CompanyInfo", "Thông tin công ty", "C"),
             new("Projects", "Dự án", "D"),
             new("Staff", "Nhân sự", "N"),
             new("Recruitment", "Tuyển dụng", "U"),
+            new("Interviews", "Phỏng vấn", "P"),
             new("Contracts", "Hợp đồng", "H"),
+            new("Appointments", "Lịch hẹn", "L"),
             new("Conversations", "Hội thoại", "C")
         ];
 
@@ -62,10 +67,13 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
         ViewModelBase section = key switch
         {
             "Overview" => new CompanyOverviewViewModel(),
+            "CompanyInfo" => new CompanyInformationViewModel(_currentUserId),
             "Projects" => new CompanyProjectsViewModel(),
             "Staff" => new CompanyStaffViewModel(),
             "Recruitment" => new CompanyRecruitmentViewModel(),
+            "Interviews" => new CompanyInterviewsViewModel(),
             "Contracts" => new CompanyContractsViewModel(),
+            "Appointments" => new CompanyAppointmentsViewModel(),
             "Conversations" => new CompanyConversationsViewModel(),
             _ => throw new ArgumentOutOfRangeException(nameof(key), key, "Danh mục doanh nghiệp không được hỗ trợ.")
         };

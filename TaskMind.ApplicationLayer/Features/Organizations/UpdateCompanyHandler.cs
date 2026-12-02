@@ -25,9 +25,12 @@ public sealed class UpdateCompanyHandler : IRequestHandler<UpdateCompanyCommand,
             admin.CompanyId != command.CompanyId ||
             !admin.IsVerified ||
             admin.Status != EntityStatus.Active)
-            return ServiceResult.Forbidden("Chỉ quản trị viên của công ty đó mới có thể cập nhật thông tin.");
+            return ServiceResult.Forbidden("Tài khoản không có quyền cập nhật thông tin công ty.");
         var company = await _db.Companies.SingleOrDefaultAsync(item => item.Id == command.CompanyId, ct);
         if (company is null) return ServiceResult.NotFound("Không tìm thấy công ty.");
+        if (admin.LinkedUserId != company.RequestedByUserId)
+            return ServiceResult.Forbidden(
+                "Chỉ quản trị viên được cấp cho người khởi tạo đăng ký công ty mới có thể cập nhật thông tin.");
         var email = command.Request.Email?.Trim().ToLowerInvariant();
         if (!OrganizationRules.IsValidEmail(email))
             return ServiceResult.Failure("Email công ty không hợp lệ.");

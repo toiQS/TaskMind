@@ -72,6 +72,9 @@
             <DataTemplate DataType="{x:Type companyVm:CompanyOverviewViewModel}">
                 <companyViews:CompanyOverviewView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type companyVm:CompanyInformationViewModel}">
+                <companyViews:CompanyInformationView />
+            </DataTemplate>
             <DataTemplate DataType="{x:Type companyVm:CompanyProjectsViewModel}">
                 <companyViews:CompanyProjectsView />
             </DataTemplate>
@@ -81,8 +84,14 @@
             <DataTemplate DataType="{x:Type companyVm:CompanyRecruitmentViewModel}">
                 <companyViews:CompanyRecruitmentView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type companyVm:CompanyInterviewsViewModel}">
+                <companyViews:CompanyInterviewsView />
+            </DataTemplate>
             <DataTemplate DataType="{x:Type companyVm:CompanyContractsViewModel}">
                 <companyViews:CompanyContractsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type companyVm:CompanyAppointmentsViewModel}">
+                <companyViews:CompanyAppointmentsView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type companyVm:CompanyConversationsViewModel}">
                 <companyViews:CompanyConversationsView />

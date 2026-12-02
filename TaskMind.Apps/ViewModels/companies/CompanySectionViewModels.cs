@@ -28,86 +28,24 @@ public sealed class CompanyOverviewViewModel : ViewModelBase
     public string DataNotice => "DỮ LIỆU MINH HỌA · CHƯA KẾT NỐI API";
 }
 
-public sealed class CompanyProjectsViewModel : CompanyWorkspaceViewModel
-{
-    public CompanyProjectsViewModel() : base(
-        "Dự án",
-        "Theo dõi tiến độ, thành viên và trạng thái các dự án của doanh nghiệp.",
-        [
-            new("Nền tảng học tập số", "Phát triển sản phẩm · 8 thành viên", "Đang thực hiện", "Cập nhật 45 phút trước", "D"),
-            new("GreenTech", "Ứng dụng quản lý năng lượng · 6 thành viên", "Đang thực hiện", "Cập nhật 2 giờ trước", "G"),
-            new("Cổng thông tin nội bộ", "Chuyển đổi số doanh nghiệp · 5 thành viên", "Sắp hoàn thành", "Hạn 18/12/2026", "C"),
-            new("Ứng dụng chăm sóc khách hàng", "Nâng cấp trải nghiệm · 4 thành viên", "Tạm dừng", "Cập nhật hôm qua", "U")
-        ])
-    {
-    }
-}
-
-public sealed class CompanyStaffViewModel : CompanyWorkspaceViewModel
-{
-    public CompanyStaffViewModel() : base(
-        "Nhân sự",
-        "Quản lý thành viên và lời mời tham gia tổ chức.",
-        [
-            new("Nguyễn Hoàng Yến", "Quản lý dự án · yen.nguyen@saomai.vn", "Đang hoạt động", "Tham gia 12/04/2025", "Y"),
-            new("Lê Minh Khang", "Kỹ sư phần mềm · khang.le@saomai.vn", "Đang hoạt động", "Tham gia 03/06/2025", "K"),
-            new("Phạm Quốc Bảo", "Thiết kế sản phẩm · bao.pham@saomai.vn", "Đang hoạt động", "Tham gia 19/08/2025", "B"),
-            new("Đặng Gia Hân", "Chuyên viên tuyển dụng · han.dang@saomai.vn", "Chờ lời mời", "Đã gửi 01/12/2026", "H")
-        ])
-    {
-    }
-}
-
-public sealed class CompanyRecruitmentViewModel : CompanyWorkspaceViewModel
-{
-    public CompanyRecruitmentViewModel() : base(
-        "Tuyển dụng",
-        "Theo dõi tin tuyển dụng và hồ sơ ứng viên của doanh nghiệp.",
-        [
-            new("Product Designer", "Toàn thời gian · TP. Hồ Chí Minh", "Đang mở", "12 hồ sơ · Đăng 20/11/2026", "P"),
-            new("Backend Developer", "Toàn thời gian · Làm việc kết hợp", "Đang mở", "8 hồ sơ · Đăng 25/11/2026", "B"),
-            new("Chuyên viên kiểm thử", "Toàn thời gian · Hà Nội", "Bản nháp", "Cập nhật 30/11/2026", "K"),
-            new("Thực tập sinh Marketing", "Thực tập · TP. Hồ Chí Minh", "Đã đóng", "Đã nhận 24 hồ sơ", "M")
-        ])
-    {
-    }
-}
-
-public sealed class CompanyContractsViewModel : CompanyWorkspaceViewModel
-{
-    public CompanyContractsViewModel() : base(
-        "Hợp đồng",
-        "Theo dõi hợp đồng trao đổi, trạng thái thực hiện và các yêu cầu cần xử lý.",
-        [
-            new("Hợp đồng GreenTech", "Dự án GreenTech · Đối tác: Sao Mai", "Chờ xác nhận", "Cập nhật 2 giờ trước", "G"),
-            new("Hợp đồng nền tảng học tập", "Giai đoạn 2 · Đối tác: EduNext", "Đang thực hiện", "Bắt đầu 14/11/2026", "N"),
-            new("Hợp đồng tư vấn sản phẩm", "Tư vấn trải nghiệm người dùng", "Hoàn thành", "Hoàn thành 27/11/2026", "T")
-        ])
-    {
-    }
-}
-
-public abstract class CompanyWorkspaceViewModel : ViewModelBase
-{
-    protected CompanyWorkspaceViewModel(
-        string title,
-        string description,
-        IEnumerable<CompanyWorkspaceEntry> entries)
-    {
-        Title = title;
-        Description = description;
-        Entries = new ObservableCollection<CompanyWorkspaceEntry>(entries);
-    }
-
-    public string Title { get; }
-    public string Description { get; }
-    public string DataNotice => "DỮ LIỆU MINH HỌA · CHƯA KẾT NỐI API";
-    public ObservableCollection<CompanyWorkspaceEntry> Entries { get; }
-}
-
 public sealed class CompanyConversationsViewModel : ViewModelBase
 {
+    private static readonly CompanyConversationTargetType EmployeeTarget =
+        new("Nhân sự", "Nhân sự trong công ty");
+    private static readonly CompanyConversationTargetType CandidateTarget =
+        new("Ứng viên", "Ứng viên tuyển dụng");
+    private static readonly CompanyConversationMember CurrentUser =
+        new("current-user", "Bạn", "Quản trị viên", EmployeeTarget.Key);
+
     private CompanyConversation _selectedConversation;
+    private string _newConversationName = string.Empty;
+    private string _newConversationContext = string.Empty;
+    private string _selectedTargetType = EmployeeTarget.Key;
+    private string _messageText = string.Empty;
+    private string _dialogMessage = string.Empty;
+    private string _statusMessage = string.Empty;
+    private bool _isCreateDialogOpen;
+    private bool _isMembersPanelOpen;
 
     public CompanyConversationsViewModel()
     {
@@ -119,24 +57,75 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
                     new("Phạm Quốc Bảo", "Bản kiểm thử đã sẵn sàng.", "10:10", false),
                     new("Bạn", "Mình sẽ xem lại trong buổi sáng.", "10:18", true),
                     new("Võ Ngọc Mai", "Mình đã kiểm tra và gửi lại kết quả.", "10:42", false)
+                ],
+                [
+                    CurrentUser,
+                    new("staff-bao", "Phạm Quốc Bảo", "Thiết kế sản phẩm", "Nhân sự"),
+                    new("staff-mai", "Võ Ngọc Mai", "Kỹ sư phần mềm", "Nhân sự"),
+                    new("staff-khang", "Lê Minh Khang", "Quản lý dự án", "Nhân sự")
                 ]),
             new("CHAT-002", "Trao đổi tuyển dụng", "Tuyển dụng · Product Designer",
                 "Ứng viên đã xác nhận lịch phỏng vấn.", "Hôm qua", 0,
                 [
                     new("Đặng Gia Hân", "Có 4 hồ sơ mới cho vị trí Product Designer.", "Hôm qua", false),
                     new("Bạn", "Ứng viên đã xác nhận lịch phỏng vấn.", "Hôm qua", true)
+                ],
+                [
+                    CurrentUser,
+                    new("staff-han", "Đặng Gia Hân", "Chuyên viên tuyển dụng", "Nhân sự"),
+                    new("candidate-minh-anh", "Nguyễn Minh Anh", "Ứng viên · Product Designer", "Ứng viên", "Chờ phỏng vấn")
                 ]),
             new("CHAT-003", "Nhóm quản lý nội bộ", "Doanh nghiệp · Nội bộ",
                 "Cuộc họp tuần bắt đầu lúc 14:00.", "Thứ 2", 0,
                 [
                     new("Nguyễn Hoàng Yến", "Mọi người cập nhật tiến độ trước cuộc họp nhé.", "Thứ 2", false),
                     new("Bạn", "Cuộc họp tuần bắt đầu lúc 14:00.", "Thứ 2", true)
+                ],
+                [
+                    CurrentUser,
+                    new("staff-yen", "Nguyễn Hoàng Yến", "Quản lý dự án", "Nhân sự"),
+                    new("staff-khang", "Lê Minh Khang", "Kỹ sư phần mềm", "Nhân sự"),
+                    new("staff-han", "Đặng Gia Hân", "Chuyên viên tuyển dụng", "Nhân sự")
                 ])
         ];
         _selectedConversation = Conversations[0];
+        TargetTypes = [EmployeeTarget, CandidateTarget];
+        ParticipantOptions =
+        [
+            new(new("staff-yen", "Nguyễn Hoàng Yến", "Quản lý dự án", "Nhân sự"), OnParticipantSelectionChanged),
+            new(new("staff-khang", "Lê Minh Khang", "Kỹ sư phần mềm", "Nhân sự"), OnParticipantSelectionChanged),
+            new(new("staff-bao", "Phạm Quốc Bảo", "Thiết kế sản phẩm", "Nhân sự"), OnParticipantSelectionChanged),
+            new(new("staff-mai", "Võ Ngọc Mai", "Kỹ sư phần mềm", "Nhân sự"), OnParticipantSelectionChanged),
+            new(new("staff-han", "Đặng Gia Hân", "Chuyên viên tuyển dụng", "Nhân sự"), OnParticipantSelectionChanged),
+            new(new("candidate-minh-anh", "Nguyễn Minh Anh", "Product Designer", "Ứng viên", "Chờ phỏng vấn"), OnParticipantSelectionChanged),
+            new(new("candidate-quoc-huy", "Trần Quốc Huy", "Backend Developer", "Ứng viên", "Đang phỏng vấn"), OnParticipantSelectionChanged),
+            new(new("candidate-thu-ha", "Lê Thu Hà", "Product Designer", "Ứng viên", "Đã hoàn thành"), OnParticipantSelectionChanged)
+        ];
+        CreateConversationCommand = new RelayCommand(_ => OpenCreateDialog());
+        ConfirmCreateConversationCommand = new RelayCommand(_ => ConfirmCreateConversation());
+        CloseCreateDialogCommand = new RelayCommand(_ => CloseCreateDialog());
+        ToggleMembersPanelCommand = new RelayCommand(_ => IsMembersPanelOpen = !IsMembersPanelOpen);
+        SendMessageCommand = new RelayCommand(_ => SendMessage());
+        SelectMentionCommand = new RelayCommand(SelectMention);
     }
 
     public ObservableCollection<CompanyConversation> Conversations { get; }
+    public ObservableCollection<CompanyConversationTargetType> TargetTypes { get; }
+    public ObservableCollection<ConversationParticipantOption> ParticipantOptions { get; }
+    public IEnumerable<ConversationParticipantOption> FilteredParticipantOptions =>
+        ParticipantOptions.Where(option =>
+            option.Member.Type == SelectedTargetType &&
+            (SelectedTargetType != CandidateTarget.Key || IsEligibleCandidate(option.Member))).ToArray();
+    public ObservableCollection<CompanyConversationMember> MentionSuggestions { get; } = [];
+    public bool HasMessages => SelectedConversation.Messages.Count > 0;
+    public bool HasNoMessages => !HasMessages;
+    public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
+    public bool HasMentionSuggestions => MentionSuggestions.Count > 0;
+    public bool HasMessageText => !string.IsNullOrWhiteSpace(MessageText);
+    public bool IsCandidateTarget => SelectedTargetType == CandidateTarget.Key;
+    public bool IsEmployeeTarget => SelectedTargetType == EmployeeTarget.Key;
+    public bool IsDirectConversation => SelectedConversation.IsDirectConversation;
+    public int SelectedMemberCount => SelectedConversation.Members.Count;
 
     public CompanyConversation SelectedConversation
     {
@@ -144,9 +133,264 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
         set
         {
             ArgumentNullException.ThrowIfNull(value);
-            SetProperty(ref _selectedConversation, value);
+            if (SetProperty(ref _selectedConversation, value))
+            {
+                OnPropertyChanged(nameof(HasMessages));
+                OnPropertyChanged(nameof(HasNoMessages));
+                OnPropertyChanged(nameof(IsDirectConversation));
+                OnPropertyChanged(nameof(SelectedMemberCount));
+                RefreshMentionSuggestions();
+            }
         }
     }
 
+    public string SelectedTargetType
+    {
+        get => _selectedTargetType;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if (!SetProperty(ref _selectedTargetType, value))
+                return;
+
+            foreach (var option in ParticipantOptions)
+                option.IsSelected = false;
+            DialogMessage = string.Empty;
+            OnPropertyChanged(nameof(IsCandidateTarget));
+            OnPropertyChanged(nameof(IsEmployeeTarget));
+            OnPropertyChanged(nameof(FilteredParticipantOptions));
+        }
+    }
+
+    public string NewConversationName
+    {
+        get => _newConversationName;
+        set => SetProperty(ref _newConversationName, value);
+    }
+
+    public string MessageText
+    {
+        get => _messageText;
+        set
+        {
+            if (SetProperty(ref _messageText, value))
+            {
+                OnPropertyChanged(nameof(HasMessageText));
+                RefreshMentionSuggestions();
+            }
+        }
+    }
+
+    public string NewConversationContext
+    {
+        get => _newConversationContext;
+        set => SetProperty(ref _newConversationContext, value);
+    }
+
+    public string DialogMessage
+    {
+        get => _dialogMessage;
+        private set => SetProperty(ref _dialogMessage, value);
+    }
+
+    public string StatusMessage
+    {
+        get => _statusMessage;
+        private set
+        {
+            if (SetProperty(ref _statusMessage, value))
+                OnPropertyChanged(nameof(HasStatusMessage));
+        }
+    }
+
+    public bool IsCreateDialogOpen
+    {
+        get => _isCreateDialogOpen;
+        private set => SetProperty(ref _isCreateDialogOpen, value);
+    }
+
+    public bool IsMembersPanelOpen
+    {
+        get => _isMembersPanelOpen;
+        private set => SetProperty(ref _isMembersPanelOpen, value);
+    }
+
+    public RelayCommand CreateConversationCommand { get; }
+    public RelayCommand ConfirmCreateConversationCommand { get; }
+    public RelayCommand CloseCreateDialogCommand { get; }
+    public RelayCommand ToggleMembersPanelCommand { get; }
+    public RelayCommand SendMessageCommand { get; }
+    public RelayCommand SelectMentionCommand { get; }
     public string DataNotice => "DỮ LIỆU MINH HỌA · CHƯA KẾT NỐI API";
+
+    private void OpenCreateDialog()
+    {
+        NewConversationName = string.Empty;
+        NewConversationContext = string.Empty;
+        SelectedTargetType = EmployeeTarget.Key;
+        foreach (var option in ParticipantOptions)
+            option.IsSelected = false;
+        DialogMessage = string.Empty;
+        IsCreateDialogOpen = true;
+    }
+
+    private void ConfirmCreateConversation()
+    {
+        var selectedMembers = ParticipantOptions
+            .Where(option => option.IsSelected)
+            .Select(option => option.Member)
+            .ToArray();
+        if (selectedMembers.Length == 0)
+        {
+            DialogMessage = SelectedTargetType == CandidateTarget.Key
+                ? "Vui lòng chọn ứng viên để tạo hội thoại trực tiếp."
+                : "Vui lòng chọn ít nhất một nhân sự để thêm vào hội thoại.";
+            return;
+        }
+
+        if (IsCandidateTarget && selectedMembers.Length != 1)
+        {
+            DialogMessage = "Chỉ có thể chọn một ứng viên để tạo hội thoại trực tiếp.";
+            return;
+        }
+
+        if (IsCandidateTarget && !IsEligibleCandidate(selectedMembers[0]))
+        {
+            DialogMessage = "Chỉ có thể tạo hội thoại trực tiếp với ứng viên đang chờ hoặc đang phỏng vấn.";
+            return;
+        }
+
+        if (IsEmployeeTarget && string.IsNullOrWhiteSpace(NewConversationName))
+        {
+            DialogMessage = "Vui lòng nhập tên nhóm hội thoại.";
+            return;
+        }
+
+        var isDirect = IsCandidateTarget;
+        var name = isDirect ? selectedMembers[0].Name : NewConversationName.Trim();
+        var context = isDirect
+            ? $"Ứng viên · {selectedMembers[0].Role}"
+            : string.IsNullOrWhiteSpace(NewConversationContext)
+                ? "Doanh nghiệp · Nội bộ"
+                : NewConversationContext.Trim();
+        var conversation = new CompanyConversation(
+            $"CHAT-{Conversations.Count + 1:000}",
+            name,
+            context,
+            "Chưa có tin nhắn",
+            "Vừa tạo",
+            0,
+            Array.Empty<CompanyConversationMessage>(),
+            [CurrentUser, .. selectedMembers],
+            isDirect);
+        Conversations.Insert(0, conversation);
+        SelectedConversation = conversation;
+        StatusMessage = isDirect
+            ? $"Đã tạo hội thoại trực tiếp với ứng viên {name} trong bản xem trước."
+            : $"Đã tạo nhóm “{name}” với {selectedMembers.Length} nhân sự trong bản xem trước.";
+        CloseCreateDialog();
+    }
+
+    private void CloseCreateDialog()
+    {
+        IsCreateDialogOpen = false;
+        DialogMessage = string.Empty;
+    }
+
+    private static bool IsEligibleCandidate(CompanyConversationMember member) =>
+        member.InterviewStatus is "Chờ phỏng vấn" or "Đang phỏng vấn";
+
+    private void OnParticipantSelectionChanged(ConversationParticipantOption changedOption)
+    {
+        if (changedOption.IsSelected && changedOption.Member.Type == CandidateTarget.Key)
+        {
+            foreach (var option in ParticipantOptions.Where(option =>
+                         option.Member.Type == CandidateTarget.Key &&
+                         option != changedOption &&
+                         option.IsSelected))
+                option.IsSelected = false;
+        }
+        DialogMessage = string.Empty;
+    }
+
+    private void RefreshMentionSuggestions()
+    {
+        MentionSuggestions.Clear();
+        var atIndex = MessageText.LastIndexOf('@');
+        if (atIndex < 0)
+        {
+            OnPropertyChanged(nameof(HasMentionSuggestions));
+            return;
+        }
+
+        var query = MessageText[(atIndex + 1)..];
+        foreach (var member in SelectedConversation.Members.Where(member =>
+                     member.Name.Contains(query, StringComparison.OrdinalIgnoreCase)))
+            MentionSuggestions.Add(member);
+        OnPropertyChanged(nameof(HasMentionSuggestions));
+    }
+
+    private void SelectMention(object? parameter)
+    {
+        if (parameter is not CompanyConversationMember member)
+            throw new ArgumentException("Thành viên cần nhắc tên không hợp lệ.", nameof(parameter));
+        if (!SelectedConversation.Members.Any(item => item.Id == member.Id))
+            throw new InvalidOperationException("Chỉ có thể nhắc tên thành viên của hội thoại hiện tại.");
+
+        var atIndex = MessageText.LastIndexOf('@');
+        if (atIndex < 0)
+            return;
+
+        MessageText = $"{MessageText[..atIndex]}@{member.Name} ";
+    }
+
+    private void SendMessage()
+    {
+        var content = MessageText.Trim();
+        if (content.Length == 0)
+            return;
+
+        var message = new CompanyConversationMessage("Bạn", content, DateTime.Now.ToString("HH:mm"), true);
+        var updatedConversation = SelectedConversation with
+        {
+            LastMessage = content,
+            LastMessageTime = message.Time,
+            Messages = [.. SelectedConversation.Messages, message]
+        };
+        var index = Conversations.IndexOf(SelectedConversation);
+        if (index < 0)
+            throw new InvalidOperationException($"Không tìm thấy hội thoại {SelectedConversation.Id}.");
+
+        Conversations[index] = updatedConversation;
+        SelectedConversation = updatedConversation;
+        MessageText = string.Empty;
+    }
+}
+
+public sealed record CompanyConversationTargetType(string Key, string Label);
+
+public sealed class ConversationParticipantOption : ViewModelBase
+{
+    private bool _isSelected;
+    private readonly Action<ConversationParticipantOption> _selectionChanged;
+
+    public ConversationParticipantOption(
+        CompanyConversationMember member,
+        Action<ConversationParticipantOption> selectionChanged)
+    {
+        Member = member;
+        _selectionChanged = selectionChanged;
+    }
+
+    public CompanyConversationMember Member { get; }
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (SetProperty(ref _isSelected, value))
+                _selectionChanged(this);
+        }
+    }
 }

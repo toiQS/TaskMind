@@ -162,6 +162,74 @@ public sealed class ApplicationLayerFlowTests
     }
 
     [TestMethod]
+    public async Task Organization_UpdateCompany_OriginalCompanyAdmin_CanUpdateDetails()
+    {
+        var (company, initialAdmin) = await CreateCompanyWithAdmin();
+        var handler = new UpdateCompanyHandler(_db, new TestSessionProvider(initialAdmin.Id));
+
+        var result = await handler.Handle(
+            new UpdateCompanyCommand(company.Id, new OrganizationUpdateDto(
+                "Acme Updated",
+                "Software",
+                "updated@example.com",
+                "0123456789",
+                new OrganizationAddressDto("2 Street", "Hanoi", "Vietnam"))),
+            CancellationToken.None);
+
+        Assert.IsTrue(result.IsSuccess, result.Message);
+        Assert.AreEqual("Acme Updated", (await _db.Companies.SingleAsync(item => item.Id == company.Id)).CompanyName);
+    }
+
+    [TestMethod]
+    public async Task Organization_UpdateCompany_AdditionalCompanyAdmin_IsForbidden()
+    {
+        var (company, _) = await CreateCompanyWithAdmin();
+        var addedUser = User.CreateUser("234567890123", "added@example.com", "password-hash").Data!;
+        await _db.Users.AddAsync(addedUser);
+        var addedAdmin = AdminCompany.CreateAdminCompany(
+            "234567890123", "added@example.com", "password-hash", company.Id, addedUser.Id).Data!;
+        addedAdmin.Verify();
+        await _db.AdminCompanies.AddAsync(addedAdmin);
+        await _db.SaveChangesAsync();
+
+        var handler = new UpdateCompanyHandler(_db, new TestSessionProvider(addedAdmin.Id));
+        var result = await handler.Handle(
+            new UpdateCompanyCommand(company.Id, new OrganizationUpdateDto(
+                "Unauthorized Update",
+                "Software",
+                "updated@example.com",
+                "0123456789",
+                new OrganizationAddressDto("2 Street", "Hanoi", "Vietnam"))),
+            CancellationToken.None);
+
+        Assert.IsTrue(result.IsForbidden);
+        Assert.AreEqual("Acme", (await _db.Companies.SingleAsync(item => item.Id == company.Id)).CompanyName);
+    }
+
+    private async Task<(TaskMind.DomainLayer.TaskMind.Domain.Entities.Company Company, AdminCompany Admin)>
+        CreateCompanyWithAdmin()
+    {
+        var owner = User.CreateUser("123456789012", "owner@example.com", "password-hash").Data!;
+        await _db.Users.AddAsync(owner);
+        var company = TaskMind.DomainLayer.TaskMind.Domain.Entities.Company.Create(
+            "Acme",
+            "0123456789",
+            "Software",
+            "company@example.com",
+            "0123456789",
+            owner.Id,
+            new TaskMind.DomainLayer.TaskMind.Domain.Commons.ObjectValues.Address("1 Street", "Hanoi", "Vietnam")).Data!;
+        company.Verify();
+        await _db.Companies.AddAsync(company);
+        var admin = AdminCompany.CreateAdminCompany(
+            "123456789012", "owner@example.com", "password-hash", company.Id, owner.Id).Data!;
+        admin.Verify();
+        await _db.AdminCompanies.AddAsync(admin);
+        await _db.SaveChangesAsync();
+        return (company, admin);
+    }
+
+    [TestMethod]
     [DataRow(0, 10)]
     [DataRow(-1, 10)]
     [DataRow(1, 0)]
