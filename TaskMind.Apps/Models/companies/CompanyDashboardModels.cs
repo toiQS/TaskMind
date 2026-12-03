@@ -93,6 +93,48 @@ public sealed record CompanySkillAssessment(
     public string LevelChangeLabel => $"Cấp {PreviousLevel} → Cấp {NewLevel}";
 }
 
+public enum CompanyStudentNominationStatus
+{
+    AwaitingSchoolReview,
+    Pending,
+    InterviewInvited,
+    Rejected
+}
+
+public sealed record CompanyStudentNomination(
+    string Id,
+    string StudentName,
+    string StudentCode,
+    string InstitutionName,
+    string Cohort,
+    string AcademicYear,
+    string TargetPosition,
+    string Skills,
+    string Achievement,
+    string NominatedBy,
+    string NominatedAt,
+    CompanyStudentNominationStatus Status,
+    string? DecisionReason = null,
+    string? TargetCompanyName = null,
+    bool StudentConsentConfirmed = false)
+{
+    public string TargetCompanyLabel => TargetCompanyName ??
+        (Status == CompanyStudentNominationStatus.AwaitingSchoolReview
+            ? "Chờ nhà trường chuyển tiếp"
+            : "Công ty Cổ phần Sao Mai");
+
+    public string StatusLabel => Status switch
+    {
+        CompanyStudentNominationStatus.AwaitingSchoolReview => "Chờ nhà trường duyệt",
+        CompanyStudentNominationStatus.Pending => "Chờ xem xét",
+        CompanyStudentNominationStatus.InterviewInvited => "Đã mời phỏng vấn",
+        CompanyStudentNominationStatus.Rejected => "Đã từ chối",
+        _ => throw new ArgumentOutOfRangeException(nameof(Status), Status, "Trạng thái đề cử không được hỗ trợ.")
+    };
+
+    public bool CanManage => Status == CompanyStudentNominationStatus.Pending;
+}
+
 public enum CompanyProjectStatus
 {
     InProgress,
@@ -177,26 +219,3 @@ public sealed record CompanyInformation(
     string VerificationStatus,
     string OperatingStatus);
 
-public sealed record CompanyConversationMessage(
-    string Sender,
-    string Content,
-    string Time,
-    bool IsOutgoing);
-
-public sealed record CompanyConversationMember(
-    string Id,
-    string Name,
-    string Role,
-    string Type,
-    string? InterviewStatus = null);
-
-public sealed record CompanyConversation(
-    string Id,
-    string Name,
-    string Context,
-    string LastMessage,
-    string LastMessageTime,
-    int UnreadCount,
-    IReadOnlyList<CompanyConversationMessage> Messages,
-    IReadOnlyList<CompanyConversationMember> Members,
-    bool IsDirectConversation = false);

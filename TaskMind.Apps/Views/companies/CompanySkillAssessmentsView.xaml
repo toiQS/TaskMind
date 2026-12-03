@@ -209,7 +209,7 @@
                                  Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
                                  Padding="10" Height="80" TextWrapping="Wrap" AcceptsReturn="True" Margin="0,5,0,12" />
                         <TextBlock Text="Người chịu trách nhiệm" Foreground="#B8C7DB" FontSize="11" />
-                        <TextBox Text="{Binding ResponsiblePerson}" IsReadOnly="True"
+                        <TextBox Text="{Binding ResponsiblePerson, Mode=OneWay}" IsReadOnly="True"
                                  Background="#0B1220" Foreground="#8293AB" BorderBrush="#293A52" Padding="10" Margin="0,5,0,12" />
                         <TextBlock Text="{Binding DialogMessage}" Foreground="#FF9B9B" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10" />
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">

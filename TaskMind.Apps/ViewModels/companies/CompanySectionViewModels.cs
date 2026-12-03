@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.IO;
 using System.Text;
 using Microsoft.Win32;
 using TaskMind.Apps.Models.Companies;
+using TaskMind.Apps.Models.Conversations;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Companies;
@@ -118,10 +120,10 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
         new("Nhân sự", "Nhân sự trong công ty");
     private static readonly CompanyConversationTargetType CandidateTarget =
         new("Ứng viên", "Ứng viên tuyển dụng");
-    private static readonly CompanyConversationMember CurrentUser =
-        new("current-user", "Bạn", "Quản trị viên", EmployeeTarget.Key);
+    private static readonly ConversationMember CurrentUser = ConversationStore.CompanyAdmin;
 
-    private CompanyConversation? _selectedConversation;
+    private readonly ConversationMessageViewCollection _selectedMessages;
+    private Conversation? _selectedConversation;
     private string _newConversationName = string.Empty;
     private string _newConversationContext = string.Empty;
     private string _selectedTargetType = EmployeeTarget.Key;
@@ -133,51 +135,15 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
 
     public CompanyConversationsViewModel()
     {
-        Conversations =
-        [
-            new("CHAT-001", "Nhóm dự án GreenTech", "Dự án · GreenTech",
-                "Mình đã kiểm tra và gửi lại kết quả.", "10:42", 2,
-                [
-                    new("Phạm Quốc Bảo", "Bản kiểm thử đã sẵn sàng.", "10:10", false),
-                    new("Bạn", "Mình sẽ xem lại trong buổi sáng.", "10:18", true),
-                    new("Võ Ngọc Mai", "Mình đã kiểm tra và gửi lại kết quả.", "10:42", false)
-                ],
-                [
-                    CurrentUser,
-                    new("staff-bao", "Phạm Quốc Bảo", "Thiết kế sản phẩm", "Nhân sự"),
-                    new("staff-mai", "Võ Ngọc Mai", "Kỹ sư phần mềm", "Nhân sự"),
-                    new("staff-khang", "Lê Minh Khang", "Quản lý dự án", "Nhân sự")
-                ]),
-            new("CHAT-002", "Trao đổi tuyển dụng", "Tuyển dụng · Product Designer",
-                "Ứng viên đã xác nhận lịch phỏng vấn.", "Hôm qua", 0,
-                [
-                    new("Đặng Gia Hân", "Có 4 hồ sơ mới cho vị trí Product Designer.", "Hôm qua", false),
-                    new("Bạn", "Ứng viên đã xác nhận lịch phỏng vấn.", "Hôm qua", true)
-                ],
-                [
-                    CurrentUser,
-                    new("staff-han", "Đặng Gia Hân", "Chuyên viên tuyển dụng", "Nhân sự"),
-                    new("candidate-minh-anh", "Nguyễn Minh Anh", "Ứng viên · Product Designer", "Ứng viên", "Chờ phỏng vấn")
-                ]),
-            new("CHAT-003", "Nhóm quản lý nội bộ", "Doanh nghiệp · Nội bộ",
-                "Cuộc họp tuần bắt đầu lúc 14:00.", "Thứ 2", 0,
-                [
-                    new("Nguyễn Hoàng Yến", "Mọi người cập nhật tiến độ trước cuộc họp nhé.", "Thứ 2", false),
-                    new("Bạn", "Cuộc họp tuần bắt đầu lúc 14:00.", "Thứ 2", true)
-                ],
-                [
-                    CurrentUser,
-                    new("staff-yen", "Nguyễn Hoàng Yến", "Quản lý dự án", "Nhân sự"),
-                    new("staff-khang", "Lê Minh Khang", "Kỹ sư phần mềm", "Nhân sự"),
-                    new("staff-han", "Đặng Gia Hân", "Chuyên viên tuyển dụng", "Nhân sự")
-                ])
-        ];
+        Conversations = ConversationStore.CompanyConversations;
         _selectedConversation = Conversations[0];
+        _selectedMessages = new ConversationMessageViewCollection(CurrentUser.Id);
+        _selectedMessages.SetSource(_selectedConversation);
         TargetTypes = [EmployeeTarget, CandidateTarget];
         ParticipantOptions =
         [
             new(new("staff-yen", "Nguyễn Hoàng Yến", "Quản lý dự án", "Nhân sự"), OnParticipantSelectionChanged),
-            new(new("staff-khang", "Lê Minh Khang", "Kỹ sư phần mềm", "Nhân sự"), OnParticipantSelectionChanged),
+            new(new("staff-khang", "Lê Minh Khang", "Quản lý dự án", "Nhân sự"), OnParticipantSelectionChanged),
             new(new("staff-bao", "Phạm Quốc Bảo", "Thiết kế sản phẩm", "Nhân sự"), OnParticipantSelectionChanged),
             new(new("staff-mai", "Võ Ngọc Mai", "Kỹ sư phần mềm", "Nhân sự"), OnParticipantSelectionChanged),
             new(new("staff-han", "Đặng Gia Hân", "Chuyên viên tuyển dụng", "Nhân sự"), OnParticipantSelectionChanged),
@@ -193,14 +159,15 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
         SelectMentionCommand = new RelayCommand(SelectMention);
     }
 
-    public ObservableCollection<CompanyConversation> Conversations { get; }
+    public ObservableCollection<Conversation> Conversations { get; }
     public ObservableCollection<CompanyConversationTargetType> TargetTypes { get; }
     public ObservableCollection<ConversationParticipantOption> ParticipantOptions { get; }
     public IEnumerable<ConversationParticipantOption> FilteredParticipantOptions =>
         ParticipantOptions.Where(option =>
             option.Member.Type == SelectedTargetType &&
             (SelectedTargetType != CandidateTarget.Key || IsEligibleCandidate(option.Member))).ToArray();
-    public ObservableCollection<CompanyConversationMember> MentionSuggestions { get; } = [];
+    public ObservableCollection<ConversationMember> MentionSuggestions { get; } = [];
+    public ObservableCollection<ConversationMessageView> SelectedMessages => _selectedMessages;
     public bool HasMessages => SelectedConversation?.Messages.Count > 0;
     public bool HasNoMessages => !HasMessages;
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
@@ -211,13 +178,19 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
     public bool IsDirectConversation => SelectedConversation?.IsDirectConversation == true;
     public int SelectedMemberCount => SelectedConversation?.Members.Count ?? 0;
 
-    public CompanyConversation? SelectedConversation
+    public Conversation? SelectedConversation
     {
         get => _selectedConversation;
         set
         {
+            var previous = _selectedConversation;
             if (SetProperty(ref _selectedConversation, value))
             {
+                if (previous is not null)
+                    previous.Messages.CollectionChanged -= OnSelectedMessagesChanged;
+                if (value is not null)
+                    value.Messages.CollectionChanged += OnSelectedMessagesChanged;
+                _selectedMessages.SetSource(value);
                 OnPropertyChanged(nameof(HasMessages));
                 OnPropertyChanged(nameof(HasNoMessages));
                 OnPropertyChanged(nameof(IsDirectConversation));
@@ -304,7 +277,13 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
     public RelayCommand ToggleMembersPanelCommand { get; }
     public RelayCommand SendMessageCommand { get; }
     public RelayCommand SelectMentionCommand { get; }
-    public string DataNotice => "DỮ LIỆU MINH HỌA · CHƯA KẾT NỐI API";
+    public string DataNotice => "HỘI THOẠI DÙNG CHUNG VỚI NHÂN VIÊN · CHƯA KẾT NỐI API";
+
+    private void OnSelectedMessagesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(HasMessages));
+        OnPropertyChanged(nameof(HasNoMessages));
+    }
 
     private void OpenCreateDialog()
     {
@@ -356,16 +335,13 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
             : string.IsNullOrWhiteSpace(NewConversationContext)
                 ? "Doanh nghiệp · Nội bộ"
                 : NewConversationContext.Trim();
-        var conversation = new CompanyConversation(
+        var conversation = new Conversation(
             $"CHAT-{Conversations.Count + 1:000}",
             name,
             context,
-            "Chưa có tin nhắn",
-            "Vừa tạo",
-            0,
-            Array.Empty<CompanyConversationMessage>(),
+            Array.Empty<ConversationMessage>(),
             [CurrentUser, .. selectedMembers],
-            isDirect);
+            isDirectConversation: isDirect);
         Conversations.Insert(0, conversation);
         SelectedConversation = conversation;
         StatusMessage = isDirect
@@ -380,7 +356,7 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
         DialogMessage = string.Empty;
     }
 
-    private static bool IsEligibleCandidate(CompanyConversationMember member) =>
+    private static bool IsEligibleCandidate(ConversationMember member) =>
         member.InterviewStatus is "Chờ phỏng vấn" or "Đang phỏng vấn";
 
     private void OnParticipantSelectionChanged(ConversationParticipantOption changedOption)
@@ -415,7 +391,7 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
 
     private void SelectMention(object? parameter)
     {
-        if (parameter is not CompanyConversationMember member)
+        if (parameter is not ConversationMember member)
             throw new ArgumentException("Thành viên cần nhắc tên không hợp lệ.", nameof(parameter));
         if (SelectedConversation is not { } conversation ||
             !conversation.Members.Any(item => item.Id == member.Id))
@@ -437,19 +413,9 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
         if (content.Length == 0)
             return;
 
-        var message = new CompanyConversationMessage("Bạn", content, DateTime.Now.ToString("HH:mm"), true);
-        var updatedConversation = conversation with
-        {
-            LastMessage = content,
-            LastMessageTime = message.Time,
-            Messages = [.. conversation.Messages, message]
-        };
-        var index = Conversations.IndexOf(conversation);
-        if (index < 0)
-            throw new InvalidOperationException($"Không tìm thấy hội thoại {conversation.Id}.");
-
-        Conversations[index] = updatedConversation;
-        SelectedConversation = updatedConversation;
+        conversation.AddMessage(
+            new ConversationMessage(CurrentUser.Id, "Quản trị viên doanh nghiệp", content,
+                DateTime.Now.ToString("HH:mm")));
         MessageText = string.Empty;
     }
 }
@@ -462,14 +428,14 @@ public sealed class ConversationParticipantOption : ViewModelBase
     private readonly Action<ConversationParticipantOption> _selectionChanged;
 
     public ConversationParticipantOption(
-        CompanyConversationMember member,
+        ConversationMember member,
         Action<ConversationParticipantOption> selectionChanged)
     {
         Member = member;
         _selectionChanged = selectionChanged;
     }
 
-    public CompanyConversationMember Member { get; }
+    public ConversationMember Member { get; }
 
     public bool IsSelected
     {
