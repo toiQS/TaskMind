@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using TaskMind.Apps.Models;
 using TaskMind.Apps.Models.Companies;
 using TaskMind.Apps.Utilities;
+using TaskMind.Apps.Models.Staffs;
 
 namespace TaskMind.Apps.ViewModels.Companies;
 
@@ -12,12 +13,14 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
     private readonly Dictionary<string, ViewModelBase> _sectionCache = new(StringComparer.Ordinal);
     private readonly Guid _currentUserId;
     private readonly HashSet<Guid> _authorizedFinanceUserIds;
+    private readonly StaffUserContext? _staffUserContext;
     private CompanyDashboardMenuItem _selectedSection;
     private ViewModelBase _currentSection;
 
     public CompanyDashboardViewModel(
         Guid? currentUserId = null,
-        IEnumerable<Guid>? authorizedFinanceUserIds = null) : base(
+        IEnumerable<Guid>? authorizedFinanceUserIds = null,
+        StaffUserContext? staffUserContext = null) : base(
         "Quản trị doanh nghiệp",
         "Quản lý dự án, đội ngũ, tuyển dụng và hoạt động của doanh nghiệp.",
         Array.Empty<string>(),
@@ -26,6 +29,7 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
         Array.Empty<DashboardShortcut>())
     {
         _currentUserId = currentUserId ?? CompanyInformationViewModel.DemoInitialAdminUserId;
+        _staffUserContext = staffUserContext;
         var grantedUserIds = authorizedFinanceUserIds?.ToHashSet()
             ?? (currentUserId is null ? [DemoFinanceStaffUserId] : []);
         _authorizedFinanceUserIds = grantedUserIds;
@@ -55,6 +59,11 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
             new("CollaborationRequests", "Lời mời & yêu cầu", "Y"),
             new("Reports", "Báo cáo", "B")
         ];
+        if (CanManageSkillAssessments)
+        {
+            var projectIndex = Sections.ToList().FindIndex(section => section.Key == "Projects");
+            Sections.Insert(projectIndex + 1, new("SkillAssessments", "Đánh giá kỹ năng", "K"));
+        }
         if (CanAccessFinancials)
         {
             var reportIndex = Sections.ToList().FindIndex(section => section.Key == "Reports");
@@ -70,6 +79,11 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
     public bool CanAccessFinancials =>
         _currentUserId == CompanyInformationViewModel.DemoInitialAdminUserId ||
         _authorizedFinanceUserIds.Contains(_currentUserId);
+    public bool CanManageSkillAssessments =>
+        IsCompanyAdministrator ||
+        _staffUserContext is not null &&
+        (int)_staffUserContext.PositionLevel >= (int)StaffPositionLevel.Manager &&
+        GetOrCreateProjectsViewModel().Projects.Any(IsLedByCurrentStaff);
 
     public CompanyDashboardMenuItem SelectedSection
     {
@@ -100,6 +114,14 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
             "Overview" => new CompanyOverviewViewModel(),
             "CompanyInfo" => new CompanyInformationViewModel(_currentUserId),
             "Projects" => new CompanyProjectsViewModel(),
+            "SkillAssessments" when CanManageSkillAssessments =>
+                new CompanySkillAssessmentsViewModel(GetOrCreateProjectsViewModel().Projects,
+                    IsCompanyAdministrator ? "Quản trị viên doanh nghiệp" : _staffUserContext!.Name,
+                    IsCompanyAdministrator
+                        ? GetOrCreateProjectsViewModel().Projects.ToArray()
+                        : GetOrCreateProjectsViewModel().Projects.Where(IsLedByCurrentStaff).ToArray()),
+            "SkillAssessments" =>
+                throw new UnauthorizedAccessException("Chỉ quản trị doanh nghiệp hoặc quản lý dự án được phân công mới có quyền đánh giá kỹ năng."),
             "Staff" => new CompanyStaffViewModel(),
             "Recruitment" => new CompanyRecruitmentViewModel(),
             "Interviews" => new CompanyInterviewsViewModel(),
@@ -116,6 +138,28 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
 
         _sectionCache.Add(key, section);
         return section;
+    }
+
+    private bool IsCompanyAdministrator => _staffUserContext is null;
+
+    private CompanyProjectsViewModel GetOrCreateProjectsViewModel()
+    {
+        if (_sectionCache.TryGetValue("Projects", out var cachedSection))
+            return (CompanyProjectsViewModel)cachedSection;
+
+        var projects = new CompanyProjectsViewModel();
+        _sectionCache.Add("Projects", projects);
+        return projects;
+    }
+
+    private bool IsLedByCurrentStaff(CompanyProject project)
+    {
+        if (_staffUserContext is null)
+            return false;
+
+        return project.Members.Any(member =>
+            string.Equals(member.Name, _staffUserContext.Name, StringComparison.OrdinalIgnoreCase) &&
+            member.IsProjectLead);
     }
 
     private void UpdateFinancePermission(Guid userId, bool hasAccess)

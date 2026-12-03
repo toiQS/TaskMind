@@ -77,6 +77,22 @@ public sealed record CompanyFinancialEntry(
         $"{Amount.ToString("N0", CultureInfo.GetCultureInfo("vi-VN"))} VNĐ";
 }
 
+public sealed record CompanySkillAssessment(
+    string Id,
+    string ProjectId,
+    string ProjectName,
+    string StaffName,
+    string Skill,
+    int PreviousLevel,
+    int NewLevel,
+    string Reason,
+    string ResponsiblePerson,
+    string RecordedAt)
+{
+    public string ChangeLabel => NewLevel > PreviousLevel ? "Nâng cấp" : "Hạ cấp";
+    public string LevelChangeLabel => $"Cấp {PreviousLevel} → Cấp {NewLevel}";
+}
+
 public enum CompanyProjectStatus
 {
     InProgress,
@@ -87,7 +103,12 @@ public enum CompanyProjectStatus
 
 public sealed record CompanyProjectMember(
     string Name,
-    string Role);
+    string Role)
+{
+    public bool IsProjectLead => Role.ToUpperInvariant() is
+        "OWNER" or "PROJECT MANAGER" or "PROJECT LEAD" or "TEAM LEAD" or
+        "QUẢN LÝ DỰ ÁN" or "TRƯỞNG DỰ ÁN" or "TRƯỞNG NHÓM";
+}
 
 public sealed record CompanyProject(
     string Id,
