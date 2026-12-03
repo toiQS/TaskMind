@@ -4,6 +4,7 @@ using TaskMind.Apps.ViewModels.Admins;
 using TaskMind.Apps.ViewModels.Companies;
 using TaskMind.Apps.ViewModels.Schools;
 using TaskMind.Apps.ViewModels.Staffs;
+using TaskMind.Apps.ViewModels.Teachers;
 
 namespace TaskMind.Apps.ViewModels
 {

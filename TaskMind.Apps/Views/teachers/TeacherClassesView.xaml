@@ -1,0 +1,245 @@
+<UserControl x:Class="TaskMind.Apps.Views.Teachers.TeacherClassesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </UserControl.Resources>
+    <Grid Background="#0B1220">
+        <Grid Margin="30,24,30,28">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <StackPanel Margin="0,0,0,16">
+                <TextBlock Text="Quản lý lớp học" Foreground="#EAF1FA" FontSize="25" FontWeight="Bold" />
+                <TextBlock Text="Xem chi tiết học viên, lịch học và quản trị các lớp bạn phụ trách."
+                           Foreground="#9AAAC2" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0" />
+            </StackPanel>
+
+            <Grid Grid.Row="1" Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1*" />
+                    <ColumnDefinition Width="1.5*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox Text="{Binding NewClassName, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="Tên lớp học mới" Background="#111A2A" Foreground="#EAF1FA"
+                         BorderBrush="#293A52" Padding="10" Margin="0,0,8,0" />
+                <TextBox Grid.Column="1" Text="{Binding NewClassDetail, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="Mô tả lớp học" Background="#111A2A" Foreground="#EAF1FA"
+                         BorderBrush="#293A52" Padding="10" Margin="0,0,8,0" />
+                <Button Grid.Column="2" Content="＋  Tạo lớp" Style="{StaticResource PrimaryButton}"
+                        Padding="14,8" Command="{Binding CreateClassCommand}" />
+            </Grid>
+
+            <Border Grid.Row="2" Background="#111A2A" BorderBrush="#293A52"
+                    BorderThickness="1" CornerRadius="12" Padding="10">
+                <Grid>
+                    <ListBox ItemsSource="{Binding Classes}" Background="Transparent" BorderThickness="0"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="Margin" Value="0,0,0,7" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <ContentPresenter />
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="#0F1929" BorderBrush="#1F3048" BorderThickness="1"
+                                        CornerRadius="9" Padding="15">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,14,0">
+                                            <TextBlock Text="{Binding Name}" Foreground="#EAF1FA"
+                                                       FontSize="14" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Detail}" Foreground="#8293AB"
+                                                       FontSize="11" TextWrapping="Wrap" Margin="0,5,0,0" />
+                                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                                <TextBlock Text="{Binding StudentCount}" Foreground="#78B8FF"
+                                                           FontSize="10" FontWeight="SemiBold" />
+                                                <TextBlock Text=" học viên" Foreground="#8293AB" FontSize="10" />
+                                                <TextBlock Text="   ·   " Foreground="#60728C" FontSize="10" />
+                                                <TextBlock Text="{Binding ScheduleSummary}" Foreground="#9CCBFF"
+                                                           FontSize="10" />
+                                                <TextBlock Text="   ·   " Foreground="#60728C" FontSize="10" />
+                                                <TextBlock Text="{Binding Location}" Foreground="#8293AB" FontSize="10" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Status}" Foreground="#78B8FF" FontSize="10"
+                                                       VerticalAlignment="Center" Margin="0,0,12,0" />
+                                            <Button Content="Chi tiết &amp; quản trị  →" Style="{StaticResource NavButton}"
+                                                    Padding="12,8"
+                                                    Command="{Binding DataContext.OpenClassDetailsCommand,
+                                                        RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                    CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Text="Chưa có lớp học. Tạo lớp mới để bắt đầu quản lý."
+                               Foreground="#8293AB" FontSize="12" HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               Visibility="{Binding HasNoClasses, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                </Grid>
+            </Border>
+
+            <TextBlock Grid.Row="3" Text="{Binding StatusMessage}" Foreground="#78B8FF"
+                       FontSize="10" TextWrapping="Wrap" Margin="2,10,0,0" />
+        </Grid>
+
+        <Grid Panel.ZIndex="10" Background="#B3000000"
+              Visibility="{Binding IsDetailsOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Border Width="900" MaxHeight="700" Background="#0F1929" BorderBrush="#293A52"
+                    BorderThickness="1" CornerRadius="14" Padding="22"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid Margin="0,0,0,16">
+                        <StackPanel Margin="0,0,45,0">
+                            <TextBlock Text="{Binding SelectedClass.Name}" Foreground="#EAF1FA"
+                                       FontSize="20" FontWeight="Bold" />
+                            <TextBlock Text="{Binding SelectedClass.Id}" Foreground="#60728C"
+                                       FontSize="10" Margin="0,4,0,0" />
+                        </StackPanel>
+                        <Button Content="×" Style="{StaticResource IconButton}" FontSize="20"
+                                Width="36" Height="36" HorizontalAlignment="Right"
+                                Command="{Binding CloseDetailsCommand}" ToolTip="Đóng chi tiết lớp" />
+                    </Grid>
+
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1*" />
+                            <ColumnDefinition Width="1.1*" />
+                        </Grid.ColumnDefinitions>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,14,0">
+                            <StackPanel>
+                                <TextBlock Text="THÔNG TIN LỚP" Foreground="#78B8FF"
+                                           FontSize="10" FontWeight="SemiBold" Margin="0,0,0,10" />
+                                <TextBlock Text="Tên lớp" Foreground="#B8C7DB" FontSize="10" />
+                                <TextBox Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}"
+                                         IsReadOnly="{Binding IsNotEditing}"
+                                         Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                         Padding="9" Margin="0,4,0,9" />
+                                <TextBlock Text="Mô tả" Foreground="#B8C7DB" FontSize="10" />
+                                <TextBox Text="{Binding EditDetail, UpdateSourceTrigger=PropertyChanged}"
+                                         IsReadOnly="{Binding IsNotEditing}"
+                                         Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                         Padding="9" Margin="0,4,0,9" TextWrapping="Wrap" />
+                                <TextBlock Text="Ngày học" Foreground="#B8C7DB" FontSize="10" />
+                                <TextBox Text="{Binding EditScheduleDays, UpdateSourceTrigger=PropertyChanged}"
+                                         IsReadOnly="{Binding IsNotEditing}"
+                                         Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                         Padding="9" Margin="0,4,0,9" />
+                                <TextBlock Text="Giờ học" Foreground="#B8C7DB" FontSize="10" />
+                                <TextBox Text="{Binding EditScheduleTime, UpdateSourceTrigger=PropertyChanged}"
+                                         IsReadOnly="{Binding IsNotEditing}"
+                                         Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                         Padding="9" Margin="0,4,0,9" />
+                                <TextBlock Text="Phòng học" Foreground="#B8C7DB" FontSize="10" />
+                                <TextBox Text="{Binding EditLocation, UpdateSourceTrigger=PropertyChanged}"
+                                         IsReadOnly="{Binding IsNotEditing}"
+                                         Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                         Padding="9" Margin="0,4,0,12" />
+                                <WrapPanel>
+                                    <Button Content="Chỉnh sửa" Style="{StaticResource NavButton}"
+                                            Command="{Binding BeginEditCommand}" Margin="0,0,6,6"
+                                            Visibility="{Binding IsNotEditing, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <Button Content="Lưu thay đổi" Style="{StaticResource PrimaryButton}" Padding="12,8"
+                                            Command="{Binding SaveEditCommand}" Margin="0,0,6,6"
+                                            Visibility="{Binding IsEditing, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <Button Content="Hủy" Style="{StaticResource NavButton}"
+                                            Command="{Binding CancelEditCommand}" Margin="0,0,6,6"
+                                            Visibility="{Binding IsEditing, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <Button Content="Đổi trạng thái" Style="{StaticResource NavButton}"
+                                            Command="{Binding ToggleStatusCommand}" Margin="0,0,6,6" />
+                                    <Button Content="Xóa lớp" Style="{StaticResource NavButton}"
+                                            Command="{Binding DeleteClassCommand}" Margin="0,0,6,6" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <Border Grid.Column="1" Background="#111A2A" BorderBrush="#293A52"
+                                BorderThickness="1" CornerRadius="10" Padding="14">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <StackPanel Margin="0,0,0,10">
+                                    <TextBlock Text="HỌC VIÊN &amp; ĐÁNH GIÁ" Foreground="#78B8FF"
+                                               FontSize="10" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding SelectedClass.StudentCount, StringFormat={}{0} học viên}"
+                                               Foreground="#8293AB" FontSize="10" Margin="0,4,0,0" />
+                                </StackPanel>
+                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding SelectedClass.Students}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="#0B1220" BorderBrush="#293A52"
+                                                        BorderThickness="1" CornerRadius="8"
+                                                        Padding="11" Margin="0,0,0,8">
+                                                    <StackPanel>
+                                                        <Grid>
+                                                            <TextBlock Text="{Binding Name}" Foreground="#EAF1FA"
+                                                                       FontSize="11" FontWeight="SemiBold" />
+                                                            <TextBlock Text="{Binding StudentCode}" Foreground="#78B8FF"
+                                                                       FontSize="9" HorizontalAlignment="Right" />
+                                                        </Grid>
+                                                        <ItemsControl ItemsSource="{Binding Evaluations}" Margin="0,6,0,0">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Grid Margin="0,3">
+                                                                        <Grid.ColumnDefinitions>
+                                                                            <ColumnDefinition Width="*" />
+                                                                            <ColumnDefinition Width="Auto" />
+                                                                        </Grid.ColumnDefinitions>
+                                                                        <TextBlock Text="{Binding Title}" Foreground="#9AAAC2"
+                                                                                   FontSize="9" TextTrimming="CharacterEllipsis" />
+                                                                        <TextBlock Grid.Column="1" Text="{Binding Score}"
+                                                                                   Foreground="#D6E0EE" FontSize="9" Margin="8,0,0,0" />
+                                                                    </Grid>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <Grid Grid.Row="2" Margin="0,12,0,0">
+                        <TextBlock Text="{Binding StatusMessage}" Foreground="#78B8FF" FontSize="10"
+                                   TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,160,0" />
+                        <Button Content="Đóng" Style="{StaticResource NavButton}" Padding="12,7"
+                                HorizontalAlignment="Right" Command="{Binding CloseDetailsCommand}" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

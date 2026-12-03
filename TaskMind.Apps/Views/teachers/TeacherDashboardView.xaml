@@ -1,0 +1,111 @@
+<UserControl x:Class="TaskMind.Apps.Views.Teachers.TeacherDashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Background="#0B1220">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="228" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Background="#0F1929" BorderBrush="#1F3048" BorderThickness="0,0,1,0">
+            <Grid Margin="20,24">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Orientation="Horizontal">
+                    <Border Width="38" Height="38" CornerRadius="11" Background="#4D9FFF">
+                        <TextBlock Text="T" Foreground="#06111F" FontSize="23" FontWeight="Bold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Text="TaskMind" Foreground="#EAF1FA" FontSize="19"
+                               FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0" />
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Margin="0,32,0,20">
+                    <TextBlock Text="KHÔNG GIAN LÀM VIỆC" Foreground="#60728C"
+                               FontSize="10" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding RoleName}" Foreground="#D6E0EE"
+                               FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,0" />
+                </StackPanel>
+
+                <Grid Grid.Row="2">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="DANH MỤC QUẢN LÝ" Foreground="#60728C"
+                               FontSize="10" FontWeight="SemiBold" Margin="0,0,0,10" />
+                    <ListBox Grid.Row="1" ItemsSource="{Binding Sections}"
+                             SelectedItem="{Binding SelectedSection, Mode=TwoWay}"
+                             Background="Transparent" BorderThickness="0"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="Margin" Value="0,0,0,5" />
+                                <Setter Property="BorderThickness" Value="0" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <ContentPresenter />
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border x:Name="MenuItemBorder" Background="Transparent" CornerRadius="8" Padding="12,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="28" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="MenuSymbol" Text="{Binding Symbol}" Foreground="#8293AB"
+                                                   FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="MenuTitle" Grid.Column="1" Text="{Binding Title}"
+                                                   Foreground="#9AAAC2" FontSize="12" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=IsSelected}" Value="True">
+                                        <Setter TargetName="MenuItemBorder" Property="Background" Value="#142743" />
+                                        <Setter TargetName="MenuSymbol" Property="Foreground" Value="#4D9FFF" />
+                                        <Setter TargetName="MenuTitle" Property="Foreground" Value="#EAF1FA" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=IsMouseOver}" Value="True">
+                                        <Setter TargetName="MenuItemBorder" Property="Background" Value="#18263B" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+
+                <StackPanel Grid.Row="3" Margin="0,0,0,14">
+                    <Button Content="⇄  Chuyển vai trò" Style="{StaticResource NavButton}"
+                            Command="{Binding SwitchRoleCommand}" />
+                    <Button Content="↪  Đăng xuất" Style="{StaticResource NavButton}"
+                            Command="{Binding LogoutCommand}" />
+                </StackPanel>
+                <Border Grid.Row="4" Background="#111A2A" BorderBrush="#293A52"
+                        BorderThickness="1" CornerRadius="10" Padding="12">
+                    <StackPanel>
+                        <TextBlock Text="Chế độ xem trước" Foreground="#EAF1FA"
+                                   FontSize="12" FontWeight="SemiBold" />
+                        <TextBlock Text="Các mục đang hiển thị dữ liệu minh họa, chưa kết nối API."
+                                   Foreground="#8293AB" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,0" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <ContentControl Grid.Column="1" Content="{Binding CurrentSection}" />
+    </Grid>
+</UserControl>
