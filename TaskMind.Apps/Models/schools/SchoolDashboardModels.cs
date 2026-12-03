@@ -33,18 +33,19 @@ public sealed class SchoolManagementRecord : TaskMind.Apps.Utilities.ViewModelBa
         _name = name;
         _detail = detail;
         _isActive = isActive;
-        Teachers = (teachers ?? Array.Empty<string>()).ToArray();
+        Teachers = new ObservableCollection<string>(teachers ?? Array.Empty<string>());
         _scheduleDays = scheduleDays;
         _scheduleTime = scheduleTime;
         _scheduleLocation = scheduleLocation;
         Students = (students ?? Array.Empty<SchoolClassStudent>()).ToArray();
         SubjectTeachers = new ObservableCollection<SchoolSubjectTeacher>(
             subjectTeachers ?? Array.Empty<SchoolSubjectTeacher>());
+        Teachers.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasNoTeachers));
         SubjectTeachers.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasNoTeachers));
     }
 
     public string Id { get; }
-    public IReadOnlyList<string> Teachers { get; }
+    public ObservableCollection<string> Teachers { get; }
     public bool HasNoTeachers => Teachers.Count == 0 && SubjectTeachers.Count == 0;
     public IReadOnlyList<SchoolClassStudent> Students { get; }
     public ObservableCollection<SchoolSubjectTeacher> SubjectTeachers { get; }
