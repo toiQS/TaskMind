@@ -1,0 +1,126 @@
+<UserControl x:Class="TaskMind.Apps.Views.Schools.SchoolDepartmentsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </UserControl.Resources>
+    <Grid Background="#0B1220">
+        <Grid Margin="28,24,28,28">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <StackPanel Margin="0,0,0,16">
+                <TextBlock Text="{Binding Title}" Foreground="#EAF1FA" FontSize="25" FontWeight="Bold" />
+                <TextBlock Text="{Binding Description}" Foreground="#9AAAC2" FontSize="13"
+                           TextWrapping="Wrap" Margin="0,6,0,0" />
+            </StackPanel>
+            <Grid Grid.Row="1" Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.1*" />
+                    <ColumnDefinition Width="1.5*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,8,0">
+                    <TextBlock Text="TÊN PHÒNG BAN" Foreground="#8293AB" FontSize="9"
+                               FontWeight="SemiBold" Margin="0,0,0,5" />
+                    <TextBox Text="{Binding NewRecordName, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Nhập tên phòng ban mới" Background="#111A2A" Foreground="#EAF1FA"
+                             BorderBrush="#293A52" Padding="10" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                    <TextBlock Text="MÔ TẢ / THÔNG TIN PHỤ TRÁCH" Foreground="#8293AB" FontSize="9"
+                               FontWeight="SemiBold" Margin="0,0,0,5" />
+                    <TextBox Text="{Binding NewRecordDetail, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Nhập mô tả hoặc thông tin phụ trách" Background="#111A2A"
+                             Foreground="#EAF1FA" BorderBrush="#293A52" Padding="10" />
+                </StackPanel>
+                <Button Grid.Column="2" Content="＋  Thêm phòng ban" Style="{StaticResource PrimaryButton}"
+                        Padding="14,8" VerticalAlignment="Bottom" Command="{Binding CreateRecordCommand}" />
+            </Grid>
+            <Grid Grid.Row="2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="0.9*" />
+                    <ColumnDefinition Width="1.1*" />
+                </Grid.ColumnDefinitions>
+                <Border Background="#111A2A" BorderBrush="#293A52" BorderThickness="1" CornerRadius="12"
+                        Padding="10" Margin="0,0,10,0">
+                    <ListBox ItemsSource="{Binding Records}" SelectedItem="{Binding SelectedRecord}"
+                             Background="Transparent" BorderThickness="0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="12,13">
+                                    <TextBlock Text="{Binding Name}" Foreground="#D6E0EE" FontSize="13"
+                                               FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Detail}" Foreground="#8293AB" FontSize="10"
+                                               TextWrapping="Wrap" Margin="0,5,0,8" />
+                                    <TextBlock Text="{Binding Status}" Foreground="#78B8FF" FontSize="10" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+                <Border Grid.Column="1" Background="#111A2A" BorderBrush="#293A52" BorderThickness="1"
+                        CornerRadius="12" Padding="20" Margin="10,0,0,0">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock Text="CHI TIẾT PHÒNG BAN" Foreground="#60728C" FontSize="10"
+                                       FontWeight="SemiBold" Margin="0,0,0,14" />
+                            <TextBlock Text="Tên phòng ban" Foreground="#B8C7DB" FontSize="11" />
+                            <TextBox Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}"
+                                     Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                     Padding="10" Margin="0,5,0,14" IsReadOnly="{Binding IsReadOnly}"
+                                     IsEnabled="{Binding HasSelectedRecord}" />
+                            <TextBlock Text="Mô tả và thông tin phụ trách" Foreground="#B8C7DB" FontSize="11" />
+                            <TextBox Text="{Binding EditDetail, UpdateSourceTrigger=PropertyChanged}"
+                                     Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                     Padding="10" MinHeight="72" MaxHeight="110" TextWrapping="Wrap"
+                                     AcceptsReturn="True" VerticalContentAlignment="Top" Margin="0,5,0,14"
+                                     IsReadOnly="{Binding IsReadOnly}" IsEnabled="{Binding HasSelectedRecord}" />
+                            <TextBlock Text="GIẢNG VIÊN TRỰC THUỘC" Foreground="#60728C" FontSize="10"
+                                       FontWeight="SemiBold" Margin="0,0,0,8" />
+                            <ItemsControl ItemsSource="{Binding SelectedRecord.Teachers}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#0B1220" BorderBrush="#1F3048" BorderThickness="1"
+                                                CornerRadius="7" Padding="9,7" Margin="0,0,0,6">
+                                            <TextBlock Text="{Binding}" Foreground="#D6E0EE" FontSize="11" />
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="Chưa có giảng viên trực thuộc phòng ban này."
+                                       Foreground="#8293AB" FontSize="10" Margin="0,0,0,10"
+                                       Visibility="{Binding SelectedRecord.HasNoTeachers,
+                                           Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <TextBlock Text="{Binding SelectedRecord.Status}" Foreground="#78B8FF"
+                                       FontSize="11" Margin="0,0,0,12" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Chỉnh sửa" Style="{StaticResource NavButton}"
+                                        Command="{Binding EditRecordCommand}" Margin="0,0,8,0"
+                                        Visibility="{Binding IsNotEditing, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <Button Content="Lưu" Style="{StaticResource PrimaryButton}" Padding="14,8"
+                                        Command="{Binding SaveRecordCommand}" Margin="0,0,8,0"
+                                        Visibility="{Binding IsEditing, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <Button Content="Hủy" Style="{StaticResource NavButton}"
+                                        Command="{Binding CancelEditCommand}" Margin="0,0,8,0"
+                                        Visibility="{Binding IsEditing, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <Button Content="Đổi trạng thái" Style="{StaticResource NavButton}"
+                                        Command="{Binding ToggleStatusCommand}" Margin="0,0,8,0"
+                                        Visibility="{Binding IsNotEditing, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <Button Content="Xóa phòng ban" Style="{StaticResource NavButton}"
+                                        Command="{Binding DeleteRecordCommand}"
+                                        Visibility="{Binding IsNotEditing, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding StatusMessage}" Foreground="#78B8FF" FontSize="11"
+                                       TextWrapping="Wrap" Margin="0,14,0,0" />
+                            <TextBlock Text="{Binding DataNotice}" Foreground="#60728C" FontSize="10"
+                                       TextWrapping="Wrap" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>
