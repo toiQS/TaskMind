@@ -105,6 +105,7 @@
                             </StackPanel>
                             <Button Content="Thành viên" Style="{StaticResource NavButton}"
                                     Padding="11,6" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                    IsEnabled="{Binding HasSelectedConversation}"
                                     Command="{Binding OpenMembersCommand}" />
                         </Grid>
                         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">

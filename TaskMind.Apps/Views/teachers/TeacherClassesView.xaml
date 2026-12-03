@@ -17,6 +17,8 @@
                 <TextBlock Text="Quản lý lớp học" Foreground="#EAF1FA" FontSize="25" FontWeight="Bold" />
                 <TextBlock Text="Xem chi tiết học viên, lịch học và quản trị các lớp bạn phụ trách."
                            Foreground="#9AAAC2" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0" />
+                <TextBlock Text="{Binding DataNotice}" Foreground="#60728C" FontSize="9"
+                           FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,7,0,0" />
             </StackPanel>
 
             <Grid Grid.Row="1" Margin="0,0,0,12">

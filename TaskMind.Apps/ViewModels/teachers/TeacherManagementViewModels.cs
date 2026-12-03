@@ -11,6 +11,9 @@ namespace TaskMind.Apps.ViewModels.Teachers;
 
 public sealed class TeacherClassesViewModel : ViewModelBase
 {
+    private const string CurrentTeacherName = TeacherDashboardViewModel.PreviewTeacherName;
+    private readonly ObservableCollection<SchoolManagementRecord> _schoolRecords;
+    private readonly HashSet<SchoolManagementRecord> _observedSchoolRecords = [];
     private TeacherClass? _selectedClass;
     private bool _isDetailsOpen;
     private bool _isEditing;
@@ -26,51 +29,15 @@ public sealed class TeacherClassesViewModel : ViewModelBase
 
     public TeacherClassesViewModel()
     {
-        Classes =
-        [
-            new("CLASS-001", "Lập trình .NET", "Lớp lập trình ứng dụng với C# và .NET.",
-                "Thứ 2, Thứ 4, Thứ 6", "18:30 – 20:00", "Phòng A204", true,
-                [
-                    new("STU-001", "HV001", "Nguyễn Minh Anh",
-                    [
-                        new("Kiểm tra C# cơ bản", "20/11/2026", "8,5", "Đã chấm", "Nắm chắc cú pháp và kiểu dữ liệu."),
-                        new("Bài tập .NET", "27/11/2026", "9,0", "Đã chấm", "Bài làm tốt, trình bày rõ ràng.")
-                    ]),
-                    new("STU-002", "HV002", "Trần Quốc Bảo",
-                    [
-                        new("Kiểm tra C# cơ bản", "20/11/2026", "7,0", "Đã chấm", "Cần luyện thêm phần xử lý ngoại lệ."),
-                        new("Bài tập .NET", "27/11/2026", "—", "Chờ chấm", "Đã nộp bài.")
-                    ]),
-                    new("STU-003", "HV003", "Lê Thu Hà",
-                    [
-                        new("Kiểm tra C# cơ bản", "20/11/2026", "9,5", "Đã chấm", "Kết quả tốt.")
-                    ])
-                ]),
-            new("CLASS-002", "UI/UX căn bản", "Thiết kế giao diện và trải nghiệm người dùng.",
-                "Thứ 3, Thứ 5", "14:00 – 16:00", "Phòng B105", true,
-                [
-                    new("STU-004", "HV004", "Đặng Gia Hân",
-                    [
-                        new("Bố cục và màu sắc", "18/11/2026", "9,0", "Đã chấm", "Bố cục cân đối, màu sắc hài hòa.")
-                    ]),
-                    new("STU-005", "HV005", "Võ Ngọc Mai",
-                    [
-                        new("Prototype ứng dụng", "28/11/2026", "—", "Chờ chấm", "Đã nộp bài.")
-                    ])
-                ]),
-            new("CLASS-003", "Phân tích dữ liệu", "Thực hành xử lý và trực quan hóa dữ liệu.",
-                "Thứ 7", "08:00 – 11:00", "Phòng A301", true,
-                [
-                    new("STU-006", "HV006", "Bùi Thanh Tùng",
-                    [
-                        new("Thống kê mô tả", "21/11/2026", "8,0", "Đã chấm", "Tính toán chính xác.")
-                    ]),
-                    new("STU-007", "HV007", "Phan Khánh Linh",
-                    [
-                        new("Trực quan hóa dữ liệu", "29/11/2026", "—", "Chưa nộp", "Chưa có bài nộp.")
-                    ])
-                ])
-        ];
+        Classes = [];
+        Classes.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(HasClasses));
+            OnPropertyChanged(nameof(HasNoClasses));
+        };
+        _schoolRecords = SchoolClassesViewModel.ScheduleRecords;
+        _schoolRecords.CollectionChanged += (_, _) => RefreshSchoolClasses();
+        RefreshSchoolClasses();
 
         CreateClassCommand = new RelayCommand(_ => CreateClass());
         OpenClassDetailsCommand = new RelayCommand(OpenClassDetails);
@@ -91,7 +58,7 @@ public sealed class TeacherClassesViewModel : ViewModelBase
     public RelayCommand CancelEditCommand { get; }
     public RelayCommand ToggleStatusCommand { get; }
     public RelayCommand DeleteClassCommand { get; }
-    public string DataNotice => "DỮ LIỆU MINH HỌA · THAY ĐỔI CHỈ LƯU TRONG PHIÊN XEM TRƯỚC";
+    public string DataNotice => "LỚP, HỌC VIÊN, ĐÁNH GIÁ VÀ LỊCH ĐƯỢC ĐỒNG BỘ TỪ QUẢN TRỊ NHÀ TRƯỜNG · BẢN XEM TRƯỚC";
     public bool HasClasses => Classes.Count > 0;
     public bool HasNoClasses => !HasClasses;
     public bool HasSelectedClass => SelectedClass is not null;
@@ -185,20 +152,14 @@ public sealed class TeacherClassesViewModel : ViewModelBase
             return;
         }
 
-        var newClass = new TeacherClass(
+        var newClass = new SchoolManagementRecord(
             $"CLASS-{_nextClassId++:000}",
             name,
             NewClassDetail.Trim(),
-            "Chưa xếp lịch",
-            "Chưa xác định",
-            "Chưa phân phòng",
-            true,
-            Array.Empty<TeacherClassStudent>());
-        Classes.Insert(0, newClass);
+            teachers: [$"{CurrentTeacherName} · Giảng viên phụ trách"]);
+        _schoolRecords.Insert(0, newClass);
         NewClassName = string.Empty;
         NewClassDetail = string.Empty;
-        OnPropertyChanged(nameof(HasClasses));
-        OnPropertyChanged(nameof(HasNoClasses));
         StatusMessage = $"Đã thêm lớp “{name}” vào bản xem trước.";
     }
 
@@ -266,8 +227,12 @@ public sealed class TeacherClassesViewModel : ViewModelBase
             return;
 
         var deleted = SelectedClass;
-        Classes.Remove(deleted);
-        SelectedClass = Classes.FirstOrDefault();
+        if (deleted.SchoolRecord is not null)
+            _schoolRecords.Remove(deleted.SchoolRecord);
+        else
+            Classes.Remove(deleted);
+        if (ReferenceEquals(SelectedClass, deleted))
+            SelectedClass = Classes.FirstOrDefault();
         IsDetailsOpen = false;
         OnPropertyChanged(nameof(HasClasses));
         OnPropertyChanged(nameof(HasNoClasses));
@@ -282,11 +247,50 @@ public sealed class TeacherClassesViewModel : ViewModelBase
         EditScheduleTime = SelectedClass?.ScheduleTime ?? string.Empty;
         EditLocation = SelectedClass?.Location ?? string.Empty;
     }
+
+    private void RefreshSchoolClasses()
+    {
+        foreach (var record in _observedSchoolRecords.Where(record => !_schoolRecords.Contains(record)).ToArray())
+        {
+            record.PropertyChanged -= OnSchoolRecordChanged;
+            _observedSchoolRecords.Remove(record);
+        }
+
+        foreach (var record in _schoolRecords)
+        {
+            if (_observedSchoolRecords.Add(record))
+                record.PropertyChanged += OnSchoolRecordChanged;
+        }
+
+        var assignedRecords = _schoolRecords
+            .Where(record => record.Teachers.Any(teacher =>
+                teacher.StartsWith(CurrentTeacherName, StringComparison.OrdinalIgnoreCase)))
+            .ToArray();
+        var assignedClasses = assignedRecords
+            .Select(record => Classes.FirstOrDefault(teacherClass =>
+                    ReferenceEquals(teacherClass.SchoolRecord, record))
+                ?? new TeacherClass(record))
+            .ToArray();
+        var localClasses = Classes.Where(teacherClass => teacherClass.SchoolRecord is null).ToArray();
+
+        Classes.Clear();
+        foreach (var teacherClass in assignedClasses.Concat(localClasses))
+            Classes.Add(teacherClass);
+
+        if (SelectedClass is not null && !Classes.Contains(SelectedClass))
+        {
+            SelectedClass = null;
+            IsDetailsOpen = false;
+        }
+    }
+
+    private void OnSchoolRecordChanged(object? sender, PropertyChangedEventArgs e) =>
+        RefreshSchoolClasses();
 }
 
 public sealed class TeacherScheduleViewModel : ViewModelBase
 {
-    private const string PreviewTeacherName = "Cô Minh";
+    private const string PreviewTeacherName = TeacherDashboardViewModel.PreviewTeacherName;
     private readonly HashSet<SchoolManagementRecord> _observedSchoolRecords = [];
     private DateTime _weekStart;
     private DateTime _selectedDate;

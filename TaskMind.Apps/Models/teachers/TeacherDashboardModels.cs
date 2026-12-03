@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.Collections.ObjectModel;
+using TaskMind.Apps.Models.Conversations;
+using TaskMind.Apps.Models.Schools;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.Models.Teachers;
@@ -36,19 +38,56 @@ public sealed class TeacherClass : ViewModelBase
         _scheduleTime = scheduleTime;
         _location = location;
         _isActive = isActive;
-        Students = students.ToArray();
+        Students = new ObservableCollection<TeacherClassStudent>(students);
+    }
+
+    public TeacherClass(SchoolManagementRecord source)
+        : this(
+            source.Id,
+            source.Name,
+            source.Detail,
+            source.ScheduleDays,
+            source.ScheduleTime,
+            source.ScheduleLocation,
+            source.IsActive,
+            MapStudents(source.Students))
+    {
+        SchoolRecord = source;
+        source.PropertyChanged += OnSchoolRecordChanged;
+        source.Students.CollectionChanged += (_, _) => RefreshStudents();
     }
 
     public string Id { get; }
-    public string Name { get => _name; set => SetProperty(ref _name, value); }
-    public string Detail { get => _detail; set => SetProperty(ref _detail, value); }
+    public SchoolManagementRecord? SchoolRecord { get; }
+    public string Name
+    {
+        get => _name;
+        set
+        {
+            if (SetProperty(ref _name, value) && SchoolRecord is not null)
+                SchoolRecord.Name = value;
+        }
+    }
+    public string Detail
+    {
+        get => _detail;
+        set
+        {
+            if (SetProperty(ref _detail, value) && SchoolRecord is not null)
+                SchoolRecord.Detail = value;
+        }
+    }
     public string ScheduleDays
     {
         get => _scheduleDays;
         set
         {
             if (SetProperty(ref _scheduleDays, value))
+            {
                 OnPropertyChanged(nameof(ScheduleSummary));
+                if (SchoolRecord is not null)
+                    SchoolRecord.ScheduleDays = value;
+            }
         }
     }
 
@@ -58,24 +97,93 @@ public sealed class TeacherClass : ViewModelBase
         set
         {
             if (SetProperty(ref _scheduleTime, value))
+            {
                 OnPropertyChanged(nameof(ScheduleSummary));
+                if (SchoolRecord is not null)
+                    SchoolRecord.ScheduleTime = value;
+            }
         }
     }
-    public string Location { get => _location; set => SetProperty(ref _location, value); }
+    public string Location
+    {
+        get => _location;
+        set
+        {
+            if (SetProperty(ref _location, value) && SchoolRecord is not null)
+                SchoolRecord.ScheduleLocation = value;
+        }
+    }
     public bool IsActive
     {
         get => _isActive;
         set
         {
             if (SetProperty(ref _isActive, value))
+            {
                 OnPropertyChanged(nameof(Status));
+                if (SchoolRecord is not null)
+                    SchoolRecord.IsActive = value;
+            }
         }
     }
 
     public string Status => IsActive ? "Đang hoạt động" : "Tạm ngưng";
-    public IReadOnlyList<TeacherClassStudent> Students { get; }
+    public ObservableCollection<TeacherClassStudent> Students { get; }
     public int StudentCount => Students.Count;
     public string ScheduleSummary => $"{ScheduleDays} · {ScheduleTime}";
+
+    private void OnSchoolRecordChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (SchoolRecord is null)
+            return;
+
+        switch (e.PropertyName)
+        {
+            case nameof(SchoolManagementRecord.Name):
+                SetProperty(ref _name, SchoolRecord.Name, nameof(Name));
+                break;
+            case nameof(SchoolManagementRecord.Detail):
+                SetProperty(ref _detail, SchoolRecord.Detail, nameof(Detail));
+                break;
+            case nameof(SchoolManagementRecord.ScheduleDays):
+                if (SetProperty(ref _scheduleDays, SchoolRecord.ScheduleDays, nameof(ScheduleDays)))
+                    OnPropertyChanged(nameof(ScheduleSummary));
+                break;
+            case nameof(SchoolManagementRecord.ScheduleTime):
+                if (SetProperty(ref _scheduleTime, SchoolRecord.ScheduleTime, nameof(ScheduleTime)))
+                    OnPropertyChanged(nameof(ScheduleSummary));
+                break;
+            case nameof(SchoolManagementRecord.ScheduleLocation):
+                SetProperty(ref _location, SchoolRecord.ScheduleLocation, nameof(Location));
+                break;
+            case nameof(SchoolManagementRecord.IsActive):
+                if (SetProperty(ref _isActive, SchoolRecord.IsActive, nameof(IsActive)))
+                    OnPropertyChanged(nameof(Status));
+                break;
+        }
+    }
+
+    private void RefreshStudents()
+    {
+        if (SchoolRecord is null)
+            return;
+        Students.Clear();
+        foreach (var student in MapStudents(SchoolRecord.Students))
+            Students.Add(student);
+        OnPropertyChanged(nameof(StudentCount));
+    }
+
+    private static IEnumerable<TeacherClassStudent> MapStudents(IEnumerable<SchoolClassStudent> students) =>
+        students.Select(student => new TeacherClassStudent(
+            student.Id,
+            student.StudentCode,
+            student.Name,
+            student.Evaluations.Select(evaluation => new TeacherStudentEvaluation(
+                evaluation.Title,
+                evaluation.Date,
+                evaluation.Score,
+                evaluation.Status,
+                evaluation.Comment)).ToArray()));
 }
 
 public sealed record TeacherClassStudent(
@@ -254,64 +362,47 @@ public sealed class TeacherCalendarDay(DateTime date) : ViewModelBase
 
 public sealed class TeacherConversation : INotifyPropertyChanged
 {
-    private string _lastMessage;
-    private string _lastMessageTime;
+    private readonly Conversation _source;
+    private readonly string _teacherId;
+    private readonly string _teacherName;
 
-    public TeacherConversation(
-        string name,
-        string context,
-        string lastMessage,
-        string lastMessageTime,
-        int unreadCount,
-        IEnumerable<TeacherConversationMember> members,
-        IEnumerable<TeacherConversationMessage> messages)
+    public TeacherConversation(Conversation source, string teacherId, string teacherName)
     {
-        Name = name;
-        Context = context;
-        _lastMessage = lastMessage;
-        _lastMessageTime = lastMessageTime;
-        UnreadCount = unreadCount;
-        Members = new(members);
-        Messages = new(messages);
-    }
-
-    public string Name { get; }
-    public string Context { get; }
-    public string LastMessage
-    {
-        get => _lastMessage;
-        set
+        _source = source;
+        _teacherId = teacherId;
+        _teacherName = teacherName;
+        Members = [];
+        Messages = new ConversationMessageViewCollection(teacherId);
+        Messages.SetSource(source);
+        _source.PropertyChanged += (_, e) =>
         {
-            if (_lastMessage == value)
-                return;
-            _lastMessage = value;
-            PropertyChanged?.Invoke(this, new(nameof(LastMessage)));
-        }
+            if (e.PropertyName == nameof(Conversation.LastMessage))
+                PropertyChanged?.Invoke(this, new(nameof(LastMessage)));
+            else if (e.PropertyName == nameof(Conversation.LastMessageTime))
+                PropertyChanged?.Invoke(this, new(nameof(LastMessageTime)));
+        };
+        _source.Members.CollectionChanged += (_, _) => RefreshMembers();
+        RefreshMembers();
     }
 
-    public string LastMessageTime
+    public string Name => _source.Name;
+    public string Context => _source.Context;
+    public string LastMessage => _source.LastMessage;
+    public string LastMessageTime => _source.LastMessageTime;
+    public int UnreadCount => 0;
+    public ObservableCollection<ConversationMember> Members { get; }
+    public ConversationMessageViewCollection Messages { get; }
+
+    public void SendMessage(string content, string time) =>
+        _source.AddMessage(new ConversationMessage(_teacherId, _teacherName, content, time));
+
+    private void RefreshMembers()
     {
-        get => _lastMessageTime;
-        set
-        {
-            if (_lastMessageTime == value)
-                return;
-            _lastMessageTime = value;
-            PropertyChanged?.Invoke(this, new(nameof(LastMessageTime)));
-        }
+        Members.Clear();
+        foreach (var member in _source.Members)
+            Members.Add(member);
     }
-
-    public int UnreadCount { get; }
-    public ObservableCollection<TeacherConversationMember> Members { get; }
-    public ObservableCollection<TeacherConversationMessage> Messages { get; }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 }
 
-public sealed record TeacherConversationMember(string Name, string Role, string Detail);
-
-public sealed record TeacherConversationMessage(
-    string Sender,
-    string Content,
-    string Time,
-    bool IsOutgoing);

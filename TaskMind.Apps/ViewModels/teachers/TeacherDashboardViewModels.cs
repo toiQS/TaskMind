@@ -1,12 +1,18 @@
 using System.Collections.ObjectModel;
 using TaskMind.Apps.Models;
+using TaskMind.Apps.Models.Conversations;
+using TaskMind.Apps.Models.Schools;
 using TaskMind.Apps.Models.Teachers;
 using TaskMind.Apps.Utilities;
+using TaskMind.Apps.ViewModels.Schools;
 
 namespace TaskMind.Apps.ViewModels.Teachers;
 
 public sealed class TeacherDashboardViewModel : RoleDashboardViewModel
 {
+    public const string PreviewTeacherId = "teacher-minh";
+    public const string PreviewTeacherName = "Cô Minh";
+
     private readonly Dictionary<string, ViewModelBase> _sectionCache = new(StringComparer.Ordinal);
     private TeacherSectionMenuItem _selectedSection = null!;
     private ViewModelBase _currentSection = null!;
@@ -23,6 +29,8 @@ public sealed class TeacherDashboardViewModel : RoleDashboardViewModel
         [
             new("Overview", "Tổng quan", "T"),
             new("Classes", "Lớp học", "L"),
+            new("Students", "Học viên", "HV"),
+            new("Nominations", "Đề cử học viên", "ĐC"),
             new("Schedule", "Lịch trình", "C"),
             new("Assessments", "Bài đánh giá & kỹ năng", "Đ"),
             new("Conversations", "Hội thoại", "H")
@@ -61,6 +69,8 @@ public sealed class TeacherDashboardViewModel : RoleDashboardViewModel
         {
             "Overview" => new TeacherOverviewViewModel(),
             "Classes" => new TeacherClassesViewModel(),
+            "Students" => new TeacherStudentsViewModel(),
+            "Nominations" => new TeacherNominationsViewModel(),
             "Schedule" => new TeacherScheduleViewModel(),
             "Assessments" => new TeacherAssessmentManagementViewModel(),
             "Conversations" => new TeacherConversationsViewModel(),
@@ -98,61 +108,32 @@ public sealed class TeacherOverviewViewModel : ViewModelBase
 
 public sealed class TeacherConversationsViewModel : ViewModelBase
 {
-    private TeacherConversation _selectedConversation = null!;
+    private readonly ObservableCollection<Conversation> _schoolConversations;
+    private readonly Dictionary<Conversation, TeacherConversation> _conversationViews = [];
+    private readonly HashSet<Conversation> _observedConversations = [];
+    private TeacherConversation? _selectedConversation;
     private string _messageText = string.Empty;
     private bool _isMembersDialogOpen;
 
     public TeacherConversationsViewModel()
     {
-        Conversations =
-        [
-            new("Lớp Lập trình .NET", "4 thành viên · Khóa học", "Em đã nộp bài thực hành LINQ.", "10:42", 2,
-            [
-                new("Nguyễn Hoàng Yến", "Giảng viên", "Phụ trách lớp"),
-                new("Nguyễn Minh Anh", "Học viên", "HV001"),
-                new("Trần Quốc Minh", "Học viên", "HV012"),
-                new("Trần Quốc Bảo", "Học viên", "HV018")
-            ],
-            [
-                new("Cô Nguyễn Hoàng Yến", "Chào cả lớp, buổi học hôm nay chúng ta sẽ cùng xem lại LINQ.", "09:15", true),
-                new("Nguyễn Minh Anh", "Cô cho em hỏi phần lọc dữ liệu có cần xử lý giá trị null không ạ?", "10:18", false),
-                new("Cô Nguyễn Hoàng Yến", "Có nhé, mình sẽ xem các trường hợp đó trong phần thực hành.", "10:26", true),
-                new("Trần Quốc Minh", "Em đã nộp bài thực hành LINQ.", "10:42", false)
-            ]),
-            new("Lớp UI/UX căn bản", "3 thành viên · Khóa học", "Cảm ơn cô, em đã cập nhật prototype.", "Hôm qua", 1,
-            [
-                new("Nguyễn Hoàng Yến", "Giảng viên", "Phụ trách lớp"),
-                new("Phạm Ngọc Lan", "Học viên", "HV024"),
-                new("Võ Ngọc Mai", "Học viên", "HV026")
-            ],
-            [
-                new("Cô Nguyễn Hoàng Yến", "Mọi người nhớ gửi prototype trước buổi học tiếp theo nhé.", "Hôm qua, 15:10", true),
-                new("Phạm Ngọc Lan", "Cảm ơn cô, em đã cập nhật prototype.", "Hôm qua, 16:02", false)
-            ]),
-            new("Trao đổi giảng viên", "3 thành viên · Nhóm nội bộ", "Đã cập nhật lịch học tuần tới.", "Thứ Hai", 0,
-            [
-                new("Nguyễn Hoàng Yến", "Giảng viên", "Thành viên"),
-                new("Lê Thu Hà", "Giảng viên", "Điều phối lịch"),
-                new("Cô Minh", "Giảng viên", "Thành viên")
-            ],
-            [
-                new("Lê Thu Hà", "Đã cập nhật lịch học tuần tới.", "Thứ Hai, 08:30", false)
-            ])
-        ];
-        _selectedConversation = Conversations[0];
+        Conversations = [];
+        _schoolConversations = ConversationStore.SchoolConversations;
+        _schoolConversations.CollectionChanged += (_, _) => RefreshSchoolConversations();
+        RefreshSchoolConversations();
         SendMessageCommand = new RelayCommand(SendMessage, _ => !string.IsNullOrWhiteSpace(MessageText));
         OpenMembersCommand = new RelayCommand(_ => IsMembersDialogOpen = true);
         CloseMembersCommand = new RelayCommand(_ => IsMembersDialogOpen = false);
     }
 
     public ObservableCollection<TeacherConversation> Conversations { get; }
-    public TeacherConversation SelectedConversation
+    public TeacherConversation? SelectedConversation
     {
         get => _selectedConversation;
         set
         {
-            ArgumentNullException.ThrowIfNull(value);
-            SetProperty(ref _selectedConversation, value);
+            if (SetProperty(ref _selectedConversation, value))
+                OnPropertyChanged(nameof(HasSelectedConversation));
         }
     }
 
@@ -167,6 +148,7 @@ public sealed class TeacherConversationsViewModel : ViewModelBase
     }
 
     public bool HasMessageText => !string.IsNullOrWhiteSpace(MessageText);
+    public bool HasSelectedConversation => SelectedConversation is not null;
     public RelayCommand SendMessageCommand { get; }
     public RelayCommand OpenMembersCommand { get; }
     public RelayCommand CloseMembersCommand { get; }
@@ -175,19 +157,59 @@ public sealed class TeacherConversationsViewModel : ViewModelBase
         get => _isMembersDialogOpen;
         private set => SetProperty(ref _isMembersDialogOpen, value);
     }
-    public string DataNotice => "DỮ LIỆU MINH HỌA · TIN NHẮN CHỈ LƯU TRONG PHIÊN XEM TRƯỚC";
+    public string DataNotice => "NHÓM, THÀNH VIÊN VÀ TIN NHẮN ĐƯỢC ĐỒNG BỘ TỪ QUẢN TRỊ NHÀ TRƯỜNG · BẢN XEM TRƯỚC";
+
+    private void RefreshSchoolConversations()
+    {
+        foreach (var conversation in _schoolConversations)
+        {
+            if (_observedConversations.Add(conversation))
+                conversation.Members.CollectionChanged += (_, _) => RefreshSchoolConversations();
+        }
+
+        var relevant = _schoolConversations
+            .Where(conversation => conversation.Members.Any(member =>
+                member.Id == TeacherDashboardViewModel.PreviewTeacherId))
+            .Select(conversation =>
+            {
+                if (!_conversationViews.TryGetValue(conversation, out var view))
+                {
+                    view = new TeacherConversation(
+                        conversation, TeacherDashboardViewModel.PreviewTeacherId,
+                        TeacherDashboardViewModel.PreviewTeacherName);
+                    _conversationViews.Add(conversation, view);
+                }
+                return view;
+            })
+            .ToArray();
+
+        for (var index = 0; index < relevant.Length; index++)
+        {
+            var currentIndex = Conversations.IndexOf(relevant[index]);
+            if (currentIndex < 0)
+                Conversations.Insert(index, relevant[index]);
+            else if (currentIndex != index)
+                Conversations.Move(currentIndex, index);
+        }
+
+        while (Conversations.Count > relevant.Length)
+            Conversations.RemoveAt(Conversations.Count - 1);
+
+        if (SelectedConversation is null || !Conversations.Contains(SelectedConversation))
+            SelectedConversation = Conversations.FirstOrDefault();
+    }
 
     private void SendMessage(object? _)
     {
+        if (SelectedConversation is null)
+            return;
+
         var content = MessageText.Trim();
         if (content.Length == 0)
             return;
 
         var time = DateTime.Now.ToString("HH:mm");
-        SelectedConversation.Messages.Add(
-            new("Cô Nguyễn Hoàng Yến", content, time, true));
-        SelectedConversation.LastMessage = content;
-        SelectedConversation.LastMessageTime = time;
+        SelectedConversation.SendMessage(content, time);
         MessageText = string.Empty;
     }
 }
