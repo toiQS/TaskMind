@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Collections.ObjectModel;
+using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.Models.Teachers;
 
@@ -184,8 +185,7 @@ public sealed class TeacherAssessmentSubmission : ViewModelBase
         get => _status;
         set
         {
-            if (SetProperty(ref _status, value))
-                OnPropertyChanged(nameof(IsPending));
+            SetProperty(ref _status, value);
         }
     }
     public bool IsGraded => Score.HasValue;
@@ -233,7 +233,10 @@ public sealed record TeacherScheduleEntry(
     DateTime Date,
     string Time,
     string Location,
-    string RelatedClass);
+    string RelatedClass)
+{
+    public bool CanRemove => !Id.StartsWith("SCHOOL-", StringComparison.Ordinal);
+}
 
 public sealed class TeacherCalendarDay(DateTime date) : ViewModelBase
 {
@@ -260,6 +263,7 @@ public sealed class TeacherConversation : INotifyPropertyChanged
         string lastMessage,
         string lastMessageTime,
         int unreadCount,
+        IEnumerable<TeacherConversationMember> members,
         IEnumerable<TeacherConversationMessage> messages)
     {
         Name = name;
@@ -267,6 +271,7 @@ public sealed class TeacherConversation : INotifyPropertyChanged
         _lastMessage = lastMessage;
         _lastMessageTime = lastMessageTime;
         UnreadCount = unreadCount;
+        Members = new(members);
         Messages = new(messages);
     }
 
@@ -297,10 +302,13 @@ public sealed class TeacherConversation : INotifyPropertyChanged
     }
 
     public int UnreadCount { get; }
+    public ObservableCollection<TeacherConversationMember> Members { get; }
     public ObservableCollection<TeacherConversationMessage> Messages { get; }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 }
+
+public sealed record TeacherConversationMember(string Name, string Role, string Detail);
 
 public sealed record TeacherConversationMessage(
     string Sender,

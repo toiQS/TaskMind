@@ -111,6 +111,9 @@
             <DataTemplate DataType="{x:Type companyVm:CompanyFinancialsViewModel}">
                 <companyViews:CompanyFinancialsView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type companyVm:CompanySkillAssessmentsViewModel}">
+                <companyViews:CompanySkillAssessmentsView />
+            </DataTemplate>
             <DataTemplate DataType="{x:Type schoolVm:SchoolDashboardViewModel}">
                 <schoolViews:SchoolDashboardView />
             </DataTemplate>
@@ -153,14 +156,14 @@
             <DataTemplate DataType="{x:Type teacherVm:TeacherOverviewViewModel}">
                 <teacherViews:TeacherOverviewView />
             </DataTemplate>
-            <DataTemplate DataType="{x:Type teacherVm:TeacherCoursesViewModel}">
-                <teacherViews:TeacherCoursesView />
+            <DataTemplate DataType="{x:Type teacherVm:TeacherClassesViewModel}">
+                <teacherViews:TeacherClassesView />
             </DataTemplate>
-            <DataTemplate DataType="{x:Type teacherVm:TeacherAssessmentsViewModel}">
+            <DataTemplate DataType="{x:Type teacherVm:TeacherScheduleViewModel}">
+                <teacherViews:TeacherScheduleView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type teacherVm:TeacherAssessmentManagementViewModel}">
                 <teacherViews:TeacherAssessmentsView />
-            </DataTemplate>
-            <DataTemplate DataType="{x:Type teacherVm:TeacherSkillsViewModel}">
-                <teacherViews:TeacherSkillsView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type teacherVm:TeacherConversationsViewModel}">
                 <teacherViews:TeacherConversationsView />

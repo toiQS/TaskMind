@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using TaskMind.Apps.Models;
+using TaskMind.Apps.Models.Companies;
 using TaskMind.Apps.Models.Staffs;
 using TaskMind.Apps.Utilities;
+using TaskMind.Apps.ViewModels.Companies;
 
 namespace TaskMind.Apps.ViewModels.Staffs;
 
@@ -11,6 +13,8 @@ public sealed class StaffDashboardViewModel : RoleDashboardViewModel
     private readonly StaffUserContext _currentUser;
     private StaffSectionMenuItem _selectedSection;
     private ViewModelBase _currentSection;
+    private CompanyProjectsViewModel? _companyProjectsForSkillAssessments;
+    private CompanyProject[] _skillAssessmentProjects = [];
 
     public StaffDashboardViewModel(StaffPositionLevel positionLevel = StaffPositionLevel.Manager) : base(
         "Nhân viên doanh nghiệp",
@@ -29,6 +33,15 @@ public sealed class StaffDashboardViewModel : RoleDashboardViewModel
             GetPositionTitle(positionLevel),
             positionLevel,
             "Công ty GreenTech");
+        if ((int)positionLevel >= (int)StaffPositionLevel.Manager)
+        {
+            _companyProjectsForSkillAssessments = new CompanyProjectsViewModel();
+            _skillAssessmentProjects = _companyProjectsForSkillAssessments.Projects
+                .Where(project => project.Members.Any(member =>
+                    string.Equals(member.Name, _currentUser.Name, StringComparison.OrdinalIgnoreCase) &&
+                    member.IsProjectLead))
+                .ToArray();
+        }
         Sections =
         [
             new("Overview", "Tổng quan", "T"),
@@ -37,6 +50,11 @@ public sealed class StaffDashboardViewModel : RoleDashboardViewModel
             new("Conversations", "Hội thoại", "H"),
             new("Profile", "Hồ sơ", "H")
         ];
+        if (_skillAssessmentProjects.Length > 0)
+        {
+            var projectIndex = Sections.ToList().FindIndex(section => section.Key == "Projects");
+            Sections.Insert(projectIndex + 1, new("SkillAssessments", "Đánh giá kỹ năng", "K"));
+        }
         _selectedSection = Sections[0];
         _currentSection = CreateSection(_selectedSection.Key);
     }
@@ -71,6 +89,14 @@ public sealed class StaffDashboardViewModel : RoleDashboardViewModel
         {
             "Overview" => new StaffOverviewViewModel(),
             "Projects" => new StaffProjectsViewModel(_currentUser),
+            "SkillAssessments" when _companyProjectsForSkillAssessments is not null &&
+                                    _skillAssessmentProjects.Length > 0 =>
+                new CompanySkillAssessmentsViewModel(
+                    _companyProjectsForSkillAssessments.Projects,
+                    _currentUser.Name,
+                    _skillAssessmentProjects),
+            "SkillAssessments" =>
+                throw new UnauthorizedAccessException("Chỉ nhân sự đứng đầu dự án mới có quyền đánh giá kỹ năng."),
             "Recruitment" => new StaffRecruitmentViewModel(_currentUser),
             "Conversations" => new StaffConversationsViewModel(),
             "Profile" => new StaffProfileViewModel(_currentUser),

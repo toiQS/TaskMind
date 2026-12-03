@@ -1,8 +1,11 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.ComponentModel;
 using System.Windows.Input;
+using TaskMind.Apps.Models.Schools;
 using TaskMind.Apps.Models.Teachers;
 using TaskMind.Apps.Utilities;
+using TaskMind.Apps.ViewModels.Schools;
 
 namespace TaskMind.Apps.ViewModels.Teachers;
 
@@ -283,6 +286,8 @@ public sealed class TeacherClassesViewModel : ViewModelBase
 
 public sealed class TeacherScheduleViewModel : ViewModelBase
 {
+    private const string PreviewTeacherName = "Cô Minh";
+    private readonly HashSet<SchoolManagementRecord> _observedSchoolRecords = [];
     private DateTime _weekStart;
     private DateTime _selectedDate;
     private DateTime? _newEventDate;
@@ -302,19 +307,15 @@ public sealed class TeacherScheduleViewModel : ViewModelBase
         WeekDays = [];
         ScheduleTypes = ["Giảng dạy", "Thỉnh giảng nội bộ", "Hỗ trợ giảng dạy"];
         _newEventType = ScheduleTypes[0];
-        Events =
-        [
-            new("EVENT-001", "Lớp Lập trình .NET", "Giảng dạy", _weekStart, "18:30 – 20:00", "Phòng A204", "Lập trình .NET"),
-            new("EVENT-002", "Hỗ trợ đồ án nhóm", "Hỗ trợ giảng dạy", _weekStart.AddDays(1), "10:00 – 11:00", "Phòng tư vấn", "Lập trình .NET"),
-            new("EVENT-003", "Lớp UI/UX căn bản", "Giảng dạy", _weekStart.AddDays(2), "14:00 – 16:00", "Phòng B105", "UI/UX căn bản"),
-            new("EVENT-004", "Chuyên đề thiết kế sản phẩm", "Thỉnh giảng nội bộ", _weekStart.AddDays(3), "09:00 – 10:30", "Hội trường B", "Bộ môn Thiết kế"),
-            new("EVENT-005", "Lớp Phân tích dữ liệu", "Giảng dạy", _weekStart.AddDays(5), "08:00 – 11:00", "Phòng A301", "Phân tích dữ liệu")
-        ];
+        Events = [];
         Events.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(SelectedDayEvents));
             OnPropertyChanged(nameof(HasNoSelectedDayEvents));
         };
+        var schoolClasses = SchoolClassesViewModel.ScheduleRecords;
+        schoolClasses.CollectionChanged += (_, _) => ObserveSchoolClassesAndRefresh(schoolClasses);
+        ObserveSchoolClassesAndRefresh(schoolClasses);
         BuildWeekDays();
 
         SelectDayCommand = new RelayCommand(SelectDay);
@@ -336,7 +337,7 @@ public sealed class TeacherScheduleViewModel : ViewModelBase
     public RelayCommand CloseCreateEventCommand { get; }
     public RelayCommand CreateEventCommand { get; }
     public RelayCommand RemoveEventCommand { get; }
-    public string DataNotice => "LỊCH XEM TRƯỚC · SỰ KIỆN CHỈ LƯU TRONG PHIÊN HIỆN TẠI";
+    public string DataNotice => $"LỊCH TỰ ĐỘNG TỪ NHÀ TRƯỜNG · ĐANG XEM LỊCH CỦA {PreviewTeacherName.ToUpperInvariant()} · BẢN XEM TRƯỚC";
     public string WeekLabel => $"{_weekStart:dd/MM} – {_weekStart.AddDays(6):dd/MM/yyyy}";
     public string SelectedDateLabel => _selectedDate.ToString("dddd, dd/MM/yyyy", CultureInfo.GetCultureInfo("vi-VN"));
     public IReadOnlyList<TeacherScheduleEntry> SelectedDayEvents => Events
@@ -405,9 +406,70 @@ public sealed class TeacherScheduleViewModel : ViewModelBase
     {
         _weekStart = _weekStart.AddDays(days);
         OnPropertyChanged(nameof(WeekLabel));
+        RefreshSchoolScheduleEvents();
         SetSelectedDate(_weekStart);
         BuildWeekDays();
     }
+
+    private void ObserveSchoolClassesAndRefresh(ObservableCollection<SchoolManagementRecord> schoolClasses)
+    {
+        foreach (var record in _observedSchoolRecords.Where(record => !schoolClasses.Contains(record)).ToArray())
+        {
+            record.PropertyChanged -= OnSchoolClassChanged;
+            _observedSchoolRecords.Remove(record);
+        }
+
+        foreach (var record in schoolClasses)
+        {
+            if (_observedSchoolRecords.Add(record))
+                record.PropertyChanged += OnSchoolClassChanged;
+        }
+
+        RefreshSchoolScheduleEvents();
+    }
+
+    private void OnSchoolClassChanged(object? sender, PropertyChangedEventArgs e) =>
+        RefreshSchoolScheduleEvents();
+
+    private void RefreshSchoolScheduleEvents()
+    {
+        foreach (var entry in Events.Where(entry => entry.Id.StartsWith("SCHOOL-", StringComparison.Ordinal)).ToArray())
+            Events.Remove(entry);
+
+        foreach (var record in SchoolClassesViewModel.ScheduleRecords)
+        {
+            if (!record.IsActive ||
+                !record.Teachers.Any(teacher => teacher.StartsWith(PreviewTeacherName, StringComparison.OrdinalIgnoreCase)))
+                continue;
+
+            foreach (var (dayName, dayOfWeek) in SchoolWeekDays)
+            {
+                if (!record.ScheduleDays.Contains(dayName, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var day = _weekStart.AddDays(((int)dayOfWeek + 6) % 7);
+                Events.Add(new(
+                    $"SCHOOL-{record.Id}-{day:yyyyMMdd}",
+                    record.Name,
+                    "Giảng dạy",
+                    day,
+                    record.ScheduleTime,
+                    string.IsNullOrWhiteSpace(record.ScheduleLocation) ? "Chưa xếp phòng" : record.ScheduleLocation,
+                    record.Name));
+            }
+        }
+    }
+
+    private static readonly (string Name, DayOfWeek Day)[] SchoolWeekDays =
+    [
+        ("Thứ 2", DayOfWeek.Monday),
+        ("Thứ 3", DayOfWeek.Tuesday),
+        ("Thứ 4", DayOfWeek.Wednesday),
+        ("Thứ 5", DayOfWeek.Thursday),
+        ("Thứ 6", DayOfWeek.Friday),
+        ("Thứ 7", DayOfWeek.Saturday),
+        ("Chủ nhật", DayOfWeek.Sunday)
+    ];
 
     private void SetSelectedDate(DateTime date)
     {
@@ -625,6 +687,7 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
                 return;
             GradeScore = value?.Score?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
             OnPropertyChanged(nameof(HasSelectedSubmission));
+            OnPropertyChanged(nameof(HasNoSelectedSubmission));
             OnPropertyChanged(nameof(HasAnswers));
             OnPropertyChanged(nameof(HasNoAnswers));
             OnPropertyChanged(nameof(CanGradeSelectedSubmission));
@@ -633,11 +696,13 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
     }
 
     public bool HasSelectedAssessment => SelectedAssessment is not null;
+    public bool HasNoAssessments => Assessments.Count == 0;
     public bool HasQuestions => SelectedAssessment?.Questions.Count > 0;
     public bool HasNoQuestions => !HasQuestions;
     public bool HasSubmissions => SelectedAssessment?.Submissions.Count > 0;
     public bool HasNoSubmissions => !HasSubmissions;
     public bool HasSelectedSubmission => SelectedSubmission is not null;
+    public bool HasNoSelectedSubmission => !HasSelectedSubmission;
     public bool HasAnswers => SelectedSubmission?.Answers.Count > 0;
     public bool HasNoAnswers => !HasAnswers;
     public bool CanGradeSelectedSubmission => SelectedSubmission is { IsGraded: false };
@@ -661,9 +726,12 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
         {
             if (!SetProperty(ref _isEditingAssessment, value))
                 return;
+            OnPropertyChanged(nameof(IsNotEditingAssessment));
             CommandManager.InvalidateRequerySuggested();
         }
     }
+
+    public bool IsNotEditingAssessment => !IsEditingAssessment;
 
     public string NewAssessmentTitle
     {
@@ -752,6 +820,7 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
             Array.Empty<TeacherAssessmentQuestion>(),
             Array.Empty<TeacherAssessmentSubmission>());
         Assessments.Insert(0, assessment);
+        OnPropertyChanged(nameof(HasNoAssessments));
         IsCreateDialogOpen = false;
         StatusMessage = $"Đã tạo bài “{title}” trong bản xem trước.";
     }
@@ -839,6 +908,7 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
             return;
         var deleted = SelectedAssessment;
         Assessments.Remove(deleted);
+        OnPropertyChanged(nameof(HasNoAssessments));
         SelectedAssessment = null;
         SelectedSubmission = null;
         IsDetailsOpen = false;

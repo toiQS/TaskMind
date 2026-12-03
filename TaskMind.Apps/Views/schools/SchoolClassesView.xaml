@@ -267,6 +267,13 @@
                                                      BorderBrush="#293A52" Padding="9" Margin="0,4,0,0"
                                                      IsReadOnly="{Binding IsReadOnly}"
                                                      IsEnabled="{Binding HasSelectedRecord}" />
+                                            <TextBlock Text="Giảng viên phụ trách (phân cách bằng dấu ;)"
+                                                       Foreground="#B8C7DB" FontSize="10" Margin="0,10,0,0" />
+                                            <TextBox Text="{Binding EditTeachers, UpdateSourceTrigger=PropertyChanged}"
+                                                     Background="#0B1220" Foreground="#EAF1FA"
+                                                     BorderBrush="#293A52" Padding="9" Margin="0,4,0,0"
+                                                     IsReadOnly="{Binding IsReadOnly}"
+                                                     IsEnabled="{Binding HasSelectedRecord}" />
                                         </StackPanel>
                                     </Border>
                                     <WrapPanel>

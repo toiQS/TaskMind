@@ -15,8 +15,10 @@
             </Grid.RowDefinitions>
             <StackPanel Margin="0,0,0,15">
                 <TextBlock Text="Lịch trình giảng dạy" Foreground="#EAF1FA" FontSize="25" FontWeight="Bold" />
-                <TextBlock Text="Theo dõi lịch lên lớp, thỉnh giảng và hỗ trợ nội bộ nhà trường."
+                <TextBlock Text="Lịch dạy được đồng bộ từ lớp đang mở do nhà trường phân công; bạn cũng có thể thêm lịch hỗ trợ nội bộ."
                            Foreground="#9AAAC2" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0" />
+                <TextBlock Text="{Binding DataNotice}" Foreground="#60728C" FontSize="9"
+                           FontWeight="SemiBold" Margin="0,7,0,0" />
             </StackPanel>
 
             <Grid Grid.Row="1" Margin="0,0,0,12">
@@ -108,6 +110,7 @@
                                                 </StackPanel>
                                                 <Button Grid.Column="2" Content="Xóa" Style="{StaticResource QuietButton}"
                                                         VerticalAlignment="Top"
+                                                        Visibility="{Binding CanRemove, Converter={StaticResource BooleanToVisibilityConverter}}"
                                                         Command="{Binding DataContext.RemoveEventCommand,
                                                             RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                                                         CommandParameter="{Binding}" />

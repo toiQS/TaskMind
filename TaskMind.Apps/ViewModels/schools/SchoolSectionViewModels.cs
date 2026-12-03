@@ -45,7 +45,8 @@ public abstract class SchoolManagementViewModel : ViewModelBase
     {
         Title = title;
         Description = description;
-        Records = new ObservableCollection<SchoolManagementRecord>(records);
+        Records = records as ObservableCollection<SchoolManagementRecord>
+            ?? new ObservableCollection<SchoolManagementRecord>(records);
         _nextId = Records.Count + 1;
         _selectedRecord = Records.FirstOrDefault();
         CreateRecordCommand = new RelayCommand(_ => CreateRecord());
@@ -283,15 +284,29 @@ public sealed class SchoolDepartmentsViewModel : SchoolEditableManagementViewMod
 
 public sealed class SchoolClassesViewModel : SchoolEditableManagementViewModel
 {
+    private static ObservableCollection<SchoolManagementRecord>? _scheduleRecords;
     private string _editScheduleDays = string.Empty;
     private string _editScheduleTime = string.Empty;
     private string _editScheduleLocation = string.Empty;
+    private string _editTeachers = string.Empty;
     private SchoolClassStudent? _selectedStudent;
     private bool _isDetailsPopupOpen;
 
     public SchoolClassesViewModel() : base(
         "Quản lý lớp học",
         "Theo dõi thông tin lớp và lịch học của từng chương trình.",
+        GetScheduleRecords())
+    {
+        InitializeEditState();
+        SelectedStudent = SelectedRecord?.Students.FirstOrDefault();
+        OpenDetailsCommand = new RelayCommand(OpenDetails);
+        CloseDetailsCommand = new RelayCommand(_ => IsDetailsPopupOpen = false);
+    }
+
+    public static ObservableCollection<SchoolManagementRecord> ScheduleRecords => GetScheduleRecords();
+
+    private static ObservableCollection<SchoolManagementRecord> GetScheduleRecords() =>
+        _scheduleRecords ??= new ObservableCollection<SchoolManagementRecord>(
         [
             new("CLASS-001", "Lập trình .NET", "28 học viên",
                 teachers: ["Cô Minh · Lập trình phần mềm"],
@@ -357,13 +372,7 @@ public sealed class SchoolClassesViewModel : SchoolEditableManagementViewModel
                         new("Trực quan hóa dữ liệu", "29/11/2026", "—", "Đang chờ chấm", "Đã nộp bài.")
                     ])
                 ])
-        ])
-    {
-        InitializeEditState();
-        SelectedStudent = SelectedRecord?.Students.FirstOrDefault();
-        OpenDetailsCommand = new RelayCommand(OpenDetails);
-        CloseDetailsCommand = new RelayCommand(_ => IsDetailsPopupOpen = false);
-    }
+        ]);
 
     public RelayCommand OpenDetailsCommand { get; }
     public RelayCommand CloseDetailsCommand { get; }
@@ -390,6 +399,12 @@ public sealed class SchoolClassesViewModel : SchoolEditableManagementViewModel
     {
         get => _editScheduleLocation;
         set => SetProperty(ref _editScheduleLocation, value);
+    }
+
+    public string EditTeachers
+    {
+        get => _editTeachers;
+        set => SetProperty(ref _editTeachers, value);
     }
 
     public SchoolClassStudent? SelectedStudent
@@ -442,6 +457,7 @@ public sealed class SchoolClassesViewModel : SchoolEditableManagementViewModel
         EditScheduleDays = record?.ScheduleDays ?? string.Empty;
         EditScheduleTime = record?.ScheduleTime ?? string.Empty;
         EditScheduleLocation = record?.ScheduleLocation ?? string.Empty;
+        EditTeachers = record is null ? string.Empty : string.Join("; ", record.Teachers);
     }
 
     protected override void SaveAdditionalEditFields(SchoolManagementRecord record)
@@ -449,6 +465,9 @@ public sealed class SchoolClassesViewModel : SchoolEditableManagementViewModel
         record.ScheduleDays = EditScheduleDays.Trim();
         record.ScheduleTime = EditScheduleTime.Trim();
         record.ScheduleLocation = EditScheduleLocation.Trim();
+        record.Teachers.Clear();
+        foreach (var teacher in EditTeachers.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            record.Teachers.Add(teacher);
     }
 }
 

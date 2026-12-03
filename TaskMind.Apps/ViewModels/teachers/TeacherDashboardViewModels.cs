@@ -100,30 +100,49 @@ public sealed class TeacherConversationsViewModel : ViewModelBase
 {
     private TeacherConversation _selectedConversation = null!;
     private string _messageText = string.Empty;
+    private bool _isMembersDialogOpen;
 
     public TeacherConversationsViewModel()
     {
         Conversations =
         [
-            new("Lớp Lập trình .NET", "32 thành viên · Khóa học", "Em đã nộp bài thực hành LINQ.", "10:42", 2,
+            new("Lớp Lập trình .NET", "4 thành viên · Khóa học", "Em đã nộp bài thực hành LINQ.", "10:42", 2,
+            [
+                new("Nguyễn Hoàng Yến", "Giảng viên", "Phụ trách lớp"),
+                new("Nguyễn Minh Anh", "Học viên", "HV001"),
+                new("Trần Quốc Minh", "Học viên", "HV012"),
+                new("Trần Quốc Bảo", "Học viên", "HV018")
+            ],
             [
                 new("Cô Nguyễn Hoàng Yến", "Chào cả lớp, buổi học hôm nay chúng ta sẽ cùng xem lại LINQ.", "09:15", true),
                 new("Nguyễn Minh Anh", "Cô cho em hỏi phần lọc dữ liệu có cần xử lý giá trị null không ạ?", "10:18", false),
                 new("Cô Nguyễn Hoàng Yến", "Có nhé, mình sẽ xem các trường hợp đó trong phần thực hành.", "10:26", true),
                 new("Trần Quốc Minh", "Em đã nộp bài thực hành LINQ.", "10:42", false)
             ]),
-            new("Lớp UI/UX căn bản", "24 thành viên · Khóa học", "Cảm ơn cô, em đã cập nhật prototype.", "Hôm qua", 1,
+            new("Lớp UI/UX căn bản", "3 thành viên · Khóa học", "Cảm ơn cô, em đã cập nhật prototype.", "Hôm qua", 1,
+            [
+                new("Nguyễn Hoàng Yến", "Giảng viên", "Phụ trách lớp"),
+                new("Phạm Ngọc Lan", "Học viên", "HV024"),
+                new("Võ Ngọc Mai", "Học viên", "HV026")
+            ],
             [
                 new("Cô Nguyễn Hoàng Yến", "Mọi người nhớ gửi prototype trước buổi học tiếp theo nhé.", "Hôm qua, 15:10", true),
                 new("Phạm Ngọc Lan", "Cảm ơn cô, em đã cập nhật prototype.", "Hôm qua, 16:02", false)
             ]),
-            new("Trao đổi giảng viên", "5 thành viên · Nhóm nội bộ", "Đã cập nhật lịch học tuần tới.", "Thứ Hai", 0,
+            new("Trao đổi giảng viên", "3 thành viên · Nhóm nội bộ", "Đã cập nhật lịch học tuần tới.", "Thứ Hai", 0,
+            [
+                new("Nguyễn Hoàng Yến", "Giảng viên", "Thành viên"),
+                new("Lê Thu Hà", "Giảng viên", "Điều phối lịch"),
+                new("Cô Minh", "Giảng viên", "Thành viên")
+            ],
             [
                 new("Lê Thu Hà", "Đã cập nhật lịch học tuần tới.", "Thứ Hai, 08:30", false)
             ])
         ];
         _selectedConversation = Conversations[0];
         SendMessageCommand = new RelayCommand(SendMessage, _ => !string.IsNullOrWhiteSpace(MessageText));
+        OpenMembersCommand = new RelayCommand(_ => IsMembersDialogOpen = true);
+        CloseMembersCommand = new RelayCommand(_ => IsMembersDialogOpen = false);
     }
 
     public ObservableCollection<TeacherConversation> Conversations { get; }
@@ -149,6 +168,13 @@ public sealed class TeacherConversationsViewModel : ViewModelBase
 
     public bool HasMessageText => !string.IsNullOrWhiteSpace(MessageText);
     public RelayCommand SendMessageCommand { get; }
+    public RelayCommand OpenMembersCommand { get; }
+    public RelayCommand CloseMembersCommand { get; }
+    public bool IsMembersDialogOpen
+    {
+        get => _isMembersDialogOpen;
+        private set => SetProperty(ref _isMembersDialogOpen, value);
+    }
     public string DataNotice => "DỮ LIỆU MINH HỌA · TIN NHẮN CHỈ LƯU TRONG PHIÊN XEM TRƯỚC";
 
     private void SendMessage(object? _)
