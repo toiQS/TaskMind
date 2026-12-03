@@ -38,32 +38,6 @@ public abstract class RoleDashboardViewModel : ViewModelBase
     public event Action? LogoutRequested;
 }
 
-public sealed class StaffDashboardViewModel : RoleDashboardViewModel
-{
-    public StaffDashboardViewModel() : base(
-        "Nhân viên",
-        "Theo dõi công việc phối hợp, dự án và hoạt động tuyển dụng của tổ chức.",
-        ["Tổng quan", "Dự án", "Tuyển dụng", "Tin nhắn", "Hồ sơ"],
-        [
-            new("Dự án tham gia", "4", "2 có cập nhật mới", "P"),
-            new("Hồ sơ ứng tuyển", "16", "Trong các tin tuyển dụng", "H"),
-            new("Lời mời", "3", "Cần phản hồi", "M"),
-            new("Tin nhắn mới", "5", "Từ nhóm dự án", "T")
-        ],
-        [
-            new("Dự án GreenTech", "Nhóm vừa cập nhật bản tiến độ", "Cập nhật mới", "12 phút trước"),
-            new("Ứng viên vị trí QA", "Có 2 hồ sơ mới cần xem xét", "Mới", "40 phút trước"),
-            new("Lời mời tham gia dự án", "Ứng dụng quản lý lớp học", "Chờ phản hồi", "Hôm nay")
-        ],
-        [
-            new("Dự án của tôi", "Mở không gian dự án và tài nguyên.", "P"),
-            new("Tuyển dụng", "Xem hồ sơ ứng viên và tin đăng.", "H"),
-            new("Tin nhắn", "Trao đổi cùng các nhóm làm việc.", "T")
-        ])
-    {
-    }
-}
-
 public sealed class TeacherDashboardViewModel : RoleDashboardViewModel
 {
     public TeacherDashboardViewModel() : base(

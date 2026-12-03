@@ -5,10 +5,12 @@
              xmlns:adminVm="clr-namespace:TaskMind.Apps.ViewModels.Admins"
              xmlns:companyVm="clr-namespace:TaskMind.Apps.ViewModels.Companies"
              xmlns:schoolVm="clr-namespace:TaskMind.Apps.ViewModels.Schools"
+             xmlns:staffVm="clr-namespace:TaskMind.Apps.ViewModels.Staffs"
              xmlns:views="clr-namespace:TaskMind.Apps.Views"
              xmlns:adminViews="clr-namespace:TaskMind.Apps.Views.Admins"
              xmlns:companyViews="clr-namespace:TaskMind.Apps.Views.Companies"
              xmlns:schoolViews="clr-namespace:TaskMind.Apps.Views.Schools"
+             xmlns:staffViews="clr-namespace:TaskMind.Apps.Views.Staffs"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
         <ResourceDictionary>
@@ -122,8 +124,23 @@
             <DataTemplate DataType="{x:Type schoolVm:SchoolConversationsViewModel}">
                 <schoolViews:SchoolConversationsView />
             </DataTemplate>
-            <DataTemplate DataType="{x:Type vm:StaffDashboardViewModel}">
-                <views:RoleDashboardView />
+            <DataTemplate DataType="{x:Type staffVm:StaffDashboardViewModel}">
+                <staffViews:StaffDashboardView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type staffVm:StaffOverviewViewModel}">
+                <staffViews:StaffOverviewView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type staffVm:StaffProjectsViewModel}">
+                <staffViews:StaffProjectsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type staffVm:StaffRecruitmentViewModel}">
+                <staffViews:StaffRecruitmentView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type staffVm:StaffConversationsViewModel}">
+                <staffViews:StaffConversationsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type staffVm:StaffProfileViewModel}">
+                <staffViews:StaffProfileView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:TeacherDashboardViewModel}">
                 <views:RoleDashboardView />
