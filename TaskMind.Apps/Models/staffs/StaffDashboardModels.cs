@@ -92,19 +92,6 @@ public sealed record StaffProjectFileVersion(
     string Content,
     bool IsHidden);
 
-public sealed record StaffConversation(
-    string Name,
-    string Context,
-    string LastMessage,
-    string LastMessageTime,
-    int UnreadCount,
-    IReadOnlyList<StaffConversationMessage> Messages,
-    IReadOnlyList<StaffConversationMember> Members);
-
-public sealed record StaffConversationMessage(string Sender, string Content, string Time, bool IsOutgoing);
-
-public sealed record StaffConversationMember(string Name, string Role);
-
 public sealed record StaffProfileField(string Label, string Value);
 
 public enum StaffPositionLevel

@@ -90,6 +90,9 @@
             <DataTemplate DataType="{x:Type companyVm:CompanyRecruitmentViewModel}">
                 <companyViews:CompanyRecruitmentView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type companyVm:CompanyNominationsViewModel}">
+                <companyViews:CompanyNominationsView />
+            </DataTemplate>
             <DataTemplate DataType="{x:Type companyVm:CompanyInterviewsViewModel}">
                 <companyViews:CompanyInterviewsView />
             </DataTemplate>
@@ -120,11 +123,23 @@
             <DataTemplate DataType="{x:Type schoolVm:SchoolOverviewViewModel}">
                 <schoolViews:SchoolOverviewView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type schoolVm:SchoolInformationViewModel}">
+                <schoolViews:SchoolInformationView />
+            </DataTemplate>
             <DataTemplate DataType="{x:Type schoolVm:SchoolDepartmentsViewModel}">
                 <schoolViews:SchoolDepartmentsView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type schoolVm:SchoolClassesViewModel}">
                 <schoolViews:SchoolClassesView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type schoolVm:SchoolScheduleViewModel}">
+                <schoolViews:SchoolScheduleView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type schoolVm:SchoolNominationsViewModel}">
+                <schoolViews:SchoolNominationsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type schoolVm:SchoolStudentsViewModel}">
+                <schoolViews:SchoolStudentsView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type schoolVm:SchoolSubjectsViewModel}">
                 <schoolViews:SchoolSubjectsView />
@@ -158,6 +173,12 @@
             </DataTemplate>
             <DataTemplate DataType="{x:Type teacherVm:TeacherClassesViewModel}">
                 <teacherViews:TeacherClassesView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type teacherVm:TeacherStudentsViewModel}">
+                <teacherViews:TeacherStudentsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type teacherVm:TeacherNominationsViewModel}">
+                <teacherViews:TeacherNominationsView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type teacherVm:TeacherScheduleViewModel}">
                 <teacherViews:TeacherScheduleView />

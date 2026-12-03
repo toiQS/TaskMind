@@ -130,7 +130,7 @@
 
                         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                             <Grid>
-                                <ItemsControl ItemsSource="{Binding SelectedConversation.Messages}"
+                                <ItemsControl ItemsSource="{Binding SelectedMessages}"
                                               Visibility="{Binding HasMessages, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
