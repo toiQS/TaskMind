@@ -2,6 +2,7 @@ using System.Windows.Input;
 using TaskMind.Apps.Utilities;
 using TaskMind.Apps.ViewModels.Admins;
 using TaskMind.Apps.ViewModels.Companies;
+using TaskMind.Apps.ViewModels.Schools;
 
 namespace TaskMind.Apps.ViewModels
 {
@@ -63,7 +64,7 @@ namespace TaskMind.Apps.ViewModels
             {
                 "Admin" => new AdminDashboardViewModel(),
                 "AdminCompany" => new CompanyDashboardViewModel(),
-                "AdminSchool" => new AdminSchoolDashboardViewModel(),
+                "AdminSchool" => new SchoolDashboardViewModel(),
                 "Staff" => new StaffDashboardViewModel(),
                 "Teacher" => new TeacherDashboardViewModel(),
                 "Student" => new StudentDashboardViewModel(),

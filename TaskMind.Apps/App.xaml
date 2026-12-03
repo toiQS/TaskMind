@@ -4,9 +4,11 @@
              xmlns:vm="clr-namespace:TaskMind.Apps.ViewModels"
              xmlns:adminVm="clr-namespace:TaskMind.Apps.ViewModels.Admins"
              xmlns:companyVm="clr-namespace:TaskMind.Apps.ViewModels.Companies"
+             xmlns:schoolVm="clr-namespace:TaskMind.Apps.ViewModels.Schools"
              xmlns:views="clr-namespace:TaskMind.Apps.Views"
              xmlns:adminViews="clr-namespace:TaskMind.Apps.Views.Admins"
              xmlns:companyViews="clr-namespace:TaskMind.Apps.Views.Companies"
+             xmlns:schoolViews="clr-namespace:TaskMind.Apps.Views.Schools"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
         <ResourceDictionary>
@@ -96,8 +98,29 @@
             <DataTemplate DataType="{x:Type companyVm:CompanyConversationsViewModel}">
                 <companyViews:CompanyConversationsView />
             </DataTemplate>
-            <DataTemplate DataType="{x:Type vm:AdminSchoolDashboardViewModel}">
-                <views:RoleDashboardView />
+            <DataTemplate DataType="{x:Type companyVm:CompanyReportsViewModel}">
+                <companyViews:CompanyReportsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type companyVm:CompanyFinancialsViewModel}">
+                <companyViews:CompanyFinancialsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type schoolVm:SchoolDashboardViewModel}">
+                <schoolViews:SchoolDashboardView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type schoolVm:SchoolOverviewViewModel}">
+                <schoolViews:SchoolOverviewView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type schoolVm:SchoolDepartmentsViewModel}">
+                <schoolViews:SchoolDepartmentsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type schoolVm:SchoolClassesViewModel}">
+                <schoolViews:SchoolClassesView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type schoolVm:SchoolSubjectsViewModel}">
+                <schoolViews:SchoolSubjectsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type schoolVm:SchoolConversationsViewModel}">
+                <schoolViews:SchoolConversationsView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:StaffDashboardViewModel}">
                 <views:RoleDashboardView />
