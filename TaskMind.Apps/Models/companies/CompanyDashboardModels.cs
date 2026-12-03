@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace TaskMind.Apps.Models.Companies;
 
 public sealed record CompanyDashboardMenuItem(
@@ -16,6 +18,25 @@ public sealed record CompanyActivity(
     string Detail,
     string Status,
     string Time);
+
+public sealed record CompanyReportRow(
+    string Category,
+    int Total,
+    int InProgress,
+    int Completed,
+    int NeedsAttention);
+
+public sealed record CompanyFinancialEntry(
+    string Id,
+    string Type,
+    string Category,
+    string Description,
+    decimal Amount,
+    string Date)
+{
+    public string AmountLabel =>
+        $"{Amount.ToString("N0", CultureInfo.GetCultureInfo("vi-VN"))} VNĐ";
+}
 
 public enum CompanyProjectStatus
 {
@@ -59,6 +80,17 @@ public sealed record CompanyManagementAction(
     string ConfirmationText,
     bool RequiresReason);
 
+public sealed record CompanyRecruitmentSalary(decimal Minimum, decimal? Maximum)
+{
+    public bool IsRange => Maximum.HasValue;
+    public string Label => Maximum is decimal maximum
+        ? $"{Format(Minimum)} - {Format(maximum)} VNĐ/tháng"
+        : $"{Format(Minimum)} VNĐ/tháng";
+
+    private static string Format(decimal amount) =>
+        amount.ToString("N0", CultureInfo.GetCultureInfo("vi-VN"));
+}
+
 public sealed record CompanyManagementRecord(
     string Id,
     string Title,
@@ -67,7 +99,8 @@ public sealed record CompanyManagementRecord(
     string Description,
     string Symbol,
     IReadOnlyList<CompanyManagementDetail> Details,
-    IReadOnlyList<CompanyManagementAction> Actions);
+    IReadOnlyList<CompanyManagementAction> Actions,
+    CompanyRecruitmentSalary? RecruitmentSalary = null);
 
 public sealed record CompanyInformation(
     Guid RequestedByUserId,

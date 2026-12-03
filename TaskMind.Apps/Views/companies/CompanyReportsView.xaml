@@ -1,0 +1,148 @@
+<UserControl x:Class="TaskMind.Apps.Views.Companies.CompanyReportsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </UserControl.Resources>
+    <Grid Background="#0B1220">
+        <Grid Margin="28,24,28,28">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid Margin="0,0,0,18">
+                <StackPanel Margin="0,0,170,0">
+                    <TextBlock Text="Báo cáo"
+                               Foreground="#EAF1FA"
+                               FontSize="25"
+                               FontWeight="Bold" />
+                    <TextBlock Text="{Binding DataNotice}"
+                               Foreground="#60728C"
+                               FontSize="10"
+                               FontWeight="SemiBold"
+                               Margin="0,6,0,0" />
+                    <TextBlock Text="{Binding StatusMessage}"
+                               Foreground="#78B8FF"
+                               FontSize="11"
+                               TextWrapping="Wrap"
+                               Margin="0,6,0,0"
+                               Visibility="{Binding HasStatusMessage, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                </StackPanel>
+                <Button Content="⇩  Xuất CSV"
+                        Style="{StaticResource PrimaryButton}"
+                        Padding="14,9"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Command="{Binding ExportCommand}" />
+            </Grid>
+            <UniformGrid Grid.Row="1" Columns="3" Margin="0,0,0,16">
+                <Border Background="#111A2A"
+                        BorderBrush="#293A52"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="16"
+                        Margin="0,0,8,0">
+                    <StackPanel>
+                        <TextBlock Text="DANH MỤC BÁO CÁO" Foreground="#8293AB" FontSize="10" />
+                        <TextBlock Text="{Binding CategoryCount}" Foreground="#EAF1FA" FontSize="22" FontWeight="Bold" Margin="0,7,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Background="#111A2A"
+                        BorderBrush="#293A52"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="16"
+                        Margin="4,0">
+                    <StackPanel>
+                        <TextBlock Text="TỔNG BẢN GHI" Foreground="#8293AB" FontSize="10" />
+                        <TextBlock Text="{Binding TotalRecords}" Foreground="#EAF1FA" FontSize="22" FontWeight="Bold" Margin="0,7,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Background="#111A2A"
+                        BorderBrush="#293A52"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="16"
+                        Margin="8,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="CẦN CHÚ Ý" Foreground="#8293AB" FontSize="10" />
+                        <TextBlock Text="{Binding NeedsAttentionCount}" Foreground="#FFBE69" FontSize="22" FontWeight="Bold" Margin="0,7,0,0" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+            <Border Grid.Row="2"
+                    Background="#111A2A"
+                    BorderBrush="#293A52"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="16">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="Tổng hợp hoạt động doanh nghiệp"
+                                       Foreground="#EAF1FA"
+                                       FontSize="15"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding ReportPeriodLabel}"
+                                       Foreground="#8293AB"
+                                       FontSize="11"
+                                       Margin="0,4,0,0" />
+                        </StackPanel>
+                    </Grid>
+                    <Border Grid.Row="1"
+                            Background="#0F1929"
+                            CornerRadius="8"
+                            Padding="12,10"
+                            Margin="0,0,0,6">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Danh mục" Foreground="#8293AB" FontSize="10" FontWeight="SemiBold" />
+                            <TextBlock Grid.Column="1" Text="Tổng số" Foreground="#8293AB" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="2" Text="Đang xử lý" Foreground="#8293AB" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="3" Text="Hoàn thành" Foreground="#8293AB" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="4" Text="Cần chú ý" Foreground="#8293AB" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                        </Grid>
+                    </Border>
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Rows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="#1F3048"
+                                            BorderThickness="0,0,0,1"
+                                            Padding="12,14">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="2*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Category}" Foreground="#D6E0EE" FontSize="12" FontWeight="SemiBold" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Total}" Foreground="#D6E0EE" FontSize="12" HorizontalAlignment="Right" />
+                                            <TextBlock Grid.Column="2" Text="{Binding InProgress}" Foreground="#D6E0EE" FontSize="12" HorizontalAlignment="Right" />
+                                            <TextBlock Grid.Column="3" Text="{Binding Completed}" Foreground="#D6E0EE" FontSize="12" HorizontalAlignment="Right" />
+                                            <TextBlock Grid.Column="4" Text="{Binding NeedsAttention}" Foreground="#FFBE69" FontSize="12" HorizontalAlignment="Right" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>
