@@ -52,6 +52,7 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
             new("Contracts", "Hợp đồng", "H"),
             new("Appointments", "Lịch hẹn", "L"),
             new("Conversations", "Hội thoại", "C"),
+            new("CollaborationRequests", "Lời mời & yêu cầu", "Y"),
             new("Reports", "Báo cáo", "B")
         ];
         if (CanAccessFinancials)
@@ -105,6 +106,7 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
             "Contracts" => new CompanyContractsViewModel(),
             "Appointments" => new CompanyAppointmentsViewModel(),
             "Conversations" => new CompanyConversationsViewModel(),
+            "CollaborationRequests" => new CompanyCollaborationRequestsViewModel(),
             "Financials" when CanAccessFinancials =>
                 new CompanyFinancialsViewModel(_currentUserId, CanAccessFinancials, FinancePermissions),
             "Financials" => throw new UnauthorizedAccessException("Bạn chưa được cấp quyền xem doanh thu và chi."),
