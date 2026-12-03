@@ -14,11 +14,16 @@ namespace TaskMind.Apps.ViewModels
 
         public NavigationViewModel()
         {
-            var loginViewModel = new LoginViewModel();
-            loginViewModel.LoginSucceeded += (_, _) =>
-                ShowRoleSelection();
+            //var loginViewModel = new LoginViewModel();
+            //loginViewModel.LoginSucceeded += (_, _) =>
+            //    ShowRoleSelection();
 
-            _currentView = loginViewModel;
+            //_currentView = loginViewModel;
+
+            var selectrole = new RoleSelectionViewModel();
+            selectrole.RoleSelected += role =>
+                NavigateTo(CreateDashboard(role.Value));
+            _currentView = selectrole;
             GoBackCommand = new RelayCommand(_ => GoBack(), _ => CanGoBack);
         }
 

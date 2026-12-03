@@ -100,6 +100,9 @@
             <DataTemplate DataType="{x:Type companyVm:CompanyConversationsViewModel}">
                 <companyViews:CompanyConversationsView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type companyVm:CompanyCollaborationRequestsViewModel}">
+                <companyViews:CompanyCollaborationRequestsView />
+            </DataTemplate>
             <DataTemplate DataType="{x:Type companyVm:CompanyReportsViewModel}">
                 <companyViews:CompanyReportsView />
             </DataTemplate>

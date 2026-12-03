@@ -1,0 +1,1080 @@
+<Window x:Class="TaskMind.Apps.Views.Staffs.StaffProjectDetailsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="TaskMind | Chi tiết dự án"
+        Width="1280"
+        Height="820"
+        MinWidth="1000"
+        MinHeight="680"
+        WindowStartupLocation="CenterOwner"
+        AllowsTransparency="True"
+        WindowStyle="None"
+        Background="#0B1220">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <Style x:Key="FlatTabButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#9AAAC2" />
+            <Setter Property="BorderThickness" Value="0,0,0,2" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="TabBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="5">
+                            <ContentPresenter Margin="{TemplateBinding Padding}"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="TabBorder" Property="Opacity" Value="0.88" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="TabBorder" Property="Opacity" Value="0.72" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="TabBorder" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="MainTabButton" TargetType="Button" BasedOn="{StaticResource FlatTabButton}">
+            <Setter Property="Padding" Value="16,12" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsInformationTabSelected}" Value="True">
+                    <Setter Property="Background" Value="#142743" />
+                    <Setter Property="Foreground" Value="#EAF1FA" />
+                    <Setter Property="BorderBrush" Value="#4D9FFF" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsMembersTabSelected}" Value="True">
+                    <Setter Property="Background" Value="#142743" />
+                    <Setter Property="Foreground" Value="#EAF1FA" />
+                    <Setter Property="BorderBrush" Value="#4D9FFF" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsProgressTabSelected}" Value="True">
+                    <Setter Property="Background" Value="#142743" />
+                    <Setter Property="Foreground" Value="#EAF1FA" />
+                    <Setter Property="BorderBrush" Value="#4D9FFF" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSourceTabSelected}" Value="True">
+                    <Setter Property="Background" Value="#142743" />
+                    <Setter Property="Foreground" Value="#EAF1FA" />
+                    <Setter Property="BorderBrush" Value="#4D9FFF" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="EnvironmentButton" TargetType="Button" BasedOn="{StaticResource FlatTabButton}">
+            <Setter Property="Background" Value="#111A2A" />
+            <Setter Property="BorderBrush" Value="#293A52" />
+            <Setter Property="BorderThickness" Value="1,1,1,1" />
+            <Setter Property="Padding" Value="14,9" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="FontSize" Value="10" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter Property="Background" Value="#142743" />
+                    <Setter Property="BorderBrush" Value="#4D9FFF" />
+                    <Setter Property="Foreground" Value="#EAF1FA" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="SourceTabButton" TargetType="Button" BasedOn="{StaticResource FlatTabButton}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="11,9" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="BorderThickness" Value="0,0,0,2" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding SelectedEnvironment.IsChangesSelected}" Value="True">
+                    <Setter Property="Background" Value="#142743" />
+                    <Setter Property="BorderBrush" Value="#4D9FFF" />
+                    <Setter Property="Foreground" Value="#EAF1FA" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding SelectedEnvironment.IsHistorySelected}" Value="True">
+                    <Setter Property="Background" Value="#142743" />
+                    <Setter Property="BorderBrush" Value="#4D9FFF" />
+                    <Setter Property="Foreground" Value="#EAF1FA" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding SelectedEnvironment.IsLogsSelected}" Value="True">
+                    <Setter Property="Background" Value="#142743" />
+                    <Setter Property="BorderBrush" Value="#4D9FFF" />
+                    <Setter Property="Foreground" Value="#EAF1FA" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding SelectedEnvironment.IsFilesSelected}" Value="True">
+                    <Setter Property="Background" Value="#142743" />
+                    <Setter Property="BorderBrush" Value="#4D9FFF" />
+                    <Setter Property="Foreground" Value="#EAF1FA" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="42" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="#0F1929" BorderBrush="#1F3048" BorderThickness="0,0,0,1">
+            <Grid Margin="14,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="23" Height="23" CornerRadius="6" Background="#4D9FFF">
+                        <TextBlock Text="T" Foreground="#06111F" FontSize="15" FontWeight="Bold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Text="TaskMind" Foreground="#EAF1FA" FontSize="12"
+                               FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,16,0" />
+                    <TextBlock Text="{Binding Project.Id}" Foreground="#60728C" FontSize="10"
+                               VerticalAlignment="Center" />
+                    <TextBlock Text="  /  " Foreground="#60728C" FontSize="10" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Project.Title}" Foreground="#D6E0EE"
+                               FontSize="10" VerticalAlignment="Center" />
+                </StackPanel>
+                <Button Content="×" Width="36" Height="30" HorizontalAlignment="Right"
+                        Background="Transparent" Foreground="#9AAAC2" BorderThickness="0"
+                        FontSize="18" Cursor="Hand" Click="CloseWindow_Click" />
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="1" Background="#101A2A" BorderBrush="#1F3048" BorderThickness="0,0,0,1">
+            <StackPanel Orientation="Horizontal" Margin="14,0">
+                <Button Content="Thông tin dự án" Style="{StaticResource MainTabButton}"
+                        Command="{Binding SelectMainTabCommand}" CommandParameter="Information" />
+                <Button Content="Danh sách thành viên" Style="{StaticResource MainTabButton}"
+                        Command="{Binding SelectMainTabCommand}" CommandParameter="Members" />
+                <Button Content="Tiến độ" Style="{StaticResource MainTabButton}"
+                        Command="{Binding SelectMainTabCommand}" CommandParameter="Progress" />
+                <Button Content="Mã nguồn" Style="{StaticResource MainTabButton}"
+                        Command="{Binding SelectMainTabCommand}" CommandParameter="Source" />
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="2" Margin="16">
+            <ScrollViewer Visibility="{Binding IsInformationTabSelected, Converter={StaticResource BooleanToVisibilityConverter}}"
+                          VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="Thông tin dự án" Foreground="#EAF1FA"
+                               FontSize="21" FontWeight="Bold" Margin="0,0,0,14" />
+                    <Border Background="#111A2A" BorderBrush="#293A52" BorderThickness="1"
+                            CornerRadius="10" Padding="20">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="300" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,24,0">
+                                <TextBlock Text="{Binding Project.Title}" Foreground="#EAF1FA"
+                                           FontSize="18" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding Project.Description}" Foreground="#9AAAC2"
+                                           FontSize="12" TextWrapping="Wrap" Margin="0,8,0,18" />
+                                <TextBlock Text="MÔ TẢ VAI TRÒ" Foreground="#60728C"
+                                           FontSize="9" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding Project.Role}" Foreground="#D6E0EE"
+                                           FontSize="12" Margin="0,6,0,0" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Background="#0D1726" Margin="0">
+                                <TextBlock Text="THÔNG TIN CHUNG" Foreground="#8293AB"
+                                           FontSize="9" FontWeight="SemiBold" Margin="14,12,14,6" />
+                                <Grid Margin="14,7">
+                                    <TextBlock Text="Mã dự án" Foreground="#8293AB" FontSize="10" />
+                                    <TextBlock Text="{Binding Project.Id}" Foreground="#D6E0EE"
+                                               FontSize="10" HorizontalAlignment="Right" />
+                                </Grid>
+                                <Grid Margin="14,7">
+                                    <TextBlock Text="Trạng thái" Foreground="#8293AB" FontSize="10" />
+                                    <TextBlock Text="{Binding Project.Status}" Foreground="#78B8FF"
+                                               FontSize="10" HorizontalAlignment="Right" />
+                                </Grid>
+                                <Grid Margin="14,7">
+                                    <TextBlock Text="Cập nhật gần nhất" Foreground="#8293AB" FontSize="10" />
+                                    <TextBlock Text="{Binding Project.UpdatedAt}" Foreground="#D6E0EE"
+                                               FontSize="10" HorizontalAlignment="Right" />
+                                </Grid>
+                                <Grid Margin="14,7,14,14">
+                                    <TextBlock Text="Số thành viên" Foreground="#8293AB" FontSize="10" />
+                                    <TextBlock Text="{Binding Project.Members.Count}" Foreground="#D6E0EE"
+                                               FontSize="10" HorizontalAlignment="Right" />
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <Border Background="#101F34" BorderBrush="#21436B" BorderThickness="1"
+                            CornerRadius="8" Padding="12" Margin="0,14,0,0">
+                        <TextBlock Text="DỮ LIỆU MINH HỌA · CHƯA KẾT NỐI API"
+                                   Foreground="#78B8FF" FontSize="9" FontWeight="SemiBold" />
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <ScrollViewer Visibility="{Binding IsMembersTabSelected, Converter={StaticResource BooleanToVisibilityConverter}}"
+                          VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="Danh sách thành viên" Foreground="#EAF1FA"
+                               FontSize="21" FontWeight="Bold" Margin="0,0,0,6" />
+                    <TextBlock Text="{Binding Project.Members.Count, StringFormat={}{0} thành viên trong dự án}"
+                               Foreground="#8293AB" FontSize="11" Margin="0,0,0,16" />
+                    <ItemsControl ItemsSource="{Binding Project.Members}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="#111A2A" BorderBrush="#293A52" BorderThickness="1"
+                                        CornerRadius="10" Padding="18" Margin="0,0,12,12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="48" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="38" Height="38" CornerRadius="19" Background="#19395D">
+                                            <TextBlock Text="{Binding Initials}" Foreground="#78B8FF"
+                                                       FontSize="13" FontWeight="Bold" HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" Foreground="#EAF1FA"
+                                                       FontSize="13" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Role}" Foreground="#9AAAC2"
+                                                       FontSize="11" Margin="0,5,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+
+            <ScrollViewer Visibility="{Binding IsProgressTabSelected, Converter={StaticResource BooleanToVisibilityConverter}}"
+                          VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <Grid Margin="0,0,0,14">
+                        <StackPanel Margin="0,0,190,0">
+                            <TextBlock Text="Tiến độ dự án" Foreground="#EAF1FA"
+                                       FontSize="21" FontWeight="Bold" />
+                            <TextBlock Text="{Binding ProgressPermissionNotice}" Foreground="#8293AB"
+                                       FontSize="10" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        </StackPanel>
+                        <Button Content="＋  Thêm giai đoạn"
+                                Style="{StaticResource PrimaryButton}"
+                                Padding="13,8"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Command="{Binding AddMilestoneCommand}"
+                                Visibility="{Binding CanManageProgress, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </Grid>
+                    <TextBlock Text="{Binding ProgressStatusMessage}" Foreground="#78B8FF"
+                               FontSize="10" TextWrapping="Wrap" Margin="0,0,0,10"
+                               Visibility="{Binding HasProgressStatusMessage, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <Border Background="#111A2A" BorderBrush="#293A52" BorderThickness="1"
+                            CornerRadius="10" Padding="20" Margin="0,0,0,14">
+                        <StackPanel>
+                            <Grid>
+                                <TextBlock Text="Tiến độ tổng thể" Foreground="#D6E0EE"
+                                           FontSize="13" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding Project.ProgressPercent, StringFormat={}{0}%}"
+                                           Foreground="#78B8FF" FontSize="14" FontWeight="Bold"
+                                           HorizontalAlignment="Right" />
+                            </Grid>
+                            <ProgressBar Value="{Binding Project.ProgressPercent, Mode=OneWay}" Maximum="100"
+                                         Height="10" Margin="0,14,0,0" Background="#24344B" Foreground="#4D9FFF" />
+                            <TextBlock Text="{Binding Project.Status}" Foreground="#8293AB"
+                                       FontSize="10" Margin="0,9,0,0" />
+                            <TextBlock Text="{Binding ProgressCalculationNotice}" Foreground="#60728C"
+                                       FontSize="9" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Grid Margin="0,4,0,10">
+                        <TextBlock Text="Các giai đoạn / nhiệm vụ" Foreground="#EAF1FA"
+                                   FontSize="14" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding MilestoneCount, StringFormat={}{0} mục}"
+                                   Foreground="#8293AB" FontSize="10" HorizontalAlignment="Right"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Milestones}"
+                                  Visibility="{Binding HasMilestones, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="#111A2A" BorderBrush="#293A52" BorderThickness="1"
+                                        CornerRadius="9" Padding="16" Margin="0,0,0,9">
+                                    <StackPanel>
+                                        <Grid>
+                                            <TextBlock Text="{Binding Title}" Foreground="#D6E0EE"
+                                                       FontSize="12" FontWeight="SemiBold"
+                                                       Margin="0,0,90,0" />
+                                            <TextBlock Text="{Binding ProgressPercent, StringFormat={}{0}%}"
+                                                       Foreground="#78B8FF" FontSize="11" FontWeight="SemiBold"
+                                                       HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <Grid Margin="0,6,0,0">
+                                            <TextBlock Text="{Binding Status}" Foreground="#8293AB" FontSize="9" />
+                                            <TextBlock Text="{Binding UpdatedAt}" Foreground="#60728C"
+                                                       FontSize="9" HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <ProgressBar Value="{Binding ProgressPercent, Mode=OneWay}" Maximum="100"
+                                                     Height="6" Margin="0,9,0,0"
+                                                     Background="#24344B" Foreground="#4D9FFF" />
+                                        <TextBlock Text="{Binding ProgressDetailsLabel}" Foreground="#9AAAC2"
+                                                   FontSize="9" Margin="0,8,0,0" />
+                                        <TextBlock Text="{Binding AssigneesLabel}" Foreground="#9AAAC2"
+                                                   FontSize="10" TextWrapping="Wrap" Margin="0,5,0,5" />
+                                        <ItemsControl ItemsSource="{Binding Requirements}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="#0F1929" CornerRadius="6"
+                                                            Padding="9,7" Margin="0,3,0,0">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Title}" Foreground="#D6E0EE"
+                                                                           FontSize="10" TextWrapping="Wrap" />
+                                                                <TextBlock Foreground="#8293AB" FontSize="9"
+                                                                           Margin="0,3,0,0">
+                                                                    <Run Text="{Binding Weight}" />
+                                                                    <Run Text=" điểm · " />
+                                                                    <Run Text="{Binding AssigneeName}" />
+                                                                </TextBlock>
+                                                            </StackPanel>
+                                                            <Button Grid.Column="1" Padding="8,4"
+                                                                    Margin="8,0,0,0"
+                                                                    Command="{Binding DataContext.ToggleRequirementCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                    CommandParameter="{Binding}">
+                                                                <Button.Style>
+                                                                    <Style TargetType="Button" BasedOn="{StaticResource NavButton}">
+                                                                        <Setter Property="Content" Value="Hoàn thành" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsCompleted}" Value="True">
+                                                                                <Setter Property="Content" Value="Đã xong" />
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding DataContext.CanManageProgress, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
+                                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Button.Style>
+                                                            </Button>
+                                                            <TextBlock Grid.Column="1" Text="{Binding StatusLabel}"
+                                                                       FontSize="9"
+                                                                       VerticalAlignment="Center">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Foreground" Value="#77D99B" />
+                                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding DataContext.CanManageProgress, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
+                                                                                <Setter Property="Visibility" Value="Visible" />
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding IsCompleted}" Value="False">
+                                                                                <Setter Property="Foreground" Value="#8293AB" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                                                    Margin="0,8,0,0"
+                                                    Visibility="{Binding DataContext.CanManageProgress, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <Button Content="Sửa" Style="{StaticResource NavButton}"
+                                                    Padding="10,5" Margin="0,0,6,0"
+                                                    Command="{Binding DataContext.EditMilestoneCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}" />
+                                            <Button Content="Xóa" Style="{StaticResource NavButton}"
+                                                    Foreground="#FF9B9B" Padding="10,5"
+                                                    Command="{Binding DataContext.DeleteMilestoneCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="Chưa có giai đoạn nào. Hãy thêm giai đoạn đầu tiên cho dự án."
+                               Foreground="#60728C" FontSize="11" TextWrapping="Wrap"
+                               HorizontalAlignment="Center" Margin="0,20"
+                               Visibility="{Binding HasNoMilestones, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <Grid Visibility="{Binding IsSourceTabSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                    <TextBlock Text="Môi trường:" Foreground="#8293AB" FontSize="10"
+                               VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <ItemsControl ItemsSource="{Binding Environments}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Content="{Binding Title}" Style="{StaticResource EnvironmentButton}"
+                                        Command="{Binding DataContext.SelectEnvironmentCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <Grid Grid.Row="1" Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="ĐƯỜNG DẪN MÃ NGUỒN" Foreground="#8293AB"
+                                   FontSize="9" FontWeight="SemiBold" Margin="0,0,0,5" />
+                        <TextBox Text="{Binding SelectedEnvironment.SourcePath, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource InputBox}" FontSize="10" Padding="10,7"
+                                 MinHeight="34" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="Chọn thư mục..."
+                            Style="{StaticResource NavButton}" FontSize="10" Padding="12,8"
+                            VerticalAlignment="Bottom" Margin="8,0,0,0"
+                            Command="{Binding SelectedEnvironment.BrowseSourcePathCommand}" />
+                </Grid>
+
+                <Border Grid.Row="2" Background="#0F1929" BorderBrush="#293A52"
+                        BorderThickness="1" CornerRadius="8">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="290" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" BorderBrush="#1F3048" BorderThickness="0,0,1,0"
+                                CornerRadius="8,0,0,8">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <StackPanel Orientation="Horizontal" Margin="10,8">
+                                    <Button Content="Changes" Style="{StaticResource SourceTabButton}"
+                                            Command="{Binding SelectedEnvironment.SelectSourceTabCommand}"
+                                            CommandParameter="Changes" />
+                                    <Button Content="History" Style="{StaticResource SourceTabButton}"
+                                            Command="{Binding SelectedEnvironment.SelectSourceTabCommand}"
+                                            CommandParameter="History" />
+                                    <Button Content="Log" Style="{StaticResource SourceTabButton}"
+                                            Command="{Binding SelectedEnvironment.SelectSourceTabCommand}"
+                                            CommandParameter="Logs" />
+                                    <Button Content="Tệp" Style="{StaticResource SourceTabButton}"
+                                            Command="{Binding SelectedEnvironment.SelectSourceTabCommand}"
+                                            CommandParameter="Files" />
+                                </StackPanel>
+
+                                <ListBox Grid.Row="1" ItemsSource="{Binding SelectedEnvironment.Changes}"
+                                         SelectedItem="{Binding SelectedEnvironment.SelectedChange, Mode=TwoWay}"
+                                         Background="Transparent" BorderThickness="0" Margin="6"
+                                         Visibility="{Binding SelectedEnvironment.IsChangesSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="Padding" Value="0" />
+                                            <Setter Property="Margin" Value="0,0,0,3" />
+                                            <Setter Property="Background" Value="Transparent" />
+                                            <Setter Property="BorderThickness" Value="0" />
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListBoxItem">
+                                                        <Border x:Name="ItemBorder" Background="{TemplateBinding Background}"
+                                                                CornerRadius="5">
+                                                            <ContentPresenter />
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsSelected" Value="True">
+                                                                <Setter TargetName="ItemBorder" Property="Background" Value="#142743" />
+                                                            </Trigger>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="ItemBorder" Property="Background" Value="#18263B" />
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="9,9">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Path}" Foreground="#D6E0EE"
+                                                               FontSize="10" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Status}" Foreground="#60728C"
+                                                               FontSize="9" Margin="0,4,0,0" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Additions, StringFormat=+{0}}"
+                                                               Foreground="#77D99B" FontSize="9" Margin="0,0,5,0" />
+                                                    <TextBlock Text="{Binding Deletions, StringFormat=-{0}}"
+                                                               Foreground="#FF8A8A" FontSize="9" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <ListBox Grid.Row="1" ItemsSource="{Binding SelectedEnvironment.History}"
+                                         SelectedItem="{Binding SelectedEnvironment.SelectedHistoryEntry, Mode=TwoWay}"
+                                         Background="Transparent" BorderThickness="0" Margin="6"
+                                         Visibility="{Binding SelectedEnvironment.IsHistorySelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="Padding" Value="0" />
+                                            <Setter Property="Margin" Value="0,0,0,3" />
+                                            <Setter Property="Background" Value="Transparent" />
+                                            <Setter Property="BorderThickness" Value="0" />
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListBoxItem">
+                                                        <Border x:Name="ItemBorder" Background="{TemplateBinding Background}"
+                                                                CornerRadius="5">
+                                                            <ContentPresenter />
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsSelected" Value="True">
+                                                                <Setter TargetName="ItemBorder" Property="Background" Value="#142743" />
+                                                            </Trigger>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="ItemBorder" Property="Background" Value="#18263B" />
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="9,10">
+                                                <TextBlock Text="{Binding Message}" Foreground="#D6E0EE"
+                                                           FontSize="10" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding Author}" Foreground="#8293AB"
+                                                           FontSize="9" Margin="0,5,0,0" />
+                                                <TextBlock Text="{Binding Time}" Foreground="#60728C"
+                                                           FontSize="8" Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <ListBox Grid.Row="1" ItemsSource="{Binding SelectedEnvironment.Logs}"
+                                         Background="Transparent" BorderThickness="0" Margin="8"
+                                         Visibility="{Binding SelectedEnvironment.IsLogsSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}" Foreground="#9AAAC2" FontFamily="Consolas"
+                                                       FontSize="9" TextWrapping="Wrap" Margin="5,8" />
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <Grid Grid.Row="1" Margin="8"
+                                      Visibility="{Binding SelectedEnvironment.IsFilesSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <Grid Margin="4,2,4,8">
+                                        <TextBlock Text="Tệp chờ tải lên" Foreground="#D6E0EE"
+                                                   FontSize="10" FontWeight="SemiBold"
+                                                   VerticalAlignment="Center" />
+                                        <Button Content="＋" Style="{StaticResource IconButton}"
+                                                Width="26" Height="24" HorizontalAlignment="Right"
+                                                ToolTip="Chọn tệp mã nguồn"
+                                                Command="{Binding SelectedEnvironment.SelectUploadFilesCommand}" />
+                                    </Grid>
+                                    <ListBox Grid.Row="1" ItemsSource="{Binding SelectedEnvironment.PendingUploadFiles}"
+                                             SelectedItem="{Binding SelectedEnvironment.SelectedPendingUploadFile, Mode=TwoWay}"
+                                             Background="Transparent" BorderThickness="0" Margin="0,0,0,8">
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="ListBoxItem">
+                                                <Setter Property="Padding" Value="0" />
+                                                <Setter Property="Margin" Value="0,0,0,3" />
+                                                <Setter Property="Background" Value="Transparent" />
+                                                <Setter Property="BorderThickness" Value="0" />
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="ListBoxItem">
+                                                            <Border x:Name="ItemBorder" Background="{TemplateBinding Background}"
+                                                                    CornerRadius="5">
+                                                                <ContentPresenter />
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsSelected" Value="True">
+                                                                    <Setter TargetName="ItemBorder" Property="Background" Value="#142743" />
+                                                                </Trigger>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="ItemBorder" Property="Background" Value="#18263B" />
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="8,8">
+                                                    <TextBlock Text="{Binding FileName}" Foreground="#D6E0EE"
+                                                               FontSize="10" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding LocalPath}" Foreground="#60728C"
+                                                               FontSize="8" TextTrimming="CharacterEllipsis"
+                                                               Margin="0,4,0,0" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <Grid Grid.Row="2" Margin="4,7,4,6">
+                                        <TextBlock Text="Tệp mới nhất đã tải lên" Foreground="#D6E0EE"
+                                                   FontSize="10" FontWeight="SemiBold"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding SelectedEnvironment.LatestFiles.Count}"
+                                                   Foreground="#60728C" FontSize="9"
+                                                   HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <ListBox Grid.Row="3" ItemsSource="{Binding SelectedEnvironment.LatestFiles}"
+                                             SelectedItem="{Binding SelectedEnvironment.SelectedUploadedFile, Mode=TwoWay}"
+                                             Background="Transparent" BorderThickness="0">
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="ListBoxItem">
+                                                <Setter Property="Padding" Value="0" />
+                                                <Setter Property="Margin" Value="0,0,0,3" />
+                                                <Setter Property="Background" Value="Transparent" />
+                                                <Setter Property="BorderThickness" Value="0" />
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="ListBoxItem">
+                                                            <Border x:Name="ItemBorder" Background="{TemplateBinding Background}"
+                                                                    CornerRadius="5">
+                                                                <ContentPresenter />
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsSelected" Value="True">
+                                                                    <Setter TargetName="ItemBorder" Property="Background" Value="#142743" />
+                                                                </Trigger>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="ItemBorder" Property="Background" Value="#18263B" />
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="8,8">
+                                                    <Grid>
+                                                        <TextBlock Text="{Binding FileName}" Foreground="#D6E0EE"
+                                                                   FontSize="9" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding Version}" Foreground="#78B8FF"
+                                                                   FontSize="8" HorizontalAlignment="Right" />
+                                                    </Grid>
+                                                    <TextBlock Text="{Binding UploadedBy}" Foreground="#8293AB"
+                                                               FontSize="8" Margin="0,4,0,0" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Grid>
+                            </Grid>
+                        </Border>
+
+                        <Grid Grid.Column="1" Margin="12">
+                            <Grid Visibility="{Binding SelectedEnvironment.IsChangesSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Border Background="#101A2A" BorderBrush="#1F3048" BorderThickness="1"
+                                        CornerRadius="6" Padding="12,9" Margin="0,0,0,9">
+                                    <Grid>
+                                        <TextBlock Text="{Binding SelectedEnvironment.SelectedChange.Path}"
+                                                   Foreground="#D6E0EE" FontSize="10" VerticalAlignment="Center" />
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <TextBlock Text="{Binding SelectedEnvironment.SelectedChange.Additions, StringFormat=+{0} additions}"
+                                                       Foreground="#77D99B" FontSize="9" Margin="0,0,10,0" />
+                                            <TextBlock Text="{Binding SelectedEnvironment.SelectedChange.Deletions, StringFormat=-{0} deletions}"
+                                                       Foreground="#FF8A8A" FontSize="9" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                                <Border Grid.Row="1" Background="#0D1726" BorderBrush="#1F3048"
+                                        BorderThickness="1" CornerRadius="6">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                                        <ItemsControl ItemsSource="{Binding SelectedEnvironment.SelectedDiffLines}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border x:Name="DiffLineBackground" Padding="0,3" Background="Transparent">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="40" />
+                                                                <ColumnDefinition Width="40" />
+                                                                <ColumnDefinition Width="22" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding OldLine}" Foreground="#60728C"
+                                                                       FontFamily="Consolas" FontSize="10"
+                                                                       HorizontalAlignment="Center" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding NewLine}"
+                                                                       Foreground="#60728C" FontFamily="Consolas"
+                                                                       FontSize="10" HorizontalAlignment="Center" />
+                                                            <TextBlock x:Name="DiffSign" Grid.Column="2"
+                                                                       Text="{Binding Kind}" Foreground="#8293AB"
+                                                                       FontFamily="Consolas" FontSize="10"
+                                                                       HorizontalAlignment="Center" />
+                                                            <TextBlock x:Name="DiffText" Grid.Column="3" Text="{Binding Text}"
+                                                                       Foreground="#C5D0DE" FontFamily="Consolas"
+                                                                       FontSize="10" TextWrapping="NoWrap" />
+                                                        </Grid>
+                                                    </Border>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="addition">
+                                                            <Setter TargetName="DiffLineBackground" Property="Background" Value="#10271F" />
+                                                            <Setter TargetName="DiffSign" Property="Text" Value="+" />
+                                                            <Setter TargetName="DiffSign" Property="Foreground" Value="#77D99B" />
+                                                            <Setter TargetName="DiffText" Property="Foreground" Value="#B8E8C6" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="deletion">
+                                                            <Setter TargetName="DiffLineBackground" Property="Background" Value="#2A191E" />
+                                                            <Setter TargetName="DiffSign" Property="Text" Value="-" />
+                                                            <Setter TargetName="DiffSign" Property="Foreground" Value="#FF8A8A" />
+                                                            <Setter TargetName="DiffText" Property="Foreground" Value="#F1C0C0" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="context">
+                                                            <Setter TargetName="DiffSign" Property="Text" Value=" " />
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Border>
+                            </Grid>
+
+                            <Border Visibility="{Binding SelectedEnvironment.IsHistorySelected, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                    Background="#0D1726" BorderBrush="#1F3048" BorderThickness="1"
+                                    CornerRadius="6" Padding="24">
+                                <StackPanel>
+                                    <TextBlock Text="Chi tiết lịch sử" Foreground="#8293AB"
+                                               FontSize="10" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding SelectedEnvironment.SelectedHistoryEntry.Message}"
+                                               Foreground="#EAF1FA" FontSize="18" FontWeight="SemiBold"
+                                               TextWrapping="Wrap" Margin="0,14,0,0" />
+                                    <TextBlock Text="{Binding SelectedEnvironment.SelectedHistoryEntry.Author}"
+                                               Foreground="#9AAAC2" FontSize="11" Margin="0,10,0,0" />
+                                    <TextBlock Text="{Binding SelectedEnvironment.SelectedHistoryEntry.Time}"
+                                               Foreground="#60728C" FontSize="10" Margin="0,4,0,0" />
+                                    <Border Background="#101F34" BorderBrush="#21436B" BorderThickness="1"
+                                            CornerRadius="6" Padding="11,9" Margin="0,22,0,0">
+                                        <TextBlock Text="{Binding SelectedEnvironment.SelectedHistoryEntry.FilesChanged, StringFormat={}{0} tệp liên quan}"
+                                                   Foreground="#78B8FF" FontSize="10" />
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Visibility="{Binding SelectedEnvironment.IsLogsSelected, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                    Background="#0D1726" BorderBrush="#1F3048" BorderThickness="1"
+                                    CornerRadius="6" Padding="16">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding SelectedEnvironment.Title, StringFormat=LOG MÔI TRƯỜNG {0}}"
+                                               Foreground="#8293AB" FontSize="10" FontWeight="SemiBold"
+                                               Margin="0,0,0,12" />
+                                    <ItemsControl ItemsSource="{Binding SelectedEnvironment.Logs}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="#101A2A" CornerRadius="4" Padding="10,8"
+                                                        Margin="0,0,0,6">
+                                                    <TextBlock Text="{Binding}" Foreground="#B8C7DB"
+                                                               FontFamily="Consolas" FontSize="10"
+                                                               TextWrapping="Wrap" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+
+                            <Grid Visibility="{Binding SelectedEnvironment.IsFilesSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <StackPanel Grid.ColumnSpan="2" Margin="0,0,0,10">
+                                    <TextBlock Text="{Binding SelectedEnvironment.SelectedPendingUploadFile.FileName}"
+                                               Foreground="#EAF1FA" FontSize="12" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding SelectedEnvironment.SelectedPendingUploadFile.LocalPath}"
+                                               Foreground="#60728C" FontSize="9" Margin="0,4,0,0" />
+                                </StackPanel>
+                                <TextBox Grid.Row="1"
+                                         Text="{Binding SelectedEnvironment.SelectedPendingUploadFile.Content, UpdateSourceTrigger=PropertyChanged}"
+                                         FontFamily="Consolas" FontSize="10" AcceptsReturn="True"
+                                         TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto"
+                                         HorizontalScrollBarVisibility="Auto"
+                                         Background="#0D1726" Foreground="#C5D0DE"
+                                         BorderBrush="#293A52" BorderThickness="1"
+                                         CaretBrush="#4D9FFF" Padding="12"
+                                         Visibility="{Binding SelectedEnvironment.HasSelectedPendingUploadFile, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Auto"
+                                              Visibility="{Binding SelectedEnvironment.HasSelectedUploadedFile, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <TextBlock Text="{Binding SelectedEnvironment.SelectedUploadedFile.Content}"
+                                               FontFamily="Consolas" FontSize="10" Foreground="#C5D0DE"
+                                               TextWrapping="NoWrap" Padding="12" />
+                                </ScrollViewer>
+                                <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Margin="0,10,0,0">
+                                    <Grid Visibility="{Binding SelectedEnvironment.HasSelectedPendingUploadFile, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="1.2*" />
+                                            <ColumnDefinition Width="1.3*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Text="{Binding SelectedEnvironment.SelectedPendingUploadFile.TargetPath, UpdateSourceTrigger=PropertyChanged}"
+                                                 Style="{StaticResource InputBox}" FontSize="9" Padding="9,7"
+                                                 MinHeight="32" ToolTip="Đường dẫn tương đối trong mã nguồn" />
+                                        <TextBox Grid.Column="1"
+                                                 Text="{Binding SelectedEnvironment.SelectedPendingUploadFile.Description, UpdateSourceTrigger=PropertyChanged}"
+                                                 Style="{StaticResource InputBox}" FontSize="9" Padding="9,7"
+                                                 MinHeight="32" Margin="8,0,8,0"
+                                                 ToolTip="Mô tả nội dung cần tải lên" />
+                                        <Button Grid.Column="2" Content="Tải lên phiên bản mới"
+                                                Style="{StaticResource PrimaryButton}" FontSize="9" Padding="12,8"
+                                                Command="{Binding SelectedEnvironment.UploadSelectedFileCommand}" />
+                                    </Grid>
+                                    <Grid Visibility="{Binding SelectedEnvironment.HasSelectedUploadedFile, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding SelectedEnvironment.SelectedUploadedFile.TargetPath}"
+                                                       Foreground="#8293AB" FontSize="9" />
+                                            <TextBlock Text="{Binding SelectedEnvironment.SelectedUploadedFile.UploadedBy, StringFormat=Người tải lên: {0}}"
+                                                       Foreground="#9AAAC2" FontSize="9" Margin="0,4,0,0" />
+                                            <TextBlock Text="{Binding SelectedEnvironment.SelectedUploadedFile.Version, StringFormat=Phiên bản: {0}}"
+                                                       Foreground="#9AAAC2" FontSize="9" Margin="0,3,0,0" />
+                                            <TextBlock Text="{Binding SelectedEnvironment.SelectedUploadedFile.UploadedAt, StringFormat=Thời gian: {0:dd/MM/yyyy HH:mm}}"
+                                                       Foreground="#9AAAC2" FontSize="9" Margin="0,3,0,0" />
+                                            <TextBlock Text="{Binding SelectedEnvironment.SelectedUploadedFile.Description}"
+                                                       Foreground="#9AAAC2" FontSize="9" Margin="0,3,0,0" />
+                                        </StackPanel>
+                                        <Button Content="Cập nhật file này"
+                                                Style="{StaticResource PrimaryButton}" FontSize="9" Padding="12,8"
+                                                HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                Command="{Binding SelectedEnvironment.StageLatestFileCommand}" />
+                                    </Grid>
+                                    <TextBlock Text="{Binding SelectedEnvironment.StatusMessage}" Foreground="#78B8FF"
+                                               FontSize="9" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                </StackPanel>
+                                <TextBlock Grid.Row="1" Text="Chọn tệp chờ tải lên hoặc chọn một tệp mới nhất để xem nội dung."
+                                           Foreground="#60728C" FontSize="11" TextWrapping="Wrap"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="{Binding SelectedEnvironment.HasNoSelectedFile, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            </Grid>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <Border Grid.Row="3" Background="#0F1929" BorderBrush="#1F3048" BorderThickness="0,1,0,0"
+                Padding="14,10">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Visible" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsSourceTabSelected}" Value="False">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding SelectedEnvironment.IsFilesSelected}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="{Binding SelectedEnvironment.Title, StringFormat=GHI CHÚ CẬP NHẬT · {0} · CHỈ LƯU TRONG BẢN XEM TRƯỚC}"
+                               Foreground="#8293AB" FontSize="9" FontWeight="SemiBold" />
+                    <TextBox Text="{Binding SelectedEnvironment.UpdateNote, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource InputBox}" FontSize="11" Padding="9,7"
+                             MinHeight="34" Margin="0,7,12,0"
+                             ToolTip="Ghi chú chỉ cập nhật History và Log của môi trường đang chọn" />
+                    <TextBlock Text="{Binding SelectedEnvironment.StatusMessage}" Foreground="#78B8FF"
+                               FontSize="9" Margin="0,5,0,0" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="Lưu ghi chú"
+                        Style="{StaticResource PrimaryButton}" FontSize="11" Padding="14,9"
+                        VerticalAlignment="Center" Command="{Binding SelectedEnvironment.SaveNoteCommand}" />
+            </Grid>
+        </Border>
+
+        <Grid Grid.RowSpan="4" Panel.ZIndex="20" Background="#B3000000"
+              Visibility="{Binding IsAnyProgressDialogOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Border Width="520" MaxHeight="700" Background="#111A2A"
+                    BorderBrush="#293A52" BorderThickness="1" CornerRadius="14"
+                    Padding="22" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ScrollViewer MaxHeight="650" VerticalScrollBarVisibility="Auto">
+                    <Grid>
+                        <StackPanel Visibility="{Binding IsMilestoneDialogOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Text="{Binding MilestoneDialogTitle}" Foreground="#EAF1FA"
+                                       FontSize="18" FontWeight="Bold" />
+                            <TextBlock Text="Tiến độ được tính từ yêu cầu, trọng số công sức và trạng thái hoàn thành."
+                                       Foreground="#8293AB" FontSize="11" TextWrapping="Wrap"
+                                       Margin="0,6,0,16" />
+                            <TextBlock Text="Tên giai đoạn / nhiệm vụ" Foreground="#B8C7DB" FontSize="11" />
+                            <TextBox Text="{Binding MilestoneTitle, UpdateSourceTrigger=PropertyChanged}"
+                                     Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                     Padding="10" Margin="0,5,0,14" />
+                            <TextBlock Text="CHỨC NĂNG / YÊU CẦU" Foreground="#60728C"
+                                       FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6" />
+                            <Border Background="#0F1929" BorderBrush="#293A52" BorderThickness="1"
+                                    CornerRadius="8" Padding="9" Margin="0,0,0,10">
+                                <ScrollViewer MaxHeight="250" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding RequirementDrafts}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,4">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="58" />
+                                                        <ColumnDefinition Width="66" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+                                                    <CheckBox Content="Hoàn tất"
+                                                              IsChecked="{Binding IsCompleted}"
+                                                              Foreground="#D6E0EE" FontSize="9"
+                                                              Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2"
+                                                              VerticalAlignment="Center" />
+                                                    <TextBox Grid.Row="0" Grid.Column="2" Grid.ColumnSpan="2"
+                                                             Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}"
+                                                             Background="#0B1220" Foreground="#EAF1FA"
+                                                             BorderBrush="#293A52" Padding="6" FontSize="10" />
+                                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Điểm"
+                                                               Foreground="#8293AB" FontSize="9"
+                                                               VerticalAlignment="Center" Margin="0,5,0,0" />
+                                                    <ComboBox Grid.Row="1" Grid.Column="1"
+                                                              ItemsSource="{Binding WeightOptions}"
+                                                              SelectedItem="{Binding Weight, Mode=TwoWay}"
+                                                              Style="{StaticResource RoleComboBox}"
+                                                              MinHeight="28" Padding="4" FontSize="9"
+                                                              Margin="0,4,5,0" />
+                                                    <ComboBox Grid.Row="1" Grid.Column="2"
+                                                              ItemsSource="{Binding AssigneeOptions}"
+                                                              SelectedItem="{Binding AssigneeName, Mode=TwoWay}"
+                                                              Style="{StaticResource RoleComboBox}"
+                                                              MinHeight="28" Padding="4" FontSize="9"
+                                                              Margin="0,4,5,0" />
+                                                    <Button Grid.Row="1" Grid.Column="3" Content="Xóa"
+                                                            Style="{StaticResource NavButton}" Foreground="#FF9B9B"
+                                                            Padding="6,3" Margin="0,4,0,0"
+                                                            Command="{Binding DataContext.RemoveRequirementCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Border>
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="70" />
+                                    <ColumnDefinition Width="150" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding NewRequirementTitle, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Tên chức năng hoặc yêu cầu"
+                                         Background="#0B1220" Foreground="#EAF1FA"
+                                         BorderBrush="#293A52" Padding="7" FontSize="9" />
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding RequirementWeightOptions}"
+                                          SelectedItem="{Binding NewRequirementWeight, Mode=TwoWay}"
+                                          Style="{StaticResource RoleComboBox}"
+                                          MinHeight="34" Padding="4" FontSize="9"
+                                          Margin="5,0,0,0" />
+                                <ComboBox Grid.Column="2" ItemsSource="{Binding RequirementAssigneeOptions}"
+                                          SelectedItem="{Binding NewRequirementAssigneeName, Mode=TwoWay}"
+                                          Style="{StaticResource RoleComboBox}"
+                                          MinHeight="34" Padding="4" FontSize="9"
+                                          Margin="5,0,0,0" />
+                                <Button Grid.Column="3" Content="Thêm"
+                                        Style="{StaticResource NavButton}" Padding="7,5"
+                                        Margin="5,0,0,0"
+                                        Command="{Binding AddRequirementCommand}" />
+                            </Grid>
+                            <TextBlock Text="Điểm công sức từ 1 đến 10; mỗi yêu cầu cần có người phụ trách. Giai đoạn và dự án được tính theo tổng điểm yêu cầu đã hoàn thành."
+                                       Foreground="#8293AB" FontSize="10" TextWrapping="Wrap"
+                                       Margin="0,0,0,10" />
+                            <TextBlock Text="{Binding MilestoneDialogMessage}" Foreground="#FF9B9B"
+                                       FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Content="Hủy" Style="{StaticResource NavButton}"
+                                        Command="{Binding CancelProgressDialogCommand}"
+                                        Margin="0,0,8,0" />
+                                <Button Content="Lưu giai đoạn" Style="{StaticResource PrimaryButton}"
+                                        Padding="14,9" Command="{Binding SaveMilestoneCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel Visibility="{Binding IsDeleteConfirmationOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Text="Xóa giai đoạn" Foreground="#EAF1FA"
+                                       FontSize="18" FontWeight="Bold" />
+                            <TextBlock Text="{Binding DeleteMilestoneTitle}" Foreground="#D6E0EE"
+                                       FontSize="12" TextWrapping="Wrap" Margin="0,12,0,8" />
+                            <TextBlock Text="Giai đoạn này sẽ bị xóa khỏi tiến độ dự án trong bản xem trước."
+                                       Foreground="#8293AB" FontSize="11" TextWrapping="Wrap"
+                                       Margin="0,0,0,16" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Content="Giữ lại" Style="{StaticResource NavButton}"
+                                        Command="{Binding CancelProgressDialogCommand}"
+                                        Margin="0,0,8,0" />
+                                <Button Content="Xóa giai đoạn" Style="{StaticResource PrimaryButton}"
+                                        Foreground="#FF9B9B" Padding="14,9"
+                                        Command="{Binding ConfirmDeleteMilestoneCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

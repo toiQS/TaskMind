@@ -1,0 +1,144 @@
+<UserControl x:Class="TaskMind.Apps.Views.Companies.CompanyCollaborationRequestsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </UserControl.Resources>
+    <Grid Background="#0B1220">
+        <Grid Margin="28,24,28,28">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Grid Margin="0,0,0,14">
+                <StackPanel Margin="0,0,190,0">
+                    <TextBlock Text="Lời mời &amp; yêu cầu dự án" Foreground="#EAF1FA"
+                               FontSize="25" FontWeight="Bold" />
+                    <TextBlock Text="{Binding DataNotice}" Foreground="#60728C"
+                               FontSize="10" FontWeight="SemiBold" Margin="0,6,0,0" />
+                    <TextBlock Text="{Binding PermissionNotice}" Foreground="#9AAAC2"
+                               FontSize="11" TextWrapping="Wrap" Margin="0,7,0,0" />
+                </StackPanel>
+                <Border Background="#142743" CornerRadius="10" Padding="12,8"
+                        HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <StackPanel>
+                        <TextBlock Text="ĐANG CHỜ" Foreground="#8293AB" FontSize="9"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock Text="{Binding PendingRequestCount}" Foreground="#78B8FF"
+                                   FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <TextBlock Grid.Row="1" Text="{Binding StatusMessage}" Foreground="#78B8FF"
+                       FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"
+                       Visibility="{Binding HasStatusMessage, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+            <Border Grid.Row="2" Background="#111A2A" BorderBrush="#293A52"
+                    BorderThickness="1" CornerRadius="12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="0.9*" />
+                        <ColumnDefinition Width="1.1*" />
+                    </Grid.ColumnDefinitions>
+                    <Border BorderBrush="#1F3048" BorderThickness="0,0,1,0" Padding="10">
+                        <ListBox ItemsSource="{Binding Requests}"
+                                 SelectedItem="{Binding SelectedRequest, Mode=TwoWay}"
+                                 Background="Transparent" BorderThickness="0"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="Margin" Value="0,0,0,6" />
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="BorderThickness" Value="0" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="ItemBorder" Background="{TemplateBinding Background}"
+                                                        CornerRadius="8">
+                                                    <ContentPresenter />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="ItemBorder" Property="Background" Value="#142743" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="ItemBorder" Property="Background" Value="#18263B" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="12,13">
+                                        <TextBlock Text="{Binding TypeLabel}" Foreground="#78B8FF"
+                                                   FontSize="9" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Title}" Foreground="#D6E0EE"
+                                                   FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"
+                                                   Margin="0,5,0,0" />
+                                        <TextBlock Text="{Binding Organization}" Foreground="#8293AB"
+                                                   FontSize="10" Margin="0,5,0,0" />
+                                        <TextBlock Text="{Binding StatusLabel}" Foreground="#FFBE69"
+                                                   FontSize="10" Margin="0,7,0,0" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+
+                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="22">
+                            <TextBlock Text="{Binding SelectedRequest.TypeLabel}" Foreground="#78B8FF"
+                                       FontSize="10" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding SelectedRequest.Title}" Foreground="#EAF1FA"
+                                       FontSize="19" FontWeight="Bold" TextWrapping="Wrap"
+                                       Margin="0,8,0,0" />
+                            <Border Background="#142743" CornerRadius="9" Padding="9,5"
+                                    HorizontalAlignment="Left" Margin="0,12,0,18">
+                                <TextBlock Text="{Binding SelectedRequest.StatusLabel}" Foreground="#78B8FF"
+                                           FontSize="10" FontWeight="SemiBold" />
+                            </Border>
+
+                            <TextBlock Text="ĐƠN VỊ GỬI" Foreground="#60728C"
+                                       FontSize="9" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding SelectedRequest.Organization}" Foreground="#D6E0EE"
+                                       FontSize="12" Margin="0,5,0,16" />
+
+                            <TextBlock Text="DỰ ÁN" Foreground="#60728C"
+                                       FontSize="9" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding SelectedRequest.ProjectName}" Foreground="#D6E0EE"
+                                       FontSize="12" TextWrapping="Wrap" Margin="0,5,0,16" />
+
+                            <TextBlock Text="NỘI DUNG" Foreground="#60728C"
+                                       FontSize="9" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding SelectedRequest.Description}" Foreground="#B8C7DB"
+                                       FontSize="12" TextWrapping="Wrap" Margin="0,5,0,16" />
+
+                            <TextBlock Text="{Binding SelectedRequest.SubmittedAt, StringFormat=Ngày gửi: {0}}"
+                                       Foreground="#8293AB" FontSize="10" Margin="0,0,0,18" />
+
+                            <StackPanel Orientation="Horizontal"
+                                        Visibility="{Binding CanInteractWithSelectedRequest, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Button Content="Chấp nhận" Style="{StaticResource PrimaryButton}"
+                                        Padding="14,8" Margin="0,0,8,0"
+                                        Command="{Binding AcceptRequestCommand}"
+                                        CommandParameter="{Binding SelectedRequest}" />
+                                <Button Content="Từ chối" Style="{StaticResource NavButton}"
+                                        Padding="14,8"
+                                        Command="{Binding RejectRequestCommand}"
+                                        CommandParameter="{Binding SelectedRequest}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

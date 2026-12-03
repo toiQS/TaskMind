@@ -3,6 +3,27 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <DataTemplate x:Key="ProjectMemberAssignmentTemplate">
+            <Grid Margin="0,5">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center"
+                          Margin="0,0,10,0" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" Foreground="#D6E0EE" FontSize="11" />
+                    <TextBlock Text="{Binding Position}" Foreground="#8293AB" FontSize="9"
+                               Margin="0,2,0,0" />
+                </StackPanel>
+                <ComboBox Grid.Column="2" ItemsSource="{Binding Roles}"
+                          SelectedItem="{Binding Role, Mode=TwoWay}"
+                          IsEnabled="{Binding IsSelected}"
+                          Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                          Padding="6" MinWidth="138" />
+            </Grid>
+        </DataTemplate>
     </UserControl.Resources>
     <Grid Background="#0B1220">
         <Grid Margin="28,24,28,28">
@@ -11,17 +32,25 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <StackPanel Margin="0,0,0,16">
-                <TextBlock Text="Dự án"
-                           Foreground="#EAF1FA"
-                           FontSize="25"
-                           FontWeight="Bold" />
-                <TextBlock Text="Xem chi tiết và quản trị các dự án thuộc doanh nghiệp."
-                           Foreground="#9AAAC2"
-                           FontSize="13"
-                           TextWrapping="Wrap"
-                           Margin="0,6,0,0" />
-            </StackPanel>
+            <Grid Margin="0,0,0,16">
+                <StackPanel Margin="0,0,150,0">
+                    <TextBlock Text="Dự án"
+                               Foreground="#EAF1FA"
+                               FontSize="25"
+                               FontWeight="Bold" />
+                    <TextBlock Text="Xem chi tiết và quản trị các dự án thuộc doanh nghiệp."
+                               Foreground="#9AAAC2"
+                               FontSize="13"
+                               TextWrapping="Wrap"
+                               Margin="0,6,0,0" />
+                </StackPanel>
+                <Button Content="＋  Tạo dự án"
+                        Style="{StaticResource PrimaryButton}"
+                        Padding="14,9"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Command="{Binding CreateProjectCommand}" />
+            </Grid>
             <StackPanel Grid.Row="1" Margin="0,0,0,12">
                 <TextBlock Text="{Binding DataNotice}"
                            Foreground="#60728C"
@@ -169,11 +198,19 @@
 
                             <Border BorderBrush="#1F3048" BorderThickness="0,1,0,0" Padding="0,14,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="THÀNH VIÊN DỰ ÁN"
-                                               Foreground="#60728C"
-                                               FontSize="10"
-                                               FontWeight="SemiBold"
-                                               Margin="0,0,0,8" />
+                                    <Grid Margin="0,0,0,8">
+                                        <TextBlock Text="THÀNH VIÊN DỰ ÁN"
+                                                   Foreground="#60728C"
+                                                   FontSize="10"
+                                                   FontWeight="SemiBold"
+                                                   VerticalAlignment="Center" />
+                                        <Button Content="Quản lý thành viên"
+                                                Style="{StaticResource NavButton}"
+                                                Padding="9,5"
+                                                HorizontalAlignment="Right"
+                                                Command="{Binding OpenProjectMembersCommand}"
+                                                Visibility="{Binding CanEditSelectedProject, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    </Grid>
                                     <ItemsControl ItemsSource="{Binding SelectedProject.Members}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
@@ -251,7 +288,8 @@
         <Grid Panel.ZIndex="10"
               Background="#B3000000"
               Visibility="{Binding IsAnyDialogOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
-            <Border Width="480"
+            <Border Width="600"
+                    MaxHeight="780"
                     Background="#111A2A"
                     BorderBrush="#293A52"
                     BorderThickness="1"
@@ -259,7 +297,82 @@
                     Padding="24"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="730">
                 <Grid>
+                    <StackPanel Visibility="{Binding IsCreateDialogOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Text="Tạo dự án mới"
+                                   Foreground="#EAF1FA"
+                                   FontSize="18"
+                                   FontWeight="Bold" />
+                        <TextBlock Text="Thông tin và phân công chỉ được lưu trong bản xem trước."
+                                   Foreground="#8293AB"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,16" />
+                        <TextBlock Text="Tên dự án" Foreground="#B8C7DB" FontSize="11" />
+                        <TextBox Text="{Binding NewProjectTitle, UpdateSourceTrigger=PropertyChanged}"
+                                 Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                 Padding="10" Margin="0,5,0,12" />
+                        <TextBlock Text="Lĩnh vực" Foreground="#B8C7DB" FontSize="11" />
+                        <TextBox Text="{Binding NewProjectCategory, UpdateSourceTrigger=PropertyChanged}"
+                                 Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                 Padding="10" Margin="0,5,0,12" />
+                        <TextBlock Text="Mô tả" Foreground="#B8C7DB" FontSize="11" />
+                        <TextBox Text="{Binding NewProjectDescription, UpdateSourceTrigger=PropertyChanged}"
+                                 Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                 Padding="10" Height="68" TextWrapping="Wrap" AcceptsReturn="True"
+                                 VerticalScrollBarVisibility="Auto" Margin="0,5,0,12" />
+                        <TextBlock Text="THÀNH VIÊN VÀ VAI TRÒ"
+                                   Foreground="#60728C" FontSize="10" FontWeight="SemiBold"
+                                   Margin="0,0,0,6" />
+                        <Border Background="#0F1929" BorderBrush="#293A52" BorderThickness="1"
+                                CornerRadius="8" Padding="10" Margin="0,0,0,10">
+                            <ScrollViewer MaxHeight="190" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding ProjectMemberOptions}"
+                                              ItemTemplate="{StaticResource ProjectMemberAssignmentTemplate}" />
+                            </ScrollViewer>
+                        </Border>
+                        <TextBlock Text="Mỗi dự án cần có đúng một Owner."
+                                   Foreground="#8293AB" FontSize="10" Margin="0,0,0,10" />
+                        <TextBlock Text="{Binding DialogMessage}" Foreground="#FF9B9B"
+                                   FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="Đóng" Style="{StaticResource NavButton}"
+                                    Command="{Binding CloseDialogCommand}" Margin="0,0,8,0" />
+                            <Button Content="Tạo dự án" Style="{StaticResource PrimaryButton}"
+                                    Padding="14,9" Command="{Binding SaveNewProjectCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Visibility="{Binding IsMembersDialogOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Text="Gán thành viên dự án"
+                                   Foreground="#EAF1FA"
+                                   FontSize="18"
+                                   FontWeight="Bold" />
+                        <TextBlock Text="{Binding SelectedProject.Title}"
+                                   Foreground="#8293AB"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,16" />
+                        <Border Background="#0F1929" BorderBrush="#293A52" BorderThickness="1"
+                                CornerRadius="8" Padding="10" Margin="0,0,0,10">
+                            <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding ProjectMemberOptions}"
+                                              ItemTemplate="{StaticResource ProjectMemberAssignmentTemplate}" />
+                            </ScrollViewer>
+                        </Border>
+                        <TextBlock Text="Chọn thành viên và gán đúng một Owner cho dự án."
+                                   Foreground="#8293AB" FontSize="10" Margin="0,0,0,10" />
+                        <TextBlock Text="{Binding DialogMessage}" Foreground="#FF9B9B"
+                                   FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="Đóng" Style="{StaticResource NavButton}"
+                                    Command="{Binding CloseDialogCommand}" Margin="0,0,8,0" />
+                            <Button Content="Lưu phân công" Style="{StaticResource PrimaryButton}"
+                                    Padding="14,9" Command="{Binding SaveProjectMembersCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+
                     <StackPanel Visibility="{Binding IsEditDialogOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <TextBlock Text="Chỉnh sửa dự án"
                                    Foreground="#EAF1FA"
@@ -345,6 +458,7 @@
                         </StackPanel>
                     </StackPanel>
                 </Grid>
+                </ScrollViewer>
             </Border>
         </Grid>
     </Grid>
