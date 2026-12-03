@@ -8,11 +8,15 @@ namespace TaskMind.Apps.ViewModels.Schools;
 
 public sealed class SchoolDashboardViewModel : RoleDashboardViewModel
 {
+    public static readonly Guid DemoInitialAdminUserId =
+        Guid.Parse("da32768c-61c7-4e31-b661-1d485a80f147");
+
     private readonly Dictionary<string, ViewModelBase> _sectionCache = new(StringComparer.Ordinal);
+    private readonly Guid _currentUserId;
     private SchoolMenuItem _selectedSection;
     private ViewModelBase _currentSection;
 
-    public SchoolDashboardViewModel() : base(
+    public SchoolDashboardViewModel(Guid? currentUserId = null) : base(
         "Quản trị trường học",
         "Quản lý hoạt động và các nguồn lực của nhà trường.",
         Array.Empty<string>(),
@@ -20,11 +24,16 @@ public sealed class SchoolDashboardViewModel : RoleDashboardViewModel
         Array.Empty<DashboardActivity>(),
         Array.Empty<DashboardShortcut>())
     {
+        _currentUserId = currentUserId ?? DemoInitialAdminUserId;
         Sections =
         [
             new("Overview", "Tổng quan", "T"),
+            new("SchoolInfo", "Thông tin nhà trường", "T"),
             new("Departments", "Phòng ban", "P"),
             new("Classes", "Lớp học", "L"),
+            new("Schedule", "Lịch & đăng ký môn", "L"),
+            new("Nominations", "Đề cử học viên", "ĐC"),
+            new("Students", "Học viên", "HV"),
             new("Subjects", "Bộ môn", "B"),
             new("Conversations", "Hội thoại", "H")
         ];
@@ -59,8 +68,12 @@ public sealed class SchoolDashboardViewModel : RoleDashboardViewModel
         ViewModelBase section = key switch
         {
             "Overview" => new SchoolOverviewViewModel(),
+            "SchoolInfo" => new SchoolInformationViewModel(_currentUserId),
             "Departments" => new SchoolDepartmentsViewModel(),
             "Classes" => new SchoolClassesViewModel(),
+            "Schedule" => new SchoolScheduleViewModel(),
+            "Nominations" => new SchoolNominationsViewModel(),
+            "Students" => new SchoolStudentsViewModel(),
             "Subjects" => new SchoolSubjectsViewModel(),
             "Conversations" => new SchoolConversationsViewModel(),
             _ => throw new ArgumentOutOfRangeException(nameof(key), key, "Danh mục trường học không được hỗ trợ.")

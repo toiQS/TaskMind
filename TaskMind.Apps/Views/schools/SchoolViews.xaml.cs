@@ -12,6 +12,11 @@ public partial class SchoolOverviewView : UserControl
     public SchoolOverviewView() => InitializeComponent();
 }
 
+public partial class SchoolInformationView : UserControl
+{
+    public SchoolInformationView() => InitializeComponent();
+}
+
 public partial class SchoolDepartmentsView : UserControl
 {
     public SchoolDepartmentsView() => InitializeComponent();
@@ -20,6 +25,16 @@ public partial class SchoolDepartmentsView : UserControl
 public partial class SchoolClassesView : UserControl
 {
     public SchoolClassesView() => InitializeComponent();
+}
+
+public partial class SchoolScheduleView : UserControl
+{
+    public SchoolScheduleView() => InitializeComponent();
+}
+
+public partial class SchoolNominationsView : UserControl
+{
+    public SchoolNominationsView() => InitializeComponent();
 }
 
 public partial class SchoolSubjectsView : UserControl

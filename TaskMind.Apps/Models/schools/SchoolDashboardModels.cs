@@ -8,6 +8,23 @@ public sealed record SchoolMetric(string Title, string Value, string Caption, st
 
 public sealed record SchoolActivity(string Title, string Detail, string Status, string Time);
 
+public sealed record SchoolInformation(
+    Guid RequestedByUserId,
+    string Name,
+    string SchoolCode,
+    string EducationLevel,
+    string Email,
+    string Phone,
+    string Street,
+    string City,
+    string Country,
+    string MembershipPackage,
+    string JoinDate,
+    string VerificationStatus,
+    string OperatingStatus);
+
+public sealed record SchoolInformationDetail(string Label, string Value);
+
 public sealed class SchoolManagementRecord : TaskMind.Apps.Utilities.ViewModelBase
 {
     private string _name;
@@ -37,17 +54,25 @@ public sealed class SchoolManagementRecord : TaskMind.Apps.Utilities.ViewModelBa
         _scheduleDays = scheduleDays;
         _scheduleTime = scheduleTime;
         _scheduleLocation = scheduleLocation;
-        Students = (students ?? Array.Empty<SchoolClassStudent>()).ToArray();
+        Students = new ObservableCollection<SchoolClassStudent>(
+            students ?? Array.Empty<SchoolClassStudent>());
         SubjectTeachers = new ObservableCollection<SchoolSubjectTeacher>(
             subjectTeachers ?? Array.Empty<SchoolSubjectTeacher>());
         Teachers.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasNoTeachers));
         SubjectTeachers.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasNoTeachers));
+        Students.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(StudentCount));
+            OnPropertyChanged(nameof(StudentCountLabel));
+            OnPropertyChanged(nameof(HasStudents));
+            OnPropertyChanged(nameof(HasNoStudents));
+        };
     }
 
     public string Id { get; }
     public ObservableCollection<string> Teachers { get; }
     public bool HasNoTeachers => Teachers.Count == 0 && SubjectTeachers.Count == 0;
-    public IReadOnlyList<SchoolClassStudent> Students { get; }
+    public ObservableCollection<SchoolClassStudent> Students { get; }
     public ObservableCollection<SchoolSubjectTeacher> SubjectTeachers { get; }
     public int StudentCount => Students.Count;
     public string StudentCountLabel => $"{StudentCount} học viên minh họa";
@@ -112,38 +137,99 @@ public sealed class SchoolManagementRecord : TaskMind.Apps.Utilities.ViewModelBa
     public string Status => IsActive ? "Đang hoạt động" : "Tạm ngưng";
 }
 
-public sealed class SchoolConversation : TaskMind.Apps.Utilities.ViewModelBase
+public sealed class SchoolStudentRecord : TaskMind.Apps.Utilities.ViewModelBase
 {
-    public SchoolConversation(
+    private string _name;
+    private string _assignedTeacher;
+    private string _academicYear;
+    private string _cohort;
+    private string _admissionStatus;
+    private string _mentorStatus;
+    private string _teacherNotes;
+    private bool _isArchived;
+
+    public SchoolStudentRecord(
         string id,
+        string studentCode,
         string name,
-        string context,
-        IEnumerable<SchoolConversationMessage> messages)
+        string assignedTeacher,
+        string academicYear,
+        string cohort,
+        string admissionStatus,
+        IEnumerable<string> registeredCourses,
+        IEnumerable<SchoolStudentEvaluation>? evaluations = null)
     {
         Id = id;
-        Name = name;
-        Context = context;
-        Messages = new(messages);
-        Messages.CollectionChanged += (_, _) =>
-        {
-            OnPropertyChanged(nameof(LastMessage));
-            OnPropertyChanged(nameof(LastMessageTime));
-        };
+        StudentCode = studentCode;
+        _name = name;
+        _assignedTeacher = assignedTeacher;
+        _academicYear = academicYear;
+        _cohort = cohort;
+        _admissionStatus = admissionStatus;
+        RegisteredCourses = new ObservableCollection<string>(registeredCourses);
+        Evaluations = new ObservableCollection<SchoolStudentEvaluation>(
+            evaluations ?? Array.Empty<SchoolStudentEvaluation>());
+        _mentorStatus = "Đang phụ trách";
+        _teacherNotes = string.Empty;
+        RegisteredCourses.CollectionChanged += (_, _) => OnPropertyChanged(nameof(RegisteredCourseSummary));
     }
 
     public string Id { get; }
-    public string Name { get; }
-    public string Context { get; }
-    public System.Collections.ObjectModel.ObservableCollection<SchoolConversationMessage> Messages { get; }
-    public string LastMessage => Messages.Count == 0 ? "Chưa có tin nhắn" : Messages[^1].Content;
-    public string LastMessageTime => Messages.Count == 0 ? string.Empty : Messages[^1].Time;
-
-    public void AddMessage(SchoolConversationMessage message) => Messages.Add(message);
+    public string StudentCode { get; }
+    public string Name { get => _name; set => SetProperty(ref _name, value); }
+    public string AssignedTeacher
+    {
+        get => _assignedTeacher;
+        set
+        {
+            if (SetProperty(ref _assignedTeacher, value))
+                OnPropertyChanged(nameof(HasAssignedTeacher));
+        }
+    }
+    public bool HasAssignedTeacher => !string.IsNullOrWhiteSpace(AssignedTeacher);
+    public string AcademicYear { get => _academicYear; set => SetProperty(ref _academicYear, value); }
+    public string Cohort { get => _cohort; set => SetProperty(ref _cohort, value); }
+    public string AdmissionStatus { get => _admissionStatus; set => SetProperty(ref _admissionStatus, value); }
+    public string MentorStatus { get => _mentorStatus; set => SetProperty(ref _mentorStatus, value); }
+    public string TeacherNotes { get => _teacherNotes; set => SetProperty(ref _teacherNotes, value); }
+    public bool IsArchived
+    {
+        get => _isArchived;
+        set
+        {
+            if (SetProperty(ref _isArchived, value))
+                OnPropertyChanged(nameof(ArchiveStatus));
+        }
+    }
+    public string ArchiveStatus => IsArchived ? "Đã lưu trữ" : "Đang quản lý";
+    public ObservableCollection<string> RegisteredCourses { get; }
+    public string RegisteredCourseSummary => RegisteredCourses.Count == 0
+        ? "Chưa đăng ký môn học"
+        : string.Join(", ", RegisteredCourses);
+    public ObservableCollection<SchoolStudentEvaluation> Evaluations { get; }
 }
 
-public sealed record SchoolConversationMessage(string Sender, string Content, string Time, bool IsOutgoing);
-
 public sealed record SchoolSubjectImportRow(string Name, string Detail);
+
+public sealed record SchoolScheduleImportRow(
+    string SubjectName,
+    string TeacherName,
+    string ScheduleDays,
+    string StartTime,
+    string EndTime,
+    string Location,
+    int Capacity,
+    bool IsRegistrationOpen);
+
+public sealed record SchoolStudentImportRow(
+    int RowNumber,
+    string StudentCode,
+    string Name,
+    string AcademicYear,
+    string Cohort,
+    string AssignedTeacher,
+    string AdmissionStatus,
+    string RegisteredCourses);
 
 public sealed record SchoolSubjectTeacher(string Id, string Name, string Specialization);
 
@@ -153,6 +239,60 @@ public sealed record SchoolTeacherTransferAudit(
     string ToSubject,
     string Reason,
     string TransferredAt);
+
+public sealed class SchoolCourseOffering : TaskMind.Apps.Utilities.ViewModelBase
+{
+    private bool _isRegistrationOpen;
+
+    public SchoolCourseOffering(
+        string id,
+        string subjectName,
+        string teacherName,
+        string scheduleDays,
+        string startTime,
+        string endTime,
+        string location,
+        int capacity,
+        bool isRegistrationOpen)
+    {
+        Id = id;
+        SubjectName = subjectName;
+        TeacherName = teacherName;
+        ScheduleDays = scheduleDays;
+        StartTime = startTime;
+        EndTime = endTime;
+        Location = location;
+        Capacity = capacity;
+        _isRegistrationOpen = isRegistrationOpen;
+    }
+
+    public string Id { get; }
+    public string SubjectName { get; }
+    public string TeacherName { get; }
+    public string ScheduleDays { get; }
+    public string StartTime { get; }
+    public string EndTime { get; }
+    public string Location { get; }
+    public int Capacity { get; }
+    public string TimeRange => $"{StartTime} – {EndTime}";
+    public string ScheduleSummary => $"{ScheduleDays} · {TimeRange} · {Location}";
+
+    public bool IsRegistrationOpen
+    {
+        get => _isRegistrationOpen;
+        set
+        {
+            if (SetProperty(ref _isRegistrationOpen, value))
+            {
+                OnPropertyChanged(nameof(RegistrationStatus));
+                OnPropertyChanged(nameof(RegistrationActionLabel));
+            }
+        }
+    }
+
+    public string RegistrationStatus => IsRegistrationOpen ? "Đang mở đăng ký" : "Chưa mở đăng ký";
+    public string RegistrationActionLabel => IsRegistrationOpen ? "Đóng đăng ký" : "Mở đăng ký";
+}
 
 public sealed record SchoolClassStudent(
     string Id,

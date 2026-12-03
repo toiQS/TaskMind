@@ -1,0 +1,240 @@
+<UserControl x:Class="TaskMind.Apps.Views.Schools.SchoolStudentsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </UserControl.Resources>
+    <Grid Background="#0B1220">
+        <Grid Margin="20,16,20,16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <StackPanel Margin="0,0,0,8">
+                <TextBlock Text="Quản lý học viên" Foreground="#EAF1FA" FontSize="22" FontWeight="Bold" />
+                <TextBlock Text="Quản lý nguồn học viên đạt chuẩn, phân công giảng viên, ghi nhận môn đăng ký và lưu trữ theo năm học/khóa."
+                           Foreground="#9AAAC2" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" />
+                <TextBlock Text="{Binding DataNotice}" Foreground="#60728C" FontSize="9"
+                           FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" />
+            </StackPanel>
+
+            <Border Grid.Row="1" Background="#111A2A" BorderBrush="#293A52" BorderThickness="1"
+                    CornerRadius="10" Padding="9" Margin="0,0,0,7">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="0.8*" />
+                        <ColumnDefinition Width="1.2*" />
+                        <ColumnDefinition Width="1.1*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,7,4">
+                        <TextBlock Text="MÃ HỌC VIÊN" Foreground="#8293AB" FontSize="8" FontWeight="SemiBold" />
+                        <TextBox Text="{Binding NewStudentCode, UpdateSourceTrigger=PropertyChanged}"
+                                 Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52" Padding="7,5" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="0,0,7,4">
+                        <TextBlock Text="HỌ VÀ TÊN" Foreground="#8293AB" FontSize="8" FontWeight="SemiBold" />
+                        <TextBox Text="{Binding NewStudentName, UpdateSourceTrigger=PropertyChanged}"
+                                 Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52" Padding="7,5" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Margin="0,0,7,4">
+                        <TextBlock Text="GIẢNG VIÊN PHỤ TRÁCH" Foreground="#8293AB" FontSize="8" FontWeight="SemiBold" />
+                        <ComboBox ItemsSource="{Binding TeacherNames}" SelectedItem="{Binding NewAssignedTeacher}"
+                                  Style="{StaticResource RoleComboBox}" Height="34" MinHeight="34" Padding="7" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Margin="0,0,7,0">
+                        <TextBlock Text="NĂM HỌC" Foreground="#8293AB" FontSize="8" FontWeight="SemiBold" />
+                        <TextBox Text="{Binding NewAcademicYear, UpdateSourceTrigger=PropertyChanged}"
+                                 Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52" Padding="7,5" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,7,0">
+                        <TextBlock Text="KHÓA" Foreground="#8293AB" FontSize="8" FontWeight="SemiBold" />
+                        <TextBox Text="{Binding NewCohort, UpdateSourceTrigger=PropertyChanged}"
+                                 Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52" Padding="7,5" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="2">
+                        <TextBlock Text="MÔN ĐĂNG KÝ (PHÂN CÁCH BẰNG DẤU ;)" Foreground="#8293AB"
+                                   FontSize="8" FontWeight="SemiBold" />
+                        <TextBox Text="{Binding NewRegisteredCourses, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="Ví dụ: Lập trình .NET; UI/UX căn bản. Học viên đăng ký cùng môn được xếp chung vào lớp."
+                                 Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52" Padding="7,5" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="2" Grid.ColumnSpan="3" Orientation="Horizontal"
+                                HorizontalAlignment="Right" Margin="0,8,0,0">
+                        <Button Content="Nhập Excel (.xlsx)" Style="{StaticResource NavButton}"
+                                Padding="10,5" Margin="0,0,7,0" Command="{Binding ImportExcelCommand}"
+                                ToolTip="Nhập nhiều hồ sơ từ Excel. Bắt buộc: Mã học viên, Họ và tên, Năm học, Khóa." />
+                        <Button Content="＋ Thêm học viên" Style="{StaticResource PrimaryButton}"
+                                Padding="10,5" Command="{Binding CreateStudentCommand}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="2" Margin="0,0,0,7">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal">
+                    <TextBox Width="180" Height="34" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Tìm theo mã hoặc tên học viên" Background="#111A2A"
+                             Foreground="#EAF1FA" BorderBrush="#293A52" Padding="7,5" Margin="0,0,7,0" />
+                    <ComboBox Width="125" ItemsSource="{Binding YearFilters}" SelectedItem="{Binding SelectedYearFilter}"
+                              Style="{StaticResource RoleComboBox}" Height="34" MinHeight="34" Padding="7"
+                              Margin="0,0,7,0" />
+                    <ComboBox Width="125" ItemsSource="{Binding CohortFilters}" SelectedItem="{Binding SelectedCohortFilter}"
+                              Style="{StaticResource RoleComboBox}" Height="34" MinHeight="34" Padding="7" />
+                    <CheckBox Content="Đã lưu trữ" IsChecked="{Binding ShowArchived}"
+                              Foreground="#B8C7DB" VerticalAlignment="Center" Margin="10,0,0,0" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="Tạo lớp từ môn đăng ký" Style="{StaticResource NavButton}"
+                        Padding="9,5" Command="{Binding CreateClassesFromRegistrationsCommand}" />
+            </Grid>
+
+            <Grid Grid.Row="3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="0.95*" />
+                    <ColumnDefinition Width="1.05*" />
+                </Grid.ColumnDefinitions>
+                <Border Background="#111A2A" BorderBrush="#293A52" BorderThickness="1"
+                        CornerRadius="10" Padding="7" Margin="0,0,6,0">
+                    <Grid>
+                        <ListBox ItemsSource="{Binding VisibleStudents}" SelectedItem="{Binding SelectedStudent}"
+                                 Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="Margin" Value="0,0,0,5" />
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="BorderThickness" Value="0" />
+                                    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <ContentPresenter />
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border x:Name="StudentCard" Background="#0F1929" BorderBrush="#293A52"
+                                            BorderThickness="1" CornerRadius="8" Padding="8"
+                                            HorizontalAlignment="Stretch">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" Foreground="#EAF1FA"
+                                                           FontSize="11" FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding StudentCode}" Foreground="#78B8FF"
+                                                           FontSize="9" Margin="0,3,0,0" />
+                                                <TextBlock Text="{Binding RegisteredCourseSummary}" Foreground="#8293AB"
+                                                           FontSize="9" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" HorizontalAlignment="Right">
+                                                <TextBlock Text="{Binding AssignedTeacher, TargetNullValue=Chưa phân công}"
+                                                           Foreground="#BBD9FF" FontSize="9" HorizontalAlignment="Right" />
+                                                <TextBlock Text="{Binding Cohort}" Foreground="#8293AB" FontSize="9"
+                                                           HorizontalAlignment="Right" Margin="0,3,0,0" />
+                                                <TextBlock Text="{Binding ArchiveStatus}" Foreground="#F4C36A" FontSize="8"
+                                                           HorizontalAlignment="Right" Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=IsSelected}"
+                                                     Value="True">
+                                            <Setter TargetName="StudentCard" Property="Background" Value="#142743" />
+                                            <Setter TargetName="StudentCard" Property="BorderBrush" Value="#4D9FFF" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=IsMouseOver}"
+                                                     Value="True">
+                                            <Setter TargetName="StudentCard" Property="BorderBrush" Value="#36506E" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Text="Không có học viên phù hợp với bộ lọc."
+                                   Foreground="#8293AB" FontSize="11" HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Visibility="{Binding HasNoVisibleStudents, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="1" Background="#111A2A" BorderBrush="#293A52" BorderThickness="1"
+                        CornerRadius="10" Padding="10" Margin="6,0,0,0">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock Text="HỒ SƠ HỌC VIÊN" Foreground="#78B8FF" FontSize="10"
+                                       FontWeight="SemiBold" Margin="0,0,0,10" />
+                            <TextBlock Text="Họ và tên" Foreground="#B8C7DB" FontSize="9" />
+                            <TextBox Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}"
+                                     Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                     Padding="7,5" Margin="0,2,0,5" IsEnabled="{Binding HasSelectedStudent}" />
+                            <TextBlock Text="Giảng viên quản lý cá nhân" Foreground="#B8C7DB" FontSize="9" />
+                            <ComboBox ItemsSource="{Binding TeacherNames}" SelectedItem="{Binding EditAssignedTeacher}"
+                                      Style="{StaticResource RoleComboBox}" Height="34" MinHeight="34" Padding="7"
+                                      Margin="0,2,0,5"
+                                      IsEnabled="{Binding HasSelectedStudent}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,5,8">
+                                    <TextBlock Text="Năm học" Foreground="#B8C7DB" FontSize="9" />
+                                    <TextBox Text="{Binding EditAcademicYear, UpdateSourceTrigger=PropertyChanged}"
+                                             Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                             Padding="7,5" Margin="0,2,0,0" IsEnabled="{Binding HasSelectedStudent}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="5,0,0,8">
+                                    <TextBlock Text="Khóa" Foreground="#B8C7DB" FontSize="9" />
+                                    <TextBox Text="{Binding EditCohort, UpdateSourceTrigger=PropertyChanged}"
+                                             Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                             Padding="7,5" Margin="0,2,0,0" IsEnabled="{Binding HasSelectedStudent}" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="Tình trạng tuyển sinh/học tập" Foreground="#B8C7DB" FontSize="9" />
+                            <ComboBox ItemsSource="{Binding AdmissionStatuses}" SelectedItem="{Binding EditAdmissionStatus}"
+                                      Style="{StaticResource RoleComboBox}" Height="34" MinHeight="34" Padding="7"
+                                      Margin="0,2,0,5"
+                                      IsEnabled="{Binding HasSelectedStudent}" />
+                            <TextBlock Text="Môn đăng ký (phân cách bằng dấu ;)" Foreground="#B8C7DB" FontSize="9" />
+                            <TextBox Text="{Binding EditRegisteredCourses, UpdateSourceTrigger=PropertyChanged}"
+                                     Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                     Padding="7,5" Margin="0,2,0,7" TextWrapping="Wrap" MinHeight="38"
+                                     IsEnabled="{Binding HasSelectedStudent}" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Content="Lưu thay đổi" Style="{StaticResource PrimaryButton}" Padding="9,5"
+                                        Command="{Binding SaveStudentCommand}" Margin="0,0,6,0" />
+                                <Button Content="Lưu trữ / khôi phục" Style="{StaticResource NavButton}" Padding="8,5"
+                                        Command="{Binding ToggleArchiveCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+            </Grid>
+            <StackPanel Grid.Row="4" Margin="2,8,0,0">
+                <TextBlock Text="{Binding StatusMessage}" Foreground="#78B8FF" FontSize="9"
+                           TextWrapping="Wrap"
+                           Visibility="{Binding HasStatusMessage, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <TextBlock Text="Excel (.xlsx): Mã học viên, Họ và tên, Năm học, Khóa (bắt buộc); Giảng viên phụ trách, Tình trạng và Môn đăng ký (tùy chọn). Môn phân cách bằng dấu chấm phẩy."
+                           Foreground="#60728C" FontSize="8" TextWrapping="Wrap" Margin="0,3,0,0" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

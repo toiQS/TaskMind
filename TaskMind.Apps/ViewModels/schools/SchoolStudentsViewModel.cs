@@ -1,0 +1,589 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.IO;
+using System.Windows.Input;
+using TaskMind.Apps.Models.Schools;
+using TaskMind.Apps.Utilities;
+
+namespace TaskMind.Apps.ViewModels.Schools;
+
+public sealed class SchoolStudentsViewModel : ViewModelBase
+{
+    private static ObservableCollection<SchoolStudentRecord>? _studentRecords;
+    private static readonly HashSet<SchoolStudentRecord> ObservedStudents = [];
+    private static readonly HashSet<SchoolManagementRecord> ObservedClasses = [];
+    private static ObservableCollection<SchoolManagementRecord>? _classRecords;
+    private readonly HashSet<SchoolStudentRecord> _observedVisibleStudents = [];
+
+    private SchoolStudentRecord? _selectedStudent;
+    private string _searchText = string.Empty;
+    private string _selectedYearFilter = "Tất cả năm";
+    private string _selectedCohortFilter = "Tất cả khóa";
+    private bool _showArchived;
+    private string _newStudentCode = string.Empty;
+    private string _newStudentName = string.Empty;
+    private string _newAssignedTeacher = string.Empty;
+    private string _newAcademicYear = "2026-2027";
+    private string _newCohort = "K2026";
+    private string _newRegisteredCourses = string.Empty;
+    private string _editName = string.Empty;
+    private string _editAssignedTeacher = string.Empty;
+    private string _editAcademicYear = string.Empty;
+    private string _editCohort = string.Empty;
+    private string _editAdmissionStatus = string.Empty;
+    private string _editRegisteredCourses = string.Empty;
+    private string _statusMessage = string.Empty;
+    private int _nextStudentId = 11;
+    private int _nextClassId = 4;
+
+    public SchoolStudentsViewModel()
+    {
+        Students = GetStudentRecords();
+        VisibleStudents = [];
+        TeacherNames = GetTeacherNames();
+        AdmissionStatuses = ["Đạt chuẩn", "Đang học", "Tạm dừng", "Hoàn thành"];
+        YearFilters = new ObservableCollection<string>(["Tất cả năm", .. Students.Select(student => student.AcademicYear).Distinct().OrderByDescending(year => year)]);
+        CohortFilters = new ObservableCollection<string>(["Tất cả khóa", .. Students.Select(student => student.Cohort).Distinct().OrderBy(cohort => cohort)]);
+        _nextStudentId = Students.Count + 1;
+        _nextClassId = SchoolClassesViewModel.ScheduleRecords.Count + 1;
+        NewAssignedTeacher = TeacherNames.FirstOrDefault() ?? string.Empty;
+        CreateStudentCommand = new RelayCommand(_ => CreateStudent());
+        ImportExcelCommand = new RelayCommand(_ => ImportExcel());
+        SaveStudentCommand = new RelayCommand(_ => SaveStudent(), _ => SelectedStudent is not null);
+        ToggleArchiveCommand = new RelayCommand(_ => ToggleArchive(), _ => SelectedStudent is not null);
+        CreateClassesFromRegistrationsCommand = new RelayCommand(_ => CreateClassesFromRegistrations());
+        Students.CollectionChanged += (_, _) =>
+        {
+            ObserveVisibleStudents();
+            UpdateFilterOptions();
+            RefreshVisibleStudents();
+        };
+        ObserveVisibleStudents();
+        RefreshVisibleStudents();
+    }
+
+    public static ObservableCollection<SchoolStudentRecord> StudentRecords => GetStudentRecords();
+    public ObservableCollection<SchoolStudentRecord> Students { get; }
+    public ObservableCollection<SchoolStudentRecord> VisibleStudents { get; }
+    public ObservableCollection<string> TeacherNames { get; }
+    public ObservableCollection<string> AdmissionStatuses { get; }
+    public ObservableCollection<string> YearFilters { get; }
+    public ObservableCollection<string> CohortFilters { get; }
+    public RelayCommand CreateStudentCommand { get; }
+    public RelayCommand ImportExcelCommand { get; }
+    public RelayCommand SaveStudentCommand { get; }
+    public RelayCommand ToggleArchiveCommand { get; }
+    public RelayCommand CreateClassesFromRegistrationsCommand { get; }
+    public string DataNotice => "HỌC VIÊN ĐẠT CHUẨN → PHÂN CÔNG GIẢNG VIÊN → ĐĂNG KÝ MÔN → XẾP LỚP · DỮ LIỆU XEM TRƯỚC";
+    public bool HasSelectedStudent => SelectedStudent is not null;
+    public bool HasVisibleStudents => VisibleStudents.Count > 0;
+    public bool HasNoVisibleStudents => !HasVisibleStudents;
+    public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
+
+    public SchoolStudentRecord? SelectedStudent
+    {
+        get => _selectedStudent;
+        set
+        {
+            if (!SetProperty(ref _selectedStudent, value))
+                return;
+            LoadEditFields();
+            OnPropertyChanged(nameof(HasSelectedStudent));
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    public string SearchText
+    {
+        get => _searchText;
+        set
+        {
+            if (SetProperty(ref _searchText, value))
+                RefreshVisibleStudents();
+        }
+    }
+
+    public string SelectedYearFilter
+    {
+        get => _selectedYearFilter;
+        set
+        {
+            if (SetProperty(ref _selectedYearFilter, value))
+                RefreshVisibleStudents();
+        }
+    }
+
+    public string SelectedCohortFilter
+    {
+        get => _selectedCohortFilter;
+        set
+        {
+            if (SetProperty(ref _selectedCohortFilter, value))
+                RefreshVisibleStudents();
+        }
+    }
+
+    public bool ShowArchived
+    {
+        get => _showArchived;
+        set
+        {
+            if (SetProperty(ref _showArchived, value))
+                RefreshVisibleStudents();
+        }
+    }
+
+    public string NewStudentCode { get => _newStudentCode; set => SetProperty(ref _newStudentCode, value); }
+    public string NewStudentName { get => _newStudentName; set => SetProperty(ref _newStudentName, value); }
+    public string NewAssignedTeacher { get => _newAssignedTeacher; set => SetProperty(ref _newAssignedTeacher, value); }
+    public string NewAcademicYear { get => _newAcademicYear; set => SetProperty(ref _newAcademicYear, value); }
+    public string NewCohort { get => _newCohort; set => SetProperty(ref _newCohort, value); }
+    public string NewRegisteredCourses { get => _newRegisteredCourses; set => SetProperty(ref _newRegisteredCourses, value); }
+    public string EditName { get => _editName; set => SetProperty(ref _editName, value); }
+    public string EditAssignedTeacher { get => _editAssignedTeacher; set => SetProperty(ref _editAssignedTeacher, value); }
+    public string EditAcademicYear { get => _editAcademicYear; set => SetProperty(ref _editAcademicYear, value); }
+    public string EditCohort { get => _editCohort; set => SetProperty(ref _editCohort, value); }
+    public string EditAdmissionStatus { get => _editAdmissionStatus; set => SetProperty(ref _editAdmissionStatus, value); }
+    public string EditRegisteredCourses { get => _editRegisteredCourses; set => SetProperty(ref _editRegisteredCourses, value); }
+    public string StatusMessage
+    {
+        get => _statusMessage;
+        private set
+        {
+            if (SetProperty(ref _statusMessage, value))
+                OnPropertyChanged(nameof(HasStatusMessage));
+        }
+    }
+
+    private static ObservableCollection<SchoolStudentRecord> GetStudentRecords()
+    {
+        if (_studentRecords is not null)
+            return _studentRecords;
+
+        _classRecords = SchoolClassesViewModel.ScheduleRecords;
+        _studentRecords = new ObservableCollection<SchoolStudentRecord>(
+            _classRecords
+                .SelectMany(classRecord => classRecord.Students.Select(student => new
+                {
+                    ClassRecord = classRecord,
+                    Student = student
+                }))
+                .GroupBy(entry => entry.Student.Id, StringComparer.OrdinalIgnoreCase)
+                .Select(group =>
+                {
+                    var first = group.First();
+                    return new SchoolStudentRecord(
+                        first.Student.Id,
+                        first.Student.StudentCode,
+                        first.Student.Name,
+                        first.ClassRecord.Teachers.FirstOrDefault()?.Split('·')[0].Trim() ?? string.Empty,
+                        "2026-2027",
+                        "K2026",
+                        "Đang học",
+                        group.Select(entry => entry.ClassRecord.Name).Distinct(StringComparer.OrdinalIgnoreCase),
+                        first.Student.Evaluations);
+                }));
+        _studentRecords.Add(new(
+            "STU-010", "HV010", "Ngô Hà My", string.Empty, "2026-2027", "K2026",
+            "Đạt chuẩn", Array.Empty<string>()));
+
+        _studentRecords.CollectionChanged += (_, _) =>
+        {
+            ObserveSharedStudentRecords();
+            RefreshClassRosters();
+        };
+        _classRecords.CollectionChanged += (_, _) =>
+        {
+            ObserveClassRecords();
+            RefreshClassRosters();
+        };
+        ObserveSharedStudentRecords();
+        ObserveClassRecords();
+        RefreshClassRosters();
+        return _studentRecords;
+    }
+
+    private static void ObserveSharedStudentRecords()
+    {
+        foreach (var student in _studentRecords!)
+        {
+            if (!ObservedStudents.Add(student))
+                continue;
+            student.PropertyChanged += OnStudentChanged;
+            student.RegisteredCourses.CollectionChanged += (_, _) => RefreshClassRosters();
+            student.Evaluations.CollectionChanged += (_, _) => RefreshClassRosters();
+        }
+
+        foreach (var student in ObservedStudents.Where(student => !_studentRecords!.Contains(student)).ToArray())
+        {
+            student.PropertyChanged -= OnStudentChanged;
+            ObservedStudents.Remove(student);
+        }
+    }
+
+    private static void ObserveClassRecords()
+    {
+        foreach (var record in _classRecords!)
+        {
+            if (ObservedClasses.Add(record))
+                record.PropertyChanged += OnClassChanged;
+        }
+
+        foreach (var record in ObservedClasses.Where(record => !_classRecords!.Contains(record)).ToArray())
+        {
+            record.PropertyChanged -= OnClassChanged;
+            ObservedClasses.Remove(record);
+        }
+    }
+
+    private static void OnStudentChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(SchoolStudentRecord.Name) or nameof(SchoolStudentRecord.IsArchived))
+            RefreshClassRosters();
+    }
+
+    private static void OnClassChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SchoolManagementRecord.Name))
+            RefreshClassRosters();
+    }
+
+    private static void RefreshClassRosters()
+    {
+        if (_studentRecords is null || _classRecords is null)
+            return;
+
+        foreach (var classRecord in _classRecords)
+        {
+            var expectedStudents = _studentRecords
+                .Where(student => !student.IsArchived &&
+                    student.RegisteredCourses.Contains(classRecord.Name, StringComparer.OrdinalIgnoreCase))
+                .Select(student => new SchoolClassStudent(
+                    student.Id,
+                    student.StudentCode,
+                    student.Name,
+                    student.Evaluations.ToArray()))
+                .ToArray();
+
+            var rosterIsCurrent = classRecord.Students.Count == expectedStudents.Length &&
+                classRecord.Students.Zip(expectedStudents).All(pair =>
+                    pair.First.Id == pair.Second.Id &&
+                    pair.First.Name == pair.Second.Name &&
+                    pair.First.StudentCode == pair.Second.StudentCode &&
+                    pair.First.Evaluations.SequenceEqual(pair.Second.Evaluations));
+            if (rosterIsCurrent)
+                continue;
+
+            classRecord.Students.Clear();
+            foreach (var student in expectedStudents)
+                classRecord.Students.Add(student);
+        }
+    }
+
+    private void ObserveVisibleStudents()
+    {
+        foreach (var student in _observedVisibleStudents.Where(student => !Students.Contains(student)).ToArray())
+        {
+            student.PropertyChanged -= OnVisibleStudentChanged;
+            _observedVisibleStudents.Remove(student);
+        }
+
+        foreach (var student in Students)
+        {
+            if (_observedVisibleStudents.Add(student))
+                student.PropertyChanged += OnVisibleStudentChanged;
+        }
+    }
+
+    private void OnVisibleStudentChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(SchoolStudentRecord.AcademicYear) or nameof(SchoolStudentRecord.Cohort))
+            UpdateFilterOptions();
+        RefreshVisibleStudents();
+        if (ReferenceEquals(sender, SelectedStudent))
+            LoadEditFields();
+    }
+
+    private void RefreshVisibleStudents()
+    {
+        var search = SearchText.Trim();
+        var filtered = Students
+            .Where(student => ShowArchived == student.IsArchived)
+            .Where(student => SelectedYearFilter == "Tất cả năm" || student.AcademicYear == SelectedYearFilter)
+            .Where(student => SelectedCohortFilter == "Tất cả khóa" || student.Cohort == SelectedCohortFilter)
+            .Where(student => search.Length == 0 ||
+                student.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                student.StudentCode.Contains(search, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(student => student.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToArray();
+
+        VisibleStudents.Clear();
+        foreach (var student in filtered)
+            VisibleStudents.Add(student);
+
+        if (SelectedStudent is not null && !VisibleStudents.Contains(SelectedStudent))
+            SelectedStudent = null;
+        if (VisibleStudents.Count == 0)
+            SelectedStudent = null;
+        else if (SelectedStudent is null)
+            SelectedStudent = VisibleStudents[0];
+        OnPropertyChanged(nameof(HasVisibleStudents));
+        OnPropertyChanged(nameof(HasNoVisibleStudents));
+    }
+
+    private void CreateStudent()
+    {
+        var studentCode = NewStudentCode.Trim();
+        var name = NewStudentName.Trim();
+        var year = NewAcademicYear.Trim();
+        var cohort = NewCohort.Trim();
+        if (studentCode.Length == 0 || name.Length == 0 || year.Length == 0 || cohort.Length == 0)
+        {
+            StatusMessage = "Vui lòng nhập mã học viên, họ tên, năm học và khóa.";
+            return;
+        }
+        if (Students.Any(student => student.StudentCode.Equals(studentCode, StringComparison.OrdinalIgnoreCase) &&
+            student.AcademicYear == year && student.Cohort == cohort))
+        {
+            StatusMessage = "Mã học viên đã tồn tại trong năm học và khóa này.";
+            return;
+        }
+
+        var student = new SchoolStudentRecord(
+            $"STU-{_nextStudentId++:000}",
+            studentCode,
+            name,
+            NewAssignedTeacher == "Chưa phân công" ? string.Empty : NewAssignedTeacher,
+            year,
+            cohort,
+            "Đạt chuẩn",
+            ParseCourses(NewRegisteredCourses));
+        Students.Add(student);
+        NewStudentCode = string.Empty;
+        NewStudentName = string.Empty;
+        NewRegisteredCourses = string.Empty;
+        SelectedStudent = student;
+        StatusMessage = $"Đã thêm học viên “{name}” vào danh sách nguồn.";
+    }
+
+    private void ImportExcel()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Chọn tệp Excel danh sách học viên",
+            Filter = "Excel Workbook (*.xlsx)|*.xlsx",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog() != true)
+            return;
+
+        try
+        {
+            var importedRows = SchoolExcelImportService.ReadStudents(dialog.FileName);
+            var knownKeys = new HashSet<string>(
+                Students.Select(CreateStudentKey),
+                StringComparer.OrdinalIgnoreCase);
+            var stagedStudents = new List<SchoolStudentRecord>();
+            var duplicateCount = 0;
+            var nextId = _nextStudentId;
+
+            foreach (var row in importedRows)
+            {
+                var studentKey = CreateStudentKey(row.StudentCode, row.AcademicYear, row.Cohort);
+                if (!knownKeys.Add(studentKey))
+                {
+                    duplicateCount++;
+                    continue;
+                }
+
+                var assignedTeacher = string.IsNullOrWhiteSpace(row.AssignedTeacher) ||
+                                      row.AssignedTeacher.Equals("Chưa phân công", StringComparison.OrdinalIgnoreCase)
+                    ? string.Empty
+                    : row.AssignedTeacher.Trim();
+                if (assignedTeacher.Length > 0 &&
+                    !TeacherNames.Contains(assignedTeacher, StringComparer.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException(
+                        $"Dòng {row.RowNumber}: không tìm thấy giảng viên “{assignedTeacher}” trong danh sách.");
+                }
+
+                var admissionStatus = string.IsNullOrWhiteSpace(row.AdmissionStatus)
+                    ? AdmissionStatuses[0]
+                    : row.AdmissionStatus.Trim();
+                if (!AdmissionStatuses.Contains(admissionStatus, StringComparer.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException(
+                        $"Dòng {row.RowNumber}: tình trạng “{admissionStatus}” không hợp lệ. " +
+                        $"Giá trị hỗ trợ: {string.Join(", ", AdmissionStatuses)}.");
+                }
+
+                stagedStudents.Add(new SchoolStudentRecord(
+                    $"STU-{nextId++:000}",
+                    row.StudentCode.Trim(),
+                    row.Name.Trim(),
+                    assignedTeacher,
+                    row.AcademicYear.Trim(),
+                    row.Cohort.Trim(),
+                    AdmissionStatuses.First(status =>
+                        status.Equals(admissionStatus, StringComparison.OrdinalIgnoreCase)),
+                    ParseCourses(row.RegisteredCourses)));
+            }
+
+            foreach (var student in stagedStudents)
+                Students.Add(student);
+
+            _nextStudentId = nextId;
+            if (stagedStudents.Count > 0)
+                SelectedStudent = stagedStudents[^1];
+
+            StatusMessage = stagedStudents.Count == 0 && duplicateCount == 0
+                ? "Tệp Excel không có học viên hợp lệ để nhập."
+                : duplicateCount == 0
+                    ? $"Đã nhập {stagedStudents.Count} học viên từ tệp Excel."
+                    : $"Đã nhập {stagedStudents.Count} học viên; bỏ qua {duplicateCount} dòng bị trùng.";
+        }
+        catch (InvalidDataException exception)
+        {
+            StatusMessage = $"Không thể nhập Excel: {exception.Message}";
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or InvalidOperationException
+                or OverflowException or System.Xml.XmlException)
+        {
+            StatusMessage = $"Không thể nhập Excel: {exception.Message}";
+        }
+    }
+
+    private static string CreateStudentKey(SchoolStudentRecord student) =>
+        CreateStudentKey(student.StudentCode, student.AcademicYear, student.Cohort);
+
+    private static string CreateStudentKey(string studentCode, string academicYear, string cohort) =>
+        $"{studentCode.Trim()}|{academicYear.Trim()}|{cohort.Trim()}";
+
+    private void SaveStudent()
+    {
+        var student = SelectedStudent;
+        if (student is null)
+            return;
+        var name = EditName.Trim();
+        var year = EditAcademicYear.Trim();
+        var cohort = EditCohort.Trim();
+        if (name.Length == 0 || year.Length == 0 || cohort.Length == 0)
+        {
+            StatusMessage = "Họ tên, năm học và khóa không được để trống.";
+            return;
+        }
+        if (Students.Any(other => !ReferenceEquals(other, student) &&
+            other.StudentCode.Equals(student.StudentCode, StringComparison.OrdinalIgnoreCase) &&
+            other.AcademicYear == year && other.Cohort == cohort))
+        {
+            StatusMessage = "Mã học viên đã tồn tại trong năm học và khóa này.";
+            return;
+        }
+
+        var assignedTeacher = EditAssignedTeacher == "Chưa phân công" ? string.Empty : EditAssignedTeacher;
+        var admissionStatus = EditAdmissionStatus;
+        var registeredCourses = ParseCourses(EditRegisteredCourses);
+        student.Name = name;
+        student.AssignedTeacher = assignedTeacher;
+        student.AcademicYear = year;
+        student.Cohort = cohort;
+        student.AdmissionStatus = admissionStatus;
+        student.RegisteredCourses.Clear();
+        foreach (var course in registeredCourses)
+            student.RegisteredCourses.Add(course);
+        UpdateFilterOptions();
+        StatusMessage = $"Đã cập nhật hồ sơ học viên “{name}”.";
+    }
+
+    private void ToggleArchive()
+    {
+        if (SelectedStudent is null)
+            return;
+        var student = SelectedStudent;
+        ShowArchived = !student.IsArchived;
+        student.IsArchived = ShowArchived;
+        StatusMessage = student.IsArchived
+            ? $"Đã lưu trữ hồ sơ {student.StudentCode} thuộc khóa {student.Cohort}, năm học {student.AcademicYear}."
+            : $"Đã khôi phục hồ sơ {student.StudentCode}.";
+    }
+
+    private void CreateClassesFromRegistrations()
+    {
+        var knownClassNames = new HashSet<string>(
+            SchoolClassesViewModel.ScheduleRecords.Select(record => record.Name),
+            StringComparer.OrdinalIgnoreCase);
+        var newCourseNames = Students
+            .Where(student => !student.IsArchived)
+            .SelectMany(student => student.RegisteredCourses)
+            .Select(course => course.Trim())
+            .Where(course => course.Length > 0 && knownClassNames.Add(course))
+            .ToArray();
+
+        foreach (var course in newCourseNames)
+        {
+            SchoolClassesViewModel.ScheduleRecords.Add(new SchoolManagementRecord(
+                $"CLASS-{_nextClassId++:000}",
+                course,
+                "Lớp được hình thành từ đăng ký môn học của học viên.",
+                teachers: [],
+                scheduleDays: "Chưa xếp lịch",
+                scheduleTime: string.Empty,
+                scheduleLocation: "Chưa phân phòng"));
+        }
+
+        StatusMessage = newCourseNames.Length == 0
+            ? "Không có môn đăng ký mới cần hình thành lớp."
+            : $"Đã hình thành {newCourseNames.Length} lớp từ đăng ký môn học; hãy phân công giảng viên trong Quản lý lớp.";
+    }
+
+    private void LoadEditFields()
+    {
+        EditName = SelectedStudent?.Name ?? string.Empty;
+        EditAssignedTeacher = SelectedStudent?.AssignedTeacher is { Length: > 0 } teacher
+            ? teacher
+            : "Chưa phân công";
+        EditAcademicYear = SelectedStudent?.AcademicYear ?? string.Empty;
+        EditCohort = SelectedStudent?.Cohort ?? string.Empty;
+        EditAdmissionStatus = SelectedStudent?.AdmissionStatus ?? AdmissionStatuses.First();
+        EditRegisteredCourses = SelectedStudent is null
+            ? string.Empty
+            : string.Join("; ", SelectedStudent.RegisteredCourses);
+    }
+
+    private void UpdateFilterOptions()
+    {
+        var selectedYear = SelectedYearFilter;
+        var selectedCohort = SelectedCohortFilter;
+        ReplaceOptions(YearFilters, ["Tất cả năm", .. Students.Select(student => student.AcademicYear).Distinct().OrderByDescending(year => year)]);
+        ReplaceOptions(CohortFilters, ["Tất cả khóa", .. Students.Select(student => student.Cohort).Distinct().OrderBy(cohort => cohort)]);
+        SelectedYearFilter = YearFilters.Contains(selectedYear) ? selectedYear : "Tất cả năm";
+        SelectedCohortFilter = CohortFilters.Contains(selectedCohort) ? selectedCohort : "Tất cả khóa";
+    }
+
+    private static void ReplaceOptions(ObservableCollection<string> target, IEnumerable<string> values)
+    {
+        target.Clear();
+        foreach (var value in values)
+            target.Add(value);
+    }
+
+    private static ObservableCollection<string> GetTeacherNames()
+    {
+        var names = SchoolClassesViewModel.ScheduleRecords
+            .SelectMany(record => record.Teachers)
+            .Select(teacher => teacher.Split('·')[0].Trim())
+            .Where(name => name.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        names.Insert(0, "Chưa phân công");
+        return new ObservableCollection<string>(names);
+    }
+
+    private static string[] ParseCourses(string value) =>
+        value.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+}

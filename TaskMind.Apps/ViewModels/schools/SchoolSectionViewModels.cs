@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.IO;
 using System.Windows.Input;
+using TaskMind.Apps.Models.Conversations;
 using TaskMind.Apps.Models.Schools;
 using TaskMind.Apps.Utilities;
 
@@ -473,6 +475,7 @@ public sealed class SchoolClassesViewModel : SchoolEditableManagementViewModel
 
 public sealed class SchoolSubjectsViewModel : SchoolEditableManagementViewModel
 {
+    private static ObservableCollection<SchoolManagementRecord>? _subjectRecords;
     private SchoolSubjectTeacher? _selectedSubjectTeacher;
     private SchoolManagementRecord? _selectedTransferTarget;
     private string _transferReason = string.Empty;
@@ -480,6 +483,19 @@ public sealed class SchoolSubjectsViewModel : SchoolEditableManagementViewModel
     public SchoolSubjectsViewModel() : base(
         "Quản lý bộ môn",
         "Quản lý các bộ môn chuyên môn và chương trình liên quan.",
+        GetSubjectRecords())
+    {
+        InitializeEditState();
+        ImportExcelCommand = new RelayCommand(_ => ImportExcel());
+        TransferTeacherCommand = new RelayCommand(_ => TransferTeacher(), CanTransferTeacher);
+        SelectedSubjectTeacher = SelectedRecord?.SubjectTeachers.FirstOrDefault();
+        RefreshTransferTargets();
+    }
+
+    public static ObservableCollection<SchoolManagementRecord> SubjectRecords => GetSubjectRecords();
+
+    private static ObservableCollection<SchoolManagementRecord> GetSubjectRecords() =>
+        _subjectRecords ??= new ObservableCollection<SchoolManagementRecord>(
         [
             new("SUBJECT-001", "Công nghệ thông tin", "6 lớp · 3 giảng viên minh họa",
                 subjectTeachers:
@@ -500,14 +516,7 @@ public sealed class SchoolSubjectsViewModel : SchoolEditableManagementViewModel
                     new("TEACHER-006", "Đặng Gia Hân", "Marketing"),
                     new("TEACHER-007", "Bùi Thanh Tùng", "Quản trị kinh doanh")
                 ])
-        ])
-    {
-        InitializeEditState();
-        ImportExcelCommand = new RelayCommand(_ => ImportExcel());
-        TransferTeacherCommand = new RelayCommand(_ => TransferTeacher(), CanTransferTeacher);
-        SelectedSubjectTeacher = SelectedRecord?.SubjectTeachers.FirstOrDefault();
-        RefreshTransferTargets();
-    }
+        ]);
 
     public RelayCommand ImportExcelCommand { get; }
     public RelayCommand TransferTeacherCommand { get; }
@@ -666,47 +675,42 @@ public sealed class SchoolSubjectsViewModel : SchoolEditableManagementViewModel
 
 public sealed class SchoolConversationsViewModel : ViewModelBase
 {
-    private SchoolConversation? _selectedConversation;
+    private readonly ConversationMessageViewCollection _selectedMessages;
+    private Conversation? _selectedConversation;
     private string _messageText = string.Empty;
     private string _newConversationName = string.Empty;
     private string _statusMessage = string.Empty;
 
     public SchoolConversationsViewModel()
     {
-        Conversations =
-        [
-            new("CHAT-001", "Phòng Đào tạo", "Trao đổi nội bộ · 4 thành viên",
-            [
-                new("Nguyễn Thu Hà", "Kế hoạch học kỳ mới đã được cập nhật.", "09:15", false),
-                new("Bạn", "Cảm ơn, tôi sẽ xem và phản hồi trong hôm nay.", "09:32", true)
-            ]),
-            new("CHAT-002", "Giảng viên lớp .NET", "Lớp Lập trình .NET · 3 thành viên",
-            [
-                new("Trần Minh", "Tài liệu buổi học tiếp theo đã sẵn sàng.", "Hôm qua", false)
-            ]),
-            new("CHAT-003", "Thông báo nhà trường", "Toàn trường · 12 thành viên",
-            [
-                new("Lê Quốc Long", "Cuộc họp chuyên môn bắt đầu lúc 14:00.", "Thứ 2", false)
-            ])
-        ];
+        Conversations = ConversationStore.SchoolConversations;
         _selectedConversation = Conversations[0];
+        _selectedMessages = new ConversationMessageViewCollection("school-admin");
+        _selectedMessages.SetSource(_selectedConversation);
         CreateConversationCommand = new RelayCommand(_ => CreateConversation());
         SendMessageCommand = new RelayCommand(_ => SendMessage());
     }
 
-    public ObservableCollection<SchoolConversation> Conversations { get; }
+    public ObservableCollection<Conversation> Conversations { get; }
+    public ObservableCollection<ConversationMessageView> SelectedMessages => _selectedMessages;
     public RelayCommand CreateConversationCommand { get; }
     public RelayCommand SendMessageCommand { get; }
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
     public bool HasMessages => SelectedConversation?.Messages.Count > 0;
 
-    public SchoolConversation? SelectedConversation
+    public Conversation? SelectedConversation
     {
         get => _selectedConversation;
         set
         {
+            var previous = _selectedConversation;
             if (SetProperty(ref _selectedConversation, value))
             {
+                if (previous is not null)
+                    previous.Messages.CollectionChanged -= OnSelectedMessagesChanged;
+                if (value is not null)
+                    value.Messages.CollectionChanged += OnSelectedMessagesChanged;
+                _selectedMessages.SetSource(value);
                 OnPropertyChanged(nameof(HasMessages));
                 CommandManager.InvalidateRequerySuggested();
             }
@@ -737,6 +741,9 @@ public sealed class SchoolConversationsViewModel : ViewModelBase
 
     public string DataNotice => "HỘI THOẠI MINH HỌA · TIN NHẮN CHƯA GỬI LÊN API";
 
+    private void OnSelectedMessagesChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        OnPropertyChanged(nameof(HasMessages));
+
     private void CreateConversation()
     {
         var name = NewConversationName.Trim();
@@ -746,11 +753,12 @@ public sealed class SchoolConversationsViewModel : ViewModelBase
             return;
         }
 
-        var conversation = new SchoolConversation(
+        var conversation = new Conversation(
             $"CHAT-{Conversations.Count + 1:000}",
             name,
             "Trao đổi nội bộ · Nhà trường",
-            Array.Empty<SchoolConversationMessage>());
+            Array.Empty<ConversationMessage>(),
+            [new("teacher-minh", "Cô Minh", "Giảng viên", "Giảng viên", null, "Thành viên")]);
         Conversations.Insert(0, conversation);
         SelectedConversation = conversation;
         NewConversationName = string.Empty;
@@ -767,9 +775,8 @@ public sealed class SchoolConversationsViewModel : ViewModelBase
             return;
 
         SelectedConversation.AddMessage(
-            new SchoolConversationMessage("Bạn", content, DateTime.Now.ToString("HH:mm"), true));
-        OnPropertyChanged(nameof(HasMessages));
-        OnPropertyChanged(nameof(SelectedConversation));
+            new ConversationMessage(
+                "school-admin", "Quản trị nhà trường", content, DateTime.Now.ToString("HH:mm")));
         MessageText = string.Empty;
         StatusMessage = "Tin nhắn đã được thêm vào bản xem trước.";
     }
