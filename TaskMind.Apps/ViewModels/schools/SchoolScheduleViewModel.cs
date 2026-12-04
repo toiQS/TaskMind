@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Windows.Input;
@@ -11,9 +12,16 @@ namespace TaskMind.Apps.ViewModels.Schools;
 public sealed class SchoolScheduleViewModel : ViewModelBase
 {
     private static readonly ObservableCollection<SchoolCourseOffering> _offerings = CreateOfferings();
+    private readonly HashSet<SchoolCourseOffering> _observedOfferings = [];
     private SchoolManagementRecord? _selectedSubject;
     private SchoolSubjectTeacher? _selectedTeacher;
     private SchoolCourseOffering? _selectedOffering;
+    private string _searchText = string.Empty;
+    private string _selectedSubjectFilter = "Tất cả môn";
+    private string _selectedTeacherFilter = "Tất cả giảng viên";
+    private string _selectedDayFilter = "Tất cả thứ";
+    private string _selectedRegistrationFilter = "Tất cả trạng thái";
+    private bool _isCreatePopupOpen;
     private string _scheduleDays = string.Empty;
     private string _startTime = string.Empty;
     private string _endTime = string.Empty;
@@ -26,28 +34,103 @@ public sealed class SchoolScheduleViewModel : ViewModelBase
     {
         Subjects = SchoolSubjectsViewModel.SubjectRecords;
         AvailableTeachers = [];
+        FilteredOfferings = [];
+        SubjectFilters = [];
+        TeacherFilters = [];
+        DayFilters = [];
+        RegistrationFilters = ["Tất cả trạng thái", "Đang mở đăng ký", "Chưa mở đăng ký"];
         AddOfferingCommand = new RelayCommand(_ => AddOffering());
+        OpenCreatePopupCommand = new RelayCommand(_ => OpenCreatePopup());
+        CloseCreatePopupCommand = new RelayCommand(_ => CloseCreatePopup());
         ImportExcelCommand = new RelayCommand(_ => ImportExcel());
         ToggleRegistrationCommand = new RelayCommand(
             _ => ToggleRegistration(),
             _ => SelectedOffering is not null);
         SelectedSubject = Subjects.FirstOrDefault();
-        SelectedOffering = Offerings.FirstOrDefault();
+        Offerings.CollectionChanged += OnOfferingsChanged;
+        UpdateFilterOptions();
+        ObserveOfferings();
+        RefreshFilteredOfferings();
+        SelectedOffering = FilteredOfferings.FirstOrDefault();
     }
 
     public ObservableCollection<SchoolManagementRecord> Subjects { get; }
     public ObservableCollection<SchoolSubjectTeacher> AvailableTeachers { get; }
     public ObservableCollection<SchoolCourseOffering> Offerings => _offerings;
+    public ObservableCollection<SchoolCourseOffering> FilteredOfferings { get; }
+    public ObservableCollection<string> SubjectFilters { get; }
+    public ObservableCollection<string> TeacherFilters { get; }
+    public ObservableCollection<string> DayFilters { get; }
+    public ObservableCollection<string> RegistrationFilters { get; }
     public RelayCommand AddOfferingCommand { get; }
+    public RelayCommand OpenCreatePopupCommand { get; }
+    public RelayCommand CloseCreatePopupCommand { get; }
     public RelayCommand ImportExcelCommand { get; }
     public RelayCommand ToggleRegistrationCommand { get; }
     public string DataNotice => "Dữ liệu minh họa, chỉ lưu trong bản xem trước và chưa kết nối API.";
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
     public bool HasOfferings => Offerings.Count > 0;
+    public bool HasFilteredOfferings => FilteredOfferings.Count > 0;
+    public bool HasNoFilteredOfferings => !HasFilteredOfferings;
     public bool HasSelectedOffering => SelectedOffering is not null;
+    public bool IsCreatePopupOpen
+    {
+        get => _isCreatePopupOpen;
+        private set => SetProperty(ref _isCreatePopupOpen, value);
+    }
     public string ImportColumns =>
         "Excel (.xlsx): Tên môn học, Giảng viên, Thứ học, Giờ bắt đầu, Giờ kết thúc, Phòng học; " +
         "Sĩ số tối đa và Mở đăng ký là tùy chọn. Thời gian dùng HH:mm, theo giờ Việt Nam (GMT+7).";
+
+    public string SearchText
+    {
+        get => _searchText;
+        set
+        {
+            if (SetProperty(ref _searchText, value))
+                RefreshFilteredOfferings();
+        }
+    }
+
+    public string SelectedSubjectFilter
+    {
+        get => _selectedSubjectFilter;
+        set
+        {
+            if (SetProperty(ref _selectedSubjectFilter, value))
+                RefreshFilteredOfferings();
+        }
+    }
+
+    public string SelectedTeacherFilter
+    {
+        get => _selectedTeacherFilter;
+        set
+        {
+            if (SetProperty(ref _selectedTeacherFilter, value))
+                RefreshFilteredOfferings();
+        }
+    }
+
+    public string SelectedDayFilter
+    {
+        get => _selectedDayFilter;
+        set
+        {
+            if (SetProperty(ref _selectedDayFilter, value))
+                RefreshFilteredOfferings();
+        }
+    }
+
+    public string SelectedRegistrationFilter
+    {
+        get => _selectedRegistrationFilter;
+        set
+        {
+            if (SetProperty(ref _selectedRegistrationFilter, value))
+                RefreshFilteredOfferings();
+        }
+    }
 
     public SchoolManagementRecord? SelectedSubject
     {
@@ -142,6 +225,116 @@ public sealed class SchoolScheduleViewModel : ViewModelBase
         SelectedTeacher = AvailableTeachers.FirstOrDefault();
     }
 
+    private void OnOfferingsChanged(object? sender, NotifyCollectionChangedEventArgs args)
+    {
+        ObserveOfferings();
+        UpdateFilterOptions();
+        RefreshFilteredOfferings();
+        OnPropertyChanged(nameof(HasOfferings));
+    }
+
+    private void ObserveOfferings()
+    {
+        foreach (var offering in _observedOfferings.Where(item => !Offerings.Contains(item)).ToArray())
+        {
+            offering.PropertyChanged -= OnOfferingChanged;
+            _observedOfferings.Remove(offering);
+        }
+
+        foreach (var offering in Offerings)
+        {
+            if (_observedOfferings.Add(offering))
+                offering.PropertyChanged += OnOfferingChanged;
+        }
+    }
+
+    private void OnOfferingChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(SchoolCourseOffering.IsRegistrationOpen))
+            RefreshFilteredOfferings();
+    }
+
+    private void UpdateFilterOptions()
+    {
+        var selectedSubject = SelectedSubjectFilter;
+        var selectedTeacher = SelectedTeacherFilter;
+        var selectedDay = SelectedDayFilter;
+        ReplaceFilterOptions(SubjectFilters, "Tất cả môn",
+            Offerings.Select(item => item.SubjectName));
+        ReplaceFilterOptions(TeacherFilters, "Tất cả giảng viên",
+            Offerings.Select(item => item.TeacherName));
+        ReplaceFilterOptions(DayFilters, "Tất cả thứ",
+            Offerings.SelectMany(item => GetDays(item.ScheduleDays)));
+
+        SelectedSubjectFilter = SubjectFilters.Contains(selectedSubject)
+            ? selectedSubject
+            : "Tất cả môn";
+        SelectedTeacherFilter = TeacherFilters.Contains(selectedTeacher)
+            ? selectedTeacher
+            : "Tất cả giảng viên";
+        SelectedDayFilter = DayFilters.Contains(selectedDay)
+            ? selectedDay
+            : "Tất cả thứ";
+    }
+
+    private void RefreshFilteredOfferings()
+    {
+        var search = SearchText.Trim();
+        var filtered = Offerings
+            .Where(offering =>
+                SelectedSubjectFilter == "Tất cả môn" ||
+                offering.SubjectName.Equals(SelectedSubjectFilter, StringComparison.OrdinalIgnoreCase))
+            .Where(offering =>
+                SelectedTeacherFilter == "Tất cả giảng viên" ||
+                offering.TeacherName.Equals(SelectedTeacherFilter, StringComparison.OrdinalIgnoreCase))
+            .Where(offering =>
+                SelectedDayFilter == "Tất cả thứ" ||
+                GetDays(offering.ScheduleDays).Contains(SelectedDayFilter, StringComparer.OrdinalIgnoreCase))
+            .Where(offering => SelectedRegistrationFilter switch
+            {
+                "Đang mở đăng ký" => offering.IsRegistrationOpen,
+                "Chưa mở đăng ký" => !offering.IsRegistrationOpen,
+                _ => true
+            })
+            .Where(offering => search.Length == 0 ||
+                offering.SubjectName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                offering.TeacherName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                offering.ScheduleSummary.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                offering.Location.Contains(search, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+
+        FilteredOfferings.Clear();
+        foreach (var offering in filtered)
+            FilteredOfferings.Add(offering);
+
+        if (SelectedOffering is not null && !FilteredOfferings.Contains(SelectedOffering))
+            SelectedOffering = null;
+        else if (SelectedOffering is null && FilteredOfferings.Count > 0)
+            SelectedOffering = FilteredOfferings[0];
+
+        OnPropertyChanged(nameof(HasFilteredOfferings));
+        OnPropertyChanged(nameof(HasNoFilteredOfferings));
+    }
+
+    private static void ReplaceFilterOptions(
+        ObservableCollection<string> options,
+        string allLabel,
+        IEnumerable<string> values)
+    {
+        options.Clear();
+        options.Add(allLabel);
+        foreach (var value in values
+                     .Where(value => !string.IsNullOrWhiteSpace(value))
+                     .Distinct(StringComparer.OrdinalIgnoreCase)
+                     .OrderBy(value => value, StringComparer.CurrentCultureIgnoreCase))
+        {
+            options.Add(value);
+        }
+    }
+
+    private static IEnumerable<string> GetDays(string scheduleDays) =>
+        scheduleDays.Split([',', ';', '|'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
     private void AddOffering()
     {
         if (!TryBuildOffering(
@@ -176,17 +369,42 @@ public sealed class SchoolScheduleViewModel : ViewModelBase
         SelectedOffering = offering;
         OnPropertyChanged(nameof(HasOfferings));
         StatusMessage = $"Đã thêm lịch môn “{offering!.SubjectName}” vào bản xem trước.";
+        IsCreatePopupOpen = false;
+        ClearOfferingForm();
+    }
+
+    private void OpenCreatePopup()
+    {
+        StatusMessage = string.Empty;
+        IsCreatePopupOpen = true;
+    }
+
+    private void CloseCreatePopup()
+    {
+        IsCreatePopupOpen = false;
+        ClearOfferingForm();
+        StatusMessage = string.Empty;
+    }
+
+    private void ClearOfferingForm()
+    {
+        ScheduleDays = string.Empty;
+        StartTime = string.Empty;
+        EndTime = string.Empty;
+        Location = string.Empty;
+        Capacity = "30";
     }
 
     private void ToggleRegistration()
     {
-        if (SelectedOffering is null)
+        var offering = SelectedOffering;
+        if (offering is null)
             return;
 
-        SelectedOffering.IsRegistrationOpen = !SelectedOffering.IsRegistrationOpen;
-        StatusMessage = SelectedOffering.IsRegistrationOpen
-            ? $"Đã mở đăng ký môn “{SelectedOffering.SubjectName}” cho học viên trong bản xem trước."
-            : $"Đã đóng đăng ký môn “{SelectedOffering.SubjectName}” trong bản xem trước.";
+        offering.IsRegistrationOpen = !offering.IsRegistrationOpen;
+        StatusMessage = offering.IsRegistrationOpen
+            ? $"Đã mở đăng ký môn “{offering.SubjectName}” cho học viên trong bản xem trước."
+            : $"Đã đóng đăng ký môn “{offering.SubjectName}” trong bản xem trước.";
     }
 
     private void ImportExcel()

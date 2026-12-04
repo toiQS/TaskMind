@@ -16,8 +16,8 @@ public sealed class StaffDashboardViewModel : RoleDashboardViewModel
     private CompanyProjectsViewModel? _companyProjectsForSkillAssessments;
     private CompanyProject[] _skillAssessmentProjects = [];
 
-    public StaffDashboardViewModel(StaffPositionLevel positionLevel = StaffPositionLevel.Manager) : base(
-        "Nhân viên doanh nghiệp",
+    public StaffDashboardViewModel(StaffPositionLevel positionLevel = StaffPositionLevel.Staff) : base(
+        "Nhân viên",
         "Theo dõi dự án, cơ hội nghề nghiệp, hội thoại và hồ sơ cá nhân.",
         Array.Empty<string>(),
         Array.Empty<DashboardMetric>(),

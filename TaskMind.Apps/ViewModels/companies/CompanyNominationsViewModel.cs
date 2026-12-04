@@ -7,6 +7,9 @@ namespace TaskMind.Apps.ViewModels.Companies;
 
 public sealed class CompanyNominationsViewModel : ViewModelBase
 {
+    public const string DemoCompanyName = "Công ty Cổ phần Sao Mai";
+
+    private readonly string _companyName;
     private CompanyStudentNomination? _selectedNomination;
     private CompanyStudentNominationStatus? _pendingStatus;
     private string _decisionReason = string.Empty;
@@ -14,8 +17,12 @@ public sealed class CompanyNominationsViewModel : ViewModelBase
     private string _statusMessage = string.Empty;
     private bool _isDecisionDialogOpen;
 
-    public CompanyNominationsViewModel()
+    public CompanyNominationsViewModel(string companyName = DemoCompanyName)
     {
+        if (string.IsNullOrWhiteSpace(companyName))
+            throw new ArgumentException("Tên doanh nghiệp không hợp lệ.", nameof(companyName));
+
+        _companyName = companyName.Trim();
         Nominations = [];
         AddDemoNomination(new("NOM-001", "Nguyễn Minh Anh", "HV001", "Trung tâm Kỹ năng Mở",
                 "K2026", "2026-2027", "Product Designer",
@@ -215,8 +222,9 @@ public sealed class CompanyNominationsViewModel : ViewModelBase
         OnPropertyChanged(nameof(PendingConfirmationText));
     }
 
-    private static bool IsVisibleToCompany(CompanyStudentNomination nomination) =>
-        nomination.Status != CompanyStudentNominationStatus.AwaitingSchoolReview;
+    private bool IsVisibleToCompany(CompanyStudentNomination nomination) =>
+        nomination.Status != CompanyStudentNominationStatus.AwaitingSchoolReview &&
+        string.Equals(nomination.TargetCompanyLabel, _companyName, StringComparison.OrdinalIgnoreCase);
 
     private void OnSharedNominationsChanged(object? sender, NotifyCollectionChangedEventArgs args)
     {

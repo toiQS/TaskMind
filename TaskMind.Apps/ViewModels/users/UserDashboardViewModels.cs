@@ -9,6 +9,7 @@ public sealed record UserSectionMenuItem(string Key, string Title, string Symbol
 public sealed class UserDashboardViewModel : RoleDashboardViewModel
 {
     private readonly Dictionary<string, ViewModelBase> _sections = new(StringComparer.Ordinal);
+    private readonly UserAssessmentsViewModel _assessmentsViewModel = new();
     private UserSectionMenuItem _selectedSection = null!;
     private ViewModelBase _currentSection = null!;
 
@@ -26,6 +27,7 @@ public sealed class UserDashboardViewModel : RoleDashboardViewModel
             new("Profile", "Thông tin cá nhân", "HS"),
             new("Experience", "Kinh nghiệm", "KN"),
             new("Skills", "Kỹ năng", "K"),
+            new("Assessments", "Kiểm tra", "KT"),
             new("Jobs", "Tìm kiếm việc làm", "TD"),
             new("Reviews", "Đánh giá", "DG"),
             new("Conversations", "Hội thoại", "H")
@@ -62,7 +64,8 @@ public sealed class UserDashboardViewModel : RoleDashboardViewModel
             "Overview" => new UserOverviewViewModel(),
             "Profile" => new UserProfileViewModel(),
             "Experience" => new UserExperienceViewModel(),
-            "Skills" => new UserSkillsViewModel(),
+            "Skills" => CreateSkillsViewModel(),
+            "Assessments" => _assessmentsViewModel,
             "Jobs" => new UserJobsViewModel(),
             "Reviews" => new UserReviewsViewModel(),
             "Conversations" => new UserConversationsViewModel(),
@@ -70,5 +73,16 @@ public sealed class UserDashboardViewModel : RoleDashboardViewModel
         };
         _sections.Add(key, section);
         return section;
+    }
+
+    private UserSkillsViewModel CreateSkillsViewModel()
+    {
+        var viewModel = new UserSkillsViewModel();
+        viewModel.AssessmentRequested += request =>
+        {
+            _assessmentsViewModel.BeginAssessment(request);
+            SelectedSection = Sections.Single(section => section.Key == "Assessments");
+        };
+        return viewModel;
     }
 }

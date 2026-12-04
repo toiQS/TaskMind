@@ -102,6 +102,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
             <StackPanel Margin="0,0,0,16">
@@ -109,31 +110,15 @@
                 <TextBlock Text="{Binding Description}" Foreground="#9AAAC2" FontSize="13"
                            TextWrapping="Wrap" Margin="0,6,0,0" />
             </StackPanel>
-            <Grid Grid.Row="1" Margin="0,0,0,12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.1*" />
-                    <ColumnDefinition Width="1.5*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Margin="0,0,8,0">
-                    <TextBlock Text="TÊN LỚP HỌC" Foreground="#8293AB" FontSize="9"
-                               FontWeight="SemiBold" Margin="0,0,0,5" />
-                    <TextBox Text="{Binding NewRecordName, UpdateSourceTrigger=PropertyChanged}"
-                             ToolTip="Nhập tên lớp học mới" Background="#111A2A" Foreground="#EAF1FA"
-                             BorderBrush="#293A52" Padding="10" />
-                </StackPanel>
-                <StackPanel Grid.Column="1" Margin="0,0,8,0">
-                    <TextBlock Text="SĨ SỐ / GHI CHÚ" Foreground="#8293AB" FontSize="9"
-                               FontWeight="SemiBold" Margin="0,0,0,5" />
-                    <TextBox Text="{Binding NewRecordDetail, UpdateSourceTrigger=PropertyChanged}"
-                             ToolTip="Nhập sĩ số hoặc ghi chú lớp học" Background="#111A2A"
-                             Foreground="#EAF1FA" BorderBrush="#293A52" Padding="10" />
-                </StackPanel>
-                <Button Grid.Column="2" Content="＋  Thêm lớp học" Style="{StaticResource PrimaryButton}"
-                        Padding="14,8" VerticalAlignment="Bottom" Command="{Binding CreateRecordCommand}" />
-            </Grid>
+            <Button Grid.Row="1" Content="＋  Thêm lớp học" Style="{StaticResource PrimaryButton}"
+                    Padding="14,8" HorizontalAlignment="Right" Margin="0,0,0,8"
+                    Command="{Binding OpenCreatePopupCommand}" />
 
-            <Border Grid.Row="2" Background="#111A2A" BorderBrush="#293A52" BorderThickness="1"
+            <TextBlock Grid.Row="2" Text="{Binding StatusMessage}" Foreground="#78B8FF" FontSize="10"
+                       TextWrapping="Wrap" Margin="0,0,0,8"
+                       Visibility="{Binding HasStatusMessage, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+            <Border Grid.Row="3" Background="#111A2A" BorderBrush="#293A52" BorderThickness="1"
                     CornerRadius="12" Padding="10">
                 <ListBox ItemsSource="{Binding Records}" SelectedItem="{Binding SelectedRecord}"
                          Background="Transparent" BorderThickness="0">
@@ -423,6 +408,49 @@
                         </StackPanel>
                     </Grid>
                 </Grid>
+            </Border>
+        </Grid>
+
+        <Grid Panel.ZIndex="11" Background="#B3000000"
+              Visibility="{Binding IsCreatePopupOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Border Width="520" MaxHeight="560" Background="#0F1929"
+                    BorderBrush="#293A52" BorderThickness="1" CornerRadius="14"
+                    Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel>
+                    <Grid Margin="0,0,0,16">
+                        <StackPanel Margin="0,0,44,0">
+                            <TextBlock Text="Tạo lớp học mới" Foreground="#EAF1FA"
+                                       FontSize="20" FontWeight="Bold" />
+                            <TextBlock Text="Nhập thông tin cơ bản; lịch học và giảng viên có thể cập nhật sau trong chi tiết lớp."
+                                       Foreground="#9AAAC2" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        </StackPanel>
+                        <Button Content="×" Style="{StaticResource IconButton}" FontSize="20"
+                                Width="36" Height="36" HorizontalAlignment="Right"
+                                VerticalAlignment="Top" Command="{Binding CloseCreatePopupCommand}"
+                                ToolTip="Đóng tạo lớp" />
+                    </Grid>
+                    <TextBlock Text="TÊN LỚP HỌC" Foreground="#8293AB" FontSize="9"
+                               FontWeight="SemiBold" Margin="0,0,0,5" />
+                    <TextBox Text="{Binding NewRecordName, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource InputBox}" Margin="0,0,0,14"
+                             ToolTip="Nhập tên lớp học mới" />
+                    <TextBlock Text="SĨ SỐ / GHI CHÚ" Foreground="#8293AB" FontSize="9"
+                               FontWeight="SemiBold" Margin="0,0,0,5" />
+                    <TextBox Text="{Binding NewRecordDetail, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource InputBox}" MinHeight="90" Padding="10"
+                             TextWrapping="Wrap" AcceptsReturn="True" VerticalContentAlignment="Top"
+                             ToolTip="Nhập sĩ số dự kiến hoặc ghi chú về lớp học" />
+                    <TextBlock Text="{Binding StatusMessage}" Foreground="#FF9B9B" FontSize="10"
+                               TextWrapping="Wrap" Margin="0,10,0,0"
+                               Visibility="{Binding HasStatusMessage, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                        <Button Content="Hủy" Style="{StaticResource NavButton}"
+                                Padding="14,8" Margin="0,0,8,0"
+                                Command="{Binding CloseCreatePopupCommand}" />
+                        <Button Content="Tạo lớp học" Style="{StaticResource PrimaryButton}"
+                                Padding="14,8" Command="{Binding CreateClassCommand}" />
+                    </StackPanel>
+                </StackPanel>
             </Border>
         </Grid>
     </Grid>

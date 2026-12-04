@@ -20,6 +20,10 @@ public sealed class AdminSkillsViewModel : AdminWorkflowViewModel
             new("SKILL-REQ-001", "Phân tích dữ liệu", "Đề xuất kỹ năng · Tool",
                 "Đề xuất mới từ tổ chức; cần duyệt hoặc loại khỏi danh mục.",
                 "Chờ duyệt", "35 phút trước", ["Duyệt đề xuất", "Từ chối đề xuất"]),
+            new("SKILL-REQ-IND-001", "Kiểm thử API", "Yêu cầu độc lập · Bổ sung kỹ năng",
+                "Người dùng độc lập đề xuất bổ sung kỹ năng vào hồ sơ và xin được đánh giá năng lực.",
+                "Chờ tiếp nhận", "20 phút trước",
+                ["Tiếp nhận kiểm tra độc lập", "Từ chối yêu cầu độc lập"]),
             new("SKILL-001", "C# nâng cao", "Danh mục kỹ năng · Framework",
                 "Kỹ năng đã duyệt; có thể liên kết với kỹ năng liên quan.",
                 "Approved", "Đang hoạt động", ["Liên kết kỹ năng liên quan"]),
@@ -27,10 +31,10 @@ public sealed class AdminSkillsViewModel : AdminWorkflowViewModel
                 "Đề nghị hạ cấp đang chờ Admin xem xét. Chấp nhận sẽ chuyển sang kiểm tra, chưa hạ cấp ngay.",
                 "PendingAdminReview", "1 giờ trước",
                 ["Chấp nhận để kiểm tra", "Bỏ qua yêu cầu"]),
-            new("LEVEL-UP-001", "C# · Lê Minh", "Yêu cầu nâng cấp · Endorsement",
-                "Yêu cầu đang chờ người có quyền phê duyệt; từ chối có thể áp dụng quy tắc phạt.",
-                "PendingEndorsement", "Hôm nay",
-                ["Phê duyệt nâng cấp", "Từ chối nâng cấp"])
+            new("LEVEL-UP-001", "C# · Lê Minh", "Yêu cầu độc lập · Nâng cấp kỹ năng",
+                "Người dùng độc lập yêu cầu nâng cấp kỹ năng bằng đánh giá; chỉ xem bài sau khi người dùng nộp.",
+                "Chờ tiếp nhận", "Hôm nay",
+                ["Tiếp nhận kiểm tra độc lập", "Từ chối yêu cầu độc lập"])
         ],
         AdminWorkflowCreationMode.Skill,
         SkillCategories)
@@ -56,6 +60,20 @@ public sealed class AdminSkillsViewModel : AdminWorkflowViewModel
             {
                 Status = "Rejected",
                 Description = "Đề xuất bị loại khỏi danh mục theo quy trình.",
+                AvailableActions = Array.Empty<string>(),
+                LastActionReason = reason
+            },
+            "Tiếp nhận kiểm tra độc lập" => item with
+            {
+                Status = "Đã tiếp nhận · chờ làm bài",
+                Description = "Yêu cầu độc lập được tiếp nhận. Hệ thống sẽ chọn ngẫu nhiên bài đang mở theo kỹ năng; Admin chỉ nhận bài đã nộp để chấm.",
+                AvailableActions = Array.Empty<string>(),
+                LastActionReason = reason
+            },
+            "Từ chối yêu cầu độc lập" => item with
+            {
+                Status = "Rejected",
+                Description = "Yêu cầu đánh giá độc lập bị từ chối; hồ sơ kỹ năng chưa thay đổi.",
                 AvailableActions = Array.Empty<string>(),
                 LastActionReason = reason
             },

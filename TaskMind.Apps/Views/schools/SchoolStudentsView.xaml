@@ -79,24 +79,40 @@
             </Border>
 
             <Grid Grid.Row="2" Margin="0,0,0,7">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="1.25*" />
+                    <ColumnDefinition Width="1*" />
+                    <ColumnDefinition Width="1*" />
+                    <ColumnDefinition Width="1.15*" />
+                    <ColumnDefinition Width="1.15*" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal">
-                    <TextBox Width="180" Height="34" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                             ToolTip="Tìm theo mã hoặc tên học viên" Background="#111A2A"
-                             Foreground="#EAF1FA" BorderBrush="#293A52" Padding="7,5" Margin="0,0,7,0" />
-                    <ComboBox Width="125" ItemsSource="{Binding YearFilters}" SelectedItem="{Binding SelectedYearFilter}"
-                              Style="{StaticResource RoleComboBox}" Height="34" MinHeight="34" Padding="7"
-                              Margin="0,0,7,0" />
-                    <ComboBox Width="125" ItemsSource="{Binding CohortFilters}" SelectedItem="{Binding SelectedCohortFilter}"
-                              Style="{StaticResource RoleComboBox}" Height="34" MinHeight="34" Padding="7" />
-                    <CheckBox Content="Đã lưu trữ" IsChecked="{Binding ShowArchived}"
-                              Foreground="#B8C7DB" VerticalAlignment="Center" Margin="10,0,0,0" />
-                </StackPanel>
-                <Button Grid.Column="1" Content="Tạo lớp từ môn đăng ký" Style="{StaticResource NavButton}"
-                        Padding="9,5" Command="{Binding CreateClassesFromRegistrationsCommand}" />
+                <TextBox Grid.Column="0" Height="34" Margin="0,0,6,5"
+                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="Tìm theo mã hoặc tên học viên" Background="#111A2A"
+                         Foreground="#EAF1FA" BorderBrush="#293A52" Padding="7,5" />
+                <ComboBox Grid.Column="1" ItemsSource="{Binding YearFilters}" SelectedItem="{Binding SelectedYearFilter}"
+                          Style="{StaticResource RoleComboBox}" Height="34" MinHeight="34" Padding="7"
+                          Margin="0,0,6,5" ToolTip="Lọc theo năm học" />
+                <ComboBox Grid.Column="2" ItemsSource="{Binding CohortFilters}" SelectedItem="{Binding SelectedCohortFilter}"
+                          Style="{StaticResource RoleComboBox}" Height="34" MinHeight="34" Padding="7"
+                          Margin="0,0,6,5" ToolTip="Lọc theo khóa" />
+                <ComboBox Grid.Column="3" ItemsSource="{Binding FacultyFilters}" SelectedItem="{Binding SelectedFacultyFilter}"
+                          Style="{StaticResource RoleComboBox}" Height="34" MinHeight="34" Padding="7"
+                          Margin="0,0,6,5" ToolTip="Lọc theo khoa/bộ môn của giảng viên phụ trách" />
+                <ComboBox Grid.Column="4" ItemsSource="{Binding ClassFilters}" SelectedItem="{Binding SelectedClassFilter}"
+                          Style="{StaticResource RoleComboBox}" Height="34" MinHeight="34" Padding="7"
+                          Margin="0,0,0,5" ToolTip="Lọc theo lớp/môn đã đăng ký" />
+                <CheckBox Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Content="Đã lưu trữ"
+                          IsChecked="{Binding ShowArchived}" Foreground="#B8C7DB"
+                          VerticalAlignment="Center" Margin="2,2,0,0" />
+                <Button Grid.Row="1" Grid.Column="3" Grid.ColumnSpan="2"
+                        Content="Tạo lớp từ môn đăng ký" Style="{StaticResource NavButton}"
+                        Padding="9,5" HorizontalAlignment="Right"
+                        Command="{Binding CreateClassesFromRegistrationsCommand}" />
             </Grid>
 
             <Grid Grid.Row="3">

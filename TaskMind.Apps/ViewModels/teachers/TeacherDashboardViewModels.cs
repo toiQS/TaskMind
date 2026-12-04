@@ -18,7 +18,7 @@ public sealed class TeacherDashboardViewModel : RoleDashboardViewModel
     private ViewModelBase _currentSection = null!;
 
     public TeacherDashboardViewModel() : base(
-        "Giảng viên",
+        "Giáo viên",
         "Quản lý lớp học, lịch giảng dạy, bài đánh giá và trao đổi với học viên.",
         Array.Empty<string>(),
         Array.Empty<DashboardMetric>(),

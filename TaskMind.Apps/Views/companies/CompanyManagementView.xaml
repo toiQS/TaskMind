@@ -150,6 +150,12 @@
                                        FontSize="12"
                                        TextWrapping="Wrap"
                                        Margin="0,0,0,18" />
+                            <TextBlock Text="{Binding ContractAccessNotice}"
+                                       Foreground="#8293AB"
+                                       FontSize="10"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,0,14"
+                                       Visibility="{Binding IsContractManagement, Converter={StaticResource BooleanToVisibilityConverter}}" />
                             <TextBlock Text="CHI TIẾT"
                                        Foreground="#60728C"
                                        FontSize="10"
@@ -175,6 +181,77 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+
+                            <Border Background="#0D1726"
+                                    BorderBrush="#293A52"
+                                    BorderThickness="1"
+                                    CornerRadius="9"
+                                    Padding="14"
+                                    Margin="0,10,0,4"
+                                    Visibility="{Binding HasElectronicContract, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <StackPanel>
+                                    <TextBlock Text="NỘI DUNG HỢP ĐỒNG"
+                                               Foreground="#78B8FF"
+                                               FontSize="10"
+                                               FontWeight="SemiBold"
+                                               Margin="0,0,0,10" />
+                                    <TextBlock Text="{Binding SelectedRecord.ElectronicContent}"
+                                               Foreground="#D6E0EE"
+                                               FontSize="11"
+                                               LineHeight="18"
+                                               TextWrapping="Wrap" />
+                                    <TextBlock Text="Bản mẫu minh họa, cần được rà soát và ký xác nhận trước khi sử dụng chính thức."
+                                               Foreground="#FFBE69"
+                                               FontSize="10"
+                                               TextWrapping="Wrap"
+                                               Margin="0,12,0,10" />
+                                    <Button Content="Lưu hợp đồng điện tử (.txt)"
+                                            Style="{StaticResource PrimaryButton}"
+                                            Padding="12,8"
+                                            HorizontalAlignment="Left"
+                                            Command="{Binding SaveContractCommand}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border BorderBrush="#1F3048"
+                                    BorderThickness="0,1,0,0"
+                                    Padding="0,14,0,0"
+                                    Margin="0,12,0,0"
+                                    Visibility="{Binding ShowContractPermissionManagement, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <StackPanel>
+                                    <TextBlock Text="CẤP QUYỀN KHỞI TẠO HỢP ĐỒNG"
+                                               Foreground="#60728C"
+                                               FontSize="10"
+                                               FontWeight="SemiBold"
+                                               Margin="0,0,0,4" />
+                                    <TextBlock Text="Chỉ người đăng ký công ty có thể cấp hoặc thu hồi quyền tạo hợp đồng."
+                                               Foreground="#8293AB"
+                                               FontSize="10"
+                                               TextWrapping="Wrap"
+                                               Margin="0,0,0,8" />
+                                    <ItemsControl ItemsSource="{Binding ContractPermissions}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <CheckBox IsChecked="{Binding HasAccess, Mode=TwoWay}"
+                                                          IsEnabled="{Binding CanBeManaged}"
+                                                          Margin="0,6"
+                                                          Foreground="#D6E0EE">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Name}"
+                                                                   Foreground="#D6E0EE"
+                                                                   FontSize="11"
+                                                                   FontWeight="SemiBold" />
+                                                        <TextBlock Text="{Binding Role}"
+                                                                   Foreground="#8293AB"
+                                                                   FontSize="10"
+                                                                   Margin="0,2,0,0" />
+                                                    </StackPanel>
+                                                </CheckBox>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
 
                             <Border BorderBrush="#1F3048"
                                     BorderThickness="0,1,0,0"
@@ -271,10 +348,11 @@
                     </StackPanel>
 
                     <StackPanel Visibility="{Binding IsCreateDialogOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <TextBlock Text="Tạo tin tuyển dụng"
+                        <TextBlock Text="{Binding CreateDialogTitle}"
                                    Foreground="#EAF1FA"
                                    FontSize="18"
                                    FontWeight="Bold" />
+                        <StackPanel Visibility="{Binding IsRecruitmentManagement, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <TextBlock Text="Tin mới sẽ được lưu ở trạng thái nháp trong bản xem trước."
                                    Foreground="#8293AB"
                                    FontSize="11"
@@ -373,6 +451,59 @@
                                     Style="{StaticResource PrimaryButton}"
                                     Padding="14,9"
                                     Command="{Binding ConfirmCreateCommand}" />
+                        </StackPanel>
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding IsContractManagement, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Text="Nhập các điều khoản cần thiết. Hợp đồng chỉ được khởi tạo sau khi lưu tệp điện tử."
+                                       Foreground="#8293AB"
+                                       FontSize="11"
+                                       TextWrapping="Wrap"
+                                       Margin="0,6,0,16" />
+                            <TextBlock Text="Tên hợp đồng" Foreground="#B8C7DB" FontSize="11" />
+                            <TextBox Text="{Binding NewRecordTitle, UpdateSourceTrigger=PropertyChanged}"
+                                     Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                     Padding="10" Margin="0,5,0,12" />
+                            <TextBlock Text="Đối tác / Bên B" Foreground="#B8C7DB" FontSize="11" />
+                            <TextBox Text="{Binding NewContractPartner, UpdateSourceTrigger=PropertyChanged}"
+                                     Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                     Padding="10" Margin="0,5,0,12" />
+                            <TextBlock Text="Giá trị hợp đồng (VNĐ)" Foreground="#B8C7DB" FontSize="11" />
+                            <TextBox Text="{Binding NewContractValue, UpdateSourceTrigger=PropertyChanged}"
+                                     Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                     Padding="10" Margin="0,5,0,12" />
+                            <TextBlock Text="Thời hạn thực hiện" Foreground="#B8C7DB" FontSize="11" />
+                            <TextBox Text="{Binding NewContractPeriod, UpdateSourceTrigger=PropertyChanged}"
+                                     Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                     Padding="10" Margin="0,5,0,12" />
+                            <TextBlock Text="Điều khoản thanh toán" Foreground="#B8C7DB" FontSize="11" />
+                            <TextBox Text="{Binding NewContractPaymentTerms, UpdateSourceTrigger=PropertyChanged}"
+                                     Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                     Padding="10" Margin="0,5,0,12" />
+                            <TextBlock Text="Phạm vi công việc" Foreground="#B8C7DB" FontSize="11" />
+                            <TextBox Text="{Binding NewRecordDescription, UpdateSourceTrigger=PropertyChanged}"
+                                     Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                     Padding="10" Height="64" TextWrapping="Wrap" AcceptsReturn="True"
+                                     Margin="0,5,0,12" />
+                            <TextBlock Text="Nội dung và điều khoản bổ sung" Foreground="#B8C7DB" FontSize="11" />
+                            <TextBox Text="{Binding NewContractContent, UpdateSourceTrigger=PropertyChanged}"
+                                     Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                     Padding="10" Height="100" TextWrapping="Wrap" AcceptsReturn="True"
+                                     Margin="0,5,0,8" />
+                            <TextBlock Text="{Binding DialogMessage}"
+                                       Foreground="#FF9B9B"
+                                       FontSize="11"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,0,10" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Content="Đóng"
+                                        Style="{StaticResource NavButton}"
+                                        Command="{Binding CloseDialogCommand}"
+                                        Margin="0,0,8,0" />
+                                <Button Content="Lưu tệp và khởi tạo"
+                                        Style="{StaticResource PrimaryButton}"
+                                        Padding="14,9"
+                                        Command="{Binding ConfirmCreateCommand}" />
+                            </StackPanel>
                         </StackPanel>
                     </StackPanel>
                 </Grid>

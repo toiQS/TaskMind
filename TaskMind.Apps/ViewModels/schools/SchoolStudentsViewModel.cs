@@ -19,6 +19,8 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
     private string _searchText = string.Empty;
     private string _selectedYearFilter = "Tất cả năm";
     private string _selectedCohortFilter = "Tất cả khóa";
+    private string _selectedFacultyFilter = "Tất cả khoa";
+    private string _selectedClassFilter = "Tất cả lớp";
     private bool _showArchived;
     private string _newStudentCode = string.Empty;
     private string _newStudentName = string.Empty;
@@ -44,6 +46,10 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
         AdmissionStatuses = ["Đạt chuẩn", "Đang học", "Tạm dừng", "Hoàn thành"];
         YearFilters = new ObservableCollection<string>(["Tất cả năm", .. Students.Select(student => student.AcademicYear).Distinct().OrderByDescending(year => year)]);
         CohortFilters = new ObservableCollection<string>(["Tất cả khóa", .. Students.Select(student => student.Cohort).Distinct().OrderBy(cohort => cohort)]);
+        FacultyFilters = [];
+        ClassFilters = [];
+        SchoolClassesViewModel.ScheduleRecords.CollectionChanged += OnClassRecordsChanged;
+        UpdateFilterOptions();
         _nextStudentId = Students.Count + 1;
         _nextClassId = SchoolClassesViewModel.ScheduleRecords.Count + 1;
         NewAssignedTeacher = TeacherNames.FirstOrDefault() ?? string.Empty;
@@ -69,6 +75,8 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
     public ObservableCollection<string> AdmissionStatuses { get; }
     public ObservableCollection<string> YearFilters { get; }
     public ObservableCollection<string> CohortFilters { get; }
+    public ObservableCollection<string> FacultyFilters { get; }
+    public ObservableCollection<string> ClassFilters { get; }
     public RelayCommand CreateStudentCommand { get; }
     public RelayCommand ImportExcelCommand { get; }
     public RelayCommand SaveStudentCommand { get; }
@@ -119,6 +127,26 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
         set
         {
             if (SetProperty(ref _selectedCohortFilter, value))
+                RefreshVisibleStudents();
+        }
+    }
+
+    public string SelectedFacultyFilter
+    {
+        get => _selectedFacultyFilter;
+        set
+        {
+            if (SetProperty(ref _selectedFacultyFilter, value))
+                RefreshVisibleStudents();
+        }
+    }
+
+    public string SelectedClassFilter
+    {
+        get => _selectedClassFilter;
+        set
+        {
+            if (SetProperty(ref _selectedClassFilter, value))
                 RefreshVisibleStudents();
         }
     }
@@ -287,23 +315,43 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
         foreach (var student in _observedVisibleStudents.Where(student => !Students.Contains(student)).ToArray())
         {
             student.PropertyChanged -= OnVisibleStudentChanged;
+            student.RegisteredCourses.CollectionChanged -= OnStudentCoursesChanged;
             _observedVisibleStudents.Remove(student);
         }
 
         foreach (var student in Students)
         {
             if (_observedVisibleStudents.Add(student))
+            {
                 student.PropertyChanged += OnVisibleStudentChanged;
+                student.RegisteredCourses.CollectionChanged += OnStudentCoursesChanged;
+            }
         }
     }
 
     private void OnVisibleStudentChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(SchoolStudentRecord.AcademicYear) or nameof(SchoolStudentRecord.Cohort))
+        if (e.PropertyName is nameof(SchoolStudentRecord.AcademicYear)
+            or nameof(SchoolStudentRecord.Cohort)
+            or nameof(SchoolStudentRecord.AssignedTeacher))
             UpdateFilterOptions();
         RefreshVisibleStudents();
         if (ReferenceEquals(sender, SelectedStudent))
             LoadEditFields();
+    }
+
+    private void OnStudentCoursesChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        UpdateFilterOptions();
+        RefreshVisibleStudents();
+    }
+
+    private void OnClassRecordsChanged(
+        object? sender,
+        System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        UpdateFilterOptions();
+        RefreshVisibleStudents();
     }
 
     private void RefreshVisibleStudents()
@@ -313,6 +361,10 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
             .Where(student => ShowArchived == student.IsArchived)
             .Where(student => SelectedYearFilter == "Tất cả năm" || student.AcademicYear == SelectedYearFilter)
             .Where(student => SelectedCohortFilter == "Tất cả khóa" || student.Cohort == SelectedCohortFilter)
+            .Where(student => SelectedFacultyFilter == "Tất cả khoa" ||
+                GetStudentFaculty(student).Equals(SelectedFacultyFilter, StringComparison.OrdinalIgnoreCase))
+            .Where(student => SelectedClassFilter == "Tất cả lớp" ||
+                student.RegisteredCourses.Contains(SelectedClassFilter, StringComparer.OrdinalIgnoreCase))
             .Where(student => search.Length == 0 ||
                 student.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 student.StudentCode.Contains(search, StringComparison.OrdinalIgnoreCase))
@@ -558,10 +610,43 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
     {
         var selectedYear = SelectedYearFilter;
         var selectedCohort = SelectedCohortFilter;
+        var selectedFaculty = SelectedFacultyFilter;
+        var selectedClass = SelectedClassFilter;
         ReplaceOptions(YearFilters, ["Tất cả năm", .. Students.Select(student => student.AcademicYear).Distinct().OrderByDescending(year => year)]);
         ReplaceOptions(CohortFilters, ["Tất cả khóa", .. Students.Select(student => student.Cohort).Distinct().OrderBy(cohort => cohort)]);
+        ReplaceOptions(FacultyFilters,
+        [
+            "Tất cả khoa",
+            .. SchoolSubjectsViewModel.SubjectRecords.Select(subject => subject.Name)
+                .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase),
+            "Chưa phân công",
+            "Khác"
+        ]);
+        ReplaceOptions(ClassFilters,
+        [
+            "Tất cả lớp",
+            .. Students.SelectMany(student => student.RegisteredCourses)
+                .Concat(SchoolClassesViewModel.ScheduleRecords.Select(record => record.Name))
+                .Select(course => course.Trim())
+                .Where(course => course.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(course => course, StringComparer.CurrentCultureIgnoreCase)
+        ]);
         SelectedYearFilter = YearFilters.Contains(selectedYear) ? selectedYear : "Tất cả năm";
         SelectedCohortFilter = CohortFilters.Contains(selectedCohort) ? selectedCohort : "Tất cả khóa";
+        SelectedFacultyFilter = FacultyFilters.Contains(selectedFaculty) ? selectedFaculty : "Tất cả khoa";
+        SelectedClassFilter = ClassFilters.Contains(selectedClass) ? selectedClass : "Tất cả lớp";
+    }
+
+    private static string GetStudentFaculty(SchoolStudentRecord student)
+    {
+        if (!student.HasAssignedTeacher)
+            return "Chưa phân công";
+
+        return SchoolSubjectsViewModel.SubjectRecords
+            .FirstOrDefault(subject => subject.SubjectTeachers.Any(teacher =>
+                teacher.Name.Equals(student.AssignedTeacher, StringComparison.OrdinalIgnoreCase)))
+            ?.Name ?? "Khác";
     }
 
     private static void ReplaceOptions(ObservableCollection<string> target, IEnumerable<string> values)

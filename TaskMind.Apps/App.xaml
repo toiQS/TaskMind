@@ -67,6 +67,9 @@
             <DataTemplate DataType="{x:Type adminVm:AdminProjectsViewModel}">
                 <adminViews:AdminProjectsView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type adminVm:AdminAssessmentsViewModel}">
+                <adminViews:AdminAssessmentsView />
+            </DataTemplate>
             <DataTemplate DataType="{x:Type adminVm:AdminSkillsViewModel}">
                 <adminViews:AdminSkillsView />
             </DataTemplate>
@@ -216,6 +219,9 @@
             </DataTemplate>
             <DataTemplate DataType="{x:Type userVm:UserSkillsViewModel}">
                 <userViews:UserSkillsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type userVm:UserAssessmentsViewModel}">
+                <userViews:UserAssessmentsView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type userVm:UserJobsViewModel}">
                 <userViews:UserJobsView />

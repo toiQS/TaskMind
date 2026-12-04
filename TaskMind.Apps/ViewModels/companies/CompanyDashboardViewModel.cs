@@ -13,6 +13,7 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
     private readonly Dictionary<string, ViewModelBase> _sectionCache = new(StringComparer.Ordinal);
     private readonly Guid _currentUserId;
     private readonly HashSet<Guid> _authorizedFinanceUserIds;
+    private readonly HashSet<Guid> _authorizedContractCreatorUserIds;
     private readonly StaffUserContext? _staffUserContext;
     private CompanyDashboardMenuItem _selectedSection;
     private ViewModelBase _currentSection;
@@ -20,7 +21,8 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
     public CompanyDashboardViewModel(
         Guid? currentUserId = null,
         IEnumerable<Guid>? authorizedFinanceUserIds = null,
-        StaffUserContext? staffUserContext = null) : base(
+        StaffUserContext? staffUserContext = null,
+        IEnumerable<Guid>? authorizedContractCreatorUserIds = null) : base(
         "Quản trị doanh nghiệp",
         "Quản lý dự án, đội ngũ, tuyển dụng và hoạt động của doanh nghiệp.",
         Array.Empty<string>(),
@@ -33,6 +35,9 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
         var grantedUserIds = authorizedFinanceUserIds?.ToHashSet()
             ?? (currentUserId is null ? [DemoFinanceStaffUserId] : []);
         _authorizedFinanceUserIds = grantedUserIds;
+        _authorizedContractCreatorUserIds = authorizedContractCreatorUserIds?
+            .Where(userId => userId != Guid.Empty)
+            .ToHashSet() ?? [];
         FinancePermissions =
         [
             new(DemoFinanceStaffUserId, "Nguyễn Hoàng Yến", "Quản lý dự án",
@@ -44,6 +49,18 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
             new(Guid.Parse("92d68f1a-0f98-4a56-a0e1-e45954c2f103"), "Phạm Quốc Bảo", "Thiết kế sản phẩm",
                 _authorizedFinanceUserIds.Contains(Guid.Parse("92d68f1a-0f98-4a56-a0e1-e45954c2f103")),
                 _currentUserId == CompanyInformationViewModel.DemoInitialAdminUserId, UpdateFinancePermission)
+        ];
+        ContractPermissions =
+        [
+            new(DemoFinanceStaffUserId, "Nguyễn Hoàng Yến", "Quản lý dự án",
+                _authorizedContractCreatorUserIds.Contains(DemoFinanceStaffUserId),
+                IsInitialCompanyRegistrant, UpdateContractPermission),
+            new(Guid.Parse("92d68f1a-0f98-4a56-a0e1-e45954c2f102"), "Lê Minh Khang", "Kỹ sư phần mềm",
+                _authorizedContractCreatorUserIds.Contains(Guid.Parse("92d68f1a-0f98-4a56-a0e1-e45954c2f102")),
+                IsInitialCompanyRegistrant, UpdateContractPermission),
+            new(Guid.Parse("92d68f1a-0f98-4a56-a0e1-e45954c2f103"), "Phạm Quốc Bảo", "Thiết kế sản phẩm",
+                _authorizedContractCreatorUserIds.Contains(Guid.Parse("92d68f1a-0f98-4a56-a0e1-e45954c2f103")),
+                IsInitialCompanyRegistrant, UpdateContractPermission)
         ];
         Sections =
         [
@@ -77,6 +94,7 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
 
     public ObservableCollection<CompanyDashboardMenuItem> Sections { get; }
     public ObservableCollection<CompanyFinancePermissionOption> FinancePermissions { get; }
+    public ObservableCollection<CompanyContractPermissionOption> ContractPermissions { get; }
     public bool CanAccessFinancials =>
         _currentUserId == CompanyInformationViewModel.DemoInitialAdminUserId ||
         _authorizedFinanceUserIds.Contains(_currentUserId);
@@ -125,9 +143,13 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
                 throw new UnauthorizedAccessException("Chỉ quản trị doanh nghiệp hoặc quản lý dự án được phân công mới có quyền đánh giá kỹ năng."),
             "Staff" => new CompanyStaffViewModel(),
             "Recruitment" => new CompanyRecruitmentViewModel(),
-            "Nominations" => new CompanyNominationsViewModel(),
+            "Nominations" => new CompanyNominationsViewModel(
+                CompanyNominationsViewModel.DemoCompanyName),
             "Interviews" => new CompanyInterviewsViewModel(),
-            "Contracts" => new CompanyContractsViewModel(),
+            "Contracts" => new CompanyContractsViewModel(
+                IsInitialCompanyRegistrant || _staffUserContext is null ? _currentUserId : Guid.Empty,
+                _authorizedContractCreatorUserIds,
+                ContractPermissions),
             "Appointments" => new CompanyAppointmentsViewModel(),
             "Conversations" => new CompanyConversationsViewModel(),
             "CollaborationRequests" => new CompanyCollaborationRequestsViewModel(),
@@ -143,6 +165,9 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
     }
 
     private bool IsCompanyAdministrator => _staffUserContext is null;
+    private bool IsInitialCompanyRegistrant =>
+        _staffUserContext is null &&
+        _currentUserId == CompanyInformationViewModel.DemoInitialAdminUserId;
 
     private CompanyProjectsViewModel GetOrCreateProjectsViewModel()
     {
@@ -166,12 +191,26 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
 
     private void UpdateFinancePermission(Guid userId, bool hasAccess)
     {
-        if (_currentUserId != CompanyInformationViewModel.DemoInitialAdminUserId)
+        if (!IsInitialCompanyRegistrant)
             throw new UnauthorizedAccessException("Chỉ quản trị viên khởi tạo ban đầu mới được cấp quyền tài chính.");
 
         if (hasAccess)
             _authorizedFinanceUserIds.Add(userId);
         else
             _authorizedFinanceUserIds.Remove(userId);
+    }
+
+    private void UpdateContractPermission(Guid userId, bool hasAccess)
+    {
+        if (!IsInitialCompanyRegistrant)
+            throw new UnauthorizedAccessException("Chỉ người đăng ký công ty mới được cấp quyền khởi tạo hợp đồng.");
+
+        if (!ContractPermissions.Any(option => option.UserId == userId))
+            throw new ArgumentException("Không tìm thấy nhân sự được cấp quyền hợp đồng.", nameof(userId));
+
+        if (hasAccess)
+            _authorizedContractCreatorUserIds.Add(userId);
+        else
+            _authorizedContractCreatorUserIds.Remove(userId);
     }
 }

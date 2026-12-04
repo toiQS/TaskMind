@@ -202,7 +202,8 @@ public sealed record CompanyManagementRecord(
     string Symbol,
     IReadOnlyList<CompanyManagementDetail> Details,
     IReadOnlyList<CompanyManagementAction> Actions,
-    CompanyRecruitmentSalary? RecruitmentSalary = null);
+    CompanyRecruitmentSalary? RecruitmentSalary = null,
+    string? ElectronicContent = null);
 
 public sealed record CompanyInformation(
     Guid RequestedByUserId,

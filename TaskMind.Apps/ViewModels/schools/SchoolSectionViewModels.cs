@@ -293,6 +293,7 @@ public sealed class SchoolClassesViewModel : SchoolEditableManagementViewModel
     private string _editTeachers = string.Empty;
     private SchoolClassStudent? _selectedStudent;
     private bool _isDetailsPopupOpen;
+    private bool _isCreatePopupOpen;
 
     public SchoolClassesViewModel() : base(
         "Quản lý lớp học",
@@ -303,6 +304,9 @@ public sealed class SchoolClassesViewModel : SchoolEditableManagementViewModel
         SelectedStudent = SelectedRecord?.Students.FirstOrDefault();
         OpenDetailsCommand = new RelayCommand(OpenDetails);
         CloseDetailsCommand = new RelayCommand(_ => IsDetailsPopupOpen = false);
+        OpenCreatePopupCommand = new RelayCommand(_ => OpenCreatePopup());
+        CreateClassCommand = new RelayCommand(_ => CreateClass());
+        CloseCreatePopupCommand = new RelayCommand(_ => CloseCreatePopup());
     }
 
     public static ObservableCollection<SchoolManagementRecord> ScheduleRecords => GetScheduleRecords();
@@ -378,11 +382,20 @@ public sealed class SchoolClassesViewModel : SchoolEditableManagementViewModel
 
     public RelayCommand OpenDetailsCommand { get; }
     public RelayCommand CloseDetailsCommand { get; }
+    public RelayCommand OpenCreatePopupCommand { get; }
+    public RelayCommand CreateClassCommand { get; }
+    public RelayCommand CloseCreatePopupCommand { get; }
 
     public bool IsDetailsPopupOpen
     {
         get => _isDetailsPopupOpen;
         private set => SetProperty(ref _isDetailsPopupOpen, value);
+    }
+
+    public bool IsCreatePopupOpen
+    {
+        get => _isCreatePopupOpen;
+        private set => SetProperty(ref _isCreatePopupOpen, value);
     }
 
     public string EditScheduleDays
@@ -452,6 +465,46 @@ public sealed class SchoolClassesViewModel : SchoolEditableManagementViewModel
 
         SelectedRecord = record;
         IsDetailsPopupOpen = true;
+    }
+
+    private void OpenCreatePopup()
+    {
+        NewRecordName = string.Empty;
+        NewRecordDetail = string.Empty;
+        StatusMessage = string.Empty;
+        IsCreatePopupOpen = true;
+    }
+
+    private void CreateClass()
+    {
+        var name = NewRecordName.Trim();
+        if (name.Length == 0)
+        {
+            StatusMessage = "Vui lòng nhập tên lớp học.";
+            return;
+        }
+
+        if (Records.Any(record => record.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        {
+            StatusMessage = $"Lớp học “{name}” đã tồn tại.";
+            return;
+        }
+
+        var record = CreateRecordModel(name, NewRecordDetail.Trim());
+        Records.Insert(0, record);
+        SelectedRecord = record;
+        NewRecordName = string.Empty;
+        NewRecordDetail = string.Empty;
+        StatusMessage = $"Đã thêm lớp học “{name}” vào bản xem trước.";
+        IsCreatePopupOpen = false;
+    }
+
+    private void CloseCreatePopup()
+    {
+        IsCreatePopupOpen = false;
+        NewRecordName = string.Empty;
+        NewRecordDetail = string.Empty;
+        StatusMessage = string.Empty;
     }
 
     protected override void LoadAdditionalEditFields(SchoolManagementRecord? record)

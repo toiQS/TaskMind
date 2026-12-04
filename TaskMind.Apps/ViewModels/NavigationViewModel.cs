@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using TaskMind.Apps.Models.Companies;
 using TaskMind.Apps.Utilities;
 using TaskMind.Apps.ViewModels.Admins;
 using TaskMind.Apps.ViewModels.Companies;
@@ -88,6 +89,7 @@ namespace TaskMind.Apps.ViewModels
 
         private void ShowRoleSelection(bool resetHistory = false)
         {
+            CompanyStudentNominationStore.ResetPreviewSession();
             var roleSelectionViewModel = new RoleSelectionViewModel();
             roleSelectionViewModel.RoleSelected += role =>
                 NavigateTo(CreateDashboard(role.Value));
@@ -98,7 +100,11 @@ namespace TaskMind.Apps.ViewModels
                 NavigateTo(roleSelectionViewModel);
         }
 
-        private void Logout() => ResetTo(CreateLoginViewModel());
+        private void Logout()
+        {
+            CompanyStudentNominationStore.ResetPreviewSession();
+            ResetTo(CreateLoginViewModel());
+        }
 
         private LoginViewModel CreateLoginViewModel()
         {
