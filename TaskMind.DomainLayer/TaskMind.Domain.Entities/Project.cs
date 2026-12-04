@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using TaskMind.DomainLayer.TaskMind.Domain.Commons.Cores;
 using TaskMind.DomainLayer.TaskMind.Domain.Commons.Result;
 using TaskMind.DomainLayer.TaskMind.Domain.Enums;
@@ -27,6 +27,9 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
 
         private readonly List<ProjectMember> _members = new();
         public IReadOnlyCollection<ProjectMember> Members => _members.AsReadOnly();
+
+        private readonly List<ProjectMilestone> _milestones = new();
+        public IReadOnlyCollection<ProjectMilestone> Milestones => _milestones.AsReadOnly();
 
         private readonly List<ProjectCourse> _courses = new();
         public IReadOnlyCollection<ProjectCourse> Courses => _courses.AsReadOnly();
@@ -138,6 +141,115 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
             return member.ChangeRole(role);
         }
 
+        public Result<ProjectMilestone> AddMilestone(
+            Guid accountId,
+            string title,
+            DateTimeOffset? dueAtUtc,
+            IEnumerable<ProjectMilestoneRequirementInput>? requirements = null)
+        {
+            if (!CanManageProgress(accountId))
+                return Result<ProjectMilestone>.Failure("Chỉ Owner, ProjectManager hoặc TechnicalLeader đang hoạt động được quản lý tiến độ.");
+            if (ProjectStatus is ProjectStatus.Completed or ProjectStatus.Cancelled)
+                return Result<ProjectMilestone>.Failure("Không thể cập nhật tiến độ dự án đã kết thúc.");
+            var requirementInputs = requirements?.ToArray();
+            if (requirementInputs?.Any(item =>
+                    item.AssigneeAccountId.HasValue && !IsActiveMember(item.AssigneeAccountId.Value)) == true)
+                return Result<ProjectMilestone>.Failure("Người được giao phải là thành viên đang hoạt động của dự án.");
+
+            var result = ProjectMilestone.Create(Id, title, dueAtUtc, requirementInputs);
+            if (result.IsSuccess)
+                _milestones.Add(result.Data!);
+            return result;
+        }
+
+        public Result UpdateMilestone(
+            Guid accountId,
+            Guid milestoneId,
+            string title,
+            DateTimeOffset? dueAtUtc)
+        {
+            if (!CanManageProgress(accountId))
+                return Result.Failure("Chỉ Owner, ProjectManager hoặc TechnicalLeader đang hoạt động được quản lý tiến độ.");
+            if (ProjectStatus is ProjectStatus.Completed or ProjectStatus.Cancelled)
+                return Result.Failure("Không thể cập nhật tiến độ dự án đã kết thúc.");
+            var milestone = _milestones.SingleOrDefault(item => item.Id == milestoneId);
+            return milestone is null
+                ? Result.Failure("Không tìm thấy giai đoạn dự án.")
+                : milestone.UpdateDetails(title, dueAtUtc);
+        }
+
+        public Result RemoveMilestone(Guid accountId, Guid milestoneId)
+        {
+            if (!CanManageProgress(accountId))
+                return Result.Failure("Chỉ Owner, ProjectManager hoặc TechnicalLeader đang hoạt động được quản lý tiến độ.");
+            if (ProjectStatus is ProjectStatus.Completed or ProjectStatus.Cancelled)
+                return Result.Failure("Không thể cập nhật tiến độ dự án đã kết thúc.");
+            return _milestones.RemoveAll(item => item.Id == milestoneId) == 0
+                ? Result.Failure("Không tìm thấy giai đoạn dự án.")
+                : Result.Success();
+        }
+
+        public Result<ProjectMilestoneRequirement> AddMilestoneRequirement(
+            Guid accountId,
+            Guid milestoneId,
+            string title,
+            int weight,
+            Guid? assigneeAccountId = null)
+        {
+            if (!CanManageProgress(accountId))
+                return Result<ProjectMilestoneRequirement>.Failure("Chỉ Owner, ProjectManager hoặc TechnicalLeader đang hoạt động được quản lý tiến độ.");
+            if (ProjectStatus is ProjectStatus.Completed or ProjectStatus.Cancelled)
+                return Result<ProjectMilestoneRequirement>.Failure("Không thể cập nhật tiến độ dự án đã kết thúc.");
+            if (assigneeAccountId.HasValue && !IsActiveMember(assigneeAccountId.Value))
+                return Result<ProjectMilestoneRequirement>.Failure("Người được giao phải là thành viên đang hoạt động của dự án.");
+            var milestone = _milestones.SingleOrDefault(item => item.Id == milestoneId);
+            return milestone is null
+                ? Result<ProjectMilestoneRequirement>.Failure("Không tìm thấy giai đoạn dự án.")
+                : milestone.AddRequirement(title, weight, assigneeAccountId);
+        }
+
+        public Result SetMilestoneRequirementCompletion(
+            Guid accountId,
+            Guid milestoneId,
+            Guid requirementId,
+            bool isCompleted)
+        {
+            if (!IsActiveMember(accountId))
+                return Result.Failure("Chỉ thành viên đang hoạt động của dự án được cập nhật yêu cầu.");
+            if (ProjectStatus is ProjectStatus.Completed or ProjectStatus.Cancelled)
+                return Result.Failure("Không thể cập nhật tiến độ dự án đã kết thúc.");
+            var milestone = _milestones.SingleOrDefault(item => item.Id == milestoneId);
+            return milestone is null
+                ? Result.Failure("Không tìm thấy giai đoạn dự án.")
+                : milestone.SetRequirementCompletion(requirementId, isCompleted);
+        }
+
+        public Result RemoveMilestoneRequirement(Guid accountId, Guid milestoneId, Guid requirementId)
+        {
+            if (!CanManageProgress(accountId))
+                return Result.Failure("Chỉ Owner, ProjectManager hoặc TechnicalLeader đang hoạt động được quản lý tiến độ.");
+            if (ProjectStatus is ProjectStatus.Completed or ProjectStatus.Cancelled)
+                return Result.Failure("Không thể cập nhật tiến độ dự án đã kết thúc.");
+            var milestone = _milestones.SingleOrDefault(item => item.Id == milestoneId);
+            return milestone is null
+                ? Result.Failure("Không tìm thấy giai đoạn dự án.")
+                : milestone.RemoveRequirement(requirementId);
+        }
+
+        public int ProgressPercent
+        {
+            get
+            {
+                var totalWeight = _milestones.SelectMany(item => item.Requirements).Sum(item => item.Weight);
+                if (totalWeight == 0)
+                    return 0;
+                var completedWeight = _milestones.SelectMany(item => item.Requirements)
+                    .Where(item => item.IsCompleted)
+                    .Sum(item => item.Weight);
+                return (int)Math.Round(completedWeight * 100d / totalWeight, MidpointRounding.AwayFromZero);
+            }
+        }
+
         public Result LinkCourse(Course course)
         {
             if (course is null || course.Id == Guid.Empty)
@@ -204,6 +316,15 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
 
             return Result.Success();
         }
+
+        private bool CanManageProgress(Guid accountId) =>
+            _members.Any(member =>
+                member.AccountId == accountId &&
+                member.IsActive &&
+                member.Role is ProjectRole.Owner or ProjectRole.ProjectManager or ProjectRole.TechnicalLeader);
+
+        private bool IsActiveMember(Guid accountId) =>
+            accountId != Guid.Empty && _members.Any(member => member.AccountId == accountId && member.IsActive);
     }
 
     public sealed class ProjectCourse

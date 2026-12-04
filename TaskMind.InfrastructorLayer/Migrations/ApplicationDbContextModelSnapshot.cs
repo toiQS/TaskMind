@@ -447,7 +447,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
 
                     b.HasIndex("SchoolId", "TeacherId");
 
-                    b.ToTable("Course");
+                    b.ToTable("Courses");
                 });
 
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.ExchangeContract", b =>
@@ -689,6 +689,8 @@ namespace TaskMind.InfrastructorLayer.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AccountId");
+
                     b.HasIndex("BaseRevisionId");
 
                     b.HasIndex("RepositoryId", "AccountId", "DeviceName", "Environment")
@@ -899,6 +901,21 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     b.ToTable("Projects");
                 });
 
+            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectCourse", b =>
+                {
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CourseId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ProjectId", "CourseId");
+
+                    b.HasIndex("CourseId");
+
+                    b.ToTable("ProjectCourses", (string)null);
+                });
+
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectMember", b =>
                 {
                     b.Property<Guid>("Id")
@@ -930,6 +947,70 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         .HasFilter("\"LeftAt\" IS NULL");
 
                     b.ToTable("ProjectMembers", (string)null);
+                });
+
+            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectMilestone", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreateAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdateAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId");
+
+                    b.ToTable("ProjectMilestone");
+                });
+
+            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectMilestoneRequirement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AssigneeAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsCompleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("MilestoneId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ProjectMilestoneId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Weight")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectMilestoneId");
+
+                    b.ToTable("ProjectMilestoneRequirement");
                 });
 
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectRepository", b =>
@@ -1022,9 +1103,13 @@ namespace TaskMind.InfrastructorLayer.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AuthorAccountId");
+
                     b.HasIndex("ParentRevisionId");
 
                     b.HasIndex("ProjectId");
+
+                    b.HasIndex("RedactedByAccountId");
 
                     b.HasIndex("RepositoryId", "CreatedAtUtc");
 
@@ -1115,6 +1200,8 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("RepositoryId");
+
+                    b.HasIndex("ResponsibleAccountId");
 
                     b.HasIndex("RevisionId");
 
@@ -1424,6 +1511,13 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     b.Property<DateTime>("CreateAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Feedback")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("GradedByAccountId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1496,26 +1590,52 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     b.ToTable("TestPapers");
                 });
 
-            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.UserSkillRecord", b =>
+            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.TestQuestion", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<int>("Level")
+                    b.Property<int>("CorrectOptionIndex")
                         .HasColumnType("integer");
 
-                    b.Property<Guid>("SkillId")
+                    b.Property<string>("Option0")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Option1")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Option2")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Option3")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("OptionCount")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Points")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Prompt")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("TestPaperId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid?>("SkillProfileId")
-                        .HasColumnType("uuid");
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("SkillProfileId");
+                    b.HasIndex("TestPaperId");
 
-                    b.ToTable("UserSkillRecord");
+                    b.ToTable("TestQuestions", (string)null);
                 });
 
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.Admin", b =>
@@ -1535,6 +1655,8 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     b.Property<Guid>("LinkedUserId")
                         .HasColumnType("uuid");
 
+                    b.HasIndex("LinkedUserId");
+
                     b.HasIndex("CompanyId", "LinkedUserId")
                         .IsUnique();
 
@@ -1550,6 +1672,8 @@ namespace TaskMind.InfrastructorLayer.Migrations
 
                     b.Property<Guid>("SchoolId")
                         .HasColumnType("uuid");
+
+                    b.HasIndex("LinkedUserId");
 
                     b.HasIndex("SchoolId", "LinkedUserId")
                         .IsUnique();
@@ -1744,6 +1868,14 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.AuditTrail", b =>
+                {
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.Certificate", b =>
                 {
                     b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Submission", null)
@@ -1756,6 +1888,35 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.Chat", b =>
+                {
+                    b.OwnsMany("TaskMind.DomainLayer.TaskMind.Domain.Entities.Chat+ChatMember", "Members", b1 =>
+                        {
+                            b1.Property<Guid>("ChatId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<Guid>("AccountId")
+                                .HasColumnType("uuid");
+
+                            b1.HasKey("ChatId", "AccountId");
+
+                            b1.HasIndex("AccountId");
+
+                            b1.ToTable("ChatMembers", (string)null);
+
+                            b1.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account", null)
+                                .WithMany()
+                                .HasForeignKey("AccountId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired();
+
+                            b1.WithOwner()
+                                .HasForeignKey("ChatId");
+                        });
+
+                    b.Navigation("Members");
                 });
 
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.Company", b =>
@@ -1825,13 +1986,13 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account", null)
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Staff", null)
                         .WithMany()
                         .HasForeignKey("StaffAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account", null)
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -1851,11 +2012,37 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account", null)
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Teacher", null)
                         .WithMany()
                         .HasForeignKey("TeacherId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.OwnsMany("TaskMind.DomainLayer.TaskMind.Domain.Entities.CourseStudent", "Students", b1 =>
+                        {
+                            b1.Property<Guid>("CourseId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<Guid>("StudentId")
+                                .HasColumnType("uuid");
+
+                            b1.HasKey("CourseId", "StudentId");
+
+                            b1.HasIndex("StudentId");
+
+                            b1.ToTable("CourseStudents", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("CourseId");
+
+                            b1.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Student", null)
+                                .WithMany()
+                                .HasForeignKey("StudentId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired();
+                        });
+
+                    b.Navigation("Students");
                 });
 
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.ExchangeContract", b =>
@@ -1950,10 +2137,42 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.OwnsMany("TaskMind.DomainLayer.TaskMind.Domain.Entities.JobPosting+JobPostingSkill", "RequiredSkills", b1 =>
+                        {
+                            b1.Property<Guid>("JobPostingId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<Guid>("SkillId")
+                                .HasColumnType("uuid");
+
+                            b1.HasKey("JobPostingId", "SkillId");
+
+                            b1.HasIndex("SkillId");
+
+                            b1.ToTable("JobPostingSkills", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("JobPostingId");
+
+                            b1.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Skill", null)
+                                .WithMany()
+                                .HasForeignKey("SkillId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired();
+                        });
+
+                    b.Navigation("RequiredSkills");
                 });
 
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.LocalProjectWorkspace", b =>
                 {
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectRevision", null)
                         .WithMany()
                         .HasForeignKey("BaseRevisionId")
@@ -2005,6 +2224,21 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectCourse", b =>
+                {
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Course", null)
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Project", null)
+                        .WithMany("Courses")
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectMember", b =>
                 {
                     b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account", null)
@@ -2017,6 +2251,22 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         .WithMany("Members")
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectMilestone", b =>
+                {
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Project", null)
+                        .WithMany("Milestones")
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectMilestoneRequirement", b =>
+                {
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectMilestone", null)
+                        .WithMany("Requirements")
+                        .HasForeignKey("ProjectMilestoneId");
                 });
 
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectRepository", b =>
@@ -2066,6 +2316,12 @@ namespace TaskMind.InfrastructorLayer.Migrations
 
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectRevision", b =>
                 {
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectRevision", null)
                         .WithMany()
                         .HasForeignKey("ParentRevisionId")
@@ -2076,6 +2332,11 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account", null)
+                        .WithMany()
+                        .HasForeignKey("RedactedByAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectRepository", null)
                         .WithMany()
@@ -2145,10 +2406,18 @@ namespace TaskMind.InfrastructorLayer.Migrations
 
                             b1.HasKey("Id");
 
+                            b1.HasIndex("ReviewerAccountId");
+
                             b1.HasIndex("RevisionId", "ReviewerAccountId")
                                 .IsUnique();
 
                             b1.ToTable("RevisionReviews", (string)null);
+
+                            b1.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account", null)
+                                .WithMany()
+                                .HasForeignKey("ReviewerAccountId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired();
 
                             b1.WithOwner()
                                 .HasForeignKey("RevisionId");
@@ -2173,6 +2442,12 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectRepository", null)
                         .WithMany()
                         .HasForeignKey("RepositoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account", null)
+                        .WithMany()
+                        .HasForeignKey("ResponsibleAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -2220,6 +2495,35 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.Skill", b =>
+                {
+                    b.OwnsMany("TaskMind.DomainLayer.TaskMind.Domain.Entities.Skill+RelatedSkill", "RelatedSkills", b1 =>
+                        {
+                            b1.Property<Guid>("SkillOwnerId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<Guid>("SkillId")
+                                .HasColumnType("uuid");
+
+                            b1.HasKey("SkillOwnerId", "SkillId");
+
+                            b1.HasIndex("SkillId");
+
+                            b1.ToTable("RelatedSkills", (string)null);
+
+                            b1.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Skill", null)
+                                .WithMany()
+                                .HasForeignKey("SkillId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired();
+
+                            b1.WithOwner()
+                                .HasForeignKey("SkillOwnerId");
+                        });
+
+                    b.Navigation("RelatedSkills");
+                });
+
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.SkillHistoryEntry", b =>
                 {
                     b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Company", null)
@@ -2249,7 +2553,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account", null)
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2275,7 +2579,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         .HasForeignKey("SubmissionId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account", null)
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2289,6 +2593,68 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         .HasForeignKey("TaskMind.DomainLayer.TaskMind.Domain.Entities.SkillProfile", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.OwnsMany("TaskMind.DomainLayer.TaskMind.Domain.Entities.UserSkillRecord", "Records", b1 =>
+                        {
+                            b1.Property<Guid>("SkillProfileId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<Guid>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("Level")
+                                .HasColumnType("integer");
+
+                            b1.Property<Guid>("SkillId")
+                                .HasColumnType("uuid");
+
+                            b1.HasKey("SkillProfileId", "Id");
+
+                            b1.HasIndex("SkillId");
+
+                            b1.ToTable("UserSkillRecords", (string)null);
+
+                            b1.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Skill", null)
+                                .WithMany()
+                                .HasForeignKey("SkillId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired();
+
+                            b1.WithOwner()
+                                .HasForeignKey("SkillProfileId");
+
+                            b1.OwnsMany("TaskMind.DomainLayer.TaskMind.Domain.Entities.SkillEndorsement", "Endorsements", b2 =>
+                                {
+                                    b2.Property<Guid>("SkillProfileId")
+                                        .HasColumnType("uuid");
+
+                                    b2.Property<Guid>("UserSkillRecordId")
+                                        .HasColumnType("uuid");
+
+                                    b2.Property<Guid>("AccountId")
+                                        .HasColumnType("uuid");
+
+                                    b2.HasKey("SkillProfileId", "UserSkillRecordId", "AccountId");
+
+                                    b2.HasIndex("AccountId");
+
+                                    b2.ToTable("UserSkillEndorsements", (string)null);
+
+                                    b2.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account", null)
+                                        .WithMany()
+                                        .HasForeignKey("AccountId")
+                                        .OnDelete(DeleteBehavior.Restrict)
+                                        .IsRequired();
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("SkillProfileId", "UserSkillRecordId");
+                                });
+
+                            b1.Navigation("Endorsements");
+                        });
+
+                    b.Navigation("Records");
                 });
 
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.Submission", b =>
@@ -2314,80 +2680,74 @@ namespace TaskMind.InfrastructorLayer.Migrations
                             b1.Property<Guid>("QuestionId")
                                 .HasColumnType("uuid");
 
-                            b1.Property<int>("SelectedOptionIndex")
+                            b1.Property<int?>("SelectedOptionIndex")
                                 .HasColumnType("integer");
 
                             b1.Property<Guid>("SubmissionId")
                                 .HasColumnType("uuid");
 
+                            b1.Property<string>("TextAnswer")
+                                .IsRequired()
+                                .HasColumnType("text");
+
                             b1.HasKey("Id");
+
+                            b1.HasIndex("QuestionId");
 
                             b1.HasIndex("SubmissionId");
 
                             b1.ToTable("SubmissionAnswer");
 
+                            b1.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.TestQuestion", null)
+                                .WithMany()
+                                .HasForeignKey("QuestionId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired();
+
                             b1.WithOwner()
                                 .HasForeignKey("SubmissionId");
+
+                            b1.OwnsMany("TaskMind.DomainLayer.TaskMind.Domain.Entities.SubmissionFile", "Files", b2 =>
+                                {
+                                    b2.Property<Guid>("Id")
+                                        .ValueGeneratedOnAdd()
+                                        .HasColumnType("uuid");
+
+                                    b2.Property<string>("FileName")
+                                        .IsRequired()
+                                        .HasColumnType("text");
+
+                                    b2.Property<long>("Size")
+                                        .HasColumnType("bigint");
+
+                                    b2.Property<string>("StorageRef")
+                                        .IsRequired()
+                                        .HasColumnType("text");
+
+                                    b2.Property<Guid>("SubmissionAnswerId")
+                                        .HasColumnType("uuid");
+
+                                    b2.HasKey("Id");
+
+                                    b2.HasIndex("SubmissionAnswerId");
+
+                                    b2.ToTable("SubmissionFile");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("SubmissionAnswerId");
+                                });
+
+                            b1.Navigation("Files");
                         });
 
                     b.Navigation("Answers");
                 });
 
-            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.TestPaper", b =>
+            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.TestQuestion", b =>
                 {
-                    b.OwnsMany("TaskMind.DomainLayer.TaskMind.Domain.Entities.TestQuestion", "Questions", b1 =>
-                        {
-                            b1.Property<Guid>("Id")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("uuid");
-
-                            b1.Property<int>("CorrectOptionIndex")
-                                .HasColumnType("integer");
-
-                            b1.Property<string>("Option0")
-                                .IsRequired()
-                                .HasColumnType("text");
-
-                            b1.Property<string>("Option1")
-                                .IsRequired()
-                                .HasColumnType("text");
-
-                            b1.Property<string>("Option2")
-                                .IsRequired()
-                                .HasColumnType("text");
-
-                            b1.Property<string>("Option3")
-                                .IsRequired()
-                                .HasColumnType("text");
-
-                            b1.Property<decimal>("Points")
-                                .HasColumnType("numeric");
-
-                            b1.Property<string>("Prompt")
-                                .IsRequired()
-                                .HasColumnType("text");
-
-                            b1.Property<Guid>("TestPaperId")
-                                .HasColumnType("uuid");
-
-                            b1.HasKey("Id");
-
-                            b1.HasIndex("TestPaperId");
-
-                            b1.ToTable("TestQuestion");
-
-                            b1.WithOwner()
-                                .HasForeignKey("TestPaperId");
-                        });
-
-                    b.Navigation("Questions");
-                });
-
-            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.UserSkillRecord", b =>
-                {
-                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.SkillProfile", null)
-                        .WithMany("Records")
-                        .HasForeignKey("SkillProfileId")
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.TestPaper", null)
+                        .WithMany("Questions")
+                        .HasForeignKey("TestPaperId")
                         .OnDelete(DeleteBehavior.Cascade);
                 });
 
@@ -2492,7 +2852,13 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Company", "Company")
                         .WithMany()
                         .HasForeignKey("CompanyId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("LinkedUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.OwnsOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Profile", "Profile", b1 =>
@@ -2640,10 +3006,16 @@ namespace TaskMind.InfrastructorLayer.Migrations
 
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.AdminSchool", b =>
                 {
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("LinkedUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.School", "School")
                         .WithMany()
                         .HasForeignKey("SchoolId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.OwnsOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Profile", "Profile", b1 =>
@@ -2794,7 +3166,13 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Company", "Company")
                         .WithMany()
                         .HasForeignKey("CompanyId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("LinkedUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.OwnsOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Profile", "Profile", b1 =>
@@ -2942,10 +3320,16 @@ namespace TaskMind.InfrastructorLayer.Migrations
 
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.Student", b =>
                 {
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("LinkedUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.School", "School")
                         .WithMany()
                         .HasForeignKey("SchoolId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.OwnsOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Profile", "Profile", b1 =>
@@ -3093,10 +3477,16 @@ namespace TaskMind.InfrastructorLayer.Migrations
 
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.Teacher", b =>
                 {
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("LinkedUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.School", "School")
                         .WithMany()
                         .HasForeignKey("SchoolId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.OwnsOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Profile", "Profile", b1 =>
@@ -3397,12 +3787,21 @@ namespace TaskMind.InfrastructorLayer.Migrations
 
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.Project", b =>
                 {
+                    b.Navigation("Courses");
+
                     b.Navigation("Members");
+
+                    b.Navigation("Milestones");
                 });
 
-            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.SkillProfile", b =>
+            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectMilestone", b =>
                 {
-                    b.Navigation("Records");
+                    b.Navigation("Requirements");
+                });
+
+            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.TestPaper", b =>
+                {
+                    b.Navigation("Questions");
                 });
 #pragma warning restore 612, 618
         }

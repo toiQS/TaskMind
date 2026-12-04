@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage;
 using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
@@ -35,6 +36,11 @@ namespace TaskMind.ApplicationLayer.Commons
         public DbSet<Message> Messages { get; }
         public DbSet<OrganizationInvitation> OrganizationInvitations { get; }
         public DbSet<Course> Courses { get; }
+        public DbSet<CourseOffering> CourseOfferings { get; }
+        public DbSet<ServicePackage> ServicePackages { get; }
+        public DbSet<SchoolProjectTopic> SchoolProjectTopics { get; }
+        public DbSet<StudentNomination> StudentNominations { get; }
+        public DbSet<CompanyCollaborationRequest> CompanyCollaborationRequests { get; }
 
         public DbSet<AuditLog> AuditLogs { get; }
         public DbSet<Review> Reviews { get; }
@@ -47,6 +53,7 @@ namespace TaskMind.ApplicationLayer.Commons
         public DbSet<SkillHistoryEntry> SkillHistoryEntries { get; }
 
         Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);
+        EntityEntry Entry(object entity);
         Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     }
 }

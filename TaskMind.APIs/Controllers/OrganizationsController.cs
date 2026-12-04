@@ -189,6 +189,78 @@ public sealed class OrganizationsController : ScaffoldControllerBase
         ToActionResult(await _mediator.Send(
             new ListSchoolMembersQuery(schoolId, "Student", status, page, pageSize), cancellationToken));
 
+    [HttpGet("schools/{schoolId:guid}/student-nominations")]
+    [EndpointSummary("List School Student Nominations")]
+    public async Task<IActionResult> ListSchoolStudentNominations(
+        Guid schoolId, CancellationToken cancellationToken) =>
+        ToActionResult(await _mediator.Send(
+            new ListSchoolStudentNominationsQuery(schoolId), cancellationToken));
+
+    [HttpPost("schools/{schoolId:guid}/student-nominations")]
+    [EndpointSummary("Create Student Nomination")]
+    public async Task<IActionResult> CreateStudentNomination(
+        Guid schoolId,
+        [FromBody] CreateStudentNominationRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _mediator.Send(
+            new CreateStudentNominationCommand(schoolId, request), cancellationToken));
+
+    [HttpPost("schools/{schoolId:guid}/student-nominations/{nominationId:guid}/forward")]
+    [EndpointSummary("Forward Student Nomination to Company")]
+    public async Task<IActionResult> ForwardStudentNomination(
+        Guid schoolId,
+        Guid nominationId,
+        [FromBody] ForwardStudentNominationRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _mediator.Send(
+            new ForwardStudentNominationCommand(schoolId, nominationId, request.CompanyId),
+            cancellationToken));
+
+    [HttpGet("companies/{companyId:guid}/student-nominations")]
+    [EndpointSummary("List Company Student Nominations")]
+    public async Task<IActionResult> ListCompanyStudentNominations(
+        Guid companyId, CancellationToken cancellationToken) =>
+        ToActionResult(await _mediator.Send(
+            new ListCompanyStudentNominationsQuery(companyId), cancellationToken));
+
+    [HttpPatch("companies/{companyId:guid}/student-nominations/{nominationId:guid}/decision")]
+    [EndpointSummary("Decide Student Nomination")]
+    public async Task<IActionResult> DecideStudentNomination(
+        Guid companyId,
+        Guid nominationId,
+        [FromBody] DecideStudentNominationRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _mediator.Send(
+            new DecideStudentNominationCommand(companyId, nominationId, request),
+            cancellationToken));
+
+    [HttpGet("companies/{companyId:guid}/collaboration-requests")]
+    [EndpointSummary("List Company Collaboration Requests")]
+    public async Task<IActionResult> ListCompanyCollaborationRequests(
+        Guid companyId, CancellationToken cancellationToken) =>
+        ToActionResult(await _mediator.Send(
+            new ListCompanyCollaborationRequestsQuery(companyId), cancellationToken));
+
+    [HttpPost("companies/{companyId:guid}/collaboration-requests")]
+    [EndpointSummary("Create Company Collaboration Request")]
+    public async Task<IActionResult> CreateCompanyCollaborationRequest(
+        Guid companyId,
+        [FromBody] CreateCompanyCollaborationRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _mediator.Send(
+            new CreateCompanyCollaborationRequestCommand(companyId, request), cancellationToken));
+
+    [HttpPatch("companies/{companyId:guid}/collaboration-requests/{requestId:guid}/decision")]
+    [EndpointSummary("Decide Company Collaboration Request")]
+    public async Task<IActionResult> DecideCompanyCollaborationRequest(
+        Guid companyId,
+        Guid requestId,
+        [FromBody] DecideCompanyCollaborationRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _mediator.Send(
+            new DecideCompanyCollaborationRequestCommand(companyId, requestId, request),
+            cancellationToken));
+
     [HttpPost("companies/{companyId:guid}/staff/{staffId:guid}/deactivation")]
     [EndpointSummary("Deactivate Staff")]
     public async Task<IActionResult> DeactivateStaff(

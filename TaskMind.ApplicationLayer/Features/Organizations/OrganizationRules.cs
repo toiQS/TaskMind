@@ -169,12 +169,16 @@ internal static class OrganizationRules
         if (actor is null) return ServiceResult.Forbidden();
         if (string.IsNullOrWhiteSpace(package))
             return ServiceResult.Failure("Gói dịch vụ không được để trống.");
+        var servicePackage = await db.ServicePackages.SingleOrDefaultAsync(
+            item => item.PackageCode == package.Trim(), ct);
+        if (servicePackage is null)
+            return ServiceResult.NotFound("Không tìm thấy gói dịch vụ.");
         var entityType = isCompany ? "Company" : "School";
         if (isCompany)
         {
             var entity = await db.Companies.SingleOrDefaultAsync(item => item.Id == entityId, ct);
             if (entity is null) return ServiceResult.NotFound("Không tìm thấy công ty.");
-            var changed = entity.ChangeMembershipPackage(package);
+            var changed = entity.ChangeMembershipPackage(servicePackage);
             if (!changed.IsSuccess) return ServiceResult.Failure(changed.Message);
             var recipientId = await db.AdminCompanies.Where(item => item.CompanyId == entity.Id)
                 .Select(item => item.Id).FirstOrDefaultAsync(ct);
@@ -182,7 +186,7 @@ internal static class OrganizationRules
                 return ServiceResult.Failure("Không tìm thấy tài khoản quản trị công ty.");
             var records = AddOrganizationRecord(db, actor.Id, recipientId, entity.Id,
                 entityType, "MembershipPackageChanged", "Gói dịch vụ đã được cập nhật.",
-                $"Gói dịch vụ của {entity.CompanyName} đã được cập nhật thành {package.Trim()}.",
+                $"Gói dịch vụ của {entity.CompanyName} đã được cập nhật thành {servicePackage.Name}.",
                 NotificationType.System);
             if (!records.IsSuccess) return records;
         }
@@ -190,7 +194,7 @@ internal static class OrganizationRules
         {
             var entity = await db.Schools.SingleOrDefaultAsync(item => item.Id == entityId, ct);
             if (entity is null) return ServiceResult.NotFound("Không tìm thấy cơ sở đào tạo.");
-            var changed = entity.ChangeMembershipPackage(package);
+            var changed = entity.ChangeMembershipPackage(servicePackage);
             if (!changed.IsSuccess) return ServiceResult.Failure(changed.Message);
             var recipientId = await db.AdminSchools.Where(item => item.SchoolId == entity.Id)
                 .Select(item => item.Id).FirstOrDefaultAsync(ct);
@@ -198,7 +202,7 @@ internal static class OrganizationRules
                 return ServiceResult.Failure("Không tìm thấy tài khoản quản trị cơ sở đào tạo.");
             var records = AddOrganizationRecord(db, actor.Id, recipientId, entity.Id,
                 entityType, "MembershipPackageChanged", "Gói dịch vụ đã được cập nhật.",
-                $"Gói dịch vụ của {entity.SchoolName} đã được cập nhật thành {package.Trim()}.",
+                $"Gói dịch vụ của {entity.SchoolName} đã được cập nhật thành {servicePackage.Name}.",
                 NotificationType.System);
             if (!records.IsSuccess) return records;
         }

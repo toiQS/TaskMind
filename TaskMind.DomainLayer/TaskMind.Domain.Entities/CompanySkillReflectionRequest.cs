@@ -54,7 +54,7 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
         public Guid? AssignedTestPaperId { get; private set; }
         public Guid? VerificationSubmissionId { get; private set; }
 
-        /// <summary>Level thực tế được áp dụng sau xác minh (Up/Add: = ProposedLevel; Down khi không đạt: = CurrentLevelAtRequest - 1).</summary>
+        /// <summary>Level thực tế được áp dụng sau xác minh (Up/Add: = ProposedLevel; Down khi không đạt: thấp hơn một bậc).</summary>
         public SkillLevel? ResultLevel { get; private set; }
         public string? RejectionReason { get; private set; }
 
@@ -114,7 +114,8 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
                 if (currentLevelAtRequest is null || !Enum.IsDefined(currentLevelAtRequest.Value))
                     return Result<CompanySkillReflectionRequest>.Failure("Phải xác định level hiện tại hợp lệ đối với Up/Down.");
             }
-            if (type == SkillReflectionType.Up && proposedLevel <= currentLevelAtRequest)
+            if (type == SkillReflectionType.Up &&
+                proposedLevel!.Value.GetRank() <= currentLevelAtRequest!.Value.GetRank())
                 return Result<CompanySkillReflectionRequest>.Failure("Level đề xuất phải cao hơn level hiện tại.");
             var request = new CompanySkillReflectionRequest(
                 companyId, userId, staffAccountId, skillId, type, responsibleAccountId,
@@ -269,8 +270,7 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
                 if (testPassed)
                     return RejectVerification("Nhân sự đạt bài kiểm tra xác minh lại — giữ nguyên cấp độ hiện tại, đề xuất không thành công.");
 
-                var downgraded = Math.Max((int)SkillLevel.Beginner, (int)CurrentLevelAtRequest!.Value - 1);
-                resultLevel = (SkillLevel)downgraded;
+                resultLevel = CurrentLevelAtRequest!.Value.Downgrade(1);
             }
             else
             {

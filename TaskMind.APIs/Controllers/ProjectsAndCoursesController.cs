@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TaskMind.ApplicationLayer.Features.Courses;
 using TaskMind.ApplicationLayer.Features.Projects;
 using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
@@ -174,6 +175,161 @@ public sealed class ProjectsAndCoursesController : ScaffoldControllerBase
         Guid projectId, Guid courseId, CancellationToken cancellationToken) =>
         ToActionResult(await _sender.Send(
             new UnlinkCourseCommand(projectId, courseId), cancellationToken));
+
+    [HttpGet("schools/{schoolId:guid}/course-offerings")]
+    [EndpointSummary("List School Course Offerings")]
+    public async Task<IActionResult> ListCourseOfferings(
+        Guid schoolId, CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(new ListCourseOfferingsQuery(schoolId), cancellationToken));
+
+    [HttpPost("schools/{schoolId:guid}/course-offerings")]
+    [EndpointSummary("Create School Course Offering")]
+    public async Task<IActionResult> CreateCourseOffering(
+        Guid schoolId,
+        [FromBody] CourseOfferingRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new CreateCourseOfferingCommand(schoolId, request), cancellationToken));
+
+    [HttpPatch("schools/{schoolId:guid}/course-offerings/{offeringId:guid}")]
+    [EndpointSummary("Update Course Offering Schedule")]
+    public async Task<IActionResult> UpdateCourseOffering(
+        Guid schoolId,
+        Guid offeringId,
+        [FromBody] UpdateCourseOfferingRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new UpdateCourseOfferingCommand(schoolId, offeringId, request), cancellationToken));
+
+    [HttpPatch("schools/{schoolId:guid}/course-offerings/{offeringId:guid}/registration")]
+    [EndpointSummary("Set Course Offering Registration")]
+    public async Task<IActionResult> SetCourseOfferingRegistration(
+        Guid schoolId,
+        Guid offeringId,
+        [FromBody] SetCourseOfferingRegistrationRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new SetCourseOfferingRegistrationCommand(schoolId, offeringId, request.IsOpen),
+            cancellationToken));
+
+    [HttpPost("course-offerings/{offeringId:guid}/registration")]
+    [EndpointSummary("Register for Course Offering")]
+    public async Task<IActionResult> RegisterCourseOffering(
+        Guid offeringId, CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new RegisterCourseOfferingCommand(offeringId), cancellationToken));
+
+    [HttpDelete("course-offerings/{offeringId:guid}/registration")]
+    [EndpointSummary("Withdraw from Course Offering")]
+    public async Task<IActionResult> WithdrawCourseOffering(
+        Guid offeringId, CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new WithdrawCourseOfferingCommand(offeringId), cancellationToken));
+
+    [HttpGet("schools/{schoolId:guid}/project-topics")]
+    [EndpointSummary("List School Project Topics")]
+    public async Task<IActionResult> ListSchoolProjectTopics(
+        Guid schoolId, CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(new ListSchoolProjectTopicsQuery(schoolId), cancellationToken));
+
+    [HttpPost("schools/{schoolId:guid}/project-topics")]
+    [EndpointSummary("Create School Project Topic")]
+    public async Task<IActionResult> CreateSchoolProjectTopic(
+        Guid schoolId,
+        [FromBody] CreateSchoolProjectTopicRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new CreateSchoolProjectTopicCommand(schoolId, request), cancellationToken));
+
+    [HttpPatch("project-topics/{topicId:guid}/open")]
+    [EndpointSummary("Open or Close Project Topic")]
+    public async Task<IActionResult> SetSchoolProjectTopicOpen(
+        Guid topicId,
+        [FromBody] SetSchoolProjectTopicOpenRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new SetSchoolProjectTopicOpenCommand(topicId, request.IsOpen), cancellationToken));
+
+    [HttpPost("project-topics/{topicId:guid}/teams")]
+    [EndpointSummary("Submit Project Team")]
+    public async Task<IActionResult> SubmitSchoolProjectTeam(
+        Guid topicId,
+        [FromBody] SubmitSchoolProjectTeamRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new SubmitSchoolProjectTeamCommand(topicId, request), cancellationToken));
+
+    [HttpPatch("project-topics/{topicId:guid}/teams/{teamId:guid}/review")]
+    [EndpointSummary("Review Project Team")]
+    public async Task<IActionResult> ReviewSchoolProjectTeam(
+        Guid topicId,
+        Guid teamId,
+        [FromBody] ReviewSchoolProjectTeamRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new ReviewSchoolProjectTeamCommand(topicId, teamId, request), cancellationToken));
+
+    [HttpGet("projects/{projectId:guid}/progress")]
+    [EndpointSummary("Get Project Milestones and Progress")]
+    public async Task<IActionResult> GetProjectProgress(
+        Guid projectId, CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(new GetProjectProgressQuery(projectId), cancellationToken));
+
+    [HttpPost("projects/{projectId:guid}/milestones")]
+    [EndpointSummary("Create Project Milestone")]
+    public async Task<IActionResult> CreateProjectMilestone(
+        Guid projectId,
+        [FromBody] CreateProjectMilestoneRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new CreateProjectMilestoneCommand(projectId, request), cancellationToken));
+
+    [HttpPatch("projects/{projectId:guid}/milestones/{milestoneId:guid}")]
+    [EndpointSummary("Update Project Milestone")]
+    public async Task<IActionResult> UpdateProjectMilestone(
+        Guid projectId,
+        Guid milestoneId,
+        [FromBody] UpdateProjectMilestoneRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new UpdateProjectMilestoneCommand(projectId, milestoneId, request), cancellationToken));
+
+    [HttpDelete("projects/{projectId:guid}/milestones/{milestoneId:guid}")]
+    [EndpointSummary("Delete Project Milestone")]
+    public async Task<IActionResult> DeleteProjectMilestone(
+        Guid projectId, Guid milestoneId, CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new DeleteProjectMilestoneCommand(projectId, milestoneId), cancellationToken));
+
+    [HttpPost("projects/{projectId:guid}/milestones/{milestoneId:guid}/requirements")]
+    [EndpointSummary("Add Project Milestone Requirement")]
+    public async Task<IActionResult> AddProjectMilestoneRequirement(
+        Guid projectId,
+        Guid milestoneId,
+        [FromBody] AddProjectMilestoneRequirementRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new AddProjectMilestoneRequirementCommand(projectId, milestoneId, request), cancellationToken));
+
+    [HttpDelete("projects/{projectId:guid}/milestones/{milestoneId:guid}/requirements/{requirementId:guid}")]
+    [EndpointSummary("Remove Project Milestone Requirement")]
+    public async Task<IActionResult> RemoveProjectMilestoneRequirement(
+        Guid projectId, Guid milestoneId, Guid requirementId, CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new RemoveProjectMilestoneRequirementCommand(projectId, milestoneId, requirementId), cancellationToken));
+
+    [HttpPatch("projects/{projectId:guid}/milestones/{milestoneId:guid}/requirements/{requirementId:guid}/completion")]
+    [EndpointSummary("Update Project Milestone Requirement Completion")]
+    public async Task<IActionResult> SetProjectMilestoneRequirementCompletion(
+        Guid projectId,
+        Guid milestoneId,
+        Guid requirementId,
+        [FromBody] SetProjectMilestoneRequirementCompletionRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new SetProjectMilestoneRequirementCompletionCommand(
+                projectId, milestoneId, requirementId, request.IsCompleted),
+            cancellationToken));
 
     [HttpGet("schools/{schoolId:guid}/courses")]
     [EndpointSummary("List Courses")]

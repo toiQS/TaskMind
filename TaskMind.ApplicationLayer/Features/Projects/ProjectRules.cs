@@ -125,6 +125,36 @@ internal static class ProjectRules
         return member;
     }
 
+    public static async Task<bool> CanManageProgress(
+        IApplicationDbContext db,
+        Account? account,
+        Project project,
+        CancellationToken ct)
+    {
+        if (account is null) return false;
+        return await db.ProjectMembers.AsNoTracking().AnyAsync(item =>
+            EF.Property<Guid>(item, "ProjectId") == project.Id &&
+            item.AccountId == account.Id &&
+            item.LeftAt == null &&
+            (item.Role == ProjectRole.Owner ||
+             item.Role == ProjectRole.ProjectManager ||
+             item.Role == ProjectRole.TechnicalLeader),
+            ct);
+    }
+
+    public static Task<bool> IsActiveProjectMember(
+        IApplicationDbContext db,
+        Account? account,
+        Guid projectId,
+        CancellationToken ct)
+    {
+        if (account is null) return Task.FromResult(false);
+        return db.ProjectMembers.AsNoTracking().AnyAsync(item =>
+            EF.Property<Guid>(item, "ProjectId") == projectId &&
+            item.AccountId == account.Id &&
+            item.LeftAt == null, ct);
+    }
+
     public static Task<bool> IsProjectOwner(
         IApplicationDbContext db, Account? account, Guid projectId, CancellationToken ct)
     {

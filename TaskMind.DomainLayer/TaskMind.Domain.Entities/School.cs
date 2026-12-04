@@ -111,6 +111,14 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
             return Result.Success();
         }
 
+        public Result ChangeMembershipPackage(ServicePackage package)
+        {
+            if (package is null || package.Id == Guid.Empty || !package.IsActive || !package.AppliesToSchool)
+                return Result.Failure("Gói dịch vụ không hoạt động hoặc không áp dụng cho cơ sở đào tạo.");
+            MembershipPackage = package.Name;
+            return Result.Success();
+        }
+
         public Result UpdateDetails(string schoolName, string field, string email, string phone, Address? address)
         {
             if (string.IsNullOrWhiteSpace(schoolName))

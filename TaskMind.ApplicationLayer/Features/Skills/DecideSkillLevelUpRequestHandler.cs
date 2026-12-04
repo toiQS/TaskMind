@@ -42,7 +42,7 @@ public sealed class DecideSkillLevelUpRequestHandler :
             var history = SkillHistoryEntry.Record(
                 request.UserId, request.SkillId, SkillChangeSource.UserInitiated, actor.Id,
                 SkillHistoryOutcome.Applied, request.CurrentLevel,
-                (SkillLevel)((int)request.CurrentLevel + 1), relatedRequestId: request.Id);
+                request.CurrentLevel.Next(), relatedRequestId: request.Id);
             if (!history.IsSuccess || history.Data is null)
                 return ServiceResult.Failure(history.Message);
             _db.SkillHistoryEntries.Add(history.Data);

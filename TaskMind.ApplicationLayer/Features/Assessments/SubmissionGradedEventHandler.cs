@@ -101,7 +101,7 @@ public sealed class SubmissionGradedEventHandler : INotificationHandler<Submissi
                 throw new InvalidOperationException(
                     $"Could not apply approved skill level-up request {request.Id}: {levelUpResult.Message}");
 
-            levelAfter = (SkillLevel)((int)request.CurrentLevel + 1);
+            levelAfter = request.CurrentLevel.Next();
         }
 
         AddSkillHistory(

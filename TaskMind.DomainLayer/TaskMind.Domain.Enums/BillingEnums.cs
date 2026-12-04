@@ -14,4 +14,18 @@
         Milestone,
         FullPackage
     }
+
+    public enum ServicePackageScope
+    {
+        Company,
+        School,
+        Both
+    }
+
+    public enum ServiceBillingCycle
+    {
+        Monthly,
+        Quarterly,
+        Yearly
+    }
 }

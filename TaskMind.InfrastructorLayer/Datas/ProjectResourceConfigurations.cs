@@ -13,6 +13,11 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
             .HasForeignKey("ProjectId")
             .OnDelete(DeleteBehavior.Restrict);
         builder.Navigation(item => item.Members).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(item => item.Milestones)
+            .WithOne()
+            .HasForeignKey(item => item.ProjectId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(item => item.Milestones).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.HasMany(item => item.Courses)
             .WithOne()
             .HasForeignKey(item => item.ProjectId)

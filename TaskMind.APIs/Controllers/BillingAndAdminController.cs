@@ -161,4 +161,50 @@ public sealed class BillingAndAdminController : ScaffoldControllerBase
     public async Task<IActionResult> GetRecentInvoices(
         [FromQuery] int count = 10, CancellationToken cancellationToken = default) =>
         ToActionResult(await _sender.Send(new GetRecentAdminInvoicesQuery(count), cancellationToken));
+
+    [Authorize(Roles = "Admin")]
+    [HttpGet("admin/service-packages")]
+    [EndpointSummary("List Service Packages")]
+    public async Task<IActionResult> ListServicePackages(
+        [FromQuery] bool includeInactive = true,
+        CancellationToken cancellationToken = default) =>
+        ToActionResult(await _sender.Send(
+            new ListServicePackagesQuery(includeInactive), cancellationToken));
+
+    [Authorize(Roles = "Admin")]
+    [HttpGet("admin/service-package-assignments")]
+    [EndpointSummary("List Organization Service Package Assignments")]
+    public async Task<IActionResult> ListOrganizationPackageAssignments(
+        CancellationToken cancellationToken = default) =>
+        ToActionResult(await _sender.Send(
+            new ListOrganizationPackageAssignmentsQuery(), cancellationToken));
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost("admin/service-packages")]
+    [EndpointSummary("Create Service Package")]
+    public async Task<IActionResult> CreateServicePackage(
+        [FromBody] CreateServicePackageRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new CreateServicePackageCommand(request), cancellationToken));
+
+    [Authorize(Roles = "Admin")]
+    [HttpPatch("admin/service-packages/{packageId:guid}")]
+    [EndpointSummary("Update Service Package")]
+    public async Task<IActionResult> UpdateServicePackage(
+        Guid packageId,
+        [FromBody] UpdateServicePackageRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new UpdateServicePackageCommand(packageId, request), cancellationToken));
+
+    [Authorize(Roles = "Admin")]
+    [HttpPatch("admin/service-packages/{packageId:guid}/active")]
+    [EndpointSummary("Set Service Package Availability")]
+    public async Task<IActionResult> SetServicePackageActive(
+        Guid packageId,
+        [FromBody] SetServicePackageActiveRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new SetServicePackageActiveCommand(packageId, request.IsActive), cancellationToken));
 }

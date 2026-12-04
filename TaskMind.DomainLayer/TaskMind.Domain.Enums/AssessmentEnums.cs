@@ -1,4 +1,4 @@
-﻿namespace TaskMind.DomainLayer.TaskMind.Domain.Enums
+namespace TaskMind.DomainLayer.TaskMind.Domain.Enums
 {
     /// <summary>Chủ sở hữu bài kiểm tra: công ty hay cơ sở đào tạo (mục 4.6, 4.11).</summary>
     public enum TestOwnerType

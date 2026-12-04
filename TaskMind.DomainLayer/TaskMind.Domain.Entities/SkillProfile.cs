@@ -89,7 +89,7 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
             if (record.Level == SkillLevel.Expert)
                 return Result.Failure("Kỹ năng đã đạt cấp cao nhất.");
 
-            var newLevel = (SkillLevel)((int)record.Level + 1);
+            var newLevel = record.Level.Next();
             record.SetLevel(newLevel);
             AddDomainEvent(new SkillLevelApprovedEvent
             {
@@ -114,17 +114,16 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
 
             const int normalPenaltySteps = 1;
             int penaltySteps = normalPenaltySteps * 2; // x2 theo mục 4.3.1
-            int currentLevel = (int)record.Level;
-            int newLevelValue = Math.Max((int)SkillLevel.Beginner, currentLevel - penaltySteps);
-
-            record.SetLevel((SkillLevel)newLevelValue);
+            var previousLevel = record.Level;
+            var newLevel = previousLevel.Downgrade(penaltySteps);
+            record.SetLevel(newLevel);
 
             AddDomainEvent(new SkillPenaltyAppliedEvent
             {
                 UserId = UserId,
                 SkillId = skillId,
-                PreviousLevel = (SkillLevel)currentLevel,
-                NewLevel = (SkillLevel)newLevelValue,
+                PreviousLevel = previousLevel,
+                NewLevel = newLevel,
                 PenaltyMultiplier = 2
             });
 
