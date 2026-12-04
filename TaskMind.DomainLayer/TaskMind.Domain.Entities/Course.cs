@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using System.ComponentModel.DataAnnotations.Schema;
+using Microsoft.EntityFrameworkCore;
 using TaskMind.DomainLayer.TaskMind.Domain.Commons.Cores;
 using TaskMind.DomainLayer.TaskMind.Domain.Commons.Result;
 using TaskMind.DomainLayer.TaskMind.Domain.Enums;
@@ -15,8 +16,10 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
         public Guid TeacherId { get; private set; }
         public Guid SchoolId { get; private set; }
 
-        private readonly List<Guid> _studentIds = new();
-        public IReadOnlyCollection<Guid> StudentIds => _studentIds.AsReadOnly();
+        private readonly List<CourseStudent> _students = new();
+        public IReadOnlyCollection<CourseStudent> Students => _students.AsReadOnly();
+        [NotMapped]
+        public IReadOnlyCollection<Guid> StudentIds => _students.Select(student => student.StudentId).ToArray();
 
         private Course() { }
 
@@ -66,16 +69,28 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
                 return Result.Failure("Học viên không hợp lệ hoặc đã ngừng hoạt động.");
             if (student.SchoolId != SchoolId)
                 return Result.Failure("Học viên phải thuộc cơ sở đào tạo của khoá học.");
-            if (_studentIds.Contains(student.Id)) return Result.Failure("Học viên đã có trong khoá học.");
-            _studentIds.Add(student.Id);
+            if (_students.Any(item => item.StudentId == student.Id))
+                return Result.Failure("Học viên đã có trong khoá học.");
+            _students.Add(CourseStudent.Create(student.Id));
             return Result.Success();
         }
 
         public Result RemoveStudent(Guid studentAccountId)
         {
-            if (!_studentIds.Remove(studentAccountId))
+            if (_students.RemoveAll(student => student.StudentId == studentAccountId) == 0)
                 return Result.Failure("Không tìm thấy học viên trong khoá học.");
             return Result.Success();
         }
+    }
+
+    public sealed class CourseStudent
+    {
+        public Guid StudentId { get; private set; }
+
+        private CourseStudent() { }
+
+        private CourseStudent(Guid studentId) => StudentId = studentId;
+
+        internal static CourseStudent Create(Guid studentId) => new(studentId);
     }
 }

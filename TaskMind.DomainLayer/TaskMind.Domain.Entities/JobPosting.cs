@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using System.ComponentModel.DataAnnotations.Schema;
+using Microsoft.EntityFrameworkCore;
 using TaskMind.DomainLayer.TaskMind.Domain.Commons.Cores;
 using TaskMind.DomainLayer.TaskMind.Domain.Commons.Result;
 using TaskMind.DomainLayer.TaskMind.Domain.Enums;
@@ -12,8 +13,10 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
         public Guid CompanyId { get; private set; }
         public string Title { get; private set; } = string.Empty;
 
-        private readonly List<Guid> _requiredSkillIds = new();
-        public IReadOnlyCollection<Guid> RequiredSkillIds => _requiredSkillIds.AsReadOnly();
+        private readonly List<JobPostingSkill> _requiredSkills = new();
+        public IReadOnlyCollection<JobPostingSkill> RequiredSkills => _requiredSkills.AsReadOnly();
+        [NotMapped]
+        public IReadOnlyCollection<Guid> RequiredSkillIds => _requiredSkills.Select(skill => skill.SkillId).ToArray();
 
         /// <summary>Đặt tên khác "Status" để không che khuất EntityBase.Status (EntityStatus).</summary>
         public JobPostingStatus PostingStatus { get; private set; } = JobPostingStatus.Draft;
@@ -39,7 +42,7 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
                 var skillIds = requiredSkillIds.Distinct().ToArray();
                 if (skillIds.Contains(Guid.Empty))
                     return Result<JobPosting>.Failure("SkillId không hợp lệ.");
-                posting._requiredSkillIds.AddRange(skillIds);
+                posting._requiredSkills.AddRange(skillIds.Select(JobPostingSkill.Create));
             }
 
             return Result<JobPosting>.Success(posting);
@@ -48,7 +51,8 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
         public Result AddRequiredSkill(Guid skillId)
         {
             if (skillId == Guid.Empty) return Result.Failure("SkillId không hợp lệ.");
-            if (!_requiredSkillIds.Contains(skillId)) _requiredSkillIds.Add(skillId);
+            if (!_requiredSkills.Any(skill => skill.SkillId == skillId))
+                _requiredSkills.Add(JobPostingSkill.Create(skillId));
             return Result.Success();
         }
 
@@ -64,8 +68,8 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
                 return Result.Failure("SkillId không hợp lệ.");
 
             Title = title.Trim();
-            _requiredSkillIds.Clear();
-            _requiredSkillIds.AddRange(skillIds);
+            _requiredSkills.Clear();
+            _requiredSkills.AddRange(skillIds.Select(JobPostingSkill.Create));
             return Result.Success();
         }
 
@@ -93,6 +97,17 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
                 return Result.Failure("Tin tuyển dụng đã bị huỷ trước đó.");
             PostingStatus = JobPostingStatus.Cancelled;
             return Result.Success();
+        }
+
+        public sealed class JobPostingSkill
+        {
+            public Guid SkillId { get; private set; }
+
+            private JobPostingSkill() { }
+
+            private JobPostingSkill(Guid skillId) => SkillId = skillId;
+
+            internal static JobPostingSkill Create(Guid skillId) => new(skillId);
         }
     }
 }

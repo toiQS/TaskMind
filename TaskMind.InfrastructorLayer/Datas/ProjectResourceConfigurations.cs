@@ -13,6 +13,23 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
             .HasForeignKey("ProjectId")
             .OnDelete(DeleteBehavior.Restrict);
         builder.Navigation(item => item.Members).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(item => item.Courses)
+            .WithOne()
+            .HasForeignKey(item => item.ProjectId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Navigation(item => item.Courses).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class ProjectCourseConfiguration : IEntityTypeConfiguration<ProjectCourse>
+{
+    public void Configure(EntityTypeBuilder<ProjectCourse> builder)
+    {
+        builder.ToTable("ProjectCourses");
+        builder.HasKey(item => new { item.ProjectId, item.CourseId });
+        builder.HasOne<Course>().WithMany()
+            .HasForeignKey(item => item.CourseId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -77,6 +94,10 @@ public sealed class ProjectRevisionConfiguration : IEntityTypeConfiguration<Proj
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ProjectRevision>().WithMany().HasForeignKey(item => item.ParentRevisionId)
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Account>().WithMany().HasForeignKey(item => item.AuthorAccountId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Account>().WithMany().HasForeignKey(item => item.RedactedByAccountId)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.OwnsMany(item => item.Files, file =>
         {
             file.ToTable("RevisionFileEntries");
@@ -93,6 +114,8 @@ public sealed class ProjectRevisionConfiguration : IEntityTypeConfiguration<Proj
             review.WithOwner().HasForeignKey(item => item.RevisionId);
             review.HasKey(item => item.Id);
             review.HasIndex(item => new { item.RevisionId, item.ReviewerAccountId }).IsUnique();
+            review.HasOne<Account>().WithMany().HasForeignKey(item => item.ReviewerAccountId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
         builder.Navigation(item => item.Files).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Navigation(item => item.Reviews).UsePropertyAccessMode(PropertyAccessMode.Field);
@@ -108,6 +131,8 @@ public sealed class LocalProjectWorkspaceConfiguration : IEntityTypeConfiguratio
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ProjectRevision>().WithMany().HasForeignKey(item => item.BaseRevisionId)
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Account>().WithMany().HasForeignKey(item => item.AccountId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -119,6 +144,8 @@ public sealed class RevisionPromotionConfiguration : IEntityTypeConfiguration<Re
         builder.HasOne<ProjectRepository>().WithMany().HasForeignKey(item => item.RepositoryId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ProjectRevision>().WithMany().HasForeignKey(item => item.RevisionId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Account>().WithMany().HasForeignKey(item => item.ResponsibleAccountId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

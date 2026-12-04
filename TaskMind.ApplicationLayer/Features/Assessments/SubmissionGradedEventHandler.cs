@@ -90,6 +90,7 @@ public sealed class SubmissionGradedEventHandler : INotificationHandler<Submissi
         {
             var profile = await _dbContext.SkillProfiles
                 .Include(item => item.Records)
+                .ThenInclude(record => record.Endorsements)
                 .SingleOrDefaultAsync(item => item.UserId == request.UserId, cancellationToken);
             if (profile is null)
                 throw new InvalidOperationException(
@@ -140,6 +141,7 @@ public sealed class SubmissionGradedEventHandler : INotificationHandler<Submissi
 
         var profile = await _dbContext.SkillProfiles
             .Include(item => item.Records)
+            .ThenInclude(record => record.Endorsements)
             .SingleOrDefaultAsync(item => item.UserId == request.UserId, cancellationToken);
         if (profile is null)
         {

@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using System.ComponentModel.DataAnnotations.Schema;
+using Microsoft.EntityFrameworkCore;
 using TaskMind.DomainLayer.TaskMind.Domain.Commons.Cores;
 using TaskMind.DomainLayer.TaskMind.Domain.Commons.Result;
 using TaskMind.DomainLayer.TaskMind.Domain.Enums;
@@ -18,8 +19,10 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
         /// <summary>Tên công ty/cơ sở đào tạo đề xuất; rỗng nếu Admin tự tạo trực tiếp.</summary>
         public string SuggestedBy { get; private set; } = string.Empty;
 
-        private readonly List<Guid> _relatedSkillIds = new();
-        public IReadOnlyCollection<Guid> RelatedSkillIds => _relatedSkillIds.AsReadOnly();
+        private readonly List<RelatedSkill> _relatedSkills = new();
+        public IReadOnlyCollection<RelatedSkill> RelatedSkills => _relatedSkills.AsReadOnly();
+        [NotMapped]
+        public IReadOnlyCollection<Guid> RelatedSkillIds => _relatedSkills.Select(skill => skill.SkillId).ToArray();
 
         private Skill() { }
 
@@ -74,8 +77,20 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
         {
             if (relatedSkillId == Guid.Empty) return Result.Failure("RelatedSkillId không hợp lệ.");
             if (relatedSkillId == Id) return Result.Failure("Không thể liên kết kỹ năng với chính nó.");
-            if (!_relatedSkillIds.Contains(relatedSkillId)) _relatedSkillIds.Add(relatedSkillId);
+            if (!_relatedSkills.Any(skill => skill.SkillId == relatedSkillId))
+                _relatedSkills.Add(RelatedSkill.Create(relatedSkillId));
             return Result.Success();
+        }
+
+        public sealed class RelatedSkill
+        {
+            public Guid SkillId { get; private set; }
+
+            private RelatedSkill() { }
+
+            private RelatedSkill(Guid skillId) => SkillId = skillId;
+
+            internal static RelatedSkill Create(Guid skillId) => new(skillId);
         }
     }
 
@@ -123,5 +138,6 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
             _skills.Remove(skill);
             return Result.Success();
         }
+
     }
 }

@@ -4,6 +4,7 @@ using TaskMind.ApplicationLayer.Commons;
 using TaskMind.ApplicationLayer.Features.Auths;
 using TaskMind.DomainLayer.TaskMind.Domain.Commons.Events;
 using TaskMind.DomainLayer.TaskMind.Domain.Entities;
+using TaskMind.InfrastructorLayer.Datas;
 
 namespace TaskMind.Testing;
 
@@ -17,8 +18,8 @@ internal sealed class ApplicationLayerTestDbContext : DbContext, IApplicationDbC
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-        modelBuilder.Ignore<AuditTrail>();
         modelBuilder.Ignore<DomainEvent>();
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
     }
 
     public DbSet<AuditTrail> AuditTrails => Set<AuditTrail>();

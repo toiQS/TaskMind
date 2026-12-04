@@ -11,5 +11,16 @@ public sealed class SkillConfiguration : IEntityTypeConfiguration<Skill>
         builder.Property(skill => skill.SkillName).IsRequired();
         builder.Property(skill => skill.NormalizedName).IsRequired();
         builder.HasIndex(skill => skill.NormalizedName).IsUnique();
+        builder.OwnsMany(skill => skill.RelatedSkills, related =>
+        {
+            related.ToTable("RelatedSkills");
+            related.WithOwner().HasForeignKey("SkillOwnerId");
+            related.HasKey("SkillOwnerId", nameof(Skill.RelatedSkill.SkillId));
+            related.HasOne<Skill>()
+                .WithMany()
+                .HasForeignKey(item => item.SkillId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Navigation(skill => skill.RelatedSkills).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

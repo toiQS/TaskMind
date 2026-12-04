@@ -20,10 +20,12 @@ public sealed class GetChatGroupHandler : IRequestHandler<GetChatGroupQuery, Ser
     {
         var account = await ChatRules.GetActiveAccount(_db, _session, ct);
         if (account is null) return ServiceResult<ChatGroupDto>.Forbidden();
-        var chat = await _db.Chats.AsNoTracking().SingleOrDefaultAsync(item =>
+        var chat = await _db.Chats.AsNoTracking()
+            .Include(item => item.Members)
+            .SingleOrDefaultAsync(item =>
             item.Id == query.GroupId &&
             item.Status == EntityStatus.Active &&
-            item.MemberIds.Contains(account.Id), ct);
+            item.Members.Any(member => member.AccountId == account.Id), ct);
         if (chat is null || !await ChatRules.AreCompatibleMembers(_db, chat.MemberIds, ct))
             return ServiceResult<ChatGroupDto>.NotFound("Không tìm thấy nhóm trò chuyện.");
         return ServiceResult<ChatGroupDto>.Success(

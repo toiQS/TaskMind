@@ -49,6 +49,7 @@ public sealed class CreateSkillReflectionRequestHandler :
         if (!skill) return ServiceResult<Guid>.NotFound("Không tìm thấy kỹ năng đã được duyệt.");
 
         var profile = await _db.SkillProfiles.Include(item => item.Records)
+            .ThenInclude(record => record.Endorsements)
             .SingleOrDefaultAsync(item => item.UserId == staff.LinkedUserId, ct);
         var existing = profile?.Records.SingleOrDefault(item => item.SkillId == command.Request.SkillId);
         if (type == SkillReflectionType.Add && existing is not null)

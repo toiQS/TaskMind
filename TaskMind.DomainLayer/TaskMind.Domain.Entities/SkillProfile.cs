@@ -1,3 +1,4 @@
+﻿using System.ComponentModel.DataAnnotations.Schema;
 using Microsoft.EntityFrameworkCore;
 using TaskMind.DomainLayer.TaskMind.Domain.Commons.Cores;
 using TaskMind.DomainLayer.TaskMind.Domain.Commons.Result;
@@ -177,9 +178,12 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
         public Guid SkillId { get; private set; }
         public SkillLevel Level { get; private set; }
 
-        private readonly List<Guid> _endorserIds = new();
-        public IReadOnlyCollection<Guid> EndorserIds => _endorserIds.AsReadOnly();
-        public int EndorsementCount => _endorserIds.Count;
+        private readonly List<SkillEndorsement> _endorsements = new();
+        public IReadOnlyCollection<SkillEndorsement> Endorsements => _endorsements.AsReadOnly();
+        [NotMapped]
+        public IReadOnlyCollection<Guid> EndorserIds => _endorsements.Select(item => item.AccountId).ToArray();
+        [NotMapped]
+        public int EndorsementCount => _endorsements.Count;
 
         private UserSkillRecord() { }
 
@@ -195,9 +199,9 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
         {
             if (endorserId == Guid.Empty)
                 return Result.Failure("EndorserId không hợp lệ.");
-            if (_endorserIds.Contains(endorserId))
+            if (_endorsements.Any(item => item.AccountId == endorserId))
                 return Result.Failure("Người này đã xác nhận kỹ năng trước đó.");
-            _endorserIds.Add(endorserId);
+            _endorsements.Add(SkillEndorsement.Create(endorserId));
             return Result.Success();
         }
 
@@ -207,5 +211,16 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
                 throw new ArgumentOutOfRangeException(nameof(level), "Skill level is invalid.");
             Level = level;
         }
+    }
+
+    public sealed class SkillEndorsement
+    {
+        public Guid AccountId { get; private set; }
+
+        private SkillEndorsement() { }
+
+        private SkillEndorsement(Guid accountId) => AccountId = accountId;
+
+        internal static SkillEndorsement Create(Guid accountId) => new(accountId);
     }
 }

@@ -47,6 +47,7 @@ public sealed class CreateSkillLevelUpRequestHandler :
         }
 
         var profile = await _db.SkillProfiles.Include(item => item.Records)
+            .ThenInclude(record => record.Endorsements)
             .SingleOrDefaultAsync(item => item.UserId == accountResult.Data.UserId, ct);
         if (profile is null) return ServiceResult<Guid>.NotFound("Bạn chưa có hồ sơ kỹ năng.");
         var requested = profile.RequestLevelUp(command.Request.SkillId, approverId, type);

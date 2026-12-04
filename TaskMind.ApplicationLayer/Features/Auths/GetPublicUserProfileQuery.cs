@@ -41,6 +41,7 @@ public sealed class GetPublicUserProfileHandler :
         var skillProfile = await _dbContext.SkillProfiles
             .AsNoTracking()
             .Include(profile => profile.Records)
+            .ThenInclude(record => record.Endorsements)
             .SingleOrDefaultAsync(profile => profile.UserId == user.Id, cancellationToken);
 
         var skills = Array.Empty<PublicUserSkillDto>();

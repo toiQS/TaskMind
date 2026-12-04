@@ -43,7 +43,9 @@ public sealed class ListCompanyJobPostingsHandler
         if (!isOwner && status.HasValue && status.Value != JobPostingStatus.Open)
             return ServiceResult<JobPostingPageDto>.Forbidden("Chỉ quản trị viên công ty mới có thể xem tin không công khai.");
 
-        var postings = _db.JobPostings.AsNoTracking().Where(item => item.CompanyId == query.CompanyId);
+        var postings = _db.JobPostings.AsNoTracking()
+            .Include(item => item.RequiredSkills)
+            .Where(item => item.CompanyId == query.CompanyId);
         if (isOwner)
         {
             if (status.HasValue) postings = postings.Where(item => item.PostingStatus == status.Value);

@@ -115,6 +115,7 @@ public sealed class AddMySkillHandler : IRequestHandler<AddMySkillCommand, Servi
 
         var profile = await _dbContext.SkillProfiles
             .Include(skillProfile => skillProfile.Records)
+            .ThenInclude(record => record.Endorsements)
             .SingleOrDefaultAsync(
                 skillProfile => skillProfile.UserId == accountResult.Data.UserId,
                 cancellationToken);

@@ -15,6 +15,10 @@ namespace TaskMind.InfrastructorLayer.Datas
 
             _ = builder.Property(e => e.Id);
             _ = builder.Property(e => e.UserId);
+            _ = builder.HasOne<Account>()
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
             _ = builder.Property(e => e.EntityName).HasMaxLength(100).IsRequired();
             _ = builder.Property(e => e.PrimaryKey).HasMaxLength(100);
             _ = builder.Property(e => e.DateUtc).IsRequired();

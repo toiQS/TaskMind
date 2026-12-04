@@ -28,6 +28,9 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
         private readonly List<ProjectMember> _members = new();
         public IReadOnlyCollection<ProjectMember> Members => _members.AsReadOnly();
 
+        private readonly List<ProjectCourse> _courses = new();
+        public IReadOnlyCollection<ProjectCourse> Courses => _courses.AsReadOnly();
+
         private Project() { }
 
         private Project(string title, string description, ProjectSourceType sourceType, Guid? owningEntityId, bool isExchangeProject)
@@ -135,6 +138,30 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
             return member.ChangeRole(role);
         }
 
+        public Result LinkCourse(Course course)
+        {
+            if (course is null || course.Id == Guid.Empty)
+                return Result.Failure("Khoá học không hợp lệ.");
+            if (SourceType != ProjectSourceType.School || OwningEntityId != course.SchoolId)
+                return Result.Failure("Dự án và khoá học phải thuộc cùng cơ sở đào tạo.");
+            if (ProjectStatus is ProjectStatus.Completed or ProjectStatus.Cancelled)
+                return Result.Failure("Không thể liên kết khoá học với dự án đã kết thúc.");
+            if (_courses.Any(item => item.CourseId == course.Id))
+                return Result.Failure("Khoá học đã được liên kết với dự án.");
+
+            _courses.Add(ProjectCourse.Create(Id, course.Id));
+            return Result.Success();
+        }
+
+        public Result UnlinkCourse(Guid courseId)
+        {
+            if (courseId == Guid.Empty)
+                return Result.Failure("Khoá học không hợp lệ.");
+            if (_courses.RemoveAll(item => item.CourseId == courseId) == 0)
+                return Result.Failure("Không tìm thấy khoá học được liên kết với dự án.");
+            return Result.Success();
+        }
+
         public Result Pause()
         {
             if (ProjectStatus != ProjectStatus.InProgress) return Result.Failure("Chỉ có thể tạm dừng dự án đang thực hiện.");
@@ -177,5 +204,22 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
 
             return Result.Success();
         }
+    }
+
+    public sealed class ProjectCourse
+    {
+        public Guid ProjectId { get; private set; }
+        public Guid CourseId { get; private set; }
+
+        private ProjectCourse() { }
+
+        private ProjectCourse(Guid projectId, Guid courseId)
+        {
+            ProjectId = projectId;
+            CourseId = courseId;
+        }
+
+        internal static ProjectCourse Create(Guid projectId, Guid courseId) =>
+            new(projectId, courseId);
     }
 }

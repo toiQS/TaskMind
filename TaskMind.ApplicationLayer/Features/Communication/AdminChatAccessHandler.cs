@@ -30,7 +30,9 @@ public sealed class AdminChatAccessHandler
         if (command.PageSize is < 1 or > 100)
             return ServiceResult<AdminChatAccessDto>.Failure("PageSize phải từ 1 đến 100.");
 
-        var chat = await _db.Chats.AsNoTracking().SingleOrDefaultAsync(item =>
+        var chat = await _db.Chats.AsNoTracking()
+            .Include(item => item.Members)
+            .SingleOrDefaultAsync(item =>
             item.Id == command.GroupId && item.Status == EntityStatus.Active, ct);
         if (chat is null)
             return ServiceResult<AdminChatAccessDto>.NotFound("Không tìm thấy nhóm trò chuyện.");

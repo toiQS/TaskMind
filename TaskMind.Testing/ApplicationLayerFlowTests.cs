@@ -121,6 +121,114 @@ public sealed class ApplicationLayerFlowTests
     }
 
     [TestMethod]
+    public async Task Project_OwnerCanLinkAndUnlinkCourseFromSameSchool()
+    {
+        var (owner, project, course) = await CreateSchoolProjectAndCourse();
+        var handler = new CourseManagementHandlers(_db, new TestSessionProvider(owner.Id));
+
+        var linked = await handler.Handle(
+            new LinkCourseCommand(project.Id, course.Id),
+            CancellationToken.None);
+
+        Assert.IsTrue(linked.IsSuccess, linked.Message);
+        var linkedProject = await _db.Projects
+            .Include(item => item.Courses)
+            .SingleAsync(item => item.Id == project.Id);
+        Assert.AreEqual(course.Id, linkedProject.Courses.Single().CourseId);
+
+        var duplicate = await handler.Handle(
+            new LinkCourseCommand(project.Id, course.Id),
+            CancellationToken.None);
+        Assert.IsTrue(duplicate.IsFailed);
+
+        var otherSchool = School.Create(
+            "Other School",
+            "Training",
+            "other-school@example.com",
+            "0987654321",
+            owner.Id).Data!;
+        otherSchool.Verify();
+        await _db.Schools.AddAsync(otherSchool);
+        var otherTeacher = Teacher.Create(
+            "345678901234",
+            "other-teacher@example.com",
+            "password-hash",
+            owner.Id,
+            otherSchool.Id).Data!;
+        await _db.Teachers.AddAsync(otherTeacher);
+        var foreignCourse = Course.Create("Foreign Course", otherTeacher, otherSchool).Data!;
+        await _db.Courses.AddAsync(foreignCourse);
+        await _db.SaveChangesAsync();
+        var crossSchoolLink = await handler.Handle(
+            new LinkCourseCommand(project.Id, foreignCourse.Id),
+            CancellationToken.None);
+        Assert.IsTrue(crossSchoolLink.IsFailed);
+
+        var unlinked = await handler.Handle(
+            new UnlinkCourseCommand(project.Id, course.Id),
+            CancellationToken.None);
+        Assert.IsTrue(unlinked.IsSuccess, unlinked.Message);
+        Assert.IsEmpty(linkedProject.Courses);
+    }
+
+    [TestMethod]
+    public async Task Project_NonManagerCannotLinkCourse()
+    {
+        var (_, project, course) = await CreateSchoolProjectAndCourse();
+        var otherUser = User.CreateUser(
+            "987654321098", "other@example.com", "password-hash").Data!;
+        otherUser.Verify();
+        await _db.Users.AddAsync(otherUser);
+        await _db.SaveChangesAsync();
+        var handler = new CourseManagementHandlers(_db, new TestSessionProvider(otherUser.Id));
+
+        var result = await handler.Handle(
+            new LinkCourseCommand(project.Id, course.Id),
+            CancellationToken.None);
+
+        Assert.IsTrue(result.IsForbidden);
+    }
+
+    private async Task<(User Owner, Project Project, Course Course)> CreateSchoolProjectAndCourse()
+    {
+        var owner = User.CreateUser(
+            "123456789012", "school-owner@example.com", "password-hash").Data!;
+        owner.Verify();
+        await _db.Users.AddAsync(owner);
+
+        var school = School.Create(
+            "TaskMind School",
+            "Training",
+            "school@example.com",
+            "0123456789",
+            owner.Id).Data!;
+        school.Verify();
+        await _db.Schools.AddAsync(school);
+
+        var teacher = Teacher.Create(
+            "234567890123",
+            "teacher@example.com",
+            "password-hash",
+            owner.Id,
+            school.Id).Data!;
+        teacher.Verify();
+        await _db.Teachers.AddAsync(teacher);
+
+        var project = Project.Create(
+            "School Project",
+            "Description",
+            ProjectSourceType.School,
+            owner.Id,
+            school.Id).Data!;
+        await _db.Projects.AddAsync(project);
+
+        var course = Course.Create("Course", teacher, school).Data!;
+        await _db.Courses.AddAsync(course);
+        await _db.SaveChangesAsync();
+        return (owner, project, course);
+    }
+
+    [TestMethod]
     public async Task Organization_RequestCompany_WithMissingUser_ReturnsForbidden()
     {
         var handler = new RequestCompanyRegistrationHandler(

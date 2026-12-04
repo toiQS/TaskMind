@@ -9,10 +9,31 @@ public sealed class SkillProfileConfiguration : IEntityTypeConfiguration<SkillPr
     public void Configure(EntityTypeBuilder<SkillProfile> builder)
     {
         builder.HasIndex(profile => profile.UserId).IsUnique();
-        builder.HasMany(profile => profile.Records)
-            .WithOne()
-            .HasForeignKey("SkillProfileId")
-            .OnDelete(DeleteBehavior.Cascade);
+        builder.OwnsMany(profile => profile.Records, record =>
+        {
+            record.ToTable("UserSkillRecords");
+            record.WithOwner().HasForeignKey("SkillProfileId");
+            record.HasKey("SkillProfileId", nameof(UserSkillRecord.Id));
+            record.HasOne<Skill>()
+                .WithMany()
+                .HasForeignKey(item => item.SkillId)
+                .OnDelete(DeleteBehavior.Restrict);
+            record.OwnsMany(item => item.Endorsements, endorser =>
+            {
+                endorser.ToTable("UserSkillEndorsements");
+                endorser.WithOwner().HasForeignKey("SkillProfileId", "UserSkillRecordId");
+                endorser.HasKey(
+                    "SkillProfileId",
+                    "UserSkillRecordId",
+                    nameof(SkillEndorsement.AccountId));
+                endorser.HasOne<Account>()
+                    .WithMany()
+                    .HasForeignKey(item => item.AccountId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+            record.Navigation(item => item.Endorsements)
+                .UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
         builder.Navigation(profile => profile.Records)
             .UsePropertyAccessMode(PropertyAccessMode.Field);
     }

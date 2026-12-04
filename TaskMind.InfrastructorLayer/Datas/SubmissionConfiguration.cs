@@ -14,6 +14,10 @@ public sealed class SubmissionConfiguration : IEntityTypeConfiguration<Submissio
         {
             answer.WithOwner().HasForeignKey("SubmissionId");
             answer.HasKey(nameof(SubmissionAnswer.Id));
+            answer.HasOne<TestQuestion>()
+                .WithMany()
+                .HasForeignKey(item => item.QuestionId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
         builder.Navigation(item => item.Answers).UsePropertyAccessMode(PropertyAccessMode.Field);
     }

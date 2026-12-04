@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\TaskMind.ApplicationLayer\TaskMind.ApplicationLayer.csproj" />
+    <ProjectReference Include="..\TaskMind.InfrastructorLayer\TaskMind.InfrastructorLayer.csproj" />
   </ItemGroup>
 
 </Project>

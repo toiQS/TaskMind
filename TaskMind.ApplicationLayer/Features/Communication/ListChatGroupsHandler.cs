@@ -22,8 +22,11 @@ public sealed class ListChatGroupsHandler : IRequestHandler<ListChatGroupsQuery,
             return ServiceResult<ChatGroupPageDto>.Failure("Page hoặc PageSize không hợp lệ.");
         var account = await ChatRules.GetActiveAccount(_db, _session, ct);
         if (account is null) return ServiceResult<ChatGroupPageDto>.Forbidden();
-        var chats = _db.Chats.AsNoTracking().Where(chat =>
-            chat.Status == EntityStatus.Active && chat.MemberIds.Contains(account.Id));
+        var chats = _db.Chats.AsNoTracking()
+            .Include(chat => chat.Members)
+            .Where(chat =>
+                chat.Status == EntityStatus.Active &&
+                chat.Members.Any(member => member.AccountId == account.Id));
         var candidates = await chats.OrderByDescending(chat => chat.CreateAt).ThenBy(chat => chat.Id)
             .ToListAsync(ct);
         var rows = new List<Chat>();

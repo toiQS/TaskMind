@@ -20,7 +20,8 @@ public sealed class UpdateJobPostingHandler : IRequestHandler<UpdateJobPostingCo
 
     public async Task<ServiceResult> Handle(UpdateJobPostingCommand command, CancellationToken ct)
     {
-        var posting = await _db.JobPostings.SingleOrDefaultAsync(item => item.Id == command.JobPostingId, ct);
+        var posting = await _db.JobPostings.Include(item => item.RequiredSkills)
+            .SingleOrDefaultAsync(item => item.Id == command.JobPostingId, ct);
         if (posting is null) return ServiceResult.NotFound("Không tìm thấy tin tuyển dụng.");
         if (await RecruitmentRules.GetOwnedCompany(_db, _session, posting.CompanyId, ct) is null)
             return ServiceResult.Forbidden("Chỉ quản trị viên của công ty sở hữu tin mới có thể cập nhật.");

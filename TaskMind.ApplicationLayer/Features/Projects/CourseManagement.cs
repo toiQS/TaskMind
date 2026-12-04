@@ -45,7 +45,9 @@ public sealed class CourseManagementHandlers :
     IRequestHandler<UpdateCourseCommand, ServiceResult>,
     IRequestHandler<AssignCourseTeacherCommand, ServiceResult>,
     IRequestHandler<AddCourseStudentCommand, ServiceResult>,
-    IRequestHandler<RemoveCourseStudentCommand, ServiceResult>
+    IRequestHandler<RemoveCourseStudentCommand, ServiceResult>,
+    IRequestHandler<LinkCourseCommand, ServiceResult>,
+    IRequestHandler<UnlinkCourseCommand, ServiceResult>
 {
     private readonly IApplicationDbContext _db;
     private readonly ICurrentSessionProvider _session;
@@ -103,7 +105,9 @@ public sealed class CourseManagementHandlers :
         if (school is null)
             return ServiceResult<CoursePageDto>.NotFound("Không tìm thấy cơ sở đào tạo.");
 
-        var courses = _db.Courses.AsNoTracking().Where(item => item.SchoolId == query.SchoolId);
+        var courses = _db.Courses.AsNoTracking()
+            .Include(item => item.Students)
+            .Where(item => item.SchoolId == query.SchoolId);
         var total = await courses.CountAsync(ct);
         var rows = await courses.OrderBy(item => item.Name).ThenBy(item => item.Id)
             .Skip((query.Page - 1) * query.PageSize).Take(query.PageSize)
@@ -139,6 +143,7 @@ public sealed class CourseManagementHandlers :
         GetCourseQuery query, CancellationToken ct)
     {
         var course = await _db.Courses.AsNoTracking()
+            .Include(item => item.Students)
             .SingleOrDefaultAsync(item => item.Id == query.CourseId, ct);
         return course is null
             ? ServiceResult<CourseDto>.NotFound("Không tìm thấy khoá học.")
@@ -182,7 +187,8 @@ public sealed class CourseManagementHandlers :
     public async Task<ServiceResult> Handle(
         AddCourseStudentCommand command, CancellationToken ct)
     {
-        var course = await _db.Courses.SingleOrDefaultAsync(item => item.Id == command.CourseId, ct);
+        var course = await _db.Courses.Include(item => item.Students)
+            .SingleOrDefaultAsync(item => item.Id == command.CourseId, ct);
         if (course is null)
             return ServiceResult.NotFound("Không tìm thấy khoá học.");
         if (!await CanManageCourseAsync(course.SchoolId, ct))
@@ -201,7 +207,8 @@ public sealed class CourseManagementHandlers :
     public async Task<ServiceResult> Handle(
         RemoveCourseStudentCommand command, CancellationToken ct)
     {
-        var course = await _db.Courses.SingleOrDefaultAsync(item => item.Id == command.CourseId, ct);
+        var course = await _db.Courses.Include(item => item.Students)
+            .SingleOrDefaultAsync(item => item.Id == command.CourseId, ct);
         if (course is null)
             return ServiceResult.NotFound("Không tìm thấy khoá học.");
         if (!await CanManageCourseAsync(course.SchoolId, ct))
@@ -211,5 +218,45 @@ public sealed class CourseManagementHandlers :
             return ServiceResult.Failure(removed.Message);
         await _db.SaveChangesAsync(ct);
         return ServiceResult.Success("Xóa học viên khỏi khoá học thành công.");
+    }
+
+    public async Task<ServiceResult> Handle(LinkCourseCommand command, CancellationToken ct)
+    {
+        var project = await _db.Projects.Include(item => item.Courses)
+            .SingleOrDefaultAsync(item => item.Id == command.ProjectId, ct);
+        if (project is null)
+            return ServiceResult.NotFound("Không tìm thấy dự án.");
+        var account = await ProjectRules.GetActiveAccount(_db, _session, ct);
+        if (!await ProjectRules.CanManage(_db, account, project, ct))
+            return ServiceResult.Forbidden("Chỉ Owner, Project Manager hoặc quản trị viên sở hữu mới có thể liên kết khoá học.");
+
+        var course = await _db.Courses.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == command.CourseId, ct);
+        if (course is null)
+            return ServiceResult.NotFound("Không tìm thấy khoá học.");
+        var linked = project.LinkCourse(course);
+        if (!linked.IsSuccess)
+            return ServiceResult.Failure(linked.Message);
+
+        await _db.SaveChangesAsync(ct);
+        return ServiceResult.Success("Đã liên kết khoá học với dự án.");
+    }
+
+    public async Task<ServiceResult> Handle(UnlinkCourseCommand command, CancellationToken ct)
+    {
+        var project = await _db.Projects.Include(item => item.Courses)
+            .SingleOrDefaultAsync(item => item.Id == command.ProjectId, ct);
+        if (project is null)
+            return ServiceResult.NotFound("Không tìm thấy dự án.");
+        var account = await ProjectRules.GetActiveAccount(_db, _session, ct);
+        if (!await ProjectRules.CanManage(_db, account, project, ct))
+            return ServiceResult.Forbidden("Chỉ Owner, Project Manager hoặc quản trị viên sở hữu mới có thể huỷ liên kết khoá học.");
+
+        var unlinked = project.UnlinkCourse(command.CourseId);
+        if (!unlinked.IsSuccess)
+            return ServiceResult.Failure(unlinked.Message);
+
+        await _db.SaveChangesAsync(ct);
+        return ServiceResult.Success("Đã huỷ liên kết khoá học khỏi dự án.");
     }
 }

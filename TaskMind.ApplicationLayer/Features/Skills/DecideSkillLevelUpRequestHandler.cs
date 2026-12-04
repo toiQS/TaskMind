@@ -34,6 +34,7 @@ public sealed class DecideSkillLevelUpRequestHandler :
         if (command.Approve)
         {
             var profile = await _db.SkillProfiles.Include(item => item.Records)
+                .ThenInclude(record => record.Endorsements)
                 .SingleOrDefaultAsync(item => item.UserId == request.UserId, ct);
             if (profile is null) return ServiceResult.NotFound("Không tìm thấy hồ sơ kỹ năng.");
             var applied = profile.ApplyLevelUp(request);

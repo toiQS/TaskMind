@@ -21,6 +21,7 @@ public sealed class GetJobPostingHandler : IRequestHandler<GetJobPostingQuery, S
     public async Task<ServiceResult<JobPostingDto>> Handle(GetJobPostingQuery query, CancellationToken ct)
     {
         var posting = await _db.JobPostings.AsNoTracking()
+            .Include(item => item.RequiredSkills)
             .SingleOrDefaultAsync(item => item.Id == query.JobPostingId, ct);
         if (posting is null)
             return ServiceResult<JobPostingDto>.NotFound("Không tìm thấy tin tuyển dụng.");

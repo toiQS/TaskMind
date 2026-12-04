@@ -60,6 +60,7 @@ public sealed class GetSkillCatalogHandler :
 
         var totalCount = await skills.CountAsync(cancellationToken);
         var skillsOnPage = await skills
+            .Include(skill => skill.RelatedSkills)
             .OrderBy(skill => skill.NormalizedName)
             .ThenBy(skill => skill.Id)
             .Skip((int)skip)
@@ -109,6 +110,7 @@ public sealed class GetMySkillsHandler :
         var profile = await _dbContext.SkillProfiles
             .AsNoTracking()
             .Include(skillProfile => skillProfile.Records)
+            .ThenInclude(record => record.Endorsements)
             .SingleOrDefaultAsync(skillProfile => skillProfile.UserId == accountResult.Data.UserId, cancellationToken);
         if (profile is null || profile.Records.Count == 0)
             return ServiceResult<UserSkillsDto>.Success(new UserSkillsDto());

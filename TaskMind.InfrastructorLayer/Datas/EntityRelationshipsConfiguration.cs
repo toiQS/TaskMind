@@ -24,7 +24,12 @@ public sealed class EntityRelationshipsConfiguration :
     IEntityTypeConfiguration<TestPaper>,
     IEntityTypeConfiguration<CompanySkillReflectionRequest>,
     IEntityTypeConfiguration<Chat>,
-    IEntityTypeConfiguration<Course>
+    IEntityTypeConfiguration<Course>,
+    IEntityTypeConfiguration<AdminCompany>,
+    IEntityTypeConfiguration<AdminSchool>,
+    IEntityTypeConfiguration<Staff>,
+    IEntityTypeConfiguration<Student>,
+    IEntityTypeConfiguration<Teacher>
 {
     public void Configure(EntityTypeBuilder<Company> builder)
     {
@@ -96,6 +101,17 @@ public sealed class EntityRelationshipsConfiguration :
             .WithMany()
             .HasForeignKey(item => item.CompanyId)
             .OnDelete(DeleteBehavior.Restrict);
+        builder.OwnsMany(item => item.RequiredSkills, skill =>
+        {
+            skill.ToTable("JobPostingSkills");
+            skill.WithOwner().HasForeignKey("JobPostingId");
+            skill.HasKey("JobPostingId", nameof(JobPosting.JobPostingSkill.SkillId));
+            skill.HasOne<Skill>()
+                .WithMany()
+                .HasForeignKey(item => item.SkillId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Navigation(item => item.RequiredSkills).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 
     public void Configure(EntityTypeBuilder<Message> builder)
@@ -145,7 +161,7 @@ public sealed class EntityRelationshipsConfiguration :
 
     public void Configure(EntityTypeBuilder<SkillHistoryEntry> builder)
     {
-        builder.HasOne<Account>()
+        builder.HasOne<User>()
             .WithMany()
             .HasForeignKey(item => item.UserId)
             .OnDelete(DeleteBehavior.Restrict);
@@ -173,7 +189,7 @@ public sealed class EntityRelationshipsConfiguration :
 
     public void Configure(EntityTypeBuilder<SkillLevelUpRequest> builder)
     {
-        builder.HasOne<Account>()
+        builder.HasOne<User>()
             .WithMany()
             .HasForeignKey(item => item.UserId)
             .OnDelete(DeleteBehavior.Restrict);
@@ -222,11 +238,11 @@ public sealed class EntityRelationshipsConfiguration :
             .WithMany()
             .HasForeignKey(item => item.CompanyId)
             .OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<Account>()
+        builder.HasOne<User>()
             .WithMany()
             .HasForeignKey(item => item.UserId)
             .OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<Account>()
+        builder.HasOne<Staff>()
             .WithMany()
             .HasForeignKey(item => item.StaffAccountId)
             .OnDelete(DeleteBehavior.Restrict);
@@ -254,7 +270,17 @@ public sealed class EntityRelationshipsConfiguration :
 
     public void Configure(EntityTypeBuilder<Chat> builder)
     {
-        // MemberIds and primitive collection IDs are validated by the aggregate and are not foreign-key tables.
+        builder.OwnsMany(item => item.Members, member =>
+        {
+            member.ToTable("ChatMembers");
+            member.WithOwner().HasForeignKey("ChatId");
+            member.HasKey("ChatId", nameof(Chat.ChatMember.AccountId));
+            member.HasOne<Account>()
+                .WithMany()
+                .HasForeignKey(item => item.AccountId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Navigation(item => item.Members).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 
     public void Configure(EntityTypeBuilder<Course> builder)
@@ -263,9 +289,80 @@ public sealed class EntityRelationshipsConfiguration :
             .WithMany()
             .HasForeignKey(item => item.SchoolId)
             .OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<Account>()
+        builder.HasOne<Teacher>()
             .WithMany()
             .HasForeignKey(item => item.TeacherId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.OwnsMany(item => item.Students, student =>
+        {
+            student.ToTable("CourseStudents");
+            student.WithOwner().HasForeignKey("CourseId");
+            student.HasKey("CourseId", nameof(CourseStudent.StudentId));
+            student.HasOne<Student>()
+                .WithMany()
+                .HasForeignKey(item => item.StudentId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Navigation(item => item.Students).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+
+    public void Configure(EntityTypeBuilder<AdminCompany> builder)
+    {
+        builder.HasOne(item => item.Company)
+            .WithMany()
+            .HasForeignKey(item => item.CompanyId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(item => item.LinkedUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+
+    public void Configure(EntityTypeBuilder<AdminSchool> builder)
+    {
+        builder.HasOne(item => item.School)
+            .WithMany()
+            .HasForeignKey(item => item.SchoolId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(item => item.LinkedUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+
+    public void Configure(EntityTypeBuilder<Staff> builder)
+    {
+        builder.HasOne(item => item.Company)
+            .WithMany()
+            .HasForeignKey(item => item.CompanyId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(item => item.LinkedUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+
+    public void Configure(EntityTypeBuilder<Student> builder)
+    {
+        builder.HasOne(item => item.School)
+            .WithMany()
+            .HasForeignKey(item => item.SchoolId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(item => item.LinkedUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+
+    public void Configure(EntityTypeBuilder<Teacher> builder)
+    {
+        builder.HasOne(item => item.School)
+            .WithMany()
+            .HasForeignKey(item => item.SchoolId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(item => item.LinkedUserId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

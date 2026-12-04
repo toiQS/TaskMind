@@ -4,21 +4,27 @@ using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
 namespace TaskMind.InfrastructorLayer.Datas;
 
-public sealed class TestPaperConfiguration : IEntityTypeConfiguration<TestPaper>
+public sealed class TestPaperConfiguration :
+    IEntityTypeConfiguration<TestPaper>,
+    IEntityTypeConfiguration<TestQuestion>
 {
     public void Configure(EntityTypeBuilder<TestPaper> builder)
     {
-        builder.OwnsMany(item => item.Questions, question =>
-        {
-            question.WithOwner().HasForeignKey("TestPaperId");
-            question.HasKey(nameof(TestQuestion.Id));
-            question.Ignore(item => item.Options);
-            question.Property(item => item.Prompt).IsRequired();
-            question.Property(item => item.Option0).IsRequired();
-            question.Property(item => item.Option1).IsRequired();
-            question.Property(item => item.Option2).IsRequired();
-            question.Property(item => item.Option3).IsRequired();
-        });
+        builder.HasMany(item => item.Questions)
+            .WithOne()
+            .HasForeignKey("TestPaperId")
+            .OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(item => item.Questions).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+
+    public void Configure(EntityTypeBuilder<TestQuestion> builder)
+    {
+        builder.ToTable("TestQuestions");
+        builder.Ignore(item => item.Options);
+        builder.Property(item => item.Prompt).IsRequired();
+        builder.Property(item => item.Option0).IsRequired();
+        builder.Property(item => item.Option1).IsRequired();
+        builder.Property(item => item.Option2).IsRequired();
+        builder.Property(item => item.Option3).IsRequired();
     }
 }

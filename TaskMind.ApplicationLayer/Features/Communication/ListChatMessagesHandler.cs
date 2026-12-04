@@ -22,10 +22,12 @@ public sealed class ListChatMessagesHandler : IRequestHandler<ListChatMessagesQu
             return ServiceResult<ChatMessagesPageDto>.Failure("PageSize phải từ 1 đến 100.");
         var account = await ChatRules.GetActiveAccount(_db, _session, ct);
         if (account is null) return ServiceResult<ChatMessagesPageDto>.Forbidden();
-        var chat = await _db.Chats.AsNoTracking().SingleOrDefaultAsync(item =>
+        var chat = await _db.Chats.AsNoTracking()
+            .Include(item => item.Members)
+            .SingleOrDefaultAsync(item =>
             item.Id == query.GroupId &&
             item.Status == EntityStatus.Active &&
-            item.MemberIds.Contains(account.Id), ct);
+            item.Members.Any(member => member.AccountId == account.Id), ct);
         if (chat is null || !await ChatRules.AreCompatibleMembers(_db, chat.MemberIds, ct))
             return ServiceResult<ChatMessagesPageDto>.NotFound("Không tìm thấy nhóm trò chuyện.");
         var messages = _db.Messages.AsNoTracking().Where(message => message.ChatId == chat.Id);

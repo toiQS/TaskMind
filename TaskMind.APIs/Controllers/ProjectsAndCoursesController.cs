@@ -163,12 +163,17 @@ public sealed class ProjectsAndCoursesController : ScaffoldControllerBase
 
     [HttpPost("projects/{projectId:guid}/course-links")]
     [EndpointSummary("Link Course")]
-    public IActionResult LinkCourse(Guid projectId, [FromBody] CourseLinkRequest request) =>
-        NotImplemented(nameof(LinkCourse));
+    public async Task<IActionResult> LinkCourse(
+        Guid projectId, [FromBody] CourseLinkRequest request, CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new LinkCourseCommand(projectId, request.CourseId), cancellationToken));
 
     [HttpDelete("projects/{projectId:guid}/course-links/{courseId:guid}")]
     [EndpointSummary("Unlink Course")]
-    public IActionResult UnlinkCourse(Guid projectId, Guid courseId) => NotImplemented(nameof(UnlinkCourse));
+    public async Task<IActionResult> UnlinkCourse(
+        Guid projectId, Guid courseId, CancellationToken cancellationToken) =>
+        ToActionResult(await _sender.Send(
+            new UnlinkCourseCommand(projectId, courseId), cancellationToken));
 
     [HttpGet("schools/{schoolId:guid}/courses")]
     [EndpointSummary("List Courses")]
