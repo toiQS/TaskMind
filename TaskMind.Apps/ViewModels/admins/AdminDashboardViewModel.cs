@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using TaskMind.Apps.Models;
 using TaskMind.Apps.Models.Admins;
 using TaskMind.Apps.Utilities;
-using TaskMind.Apps.ViewModels;
 
 namespace TaskMind.Apps.ViewModels.Admins;
 

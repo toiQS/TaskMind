@@ -1,8 +1,8 @@
 using System.Collections.ObjectModel;
 using TaskMind.Apps.Models;
 using TaskMind.Apps.Models.Companies;
-using TaskMind.Apps.Utilities;
 using TaskMind.Apps.Models.Staffs;
+using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Companies;
 

@@ -20,6 +20,9 @@ public sealed class EntityRelationshipTests
         AssertCollectionForeignKeys<JobPosting.JobPostingSkill>(model, typeof(Skill), typeof(JobPosting));
         AssertCollectionForeignKeys<ProjectCourse>(model, typeof(Course), typeof(Project));
         AssertCollectionForeignKeys<Skill.RelatedSkill>(model, typeof(Skill), typeof(Skill));
+        var relatedSkillType = model.FindEntityType(typeof(Skill.RelatedSkill));
+        Assert.IsNotNull(relatedSkillType);
+        Assert.IsFalse(relatedSkillType.GetForeignKeys().Any(foreignKey => foreignKey.IsOwnership));
         AssertCollectionForeignKeys<SkillEndorsement>(model, typeof(Account), typeof(UserSkillRecord));
         AssertForeignKey<AdminCompany>(model, nameof(AdminCompany.LinkedUserId), typeof(User));
         AssertForeignKey<Staff>(model, nameof(Staff.CompanyId), typeof(Company));

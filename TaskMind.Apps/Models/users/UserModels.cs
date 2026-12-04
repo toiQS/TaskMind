@@ -23,14 +23,14 @@ public sealed record UserSkill(
     public string LevelLabel => IsLevelHidden
         ? "Đang chờ đánh giá lại"
         : Level switch
-    {
-        1 => "Mới bắt đầu",
-        2 => "Cơ bản",
-        3 => "Trung cấp",
-        4 => "Nâng cao",
-        5 => "Chuyên gia",
-        _ => "Chưa xác định"
-    };
+        {
+            1 => "Mới bắt đầu",
+            2 => "Cơ bản",
+            3 => "Trung cấp",
+            4 => "Nâng cao",
+            5 => "Chuyên gia",
+            _ => "Chưa xác định"
+        };
 }
 
 public sealed record UserSkillAssessmentRequest(

@@ -1,5 +1,5 @@
-using TaskMind.Apps.Models.Admins;
 using TaskMind.Apps.Models;
+using TaskMind.Apps.Models.Admins;
 
 namespace TaskMind.Apps.ViewModels.Admins;
 

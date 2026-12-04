@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Windows.Input;
 using TaskMind.Apps.Models;
 using TaskMind.Apps.Models.Schools;
 using TaskMind.Apps.Utilities;

@@ -1,5 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations.Schema;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations.Schema;
 using TaskMind.DomainLayer.TaskMind.Domain.Commons.Cores;
 using TaskMind.DomainLayer.TaskMind.Domain.Commons.Result;
 using TaskMind.DomainLayer.TaskMind.Domain.Enums;
@@ -78,19 +78,25 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
             if (relatedSkillId == Guid.Empty) return Result.Failure("RelatedSkillId không hợp lệ.");
             if (relatedSkillId == Id) return Result.Failure("Không thể liên kết kỹ năng với chính nó.");
             if (!_relatedSkills.Any(skill => skill.SkillId == relatedSkillId))
-                _relatedSkills.Add(RelatedSkill.Create(relatedSkillId));
+                _relatedSkills.Add(RelatedSkill.Create(Id, relatedSkillId));
             return Result.Success();
         }
 
         public sealed class RelatedSkill
         {
+            public Guid SkillOwnerId { get; private set; }
             public Guid SkillId { get; private set; }
 
             private RelatedSkill() { }
 
-            private RelatedSkill(Guid skillId) => SkillId = skillId;
+            private RelatedSkill(Guid skillOwnerId, Guid skillId)
+            {
+                SkillOwnerId = skillOwnerId;
+                SkillId = skillId;
+            }
 
-            internal static RelatedSkill Create(Guid skillId) => new(skillId);
+            internal static RelatedSkill Create(Guid skillOwnerId, Guid skillId) =>
+                new(skillOwnerId, skillId);
         }
     }
 

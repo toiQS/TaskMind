@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using TaskMind.ApplicationLayer.Commons;
-using TaskMind.ApplicationLayer.Features.Auths;
 using TaskMind.DomainLayer.TaskMind.Domain.Commons.Events;
 using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 using TaskMind.InfrastructorLayer.Datas;

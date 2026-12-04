@@ -1,5 +1,3 @@
-using TaskMind.Apps.Models;
-
 namespace TaskMind.Apps.ViewModels.Admins;
 
 public sealed class AdminOverviewViewModel : AdminCategoryViewModel

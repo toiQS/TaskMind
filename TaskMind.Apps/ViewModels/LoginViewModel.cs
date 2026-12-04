@@ -1,4 +1,3 @@
-using System.Windows;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels;

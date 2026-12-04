@@ -1,10 +1,8 @@
 using System.Collections.ObjectModel;
 using TaskMind.Apps.Models;
 using TaskMind.Apps.Models.Conversations;
-using TaskMind.Apps.Models.Schools;
 using TaskMind.Apps.Models.Teachers;
 using TaskMind.Apps.Utilities;
-using TaskMind.Apps.ViewModels.Schools;
 
 namespace TaskMind.Apps.ViewModels.Teachers;
 

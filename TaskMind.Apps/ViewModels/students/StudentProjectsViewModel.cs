@@ -356,167 +356,167 @@ public sealed class StudentProjectsViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsTeacherTopicWorkspaceSelected));
     }
 
-        private void CreateIndependentProject()
+    private void CreateIndependentProject()
+    {
+        var title = NewProjectTitle.Trim();
+        if (title.Length == 0)
         {
-            var title = NewProjectTitle.Trim();
-            if (title.Length == 0)
-            {
-                StatusMessage = "Vui lòng nhập tên dự án.";
-                return;
-            }
-
-            var owner = FindEnrolledStudentByEmail(PreviewStudentEmail);
-            if (owner is null)
-                throw new InvalidOperationException("Không thể tạo dự án vì tài khoản hiện tại không có trong danh sách học viên đang học của trường.");
-
-            var studentProject = new StudentProject(
-                $"STU-PRJ-{Guid.NewGuid():N}",
-                title,
-                NewProjectDescription.Trim(),
-                "Dự án tự tạo · Nhà trường",
-                "Trưởng nhóm",
-                "Đang thực hiện",
-                "Vừa tạo",
-                [
-                    new StudentProjectMember(owner.Name, "Trưởng nhóm", GetInitials(owner.Name))
-                ],
-                []);
-            var project = new StudentIndependentProject(
-                studentProject,
-                DateTime.Now,
-                new(owner.StudentCode, owner.Name, owner.Email, "Trưởng nhóm"));
-            CreatedProjects.Insert(0, project);
-            SelectedIndependentProject = project;
-            ExistingProjects.Insert(0, studentProject);
-            NewProjectTitle = string.Empty;
-            NewProjectDescription = string.Empty;
-            StatusMessage = $"Đã tạo dự án “{title}”. Bạn có thể tìm học viên bằng email để gửi lời mời.";
-            IsCreateProjectDialogOpen = false;
-            OnPropertyChanged(nameof(HasCreatedProjects));
-            OnPropertyChanged(nameof(HasNoCreatedProjects));
+            StatusMessage = "Vui lòng nhập tên dự án.";
+            return;
         }
 
-        private void SearchInviteCandidate()
+        var owner = FindEnrolledStudentByEmail(PreviewStudentEmail);
+        if (owner is null)
+            throw new InvalidOperationException("Không thể tạo dự án vì tài khoản hiện tại không có trong danh sách học viên đang học của trường.");
+
+        var studentProject = new StudentProject(
+            $"STU-PRJ-{Guid.NewGuid():N}",
+            title,
+            NewProjectDescription.Trim(),
+            "Dự án tự tạo · Nhà trường",
+            "Trưởng nhóm",
+            "Đang thực hiện",
+            "Vừa tạo",
+            [
+                new StudentProjectMember(owner.Name, "Trưởng nhóm", GetInitials(owner.Name))
+            ],
+            []);
+        var project = new StudentIndependentProject(
+            studentProject,
+            DateTime.Now,
+            new(owner.StudentCode, owner.Name, owner.Email, "Trưởng nhóm"));
+        CreatedProjects.Insert(0, project);
+        SelectedIndependentProject = project;
+        ExistingProjects.Insert(0, studentProject);
+        NewProjectTitle = string.Empty;
+        NewProjectDescription = string.Empty;
+        StatusMessage = $"Đã tạo dự án “{title}”. Bạn có thể tìm học viên bằng email để gửi lời mời.";
+        IsCreateProjectDialogOpen = false;
+        OnPropertyChanged(nameof(HasCreatedProjects));
+        OnPropertyChanged(nameof(HasNoCreatedProjects));
+    }
+
+    private void SearchInviteCandidate()
+    {
+        var email = InviteEmail.Trim();
+        if (!MailAddress.TryCreate(email, out var address) ||
+            !address.Address.Equals(email, StringComparison.OrdinalIgnoreCase))
         {
-            var email = InviteEmail.Trim();
-            if (!MailAddress.TryCreate(email, out var address) ||
-                !address.Address.Equals(email, StringComparison.OrdinalIgnoreCase))
-            {
-                InviteCandidate = null;
-                StatusMessage = "Nhập địa chỉ email hợp lệ của học viên.";
-                return;
-            }
-
-            var student = FindEnrolledStudentByEmail(email);
-            if (student is null)
-            {
-                InviteCandidate = null;
-                StatusMessage = "Không tìm thấy email trong danh sách học viên đang học tại trường. Chỉ học viên hợp lệ mới được mời tham gia.";
-                return;
-            }
-
-            if (SelectedIndependentProject is null)
-            {
-                InviteCandidate = null;
-                StatusMessage = "Hãy chọn một dự án trước khi tìm thành viên.";
-                return;
-            }
-
-            if (SelectedIndependentProject.Members.Any(member =>
-                    member.StudentCode.Equals(student.StudentCode, StringComparison.OrdinalIgnoreCase)))
-            {
-                InviteCandidate = null;
-                StatusMessage = $"{student.Name} đã là thành viên của dự án này.";
-                return;
-            }
-
-            if (SelectedIndependentProject.Invitations.Any(invitation =>
-                    invitation.StudentCode.Equals(student.StudentCode, StringComparison.OrdinalIgnoreCase) &&
-                    invitation.Status == "Pending"))
-            {
-                InviteCandidate = null;
-                StatusMessage = $"Lời mời tới {student.Name} đang chờ xác nhận.";
-                return;
-            }
-
-            InviteCandidate = new(student.StudentCode, student.Name, student.Email);
-            StatusMessage = $"Đã xác minh {student.Name} là học viên đang học tại trường. Gửi lời mời để họ xác nhận tham gia.";
-        }
-
-        private void SendProjectInvitation()
-        {
-            var project = SelectedIndependentProject ??
-                          throw new InvalidOperationException("Chưa chọn dự án để mời thành viên.");
-            var candidate = InviteCandidate ??
-                            throw new InvalidOperationException("Chưa tìm thấy học viên hợp lệ để mời.");
-            var student = FindEnrolledStudentByEmail(candidate.Email);
-            if (student is null || !student.StudentCode.Equals(candidate.StudentCode, StringComparison.OrdinalIgnoreCase))
-            {
-                InviteCandidate = null;
-                StatusMessage = "Không thể gửi lời mời: học viên không còn trong danh sách đang học của trường.";
-                return;
-            }
-            if (!CanSendProjectInvitation)
-            {
-                StatusMessage = "Học viên này đã là thành viên hoặc đang có lời mời chờ xác nhận.";
-                return;
-            }
-
-            project.Invitations.Insert(0, new(student.StudentCode, student.Name, student.Email, DateTime.Now));
             InviteCandidate = null;
-            InviteEmail = string.Empty;
-            IsInviteDialogOpen = false;
-            StatusMessage = $"Đã gửi lời mời tới {student.Name}. Họ chỉ được thêm vào dự án sau khi xác nhận.";
+            StatusMessage = "Nhập địa chỉ email hợp lệ của học viên.";
+            return;
         }
 
-        private void AcceptProjectInvitation(object? parameter)
+        var student = FindEnrolledStudentByEmail(email);
+        if (student is null)
         {
-            var project = SelectedIndependentProject ??
-                          throw new InvalidOperationException("Chưa chọn dự án.");
-            if (parameter is not StudentProjectInvitation invitation || !project.Invitations.Contains(invitation))
-                throw new ArgumentException("Lời mời không thuộc dự án đang chọn.", nameof(parameter));
-            if (invitation.Status != "Pending")
-            {
-                StatusMessage = "Lời mời này đã được xử lý.";
-                return;
-            }
-
-            var student = FindEnrolledStudentByEmail(invitation.Email);
-            if (student is null || !student.StudentCode.Equals(invitation.StudentCode, StringComparison.OrdinalIgnoreCase))
-            {
-                StatusMessage = "Không thể xác nhận: tài khoản không còn là học viên đang học tại trường.";
-                return;
-            }
-
-            invitation.Status = "Accepted";
-            if (!project.Members.Any(member =>
-                    member.StudentCode.Equals(student.StudentCode, StringComparison.OrdinalIgnoreCase)))
-            {
-                project.Members.Add(new(student.StudentCode, student.Name, student.Email, "Thành viên"));
-                project.Project.UpdateMembers(project.Members.Select(member =>
-                    new StudentProjectMember(member.Name, member.Role, GetInitials(member.Name))));
-                StudentProjectWorkspaceFactory.RefreshMembers(project.Project);
-            }
-            StatusMessage = $"{student.Name} đã xác nhận và được thêm vào dự án.";
-            CommandManager.InvalidateRequerySuggested();
+            InviteCandidate = null;
+            StatusMessage = "Không tìm thấy email trong danh sách học viên đang học tại trường. Chỉ học viên hợp lệ mới được mời tham gia.";
+            return;
         }
 
-        private void DeclineProjectInvitation(object? parameter)
+        if (SelectedIndependentProject is null)
         {
-            var project = SelectedIndependentProject ??
-                          throw new InvalidOperationException("Chưa chọn dự án.");
-            if (parameter is not StudentProjectInvitation invitation || !project.Invitations.Contains(invitation))
-                throw new ArgumentException("Lời mời không thuộc dự án đang chọn.", nameof(parameter));
-            if (invitation.Status != "Pending")
-            {
-                StatusMessage = "Lời mời này đã được xử lý.";
-                return;
-            }
-
-            invitation.Status = "Declined";
-            StatusMessage = $"Đã từ chối lời mời của {project.Title}.";
-            CommandManager.InvalidateRequerySuggested();
+            InviteCandidate = null;
+            StatusMessage = "Hãy chọn một dự án trước khi tìm thành viên.";
+            return;
         }
+
+        if (SelectedIndependentProject.Members.Any(member =>
+                member.StudentCode.Equals(student.StudentCode, StringComparison.OrdinalIgnoreCase)))
+        {
+            InviteCandidate = null;
+            StatusMessage = $"{student.Name} đã là thành viên của dự án này.";
+            return;
+        }
+
+        if (SelectedIndependentProject.Invitations.Any(invitation =>
+                invitation.StudentCode.Equals(student.StudentCode, StringComparison.OrdinalIgnoreCase) &&
+                invitation.Status == "Pending"))
+        {
+            InviteCandidate = null;
+            StatusMessage = $"Lời mời tới {student.Name} đang chờ xác nhận.";
+            return;
+        }
+
+        InviteCandidate = new(student.StudentCode, student.Name, student.Email);
+        StatusMessage = $"Đã xác minh {student.Name} là học viên đang học tại trường. Gửi lời mời để họ xác nhận tham gia.";
+    }
+
+    private void SendProjectInvitation()
+    {
+        var project = SelectedIndependentProject ??
+                      throw new InvalidOperationException("Chưa chọn dự án để mời thành viên.");
+        var candidate = InviteCandidate ??
+                        throw new InvalidOperationException("Chưa tìm thấy học viên hợp lệ để mời.");
+        var student = FindEnrolledStudentByEmail(candidate.Email);
+        if (student is null || !student.StudentCode.Equals(candidate.StudentCode, StringComparison.OrdinalIgnoreCase))
+        {
+            InviteCandidate = null;
+            StatusMessage = "Không thể gửi lời mời: học viên không còn trong danh sách đang học của trường.";
+            return;
+        }
+        if (!CanSendProjectInvitation)
+        {
+            StatusMessage = "Học viên này đã là thành viên hoặc đang có lời mời chờ xác nhận.";
+            return;
+        }
+
+        project.Invitations.Insert(0, new(student.StudentCode, student.Name, student.Email, DateTime.Now));
+        InviteCandidate = null;
+        InviteEmail = string.Empty;
+        IsInviteDialogOpen = false;
+        StatusMessage = $"Đã gửi lời mời tới {student.Name}. Họ chỉ được thêm vào dự án sau khi xác nhận.";
+    }
+
+    private void AcceptProjectInvitation(object? parameter)
+    {
+        var project = SelectedIndependentProject ??
+                      throw new InvalidOperationException("Chưa chọn dự án.");
+        if (parameter is not StudentProjectInvitation invitation || !project.Invitations.Contains(invitation))
+            throw new ArgumentException("Lời mời không thuộc dự án đang chọn.", nameof(parameter));
+        if (invitation.Status != "Pending")
+        {
+            StatusMessage = "Lời mời này đã được xử lý.";
+            return;
+        }
+
+        var student = FindEnrolledStudentByEmail(invitation.Email);
+        if (student is null || !student.StudentCode.Equals(invitation.StudentCode, StringComparison.OrdinalIgnoreCase))
+        {
+            StatusMessage = "Không thể xác nhận: tài khoản không còn là học viên đang học tại trường.";
+            return;
+        }
+
+        invitation.Status = "Accepted";
+        if (!project.Members.Any(member =>
+                member.StudentCode.Equals(student.StudentCode, StringComparison.OrdinalIgnoreCase)))
+        {
+            project.Members.Add(new(student.StudentCode, student.Name, student.Email, "Thành viên"));
+            project.Project.UpdateMembers(project.Members.Select(member =>
+                new StudentProjectMember(member.Name, member.Role, GetInitials(member.Name))));
+            StudentProjectWorkspaceFactory.RefreshMembers(project.Project);
+        }
+        StatusMessage = $"{student.Name} đã xác nhận và được thêm vào dự án.";
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    private void DeclineProjectInvitation(object? parameter)
+    {
+        var project = SelectedIndependentProject ??
+                      throw new InvalidOperationException("Chưa chọn dự án.");
+        if (parameter is not StudentProjectInvitation invitation || !project.Invitations.Contains(invitation))
+            throw new ArgumentException("Lời mời không thuộc dự án đang chọn.", nameof(parameter));
+        if (invitation.Status != "Pending")
+        {
+            StatusMessage = "Lời mời này đã được xử lý.";
+            return;
+        }
+
+        invitation.Status = "Declined";
+        StatusMessage = $"Đã từ chối lời mời của {project.Title}.";
+        CommandManager.InvalidateRequerySuggested();
+    }
 
     private static SchoolClassStudent? FindEnrolledStudentByEmail(string email)
     {

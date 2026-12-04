@@ -11,16 +11,26 @@ public sealed class SkillConfiguration : IEntityTypeConfiguration<Skill>
         builder.Property(skill => skill.SkillName).IsRequired();
         builder.Property(skill => skill.NormalizedName).IsRequired();
         builder.HasIndex(skill => skill.NormalizedName).IsUnique();
-        builder.OwnsMany(skill => skill.RelatedSkills, related =>
-        {
-            related.ToTable("RelatedSkills");
-            related.WithOwner().HasForeignKey("SkillOwnerId");
-            related.HasKey("SkillOwnerId", nameof(Skill.RelatedSkill.SkillId));
-            related.HasOne<Skill>()
-                .WithMany()
-                .HasForeignKey(item => item.SkillId)
-                .OnDelete(DeleteBehavior.Restrict);
-        });
-        builder.Navigation(skill => skill.RelatedSkills).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(skill => skill.RelatedSkills)
+            .WithOne()
+            .HasForeignKey(related => related.SkillOwnerId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(skill => skill.RelatedSkills)
+            .HasField("_relatedSkills")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class RelatedSkillConfiguration : IEntityTypeConfiguration<Skill.RelatedSkill>
+{
+    public void Configure(EntityTypeBuilder<Skill.RelatedSkill> builder)
+    {
+        builder.ToTable("RelatedSkills");
+        builder.HasKey(related => new { related.SkillOwnerId, related.SkillId });
+        builder.HasIndex(related => related.SkillId);
+        builder.HasOne<Skill>()
+            .WithMany()
+            .HasForeignKey(related => related.SkillId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

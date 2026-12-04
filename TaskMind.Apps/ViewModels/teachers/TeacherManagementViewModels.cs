@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
 using System.ComponentModel;
+using System.Globalization;
 using System.Windows.Input;
 using TaskMind.Apps.Models.Schools;
 using TaskMind.Apps.Models.Teachers;

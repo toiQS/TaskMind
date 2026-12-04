@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using TaskMind.Apps.Utilities;
-using TaskMind.Apps.ViewModels;
 
 namespace TaskMind.Apps.ViewModels.Users;
 
