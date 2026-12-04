@@ -8,6 +8,7 @@
              xmlns:staffVm="clr-namespace:TaskMind.Apps.ViewModels.Staffs"
              xmlns:teacherVm="clr-namespace:TaskMind.Apps.ViewModels.Teachers"
              xmlns:studentVm="clr-namespace:TaskMind.Apps.ViewModels.Students"
+             xmlns:userVm="clr-namespace:TaskMind.Apps.ViewModels.Users"
              xmlns:views="clr-namespace:TaskMind.Apps.Views"
              xmlns:adminViews="clr-namespace:TaskMind.Apps.Views.Admins"
              xmlns:companyViews="clr-namespace:TaskMind.Apps.Views.Companies"
@@ -15,6 +16,7 @@
              xmlns:staffViews="clr-namespace:TaskMind.Apps.Views.Staffs"
              xmlns:teacherViews="clr-namespace:TaskMind.Apps.Views.Teachers"
              xmlns:studentViews="clr-namespace:TaskMind.Apps.Views.Students"
+             xmlns:userViews="clr-namespace:TaskMind.Apps.Views.Users"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
         <ResourceDictionary>
@@ -200,8 +202,29 @@
             <DataTemplate DataType="{x:Type studentVm:StudentProjectsViewModel}">
                 <studentViews:StudentProjectsView />
             </DataTemplate>
-            <DataTemplate DataType="{x:Type vm:UserDashboardViewModel}">
-                <views:RoleDashboardView />
+            <DataTemplate DataType="{x:Type userVm:UserDashboardViewModel}">
+                <userViews:UserDashboardView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type userVm:UserOverviewViewModel}">
+                <userViews:UserOverviewView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type userVm:UserProfileViewModel}">
+                <userViews:UserProfileView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type userVm:UserExperienceViewModel}">
+                <userViews:UserExperienceView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type userVm:UserSkillsViewModel}">
+                <userViews:UserSkillsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type userVm:UserJobsViewModel}">
+                <userViews:UserJobsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type userVm:UserReviewsViewModel}">
+                <userViews:UserReviewsView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type userVm:UserConversationsViewModel}">
+                <userViews:UserConversationsView />
             </DataTemplate>
             <vm:NavigationViewModel x:Key="NavigationViewModel" />
         </ResourceDictionary>

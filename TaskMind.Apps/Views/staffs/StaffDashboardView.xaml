@@ -20,10 +20,11 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <StackPanel Orientation="Horizontal">
-                    <Border Width="38" Height="38" CornerRadius="11" Background="#4D9FFF">
-                        <TextBlock Text="T" Foreground="#06111F" FontSize="23" FontWeight="Bold"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    <Image Source="/TaskMind.Apps;component/Images/logo.png"
+                           Width="38"
+                           Height="38"
+                           Stretch="Uniform"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
                     <TextBlock Text="TaskMind" Foreground="#EAF1FA" FontSize="19"
                                FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0" />
                 </StackPanel>

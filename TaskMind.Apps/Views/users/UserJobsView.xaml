@@ -1,0 +1,58 @@
+<UserControl x:Class="TaskMind.Apps.Views.Users.UserJobsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources><BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/></UserControl.Resources>
+    <ScrollViewer Background="#0B1220" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="32,26,34,32">
+            <TextBlock Text="Tìm kiếm việc làm" Foreground="#EAF1FA" FontSize="25" FontWeight="Bold"/>
+            <TextBlock Text="Lọc cơ hội, xem chi tiết, liên hệ nhà tuyển dụng và ứng tuyển." Foreground="#9AAAC2" FontSize="13" Margin="0,6,0,18"/>
+            <Grid Margin="0,0,0,12">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Background="#111A2A" Foreground="#EAF1FA" BorderBrush="#293A52" Padding="9" Margin="0,0,8,0" ToolTip="Tìm việc làm"/>
+                <ComboBox Grid.Column="1" ItemsSource="{Binding JobTypes}" SelectedItem="{Binding JobType}" Padding="8" Margin="0,0,8,0"/>
+                <ComboBox Grid.Column="2" ItemsSource="{Binding Locations}" SelectedItem="{Binding Location}" Padding="8"/>
+                <ComboBox Grid.Column="3" ItemsSource="{Binding Industries}" SelectedItem="{Binding SelectedIndustry}" Padding="8" Margin="8,0,8,0"/>
+                <ComboBox Grid.Column="4" ItemsSource="{Binding ExperienceLevels}" SelectedItem="{Binding ExperienceLevel}" Padding="8"/>
+            </Grid>
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="1.2*"/></Grid.ColumnDefinitions>
+                <ItemsControl ItemsSource="{Binding JobsView}" Margin="0,0,10,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Command="{Binding DataContext.JobSelectedCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                    CommandParameter="{Binding}" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" Padding="0" Margin="0,0,0,8">
+                                <Border Background="#111A2A" BorderBrush="#293A52" BorderThickness="1" CornerRadius="8" Padding="12">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" Foreground="#EAF1FA" FontSize="12" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding Company}" Foreground="#9AAAC2" FontSize="10" Margin="0,5,0,0"/>
+                                        <TextBlock Text="{Binding Location}" Foreground="#78B8FF" FontSize="9" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Border Grid.Column="1" Background="#111A2A" BorderBrush="#293A52" BorderThickness="1" CornerRadius="8" Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="{Binding SelectedJob.Title}" Foreground="#EAF1FA" FontSize="18" FontWeight="Bold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding SelectedJob.Company}" Foreground="#78B8FF" FontSize="12" Margin="0,5,0,12"/>
+                        <TextBlock Text="{Binding SelectedJob.Industry, StringFormat=Ngành nghề: {0}}" Foreground="#9AAAC2" FontSize="10"/>
+                        <TextBlock Text="{Binding SelectedJob.ExperienceLevel, StringFormat=Kinh nghiệm: {0}}" Foreground="#9AAAC2" FontSize="10" Margin="0,4,0,12"/>
+                        <TextBlock Text="MÔ TẢ" Foreground="#8293AB" FontSize="9" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding SelectedJob.Description}" Foreground="#D6E0EE" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,12"/>
+                        <TextBlock Text="YÊU CẦU" Foreground="#8293AB" FontSize="9" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding SelectedJob.Requirements}" Foreground="#D6E0EE" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,12"/>
+                        <TextBlock Text="{Binding SelectedJob.Contact, StringFormat=Liên hệ: {0}}" Foreground="#9AAAC2" FontSize="10"/>
+                        <TextBlock Text="{Binding SelectedJob.Deadline, StringFormat=Hạn: {0}}" Foreground="#8293AB" FontSize="10" Margin="0,5,0,12"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Liên hệ" Command="{Binding OpenConversationCommand}" Style="{StaticResource NavButton}" Padding="12,8" Margin="0,0,8,0"/>
+                            <Button Content="Ứng tuyển" Command="{Binding ApplyCommand}" Style="{StaticResource PrimaryButton}" Padding="12,8"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding ConversationStatus}" Foreground="#78B8FF" FontSize="10" Margin="0,10,0,0"/>
+                        <TextBlock Text="{Binding ApplyStatus}" Foreground="#78B8FF" FontSize="10" Margin="0,5,0,0"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

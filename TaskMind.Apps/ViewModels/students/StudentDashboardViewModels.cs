@@ -230,38 +230,6 @@ public sealed class StudentJobDetailsViewModel : ViewModelBase
 
 public sealed record StudentScheduleEvent(string Title, string Detail, DateTime StartAt, DateTime EndAt, string Type);
 
-public sealed record StudentExperience(
-    string Title,
-    string Organization,
-    string Role,
-    string Period,
-    string Detail,
-    bool IsEducation);
-
-public sealed class StudentSkill : ViewModelBase
-{
-    public StudentSkill(string name, int level, string category, string parent = "")
-    {
-        Name = name;
-        Level = level;
-        Category = category;
-        Parent = parent;
-    }
-
-    public string Name { get; }
-    public int Level { get; }
-    public string Category { get; }
-    public string Parent { get; }
-    public string LevelLabel => $"{Level}%";
-}
-
-public sealed record StudentReview(
-    string PersonName,
-    string Role,
-    string Organization,
-    string Position,
-    string Comment,
-    int Score);
 
 public sealed class StudentScheduleDay(DateTime date) : ViewModelBase
 {
@@ -539,7 +507,6 @@ public sealed class StudentSectionViewModel : ViewModelBase
     private StudentConversation? _selectedConversation;
     private readonly HashSet<TeacherAssessment> _observedAssignedAssessments = [];
     private readonly HashSet<TeacherProjectTopic> _observedProjectTopics = [];
-    private string _reviewTab = "Given";
 
     public StudentSectionViewModel(
         string title,
@@ -552,16 +519,9 @@ public sealed class StudentSectionViewModel : ViewModelBase
         bool isRegistration = false,
         bool isRecruitment = false,
         bool isCourses = false,
-        bool isExperience = false,
-        bool isSkills = false,
-        bool isReviews = false,
         IEnumerable<StudentCourseGroup>? courseGroups = null,
         IEnumerable<StudentConversation>? conversations = null,
         IEnumerable<StudentJob>? jobs = null,
-        IEnumerable<StudentExperience>? experiences = null,
-        IEnumerable<StudentSkill>? skills = null,
-        IEnumerable<StudentReview>? givenReviews = null,
-        IEnumerable<StudentReview>? receivedReviews = null,
         string dataNotice = "DỮ LIỆU MINH HỌA · CHƯA KẾT NỐI API")
     {
         Title = title;
@@ -574,13 +534,6 @@ public sealed class StudentSectionViewModel : ViewModelBase
         IsRegistration = isRegistration;
         IsRecruitment = isRecruitment;
         IsCourses = isCourses;
-        IsExperience = isExperience;
-        IsSkills = isSkills;
-        IsReviews = isReviews;
-        Experiences = new ObservableCollection<StudentExperience>(experiences ?? Array.Empty<StudentExperience>());
-        Skills = new ObservableCollection<StudentSkill>(skills ?? Array.Empty<StudentSkill>());
-        GivenReviews = new ObservableCollection<StudentReview>(givenReviews ?? Array.Empty<StudentReview>());
-        ReceivedReviews = new ObservableCollection<StudentReview>(receivedReviews ?? Array.Empty<StudentReview>());
         CourseGroups = new ObservableCollection<StudentCourseGroup>(
             courseGroups ?? Array.Empty<StudentCourseGroup>());
         _itemsView = CollectionViewSource.GetDefaultView(Items);
@@ -627,15 +580,6 @@ public sealed class StudentSectionViewModel : ViewModelBase
             if (parameter is StudentJob job && Jobs.Contains(job))
                 OpenJobDetails(job);
         });
-        SelectReviewTabCommand = new RelayCommand(parameter =>
-        {
-            if (parameter is string tab)
-            {
-                _reviewTab = tab;
-                OnPropertyChanged(nameof(IsGivenReviewsSelected));
-                OnPropertyChanged(nameof(IsReceivedReviewsSelected));
-            }
-        });
     }
 
     public string Title { get; }
@@ -657,23 +601,12 @@ public sealed class StudentSectionViewModel : ViewModelBase
     public RelayCommand ApplyToJobCommand { get; }
     public RelayCommand SelectConversationCommand { get; }
     public RelayCommand ViewJobDetailsCommand { get; }
-    public RelayCommand SelectReviewTabCommand { get; }
     public bool IsSchedule { get; }
     public bool IsConversation { get; }
     public bool IsRegistration { get; }
     public bool IsRecruitment { get; }
     public bool IsCourses { get; }
-    public bool IsExperience { get; }
-    public bool IsSkills { get; }
-    public bool IsReviews { get; }
-    public bool IsGivenReviewsSelected => _reviewTab == "Given";
-    public bool IsReceivedReviewsSelected => _reviewTab == "Received";
-    public ObservableCollection<StudentExperience> Experiences { get; }
-    public ObservableCollection<StudentSkill> Skills { get; }
-    public ObservableCollection<StudentReview> GivenReviews { get; }
-    public ObservableCollection<StudentReview> ReceivedReviews { get; }
-    public bool ShowGenericItems => !IsConversation && !IsSchedule && !IsRecruitment && !IsCourses &&
-                                    !IsExperience && !IsSkills && !IsReviews;
+    public bool ShowGenericItems => !IsConversation && !IsSchedule && !IsRecruitment && !IsCourses;
     public double GenericItemsMaxHeight => IsRegistration ? 480 : double.PositiveInfinity;
     public bool HasMetrics => Metrics.Count > 0;
     public string WeekLabel
@@ -1015,11 +948,14 @@ public sealed class StudentDashboardViewModel : RoleDashboardViewModel
         [
             new("Overview", "Tổng quan", "T"),
             new("Profile", "Thông tin cá nhân", "HS"),
-            new("Experience", "Kinh nghiệm", "KN"),
-            new("Skills", "Kỹ năng", "K"),
-            new("Recruitment", "Tìm kiếm việc làm", "TV"),
-            new("Reviews", "Đánh giá", "DG"),
-            new("Conversations", "Hội thoại", "H")
+            new("Courses", "Môn học", "M"),
+            new("Results", "Kết quả đánh giá", "KQ"),
+            new("Projects", "Dự án", "DA"),
+            new("Exams", "Kiểm tra", "KT"),
+            new("Registration", "Đăng ký môn học", "ĐK"),
+            new("Schedule", "Thời khóa biểu", "TKB"),
+            new("Conversations", "Hội thoại", "H"),
+            new("Recruitment", "Tra cứu tuyển dụng", "TD")
         ];
         _selectedSection = Sections[0];
         _currentSection = CreateSection(_selectedSection.Key);
@@ -1082,46 +1018,28 @@ public sealed class StudentDashboardViewModel : RoleDashboardViewModel
                     new("Trường", "Trường Công nghệ TaskMind", "Đang theo học", "Tổ chức"),
                     new("Ngày nhập học", "05/09/2026", "Năm học 2026–2027", "Học tập")
                 ]),
-            "Experience" => new StudentSectionViewModel(
-                "Kinh nghiệm",
-                "Ghi nhận quá trình học tập tại cơ sở đào tạo trước, sau đó sắp xếp theo từng giai đoạn làm việc tại doanh nghiệp.",
+            "Courses" => CreateCoursesSection(),
+            "Results" => new StudentSectionViewModel(
+                "Kết quả đánh giá",
+                "Kết quả học tập do giảng viên và nhà trường ghi nhận.",
                 [
-                    new("Quá trình đào tạo", "1", "Từ cơ sở đào tạo", "ĐH"),
-                    new("Doanh nghiệp", "2", "Các giai đoạn đã làm việc", "DN"),
-                    new("Tổng thời gian", "18 tháng", "Tính theo doanh nghiệp", "TG")
+                    new("Điểm trung bình", "8.4", "Trên thang điểm 10", "★"),
+                    new("Kết quả từ giảng viên", "8", "Bài đánh giá đã chấm", "GV"),
+                    new("Kết quả từ nhà trường", "3", "Đánh giá học kỳ", "NT")
                 ],
-                isExperience: true,
-                experiences:
                 [
-                    new("Kỳ đào tạo đại học", "Trường Công nghệ TaskMind", "Học viên ngành Công nghệ thông tin", "2023 – 2026", "Hoàn thành chương trình; đã học C#, .NET, cơ sở dữ liệu và thiết kế phần mềm.", true),
-                    new("Thực tập sinh phát triển .NET", "GreenTech", "Thực tập sinh", "01/2026 – 06/2026", "Phát triển API, xử lý dữ liệu và tham gia kiểm thử hệ thống.", false),
-                    new("Lập trình viên bán thời gian", "TaskMind Studio", "Junior Developer", "07/2026 – nay", "Xây dựng giao diện WPF, tối ưu luồng ứng dụng và hỗ trợ khâu bảo trì.", false)
-                ],
-                dataNotice: "KINH NGHIỆM ĐÀO TẠO ĐƯỢC GHI TRƯỚC · TIẾP THEO LÀ CÁC GIAI ĐOẠN LÀM VIỆC THEO DOANH NGHIỆP"),
-            "Skills" => new StudentSectionViewModel(
-                "Kỹ năng",
-                "Thống kê mức độ thành thạo và quan hệ logic giữa các kỹ năng cá nhân.",
-                [
-                    new("Tổng kỹ năng", "8", "Đã ghi nhận", "K"),
-                    new("Đã chứng nhận", "5", "Kết quả bài kiểm tra", "✓"),
-                    new("Cần nâng cao", "3", "Mức dưới 70%", "↑")
-                ],
-                isSkills: true,
-                skills:
-                [
-                    new("C#", 85, "Lập trình"),
-                    new(".NET", 78, "Lập trình", "C#"),
-                    new("WPF", 72, "Giao diện", ".NET"),
-                    new("SQL", 68, "Dữ liệu"),
-                    new("API", 74, "Kiến trúc", ".NET"),
-                    new("Thiết kế UI/UX", 76, "Thiết kế"),
-                    new("Phân tích yêu cầu", 82, "Nghiệp vụ"),
-                    new("Làm việc nhóm", 88, "Mềm")
-                ],
-                dataNotice: "BÀI KIỂM TRA ĐỘC LẬP SẼ ĐƯỢC GỬI TỚI QUẢN TRỊ HỆ THỐNG ĐỂ CHẤM TRỰC TIẾP"),
+                    new("Kiểm tra C# cơ bản", "Giảng viên: Cô Minh · Lập trình .NET", "Đã chấm", "8.7/10"),
+                    new("Thiết kế wireframe", "Giảng viên: Thầy Trần Minh · UI/UX", "Đã chấm", "9.0/10"),
+                    new("Đánh giá giữa kỳ", "Nhà trường · Học kỳ I", "Đã xác nhận", "8.2/10"),
+                    new("Năng lực học tập", "Nhà trường · Cố vấn học tập", "Đạt", "Tốt")
+                ]),
+            "Projects" => new StudentProjectsViewModel(),
+            "Exams" => CreateExamsSection(),
+            "Registration" => CreateRegistrationSection(),
+            "Schedule" => CreateScheduleSection(),
             "Conversations" => new StudentSectionViewModel(
                 "Hội thoại",
-                "Trao đổi với người dùng ngoài nhân sự trực thuộc doanh nghiệp và học viên trực thuộc cơ sở đào tạo.",
+                "Trao đổi với giảng viên, nhà trường và thành viên trong nhóm dự án.",
                 [
                     new("Cuộc trò chuyện", "3", "Giảng viên, nhà trường, nhóm", "H"),
                     new("Tin chưa đọc", "2", "Cần phản hồi", "!")
@@ -1145,26 +1063,6 @@ public sealed class StudentDashboardViewModel : RoleDashboardViewModel
                         ["Phòng Đào tạo · Nhà trường", "Nguyễn Minh Anh · Học viên"],
                         [new("Phòng Đào tạo", "Kế hoạch học kỳ mới đã được cập nhật.", DateTime.Today.AddDays(-1).AddHours(15))])
                 ]),
-            "Reviews" => new StudentSectionViewModel(
-                "Đánh giá",
-                "Quản lý đánh giá cá nhân đã gửi cho người khác và đánh giá nhận được từ người khác.",
-                [
-                    new("Đã đánh giá", "3", "Người khác được bạn đánh giá", "DG"),
-                    new("Nhận đánh giá", "5", "Từ đồng nghiệp và quản lý", "★"),
-                    new("Điểm trung bình", "4.6", "Thang điểm 5", "TB")
-                ],
-                isReviews: true,
-                givenReviews:
-                [
-                    new("Trần Quốc Bảo", "Thành viên nhóm", "GreenTech", "Junior Developer", "Chủ động hỗ trợ kỹ thuật và hoàn thành nhiệm vụ đúng hạn.", 5),
-                    new("Võ Ngọc Mai", "Thành viên nhóm", "TaskMind Studio", "UI/UX Designer", "Có tư duy giao diện tốt và phối hợp rõ ràng.", 4)
-                ],
-                receivedReviews:
-                [
-                    new("Cô Minh", "Giảng viên", "Trường Công nghệ TaskMind", "Giảng viên hướng dẫn", "Bài làm có nền tảng tốt, chủ động tìm hiểu thêm.", 5),
-                    new("Phạm Quốc Bảo", "Quản lý dự án", "GreenTech", "Project Lead", "Xử lý dữ liệu cẩn thận và phối hợp hiệu quả.", 5)
-                ],
-                dataNotice: "ĐÁNH GIÁ NGƯỜI KHÁC CẦN: TÊN · VAI TRÒ · CÔNG TY · VỊ TRÍ · LỜI ĐÁNH GIÁ · THANG ĐIỂM"),
             "Recruitment" => new StudentSectionViewModel(
                 "Tra cứu tuyển dụng",
                 "Cơ hội thực tập và việc làm được đăng từ quản trị doanh nghiệp.",

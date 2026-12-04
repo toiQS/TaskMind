@@ -1,0 +1,73 @@
+<UserControl x:Class="TaskMind.Apps.Views.Users.UserConversationsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources><BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/></UserControl.Resources>
+    <Grid Background="#0B1220" Margin="32,26,34,32">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <StackPanel Margin="0,0,0,18">
+            <TextBlock Text="Hội thoại" Foreground="#EAF1FA" FontSize="25" FontWeight="Bold"/>
+            <TextBlock Text="Trao đổi với người dùng ngoài nhân sự doanh nghiệp và học viên cơ sở đào tạo." Foreground="#9AAAC2" FontSize="13" Margin="0,6,0,0"/>
+        </StackPanel>
+        <Grid Grid.Row="1" MinHeight="430">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Border Background="#111A2A" BorderBrush="#293A52" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,0,12,0">
+                <ItemsControl ItemsSource="{Binding Conversations}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Command="{Binding DataContext.SelectConversationCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                    CommandParameter="{Binding}" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,0,0,6" HorizontalContentAlignment="Stretch">
+                                <Border Background="#142743" CornerRadius="7" Padding="10">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" Foreground="#EAF1FA" FontSize="11" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding Context}" Foreground="#8293AB" FontSize="9" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+            <Border Grid.Column="1" Background="#111A2A" BorderBrush="#293A52" BorderThickness="1" CornerRadius="10" Padding="14">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="{Binding SelectedConversation.Title}" Foreground="#EAF1FA" FontSize="15" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding SelectedConversation.Context}" Foreground="#8293AB" FontSize="10" Margin="0,4,0,10"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Tin nhắn" Command="{Binding SelectTabCommand}" CommandParameter="Messages" Style="{StaticResource NavButton}" Padding="10,6" Margin="0,0,8,0"/>
+                            <Button Content="Thành viên" Command="{Binding SelectTabCommand}" CommandParameter="Members" Style="{StaticResource NavButton}" Padding="10,6"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <ScrollViewer Grid.Row="1" Margin="0,10,0,8" Visibility="{Binding IsMessagesSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <ItemsControl ItemsSource="{Binding SelectedConversation.Messages}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#142743" CornerRadius="7" Padding="10" Margin="0,0,0,8">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Sender}" Foreground="#78B8FF" FontSize="10" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Content}" Foreground="#D6E0EE" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <ItemsControl Grid.Row="1" ItemsSource="{Binding SelectedConversation.Members}" Visibility="{Binding IsMembersSelected, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,14,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="#142743" CornerRadius="7" Padding="11" Margin="0,0,0,7">
+                                    <TextBlock Text="{Binding Name}" Foreground="#D6E0EE" FontSize="11"/>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Grid Grid.Row="2" Visibility="{Binding IsMessagesSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBox Text="{Binding MessageText, UpdateSourceTrigger=PropertyChanged}" Background="#0F1929" Foreground="#EAF1FA" BorderBrush="#293A52" Padding="9" Margin="0,0,8,0"/>
+                        <Button Grid.Column="1" Content="Gửi" Command="{Binding SendMessageCommand}" Style="{StaticResource PrimaryButton}" Padding="15,8"/>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

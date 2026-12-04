@@ -128,10 +128,11 @@
         <Border Grid.Row="0" Background="#0F1929" BorderBrush="#1F3048" BorderThickness="0,0,0,1">
             <Grid Margin="14,0">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="23" Height="23" CornerRadius="6" Background="#4D9FFF">
-                        <TextBlock Text="T" Foreground="#06111F" FontSize="15" FontWeight="Bold"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    <Image Source="/TaskMind.Apps;component/Images/logo.png"
+                           Width="23"
+                           Height="23"
+                           Stretch="Uniform"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
                     <TextBlock Text="TaskMind" Foreground="#EAF1FA" FontSize="12"
                                FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,16,0" />
                     <TextBlock Text="{Binding Project.Id}" Foreground="#60728C" FontSize="10"

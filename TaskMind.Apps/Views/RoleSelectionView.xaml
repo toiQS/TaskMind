@@ -11,14 +11,11 @@
                 </Grid.RowDefinitions>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
-                    <Border Width="40" Height="40" CornerRadius="11" Background="#4D9FFF">
-                        <TextBlock Text="T"
-                                   Foreground="#06111F"
-                                   FontSize="24"
-                                   FontWeight="Bold"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center" />
-                    </Border>
+                    <Image Source="/TaskMind.Apps;component/Images/logo.png"
+                           Width="40"
+                           Height="40"
+                           Stretch="Uniform"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
                     <TextBlock Text="TaskMind"
                                Foreground="#EAF1FA"
                                FontSize="20"

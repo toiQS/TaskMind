@@ -38,28 +38,3 @@ public abstract class RoleDashboardViewModel : ViewModelBase
     public event Action? LogoutRequested;
 }
 
-public sealed class UserDashboardViewModel : RoleDashboardViewModel
-{
-    public UserDashboardViewModel() : base(
-        "Người dùng",
-        "Khám phá cơ hội, phát triển hồ sơ và kết nối với cộng đồng TaskMind.",
-        ["Tổng quan", "Hồ sơ", "Kỹ năng", "Cơ hội", "Đánh giá"],
-        [
-            new("Kỹ năng hồ sơ", "6", "2 kỹ năng mới gần đây", "K"),
-            new("Dự án", "2", "Đang tham gia", "P"),
-            new("Đơn ứng tuyển", "3", "1 đơn đang xem xét", "Ứ"),
-            new("Đánh giá", "4,8", "Từ cộng đồng", "★")
-        ],
-        [
-            new("Cơ hội việc làm mới", "Junior .NET Developer · phù hợp hồ sơ", "Gợi ý", "25 phút trước"),
-            new("Hồ sơ kỹ năng", "Hoàn thiện mô tả kỹ năng để tăng hiển thị", "Gợi ý", "Hôm nay"),
-            new("Đơn ứng tuyển", "Product Intern · Hồ sơ đang được xem", "Đang xử lý", "Hôm qua")
-        ],
-        [
-            new("Cập nhật hồ sơ", "Bổ sung thông tin và kinh nghiệm.", "H"),
-            new("Khám phá kỹ năng", "Xem danh mục và đề xuất kỹ năng.", "K"),
-            new("Cơ hội nghề nghiệp", "Theo dõi việc làm và đơn ứng tuyển.", "C")
-        ])
-    {
-    }
-}
