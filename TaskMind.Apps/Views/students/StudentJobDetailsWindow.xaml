@@ -1,0 +1,90 @@
+<Window x:Class="TaskMind.Apps.Views.Students.StudentJobDetailsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Chi tiết tuyển dụng"
+        Width="760"
+        Height="700"
+        MinWidth="620"
+        MinHeight="540"
+        AllowsTransparency="True"
+        WindowStyle="None"
+        WindowStartupLocation="CenterOwner"
+        Background="#0B1220">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </Window.Resources>
+    <Grid Margin="28">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock Text="{Binding Job.Title}" Foreground="#EAF1FA"
+                           FontSize="25" FontWeight="Bold" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Job.Company}" Foreground="#78B8FF"
+                           FontSize="14" FontWeight="SemiBold" Margin="0,7,0,18" />
+                <Border Background="#111A2A" BorderBrush="#293A52" BorderThickness="1"
+                        CornerRadius="10" Padding="18">
+                    <StackPanel>
+                        <TextBlock Text="THÔNG TIN VỊ TRÍ" Foreground="#8293AB"
+                                   FontSize="10" FontWeight="SemiBold" />
+                        <Grid Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Hình thức" Foreground="#8293AB" FontSize="10" />
+                                <TextBlock Text="{Binding Job.JobType}" Foreground="#D6E0EE"
+                                           FontSize="12" Margin="0,4,0,14" />
+                                <TextBlock Text="Địa điểm" Foreground="#8293AB" FontSize="10" />
+                                <TextBlock Text="{Binding Job.Location}" Foreground="#D6E0EE"
+                                           FontSize="12" Margin="0,4,0,14" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Phòng ban" Foreground="#8293AB" FontSize="10" />
+                                <TextBlock Text="{Binding Job.Department}" Foreground="#D6E0EE"
+                                           FontSize="12" Margin="0,4,0,14" />
+                                <TextBlock Text="Chuyên ngành" Foreground="#8293AB" FontSize="10" />
+                                <TextBlock Text="{Binding Job.Major}" Foreground="#D6E0EE"
+                                           FontSize="12" Margin="0,4,0,14" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="MÔ TẢ CÔNG VIỆC" Foreground="#8293AB"
+                                   FontSize="10" FontWeight="SemiBold" Margin="0,3,0,0" />
+                        <TextBlock Text="{Binding Job.Description}" Foreground="#D6E0EE"
+                                   FontSize="12" TextWrapping="Wrap" Margin="0,7,0,18" />
+                        <TextBlock Text="YÊU CẦU ỨNG VIÊN" Foreground="#8293AB"
+                                   FontSize="10" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Job.Requirements}" Foreground="#D6E0EE"
+                                   FontSize="12" TextWrapping="Wrap" Margin="0,7,0,18" />
+                        <TextBlock Text="{Binding Job.EligibilityStatus}" Foreground="#78B8FF"
+                                   FontSize="11" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Job.Deadline, StringFormat=Hạn ứng tuyển: {0}}"
+                                   Foreground="#9AAAC2" FontSize="11" Margin="0,7,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Background="#101F34" BorderBrush="#21436B" BorderThickness="1"
+                        CornerRadius="8" Padding="11,8" Margin="0,14,0,0">
+                    <TextBlock Text="TIN TUYỂN DỤNG DO DOANH NGHIỆP ĐĂNG · DỮ LIỆU MINH HỌA"
+                               Foreground="#78B8FF" FontSize="9" FontWeight="SemiBold" />
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+        <Grid Grid.Row="1" Margin="0,18,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{Binding StatusMessage}" Foreground="#78B8FF"
+                       FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <Button Grid.Column="1" Content="Đóng" Style="{StaticResource NavButton}"
+                    Padding="18,9" Margin="0,0,8,0" Click="CloseWindow_Click" />
+            <Button Grid.Column="2" Content="{Binding ApplyLabel}"
+                    Command="{Binding ApplyCommand}" Style="{StaticResource PrimaryButton}"
+                    IsEnabled="{Binding CanApply}" Padding="20,9" />
+        </Grid>
+    </Grid>
+</Window>

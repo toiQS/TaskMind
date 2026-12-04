@@ -181,11 +181,12 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
                         "K2026",
                         "Đang học",
                         group.Select(entry => entry.ClassRecord.Name).Distinct(StringComparer.OrdinalIgnoreCase),
-                        first.Student.Evaluations);
+                        first.Student.Evaluations,
+                        first.Student.Email);
                 }));
         _studentRecords.Add(new(
             "STU-010", "HV010", "Ngô Hà My", string.Empty, "2026-2027", "K2026",
-            "Đạt chuẩn", Array.Empty<string>()));
+            "Đạt chuẩn", Array.Empty<string>(), email: "ha.my@taskmind.edu.vn"));
 
         _studentRecords.CollectionChanged += (_, _) =>
         {
@@ -262,7 +263,8 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
                     student.Id,
                     student.StudentCode,
                     student.Name,
-                    student.Evaluations.ToArray()))
+                    student.Evaluations.ToArray(),
+                    student.Email))
                 .ToArray();
 
             var rosterIsCurrent = classRecord.Students.Count == expectedStudents.Length &&

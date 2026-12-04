@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using TaskMind.Apps.Models;
 using TaskMind.Apps.Models.Admins;
 using TaskMind.Apps.Utilities;
 
@@ -22,6 +23,7 @@ public class AdminWorkflowViewModel : ViewModelBase
     private string _actionMessage = string.Empty;
     private bool _isActionDialogOpen;
     private bool _isCreateDialogOpen;
+    private bool _isDetailsDialogOpen;
     private string _newItemName = string.Empty;
     private string _newItemAmount = string.Empty;
     private string _createReason = string.Empty;
@@ -57,6 +59,8 @@ public class AdminWorkflowViewModel : ViewModelBase
         OpenCreateDialogCommand = new RelayCommand(_ => OpenCreateDialog());
         CloseCreateDialogCommand = new RelayCommand(_ => CloseCreateDialog());
         CreateItemCommand = new RelayCommand(_ => CreateItem());
+        ShowDetailsCommand = new RelayCommand(ShowDetails);
+        CloseDetailsCommand = new RelayCommand(_ => IsDetailsDialogOpen = false);
     }
 
     public string Title { get; }
@@ -107,7 +111,11 @@ public class AdminWorkflowViewModel : ViewModelBase
         _ => string.Empty
     };
     public bool IsActionSupplementRequired => ActionSupplementLabel.Length > 0;
-    public bool IsAnyDialogOpen => IsActionDialogOpen || IsCreateDialogOpen;
+    public bool IsAnyDialogOpen => IsActionDialogOpen || IsCreateDialogOpen || IsDetailsDialogOpen;
+    public virtual bool CanShowDetails => false;
+    public virtual IReadOnlyList<DashboardMetric> DetailMetrics => Array.Empty<DashboardMetric>();
+    public virtual string DetailDashboardTitle => "Tổng quan";
+    public virtual string DetailDashboardDescription => string.Empty;
 
     public IEnumerable<AdminWorkflowItem> OrderedItems =>
         Items.Where(item => !HasGroupOptions ||
@@ -178,6 +186,15 @@ public class AdminWorkflowViewModel : ViewModelBase
                 OnPropertyChanged(nameof(IsAnyDialogOpen));
         }
     }
+    public bool IsDetailsDialogOpen
+    {
+        get => _isDetailsDialogOpen;
+        private set
+        {
+            if (SetProperty(ref _isDetailsDialogOpen, value))
+                OnPropertyChanged(nameof(IsAnyDialogOpen));
+        }
+    }
 
     public string NewItemName
     {
@@ -226,6 +243,8 @@ public class AdminWorkflowViewModel : ViewModelBase
     public RelayCommand OpenCreateDialogCommand { get; }
     public RelayCommand CloseCreateDialogCommand { get; }
     public RelayCommand CreateItemCommand { get; }
+    public RelayCommand ShowDetailsCommand { get; }
+    public RelayCommand CloseDetailsCommand { get; }
 
     protected virtual AdminWorkflowItem ApplyWorkflowAction(
         AdminWorkflowItem item,
@@ -268,6 +287,20 @@ public class AdminWorkflowViewModel : ViewModelBase
         OnPropertyChanged(nameof(ActionableCount));
         OnPropertyChanged(nameof(HasNoItems));
         OnPropertyChanged(nameof(SummaryText));
+    }
+
+    private void ShowDetails(object? parameter)
+    {
+        if (!CanShowDetails)
+            return;
+        if (parameter is not AdminWorkflowItem item)
+            throw new ArgumentException("Tổ chức cần xem không hợp lệ.", nameof(parameter));
+
+        SelectedItem = item;
+        OnPropertyChanged(nameof(DetailMetrics));
+        OnPropertyChanged(nameof(DetailDashboardTitle));
+        OnPropertyChanged(nameof(DetailDashboardDescription));
+        IsDetailsDialogOpen = true;
     }
 
     private void OpenAction(object? parameter)

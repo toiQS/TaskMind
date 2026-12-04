@@ -46,7 +46,8 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
             OnPropertyChanged(nameof(MilestoneCount));
         };
         Environments = new ObservableCollection<StaffProjectEnvironmentViewModel>(
-            project.Environments.Select(environment => new StaffProjectEnvironmentViewModel(environment)));
+            project.Environments.Select(environment =>
+                new StaffProjectEnvironmentViewModel(environment, CurrentUser.Name)));
         _selectedEnvironment = Environments.FirstOrDefault();
         _selectedEnvironment?.SetSelected(true);
         SelectMainTabCommand = new RelayCommand(SelectMainTab);
@@ -86,6 +87,7 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
         Project.Members.Any(member =>
             member.Name == CurrentUser.Name &&
             (member.Role.Contains("Quản lý", StringComparison.OrdinalIgnoreCase) ||
+             member.Role.Contains("Trưởng nhóm", StringComparison.OrdinalIgnoreCase) ||
              member.Role is "Project Manager" or "Owner"));
     public bool HasMilestones => Milestones.Count > 0;
     public bool HasNoMilestones => !HasMilestones;
@@ -115,7 +117,7 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
     public string DeleteMilestoneTitle => _pendingDeleteMilestone?.Title ?? string.Empty;
     public string ProgressPermissionNotice => CanManageProgress
         ? $"Bạn có quyền quản lý tiến độ dự án với vai trò {CurrentUser.PositionTitle}."
-        : "Chỉ quản lý dự án hoặc Owner được phân công mới có thể thêm, sửa hoặc xóa giai đoạn.";
+        : "Chỉ trưởng nhóm, quản lý dự án hoặc Owner được phân công mới có thể thêm, sửa hoặc xóa giai đoạn.";
     public string ProgressCalculationNotice =>
         "Tiến độ tính theo điểm công sức: điểm của yêu cầu hoàn thành chia cho tổng điểm yêu cầu.";
     public string MilestoneTitle
@@ -208,6 +210,17 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
     public RelayCommand SelectEnvironmentCommand { get; }
 
     public event Action<StaffProject>? ProjectUpdated;
+
+    public void RefreshMembers(IEnumerable<StaffProjectMember> members)
+    {
+        ArgumentNullException.ThrowIfNull(members);
+        var currentMembers = members.ToArray();
+        if (Project.Members.SequenceEqual(currentMembers))
+            return;
+
+        Project = Project with { Members = currentMembers };
+        OnPropertyChanged(nameof(RequirementAssigneeOptions));
+    }
 
     private void SelectMainTab(object? parameter)
     {
@@ -537,6 +550,7 @@ public sealed class StaffMilestoneRequirementDraftViewModel : ViewModelBase
 public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
 {
     private const long MaximumUploadSizeBytes = 1_048_576;
+    private readonly string _uploaderName;
     private StaffProjectChange? _selectedChange;
     private StaffProjectHistoryEntry? _selectedHistoryEntry;
     private StaffProjectFileVersion? _selectedUploadedFile;
@@ -547,10 +561,12 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
     private string _statusMessage = string.Empty;
     private bool _isSelected;
 
-    public StaffProjectEnvironmentViewModel(StaffProjectEnvironment environment)
+    public StaffProjectEnvironmentViewModel(StaffProjectEnvironment environment, string uploaderName)
     {
         ArgumentNullException.ThrowIfNull(environment);
+        ArgumentException.ThrowIfNullOrWhiteSpace(uploaderName);
         Environment = environment;
+        _uploaderName = uploaderName;
         Changes = new ObservableCollection<StaffProjectChange>(environment.Changes);
         History = new ObservableCollection<StaffProjectHistoryEntry>(environment.History);
         Logs = new ObservableCollection<string>(environment.Logs);
@@ -575,7 +591,7 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
     public ObservableCollection<StaffPendingUploadFileViewModel> PendingUploadFiles { get; }
     public string Key => Environment.Key;
     public string Title => Environment.Title;
-    public string UploaderName => "Nguyễn Hoàng Yến (Bạn)";
+    public string UploaderName => _uploaderName;
     public IEnumerable<StaffProjectFileVersion> LatestFiles =>
         FileVersions.Where(file => !file.IsHidden)
             .OrderByDescending(file => file.UploadedAt)
@@ -806,6 +822,7 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
         var previousVersions = FileVersions
             .Where(file => string.Equals(file.TargetPath, targetPath, StringComparison.OrdinalIgnoreCase))
             .ToArray();
+        var previousLatestFile = previousVersions.FirstOrDefault(file => !file.IsHidden);
         var nextVersion = previousVersions
             .Select(file => int.TryParse(file.Version.TrimStart('v'), out var number) ? number : 0)
             .DefaultIfEmpty(0)
@@ -835,6 +852,15 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
         OnPropertyChanged(nameof(LatestFiles));
         SelectedUploadedFile = version;
 
+        var diffLines = CreateDiffLines(previousLatestFile?.Content, pendingFile.Content);
+        Changes.Insert(0, new(
+            targetPath,
+            previousLatestFile is null ? "Added" : "Modified",
+            diffLines.Count(line => line.Kind == "addition"),
+            diffLines.Count(line => line.Kind == "deletion"),
+            diffLines));
+        SelectedChange = Changes[0];
+
         var uploadNote = $"{UploaderName} tải lên {fileName} · {version.Version} · {description}";
         History.Insert(0, new(UploaderName, uploadNote, $"{uploadedAt:HH:mm} hôm nay", 1));
         Logs.Insert(0, $"[{uploadedAt:HH:mm:ss}] [UPLOAD] {targetPath} | {version.Version} | {UploaderName} | {description}");
@@ -863,6 +889,36 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
         SelectedSourceTab = "History";
         UpdateNote = string.Empty;
         StatusMessage = "Đã lưu riêng vào lịch sử và log của môi trường này trong phiên xem trước.";
+    }
+
+    private static IReadOnlyList<StaffProjectDiffLine> CreateDiffLines(string? previousContent, string currentContent)
+    {
+        var previousLines = string.IsNullOrEmpty(previousContent)
+            ? Array.Empty<string>()
+            : previousContent.Split('\n');
+        var currentLines = string.IsNullOrEmpty(currentContent)
+            ? Array.Empty<string>()
+            : currentContent.Split('\n');
+        var diffLines = new List<StaffProjectDiffLine>();
+
+        for (var index = 0; index < Math.Max(previousLines.Length, currentLines.Length); index++)
+        {
+            var oldLine = index < previousLines.Length ? previousLines[index].TrimEnd('\r') : null;
+            var newLine = index < currentLines.Length ? currentLines[index].TrimEnd('\r') : null;
+            if (string.Equals(oldLine, newLine, StringComparison.Ordinal))
+            {
+                if (oldLine is not null)
+                    diffLines.Add(new("context", (index + 1).ToString(), (index + 1).ToString(), oldLine));
+                continue;
+            }
+
+            if (oldLine is not null)
+                diffLines.Add(new("deletion", (index + 1).ToString(), string.Empty, oldLine));
+            if (newLine is not null)
+                diffLines.Add(new("addition", string.Empty, (index + 1).ToString(), newLine));
+        }
+
+        return diffLines;
     }
 
     private static string NormalizeTargetPath(string targetPath)

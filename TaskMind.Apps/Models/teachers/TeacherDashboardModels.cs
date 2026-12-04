@@ -206,6 +206,7 @@ public sealed class TeacherAssessment : ViewModelBase
     private int _durationMinutes;
     private string _dueDate;
     private string _status;
+    private bool _isAssigned;
 
     public TeacherAssessment(
         string id,
@@ -215,7 +216,8 @@ public sealed class TeacherAssessment : ViewModelBase
         string dueDate,
         string status,
         IEnumerable<TeacherAssessmentQuestion> questions,
-        IEnumerable<TeacherAssessmentSubmission> submissions)
+        IEnumerable<TeacherAssessmentSubmission> submissions,
+        bool isAssigned = true)
     {
         Id = id;
         _title = title;
@@ -223,8 +225,10 @@ public sealed class TeacherAssessment : ViewModelBase
         _durationMinutes = durationMinutes;
         _dueDate = dueDate;
         _status = status;
+        _isAssigned = isAssigned;
         Questions = new(questions);
         Submissions = new(submissions);
+        Questions.CollectionChanged += (_, _) => OnPropertyChanged(nameof(QuestionTypeSummary));
         Submissions.CollectionChanged += (_, _) => OnSubmissionStatsChanged();
         foreach (var submission in Submissions)
             submission.PropertyChanged += (_, _) => OnSubmissionStatsChanged();
@@ -232,14 +236,40 @@ public sealed class TeacherAssessment : ViewModelBase
 
     public string Id { get; }
     public string Title { get => _title; set => SetProperty(ref _title, value); }
-    public string ClassName { get => _className; set => SetProperty(ref _className, value); }
+    public string ClassName
+    {
+        get => _className;
+        set
+        {
+            if (SetProperty(ref _className, value))
+                OnPropertyChanged(nameof(AssignmentLabel));
+        }
+    }
     public int DurationMinutes { get => _durationMinutes; set => SetProperty(ref _durationMinutes, value); }
     public string DueDate { get => _dueDate; set => SetProperty(ref _dueDate, value); }
     public string Status { get => _status; set => SetProperty(ref _status, value); }
+    public bool IsAssigned
+    {
+        get => _isAssigned;
+        set
+        {
+            if (SetProperty(ref _isAssigned, value))
+            {
+                OnPropertyChanged(nameof(IsInBank));
+                OnPropertyChanged(nameof(AssignmentLabel));
+            }
+        }
+    }
+    public bool IsInBank => !IsAssigned;
+    public string AssignmentLabel => IsAssigned ? ClassName : "Chưa giao lớp";
+    public string QuestionTypeSummary => Questions.Count == 0
+        ? "Chưa có nội dung"
+        : string.Join(", ", Questions.Select(question => question.TypeLabel).Distinct());
     public ObservableCollection<TeacherAssessmentQuestion> Questions { get; }
     public ObservableCollection<TeacherAssessmentSubmission> Submissions { get; }
     public int SubmissionCount => Submissions.Count;
-    public int PendingCount => Submissions.Count(submission => !submission.IsGraded);
+    public int PendingCount => Submissions.Count(submission =>
+        !submission.IsGraded && submission.Status != "Chưa nộp");
 
     private void OnSubmissionStatsChanged()
     {
@@ -248,10 +278,36 @@ public sealed class TeacherAssessment : ViewModelBase
     }
 }
 
+public static class TeacherAssessmentStore
+{
+    public static ObservableCollection<TeacherAssessment> AssignedAssessments { get; } = [];
+    public static ObservableCollection<TeacherAssessment> BankAssessments { get; } = [];
+}
+
+public enum TeacherAssessmentQuestionType
+{
+    MultipleChoice,
+    TrueFalse,
+    Essay,
+    Code
+}
+
 public sealed record TeacherAssessmentQuestion(
     string Prompt,
     IReadOnlyList<string> Options,
-    decimal Points);
+    decimal Points,
+    TeacherAssessmentQuestionType Type = TeacherAssessmentQuestionType.MultipleChoice,
+    string? AnswerKey = null)
+{
+    public string TypeLabel => Type switch
+    {
+        TeacherAssessmentQuestionType.MultipleChoice => "Trắc nghiệm",
+        TeacherAssessmentQuestionType.TrueFalse => "Đúng / Sai",
+        TeacherAssessmentQuestionType.Essay => "Tự luận",
+        TeacherAssessmentQuestionType.Code => "Tệp mã nguồn",
+        _ => throw new ArgumentOutOfRangeException(nameof(Type), Type, "Loại câu hỏi không được hỗ trợ.")
+    };
+}
 
 public sealed class TeacherAssessmentSubmission : ViewModelBase
 {
@@ -263,9 +319,11 @@ public sealed class TeacherAssessmentSubmission : ViewModelBase
         string submittedAt,
         decimal? score,
         string status,
-        IEnumerable<TeacherSubmissionAnswer> answers)
+        IEnumerable<TeacherSubmissionAnswer> answers,
+        string studentCode = "")
     {
         StudentName = studentName;
+        StudentCode = studentCode;
         SubmittedAt = submittedAt;
         _score = score;
         _status = status;
@@ -273,6 +331,7 @@ public sealed class TeacherAssessmentSubmission : ViewModelBase
     }
 
     public string StudentName { get; }
+    public string StudentCode { get; }
     public string SubmittedAt { get; }
     public decimal? Score
     {

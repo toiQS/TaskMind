@@ -7,12 +7,14 @@
              xmlns:schoolVm="clr-namespace:TaskMind.Apps.ViewModels.Schools"
              xmlns:staffVm="clr-namespace:TaskMind.Apps.ViewModels.Staffs"
              xmlns:teacherVm="clr-namespace:TaskMind.Apps.ViewModels.Teachers"
+             xmlns:studentVm="clr-namespace:TaskMind.Apps.ViewModels.Students"
              xmlns:views="clr-namespace:TaskMind.Apps.Views"
              xmlns:adminViews="clr-namespace:TaskMind.Apps.Views.Admins"
              xmlns:companyViews="clr-namespace:TaskMind.Apps.Views.Companies"
              xmlns:schoolViews="clr-namespace:TaskMind.Apps.Views.Schools"
              xmlns:staffViews="clr-namespace:TaskMind.Apps.Views.Staffs"
              xmlns:teacherViews="clr-namespace:TaskMind.Apps.Views.Teachers"
+             xmlns:studentViews="clr-namespace:TaskMind.Apps.Views.Students"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
         <ResourceDictionary>
@@ -189,8 +191,14 @@
             <DataTemplate DataType="{x:Type teacherVm:TeacherConversationsViewModel}">
                 <teacherViews:TeacherConversationsView />
             </DataTemplate>
-            <DataTemplate DataType="{x:Type vm:StudentDashboardViewModel}">
-                <views:RoleDashboardView />
+            <DataTemplate DataType="{x:Type studentVm:StudentDashboardViewModel}">
+                <studentViews:StudentDashboardView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type studentVm:StudentSectionViewModel}">
+                <studentViews:StudentSectionView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type studentVm:StudentProjectsViewModel}">
+                <studentViews:StudentProjectsView />
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:UserDashboardViewModel}">
                 <views:RoleDashboardView />

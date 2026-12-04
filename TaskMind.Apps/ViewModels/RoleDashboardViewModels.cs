@@ -38,32 +38,6 @@ public abstract class RoleDashboardViewModel : ViewModelBase
     public event Action? LogoutRequested;
 }
 
-public sealed class StudentDashboardViewModel : RoleDashboardViewModel
-{
-    public StudentDashboardViewModel() : base(
-        "Học viên",
-        "Tiếp tục khóa học, hoàn thành bài đánh giá và theo dõi mục tiêu kỹ năng.",
-        ["Tổng quan", "Khóa học", "Dự án", "Kỹ năng", "Chứng chỉ"],
-        [
-            new("Khóa học của tôi", "3", "1 bài học đang tiếp tục", "K"),
-            new("Dự án tham gia", "2", "Có hoạt động mới", "P"),
-            new("Bài đánh giá", "2", "Sắp đến hạn", "Đ"),
-            new("Chứng chỉ", "1", "Đã được cấp", "C")
-        ],
-        [
-            new("Bài kiểm tra C# cơ bản", "Khóa Lập trình .NET · Hạn nộp 30/11", "Sắp đến hạn", "Hôm nay"),
-            new("Dự án GreenTech", "Nhóm đã giao nhiệm vụ mới", "Cập nhật mới", "35 phút trước"),
-            new("Chứng chỉ UI/UX", "Chứng chỉ đã sẵn sàng trong hồ sơ", "Hoàn thành", "Hôm qua")
-        ],
-        [
-            new("Tiếp tục học", "Quay lại bài học gần nhất.", "K"),
-            new("Dự án", "Theo dõi công việc trong nhóm.", "P"),
-            new("Kỹ năng", "Cập nhật mục tiêu và lịch sử kỹ năng.", "K")
-        ])
-    {
-    }
-}
-
 public sealed class UserDashboardViewModel : RoleDashboardViewModel
 {
     public UserDashboardViewModel() : base(

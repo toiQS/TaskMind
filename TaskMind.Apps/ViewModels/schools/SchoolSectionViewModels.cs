@@ -320,23 +320,23 @@ public sealed class SchoolClassesViewModel : SchoolEditableManagementViewModel
                         new("Kiểm tra C# cơ bản", "20/11/2026", "8,5", "Đã chấm", "Nắm chắc cú pháp và kiểu dữ liệu."),
                         new("Bài tập .NET", "27/11/2026", "9,0", "Đã chấm", "Bài làm tốt, trình bày rõ ràng."),
                         new("Kiểm tra LINQ", "03/12/2026", "—", "Chưa nộp", "Chưa có bài nộp.")
-                    ]),
+                    ], "minh.anh@taskmind.edu.vn"),
                     new("STU-002", "HV002", "Trần Quốc Bảo",
                     [
                         new("Kiểm tra C# cơ bản", "20/11/2026", "7,0", "Đã chấm", "Cần luyện thêm phần xử lý ngoại lệ."),
                         new("Bài tập .NET", "27/11/2026", "8,0", "Đã chấm", "Đạt yêu cầu."),
                         new("Kiểm tra LINQ", "03/12/2026", "6,5", "Đã chấm", "Nên ôn lại truy vấn nhóm.")
-                    ]),
+                    ], "quoc.bao@taskmind.edu.vn"),
                     new("STU-003", "HV003", "Lê Thu Hà",
                     [
                         new("Kiểm tra C# cơ bản", "20/11/2026", "9,5", "Đã chấm", "Kết quả xuất sắc."),
                         new("Bài tập .NET", "27/11/2026", "—", "Đang chờ chấm", "Đã nộp bài.")
-                    ]),
+                    ], "thu.ha@taskmind.edu.vn"),
                     new("STU-004", "HV004", "Phạm Gia Huy",
                     [
                         new("Kiểm tra C# cơ bản", "20/11/2026", "5,5", "Đã chấm", "Cần củng cố kiến thức nền."),
                         new("Bài tập .NET", "27/11/2026", "—", "Chưa nộp", "Chưa có bài nộp.")
-                    ])
+                    ], "gia.huy@taskmind.edu.vn")
                 ]),
             new("CLASS-002", "UI/UX căn bản", "22 học viên",
                 teachers: ["Thầy Long · Thiết kế sản phẩm"],
@@ -347,16 +347,16 @@ public sealed class SchoolClassesViewModel : SchoolEditableManagementViewModel
                     [
                         new("Bố cục và màu sắc", "18/11/2026", "9,0", "Đã chấm", "Bố cục cân đối, màu sắc hài hòa."),
                         new("Prototype ứng dụng", "28/11/2026", "8,0", "Đã chấm", "Luồng thao tác rõ ràng.")
-                    ]),
+                    ], "gia.han@taskmind.edu.vn"),
                     new("STU-006", "HV006", "Võ Ngọc Mai",
                     [
                         new("Bố cục và màu sắc", "18/11/2026", "7,5", "Đã chấm", "Cần chú ý độ tương phản."),
                         new("Prototype ứng dụng", "28/11/2026", "—", "Đang chờ chấm", "Đã nộp bài.")
-                    ]),
+                    ], "ngoc.mai@taskmind.edu.vn"),
                     new("STU-007", "HV007", "Nguyễn Hoàng Yến",
                     [
                         new("Bố cục và màu sắc", "18/11/2026", "—", "Chưa nộp", "Chưa có bài nộp.")
-                    ])
+                    ], "hoang.yen@taskmind.edu.vn")
                 ]),
             new("CLASS-003", "Phân tích dữ liệu", "18 học viên",
                 teachers: ["Cô Trang · Phân tích dữ liệu"],
@@ -367,12 +367,12 @@ public sealed class SchoolClassesViewModel : SchoolEditableManagementViewModel
                     [
                         new("Thống kê mô tả", "21/11/2026", "8,0", "Đã chấm", "Tính toán chính xác."),
                         new("Trực quan hóa dữ liệu", "29/11/2026", "8,5", "Đã chấm", "Biểu đồ phù hợp dữ liệu.")
-                    ]),
+                    ], "thanh.tung@taskmind.edu.vn"),
                     new("STU-009", "HV009", "Phan Khánh Linh",
                     [
                         new("Thống kê mô tả", "21/11/2026", "9,0", "Đã chấm", "Phân tích tốt."),
                         new("Trực quan hóa dữ liệu", "29/11/2026", "—", "Đang chờ chấm", "Đã nộp bài.")
-                    ])
+                    ], "khanh.linh@taskmind.edu.vn")
                 ])
         ]);
 

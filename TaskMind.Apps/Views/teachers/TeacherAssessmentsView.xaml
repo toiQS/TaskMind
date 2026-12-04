@@ -53,19 +53,19 @@
 
             <Grid Margin="0,0,0,14">
                 <StackPanel Margin="0,0,170,0">
-                    <TextBlock Text="Bài đánh giá &amp; kỹ năng" Foreground="#EAF1FA"
+                    <TextBlock Text="Quản lý bài kiểm tra &amp; kỹ năng" Foreground="#EAF1FA"
                                FontSize="25" FontWeight="Bold" />
-                    <TextBlock Text="Quản trị bài kiểm tra, xem bài nộp và xử lý yêu cầu kỹ năng."
+                    <TextBlock Text="Tạo bài kiểm tra vào ngân hàng, giao cho lớp được phân công, quản lý bài nộp và yêu cầu kỹ năng."
                                Foreground="#9AAAC2" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0" />
                 </StackPanel>
-                <Button Content="＋  Tạo bài đánh giá" Style="{StaticResource PrimaryButton}"
+                <Button Content="＋  Tạo bài kiểm tra" Style="{StaticResource PrimaryButton}"
                         Padding="14,8" HorizontalAlignment="Right" VerticalAlignment="Center"
                         Command="{Binding OpenCreateAssessmentCommand}" />
             </Grid>
 
             <TabControl Grid.Row="1" Background="Transparent" BorderBrush="#293A52"
                         Foreground="#D6E0EE" Padding="8">
-                <TabItem Header="Bài kiểm tra / đánh giá">
+                <TabItem Header="Ngân hàng bài kiểm">
                     <Grid Margin="10">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -78,7 +78,7 @@
                         </Border>
                         <Grid Grid.Row="1">
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <ItemsControl ItemsSource="{Binding Assessments}">
+                                <ItemsControl ItemsSource="{Binding BankAssessments}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Border Background="#121F32" BorderBrush="#2D405C"
@@ -92,17 +92,16 @@
                                                     <StackPanel Margin="0,0,12,0">
                                                         <TextBlock Text="{Binding Title}" Foreground="#EAF1FA"
                                                                    FontSize="13" FontWeight="SemiBold" />
-                                                        <TextBlock Text="{Binding ClassName}" Foreground="#8293AB"
+                                                        <TextBlock Text="{Binding AssignmentLabel}" Foreground="#8293AB"
                                                                    FontSize="10" Margin="0,4,0,0" />
                                                         <StackPanel Orientation="Horizontal" Margin="0,9,0,0">
-                                                            <TextBlock Text="Hạn: " Foreground="#60728C" FontSize="9" />
-                                                            <TextBlock Text="{Binding DueDate}" Foreground="#D6E0EE" FontSize="9" />
+                                                            <TextBlock Text="{Binding QuestionTypeSummary}" Foreground="#BBD9FF" FontSize="9" />
                                                             <TextBlock Text="   ·   " Foreground="#60728C" FontSize="9" />
                                                             <TextBlock Text="{Binding DurationMinutes, StringFormat={}{0} phút}"
                                                                        Foreground="#D6E0EE" FontSize="9" />
                                                             <TextBlock Text="   ·   " Foreground="#60728C" FontSize="9" />
-                                                            <TextBlock Text="{Binding SubmissionCount}" Foreground="#D6E0EE" FontSize="9" />
-                                                            <TextBlock Text=" bài nộp" Foreground="#8293AB" FontSize="9" />
+                                                            <TextBlock Text="{Binding Questions.Count}" Foreground="#D6E0EE" FontSize="9" />
+                                                            <TextBlock Text=" câu" Foreground="#8293AB" FontSize="9" />
                                                         </StackPanel>
                                                     </StackPanel>
                                                     <StackPanel Grid.Column="1" VerticalAlignment="Center"
@@ -114,11 +113,9 @@
                                                         </Border>
                                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
                                                                     Margin="0,8,0,0">
-                                                            <TextBlock Text="{Binding PendingCount}" Foreground="#F4C36A"
-                                                                       FontSize="9" />
-                                                            <TextBlock Text=" chờ chấm" Foreground="#F4C36A"
-                                                                       FontSize="9" Margin="3,0,8,0" />
-                                                            <Button Content="Chi tiết &amp; quản trị"
+                                                            <TextBlock Text="Chưa giao" Foreground="#F4C36A"
+                                                                       FontSize="9" Margin="0,0,8,0" />
+                                                            <Button Content="Xem / quản trị"
                                                                     Style="{StaticResource NavButton}" Padding="10,6"
                                                                     Command="{Binding DataContext.OpenAssessmentDetailsCommand,
                                                                         RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
@@ -131,11 +128,256 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </ScrollViewer>
-                            <TextBlock Text="Chưa có bài đánh giá. Tạo một bài mới để bắt đầu."
+                            <TextBlock Text="Ngân hàng chưa có bài kiểm tra. Tạo và lưu bài trước khi giao cho lớp."
                                        Foreground="#8293AB" FontSize="11" HorizontalAlignment="Center"
                                        VerticalAlignment="Center"
-                                       Visibility="{Binding HasNoAssessments,
+                                       Visibility="{Binding HasNoBankAssessments,
                                            Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        </Grid>
+                    </Grid>
+                </TabItem>
+
+                <TabItem Header="Bài đã giao">
+                    <Grid Margin="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border Background="#101F34" BorderBrush="#21436B" BorderThickness="1"
+                                CornerRadius="8" Padding="11,8" Margin="0,0,0,12">
+                            <TextBlock Text="Chỉ hiển thị bài do bạn giao cho lớp được phân công. Mở chi tiết để quản lý trạng thái và chấm bài nộp."
+                                       Foreground="#78B8FF" FontSize="10" FontWeight="SemiBold" />
+                        </Border>
+                        <Grid Grid.Row="1">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding Assessments}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="#121F32" BorderBrush="#2D405C" BorderThickness="1"
+                                                    CornerRadius="11" Padding="14" Margin="0,0,0,8">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Title}" Foreground="#EAF1FA"
+                                                                   FontSize="12" FontWeight="SemiBold" />
+                                                        <TextBlock Text="{Binding ClassName}" Foreground="#9AAAC2"
+                                                                   FontSize="9" Margin="0,3,0,0" />
+                                                        <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
+                                                            <TextBlock Text="{Binding DueDate}" Foreground="#D6E0EE" FontSize="9" />
+                                                            <TextBlock Text=" · " Foreground="#60728C" FontSize="9" />
+                                                            <TextBlock Text="{Binding SubmissionCount}" Foreground="#D6E0EE" FontSize="9" />
+                                                            <TextBlock Text=" bài nộp" Foreground="#8293AB" FontSize="9" />
+                                                            <TextBlock Text=" · " Foreground="#60728C" FontSize="9" />
+                                                            <TextBlock Text="{Binding PendingCount}" Foreground="#F4C36A" FontSize="9" />
+                                                            <TextBlock Text=" chờ chấm" Foreground="#F4C36A" FontSize="9" />
+                                                        </StackPanel>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Border Background="#142743" CornerRadius="7" Padding="8,4" Margin="0,0,7,0">
+                                                            <TextBlock Text="{Binding Status}" Foreground="#BBD9FF"
+                                                                       FontSize="9" FontWeight="SemiBold" />
+                                                        </Border>
+                                                        <Button Content="Chi tiết &amp; quản trị" Style="{StaticResource NavButton}"
+                                                                Padding="10,6"
+                                                                Command="{Binding DataContext.OpenAssessmentDetailsCommand,
+                                                                    RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                                CommandParameter="{Binding}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <TextBlock Text="Chưa giao bài kiểm tra nào cho lớp."
+                                       Foreground="#8293AB" FontSize="11" HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Visibility="{Binding HasNoAssessments, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        </Grid>
+                    </Grid>
+                </TabItem>
+
+                <TabItem Header="Đề tài dự án">
+                    <Grid Margin="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border Background="#111A2A" BorderBrush="#293A52" BorderThickness="1"
+                                CornerRadius="10" Padding="16" Margin="0,0,0,12">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.25*" />
+                                    <ColumnDefinition Width="1.35*" />
+                                    <ColumnDefinition Width="0.8*" />
+                                    <ColumnDefinition Width="1.15*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,10,12">
+                                    <TextBlock Text="TÊN ĐỀ TÀI" Foreground="#8293AB" FontSize="9"
+                                               FontWeight="SemiBold" />
+                                    <TextBox Text="{Binding NewProjectTitle, UpdateSourceTrigger=PropertyChanged}"
+                                             Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                             Padding="10,8" MinHeight="38" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="0,0,10,12">
+                                    <TextBlock Text="LỚP ĐƯỢC PHÂN CÔNG" Foreground="#8293AB" FontSize="9"
+                                               FontWeight="SemiBold" />
+                                    <ComboBox ItemsSource="{Binding ClassNames}" SelectedItem="{Binding NewProjectClass}"
+                                              Style="{StaticResource RoleComboBox}" Height="38" MinHeight="38"
+                                              MinWidth="155" Padding="9" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Margin="0,0,10,12">
+                                    <TextBlock Text="TỐI ĐA / NHÓM" Foreground="#8293AB" FontSize="9"
+                                               FontWeight="SemiBold" />
+                                    <TextBox Text="{Binding NewProjectMaxTeamSize, UpdateSourceTrigger=PropertyChanged}"
+                                             Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                             Padding="10,8" MinHeight="38" MinWidth="100" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="3" Margin="0,0,10,12">
+                                    <TextBlock Text="HẠN TRÌNH BÀY" Foreground="#8293AB" FontSize="9"
+                                               FontWeight="SemiBold" />
+                                    <DatePicker SelectedDate="{Binding NewProjectDueDate, Mode=TwoWay}"
+                                                MinWidth="165" Height="38" VerticalContentAlignment="Center" />
+                                </StackPanel>
+                                <Button Grid.Column="4" Content="＋ Tạo đề tài" Style="{StaticResource PrimaryButton}"
+                                        Width="150" MinHeight="38" Padding="12,8"
+                                        VerticalAlignment="Center" Margin="2,0,0,12"
+                                        Command="{Binding CreateProjectTopicCommand}" />
+
+                                <StackPanel Grid.Row="1" Grid.ColumnSpan="5">
+                                    <TextBlock Text="YÊU CẦU / MÔ TẢ DỰ ÁN" Foreground="#8293AB" FontSize="9"
+                                               FontWeight="SemiBold" />
+                                    <TextBox Text="{Binding NewProjectDescription, UpdateSourceTrigger=PropertyChanged}"
+                                             Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                             Padding="10,8" MinHeight="68" TextWrapping="Wrap" AcceptsReturn="True"
+                                             VerticalScrollBarVisibility="Auto" />
+                                    <TextBlock Text="Chỉ học viên trong lớp đã chọn mới được lập nhóm. Nhóm sẽ được xác nhận sau khi giảng viên duyệt."
+                                               Foreground="#8293AB" FontSize="9" TextWrapping="Wrap" Margin="0,7,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <Grid Grid.Row="1">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding ProjectTopics}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="#121F32" BorderBrush="#2D405C" BorderThickness="1"
+                                                    CornerRadius="10" Padding="12" Margin="0,0,0,8">
+                                                <StackPanel>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding Title}" Foreground="#EAF1FA"
+                                                                       FontSize="12" FontWeight="SemiBold" />
+                                                            <TextBlock Text="{Binding Description}" Foreground="#9AAAC2"
+                                                                       FontSize="9" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                                                <TextBlock Text="{Binding ClassName}" Foreground="#78B8FF" FontSize="9" />
+                                                                <TextBlock Text=" · Tối đa " Foreground="#8293AB" FontSize="9" />
+                                                                <TextBlock Text="{Binding MaxTeamSize}" Foreground="#D6E0EE" FontSize="9" />
+                                                                <TextBlock Text=" người/nhóm · Hạn " Foreground="#8293AB" FontSize="9" />
+                                                                <TextBlock Text="{Binding DueDate}" Foreground="#D6E0EE" FontSize="9" />
+                                                                <TextBlock Text=" · " Foreground="#60728C" FontSize="9" />
+                                                                <TextBlock Text="{Binding TeamCount}" Foreground="#D6E0EE" FontSize="9" />
+                                                                <TextBlock Text=" nhóm" Foreground="#8293AB" FontSize="9" />
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                                                            <TextBlock Text="{Binding StatusLabel}" Foreground="#BBD9FF"
+                                                                       FontSize="9" VerticalAlignment="Center" Margin="0,0,7,0" />
+                                                            <Button Content="Mở / đóng nhận nhóm" Style="{StaticResource NavButton}"
+                                                                    Padding="8,5"
+                                                                    Command="{Binding DataContext.ToggleProjectTopicCommand,
+                                                                        RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                                    CommandParameter="{Binding}" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                    <Border BorderBrush="#293A52" BorderThickness="0,1,0,0"
+                                                            Margin="0,9,0,0" Padding="0,8,0,0">
+                                                        <StackPanel>
+                                                            <TextBlock Text="NHÓM TRÌNH DUYỆT" Foreground="#78B8FF"
+                                                                       FontSize="8" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                                            <ItemsControl ItemsSource="{Binding Teams}">
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <Border Background="#0B1220" BorderBrush="#293A52"
+                                                                                BorderThickness="1" CornerRadius="7"
+                                                                                Padding="8" Margin="0,0,0,5">
+                                                                            <Grid>
+                                                                                <Grid.ColumnDefinitions>
+                                                                                    <ColumnDefinition Width="*" />
+                                                                                    <ColumnDefinition Width="Auto" />
+                                                                                </Grid.ColumnDefinitions>
+                                                                                <StackPanel>
+                                                                                    <StackPanel Orientation="Horizontal">
+                                                                                        <TextBlock Text="Nhóm trưởng: " Foreground="#8293AB" FontSize="9" />
+                                                                                        <TextBlock Text="{Binding LeaderName}" Foreground="#EAF1FA"
+                                                                                                   FontSize="9" FontWeight="SemiBold" />
+                                                                                    </StackPanel>
+                                                                                    <ItemsControl ItemsSource="{Binding Members}">
+                                                                                        <ItemsControl.ItemTemplate>
+                                                                                            <DataTemplate>
+                                                                                                <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                                                                                    <TextBlock Text="{Binding Name}" Foreground="#B8C7DB" FontSize="8" />
+                                                                                                    <TextBlock Text=" · Trưởng nhóm" Foreground="#78B8FF"
+                                                                                                               FontSize="8" Visibility="{Binding IsLeader, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                                                                </StackPanel>
+                                                                                            </DataTemplate>
+                                                                                        </ItemsControl.ItemTemplate>
+                                                                                    </ItemsControl>
+                                                                                    <TextBlock Text="{Binding ReviewNote}" Foreground="#F4C36A"
+                                                                                               FontSize="8" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                                                                </StackPanel>
+                                                                                <StackPanel Grid.Column="1" VerticalAlignment="Center"
+                                                                                            HorizontalAlignment="Right">
+                                                                                    <TextBlock Text="{Binding StatusLabel}" Foreground="#FFBE69"
+                                                                                               FontSize="8" HorizontalAlignment="Right" Margin="0,0,0,5" />
+                                                                                    <StackPanel Orientation="Horizontal">
+                                                                                        <Button Content="Yêu cầu sửa" Style="{StaticResource NavButton}"
+                                                                                                Padding="7,4" Margin="0,0,5,0"
+                                                                                                IsEnabled="{Binding IsPending}"
+                                                                                                Command="{Binding DataContext.RejectProjectTeamCommand,
+                                                                                                    RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                                                                CommandParameter="{Binding}" />
+                                                                                        <Button Content="Duyệt" Style="{StaticResource PrimaryButton}"
+                                                                                                Padding="8,4"
+                                                                                                IsEnabled="{Binding IsPending}"
+                                                                                                Command="{Binding DataContext.ApproveProjectTeamCommand,
+                                                                                                    RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                                                                CommandParameter="{Binding}" />
+                                                                                    </StackPanel>
+                                                                                </StackPanel>
+                                                                            </Grid>
+                                                                        </Border>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                            <TextBlock Text="Chưa có nhóm trình duyệt."
+                                                                       Foreground="#60728C" FontSize="9"
+                                                                       Visibility="{Binding HasNoTeams, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <TextBlock Text="Chưa tạo đề tài dự án. Tạo đề tài để học viên trong lớp đăng ký nhóm."
+                                       Foreground="#8293AB" FontSize="11" TextWrapping="Wrap"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="{Binding HasNoProjectTopics, Converter={StaticResource BooleanToVisibilityConverter}}" />
                         </Grid>
                     </Grid>
                 </TabItem>
@@ -213,13 +455,13 @@
 
         <Grid Panel.ZIndex="10" Background="#B3000000"
               Visibility="{Binding IsDetailsOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
-            <Border Height="680" MaxHeight="760" MaxWidth="1100" Margin="12"
+            <Border MaxHeight="760" MaxWidth="1100" Margin="12"
                     Background="#0F1929"
                     BorderBrush="#293A52" BorderThickness="1" CornerRadius="14" Padding="20"
-                    HorizontalAlignment="Stretch" VerticalAlignment="Center">
-                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                               CanContentScroll="False">
-                <Grid Width="940" Height="620">
+                <Grid MinHeight="520">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
@@ -257,7 +499,8 @@
                                 <TextBox Grid.Column="2" Width="110"
                                          Text="{Binding EditAssessmentDueDate, UpdateSourceTrigger=PropertyChanged}"
                                          Background="#111A2A" Foreground="#EAF1FA" BorderBrush="#293A52"
-                                         Padding="8" Margin="0,0,7,0" ToolTip="Hạn dd/MM/yyyy" />
+                                         Padding="8" Margin="0,0,7,0" ToolTip="Hạn dd/MM/yyyy"
+                                         Visibility="{Binding IsSelectedAssessmentAssigned, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                 <StackPanel Grid.Column="3" Orientation="Horizontal">
                                     <Button Content="Lưu" Style="{StaticResource PrimaryButton}" Padding="11,7"
                                             Command="{Binding SaveAssessmentCommand}" Margin="0,0,5,0" />
@@ -277,14 +520,22 @@
                                 <TextBlock Text="   ·   " Foreground="#60728C" FontSize="10" />
                                 <TextBlock Text="{Binding SelectedAssessment.DurationMinutes, StringFormat={}{0} phút}"
                                            Foreground="#D6E0EE" FontSize="10" />
-                                <TextBlock Text="   ·   Hạn " Foreground="#60728C" FontSize="10" />
-                                <TextBlock Text="{Binding SelectedAssessment.DueDate}" Foreground="#D6E0EE" FontSize="10" />
+                                <TextBlock Text="   ·   " Foreground="#60728C" FontSize="10" />
+                                <TextBlock Text="{Binding SelectedAssessment.AssignmentLabel}" Foreground="#D6E0EE" FontSize="10" />
+                                <TextBlock Text="   ·   Hạn " Foreground="#60728C" FontSize="10"
+                                           Visibility="{Binding SelectedAssessment.IsAssigned, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <TextBlock Text="{Binding SelectedAssessment.DueDate}" Foreground="#D6E0EE" FontSize="10"
+                                           Visibility="{Binding SelectedAssessment.IsAssigned, Converter={StaticResource BooleanToVisibilityConverter}}" />
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
                                 <Button Content="Chỉnh sửa" Style="{StaticResource NavButton}" Padding="10,6"
                                         Command="{Binding BeginEditAssessmentCommand}" Margin="0,0,5,0" />
                                 <Button Content="Mở / tạm đóng" Style="{StaticResource NavButton}" Padding="10,6"
-                                        Command="{Binding ToggleAssessmentStatusCommand}" Margin="0,0,5,0" />
+                                        Command="{Binding ToggleAssessmentStatusCommand}" Margin="0,0,5,0"
+                                        Visibility="{Binding IsSelectedAssessmentAssigned, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <Button Content="Giao lớp" Style="{StaticResource PrimaryButton}" Padding="10,6"
+                                        Command="{Binding OpenAssignAssessmentCommand}"
+                                        Visibility="{Binding IsSelectedAssessmentInBank, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                 <Button Content="Xóa đề" Style="{StaticResource NavButton}" Padding="10,6"
                                         Command="{Binding DeleteAssessmentCommand}" />
                             </StackPanel>
@@ -302,36 +553,51 @@
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
                                 <TextBlock Text="CÂU HỎI / NỘI DUNG ĐỀ" Foreground="#78B8FF"
                                            FontSize="10" FontWeight="SemiBold" Margin="0,0,0,9" />
                                 <Grid Grid.Row="1">
                                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                        <ItemsControl ItemsSource="{Binding SelectedAssessment.Questions}">
+                                        <ItemsControl ItemsSource="{Binding DisplayedQuestions}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
                                                     <Border Background="#0B1220" BorderBrush="#293A52"
                                                             BorderThickness="1" CornerRadius="8"
                                                             Padding="10" Margin="0,0,0,7">
-                                                        <StackPanel>
-                                                            <Grid>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel>
+                                                                <Grid>
+                                                                    <TextBlock Text="{Binding TypeLabel}" Foreground="#78B8FF"
+                                                                               FontSize="8" FontWeight="SemiBold"
+                                                                               Margin="0,0,45,4" />
+                                                                    <TextBlock Text="{Binding Points, StringFormat={}{0} điểm}"
+                                                                               Foreground="#78B8FF" FontSize="9"
+                                                                               HorizontalAlignment="Right" />
+                                                                </Grid>
                                                                 <TextBlock Text="{Binding Prompt}" Foreground="#EAF1FA"
-                                                                           FontSize="10" TextWrapping="Wrap"
-                                                                           Margin="0,0,45,0" />
-                                                                <TextBlock Text="{Binding Points, StringFormat={}{0} điểm}"
-                                                                           Foreground="#78B8FF" FontSize="9"
-                                                                           HorizontalAlignment="Right" />
-                                                            </Grid>
-                                                            <ItemsControl ItemsSource="{Binding Options}" Margin="0,6,0,0">
-                                                                <ItemsControl.ItemTemplate>
-                                                                    <DataTemplate>
-                                                                        <TextBlock Text="{Binding}" Foreground="#8293AB"
-                                                                                   FontSize="9" TextWrapping="Wrap"
-                                                                                   Margin="0,2,0,0" />
-                                                                    </DataTemplate>
-                                                                </ItemsControl.ItemTemplate>
-                                                            </ItemsControl>
-                                                        </StackPanel>
+                                                                           FontSize="10" TextWrapping="Wrap" />
+                                                                <ItemsControl ItemsSource="{Binding Options}" Margin="0,6,0,0">
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate>
+                                                                            <TextBlock Text="{Binding}" Foreground="#8293AB"
+                                                                                       FontSize="9" TextWrapping="Wrap"
+                                                                                       Margin="0,2,0,0" />
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                            </StackPanel>
+                                                            <Button Grid.Column="1" Content="Xóa" Style="{StaticResource QuietButton}"
+                                                                    Foreground="#FF9B9B" Padding="5,0" VerticalAlignment="Top"
+                                                                    Visibility="{Binding DataContext.CanEditQuestionContent, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                                    Command="{Binding DataContext.RemoveAssessmentQuestionCommand,
+                                                                        RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                                    CommandParameter="{Binding}" />
+                                                        </Grid>
                                                     </Border>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
@@ -342,6 +608,35 @@
                                                HorizontalAlignment="Center" VerticalAlignment="Center"
                                                Visibility="{Binding HasNoQuestions, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                 </Grid>
+                                <Border Grid.Row="2" Background="#0B1220" BorderBrush="#293A52" BorderThickness="1"
+                                        CornerRadius="7" Padding="8" Margin="0,7,0,0"
+                                        Visibility="{Binding CanEditQuestionContent, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <StackPanel>
+                                        <TextBox Text="{Binding NewQuestionPrompt, UpdateSourceTrigger=PropertyChanged}"
+                                                 Background="#111A2A" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                                 Padding="7" MinHeight="42" TextWrapping="Wrap" AcceptsReturn="True"
+                                                 VerticalContentAlignment="Top" ToolTip="Câu hỏi / yêu cầu nộp mã nguồn" />
+                                        <Grid Margin="0,6,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="1.2*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="68" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <ComboBox ItemsSource="{Binding QuestionTypes}" SelectedItem="{Binding NewQuestionType}"
+                                                      Style="{StaticResource RoleComboBox}" Height="32" MinHeight="32"
+                                                      Padding="6" Margin="0,0,5,0" />
+                                            <TextBox Grid.Column="1" Text="{Binding NewQuestionOptions, UpdateSourceTrigger=PropertyChanged}"
+                                                     Background="#111A2A" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                                     Padding="6" Margin="0,0,5,0" ToolTip="Phương án, cách nhau bằng dấu ;" />
+                                            <TextBox Grid.Column="2" Text="{Binding NewQuestionPoints, UpdateSourceTrigger=PropertyChanged}"
+                                                     Background="#111A2A" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                                     Padding="6" Margin="0,0,5,0" ToolTip="Điểm" />
+                                            <Button Grid.Column="3" Content="＋" Style="{StaticResource PrimaryButton}"
+                                                    Padding="9,4" Command="{Binding AddQuestionToSelectedAssessmentCommand}" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
                             </Grid>
                         </Border>
 
@@ -450,43 +745,140 @@
 
         <Grid Panel.ZIndex="20" Background="#B3000000"
               Visibility="{Binding IsCreateDialogOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
-            <Border Width="520" Background="#0F1929" BorderBrush="#293A52"
-                    BorderThickness="1" CornerRadius="14" Padding="22"
+            <Border Width="760" MaxHeight="700" Margin="20" Background="#0F1929" BorderBrush="#293A52"
+                    BorderThickness="1" CornerRadius="14" Padding="20"
                     HorizontalAlignment="Center" VerticalAlignment="Center">
-                <StackPanel>
-                    <TextBlock Text="Tạo bài đánh giá" Foreground="#EAF1FA" FontSize="18"
-                               FontWeight="Bold" Margin="0,0,0,14" />
-                    <TextBlock Text="Tên bài" Foreground="#B8C7DB" FontSize="10" />
-                    <TextBox Text="{Binding NewAssessmentTitle, UpdateSourceTrigger=PropertyChanged}"
-                             Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
-                             Padding="9" Margin="0,4,0,10" />
-                    <TextBlock Text="Lớp" Foreground="#B8C7DB" FontSize="10" />
-                    <ComboBox ItemsSource="{Binding ClassNames}" SelectedItem="{Binding NewAssessmentClass}"
-                              Style="{StaticResource RoleComboBox}" Margin="0,4,0,10" />
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Margin="0,0,7,10">
-                            <TextBlock Text="Thời lượng (phút)" Foreground="#B8C7DB" FontSize="10" />
-                            <TextBox Text="{Binding NewAssessmentDuration, UpdateSourceTrigger=PropertyChanged}"
-                                     Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
-                                     Padding="9" Margin="0,4,0,0" />
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Margin="0,0,0,12">
+                        <TextBlock Text="Tạo bài kiểm tra trong ngân hàng" Foreground="#EAF1FA"
+                                   FontSize="18" FontWeight="Bold" />
+                        <TextBlock Text="Lưu nội dung trước; lớp và hạn nộp được chọn ở bước giao bài."
+                                   Foreground="#8293AB" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    </StackPanel>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="120" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,8,10">
+                                    <TextBlock Text="TÊN BÀI KIỂM TRA" Foreground="#B8C7DB" FontSize="9" />
+                                    <TextBox Text="{Binding NewAssessmentTitle, UpdateSourceTrigger=PropertyChanged}"
+                                             Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                             Padding="9" Margin="0,4,0,0" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="0,0,0,10">
+                                    <TextBlock Text="THỜI LƯỢNG (PHÚT)" Foreground="#B8C7DB" FontSize="9" />
+                                    <TextBox Text="{Binding NewAssessmentDuration, UpdateSourceTrigger=PropertyChanged}"
+                                             Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                             Padding="9" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Grid>
+                            <Border Background="#111A2A" BorderBrush="#293A52" BorderThickness="1"
+                                    CornerRadius="9" Padding="12" Margin="0,0,0,9">
+                                <StackPanel>
+                                    <TextBlock Text="THÊM CÂU HỎI / YÊU CẦU" Foreground="#78B8FF"
+                                               FontSize="9" FontWeight="SemiBold" Margin="0,0,0,8" />
+                                    <TextBox Text="{Binding NewQuestionPrompt, UpdateSourceTrigger=PropertyChanged}"
+                                             Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                             Padding="9" MinHeight="52" TextWrapping="Wrap" AcceptsReturn="True"
+                                             VerticalContentAlignment="Top"
+                                             ToolTip="Với loại tệp mã nguồn, nhập yêu cầu lập trình; học viên sẽ nộp câu trả lời hoặc tệp." />
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="1.2*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="100" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox ItemsSource="{Binding QuestionTypes}" SelectedItem="{Binding NewQuestionType}"
+                                                  Style="{StaticResource RoleComboBox}" Height="36" MinHeight="36"
+                                                  Padding="8" Margin="0,0,7,0" />
+                                        <TextBox Grid.Column="1" Text="{Binding NewQuestionOptions, UpdateSourceTrigger=PropertyChanged}"
+                                                 Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                                 Padding="8" Margin="0,0,7,0"
+                                                 ToolTip="Phương án trắc nghiệm, phân cách bằng dấu chấm phẩy" />
+                                        <TextBox Grid.Column="2" Text="{Binding NewQuestionPoints, UpdateSourceTrigger=PropertyChanged}"
+                                                 Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                                 Padding="8" Margin="0,0,7,0" ToolTip="Điểm câu hỏi" />
+                                        <Button Grid.Column="3" Content="＋ Thêm câu" Style="{StaticResource NavButton}"
+                                                Padding="9,5" Command="{Binding AddQuestionCommand}" />
+                                    </Grid>
+                                    <TextBlock Text="Đúng/Sai tự tạo hai lựa chọn. Tự luận và tệp mã nguồn được chấm thủ công; tệp mã nguồn được nộp khi học viên làm bài."
+                                               Foreground="#8293AB" FontSize="9" TextWrapping="Wrap" Margin="0,7,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <ItemsControl ItemsSource="{Binding NewQuestions}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#0B1220" BorderBrush="#293A52" BorderThickness="1"
+                                                CornerRadius="7" Padding="9" Margin="0,0,0,5">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding TypeLabel}" Foreground="#78B8FF"
+                                                           FontSize="8" VerticalAlignment="Top" Margin="0,0,8,0" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Prompt}" Foreground="#D6E0EE"
+                                                           FontSize="9" TextWrapping="Wrap" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Points, StringFormat={}{0} điểm}"
+                                                           Foreground="#8293AB" FontSize="8" Margin="8,0" />
+                                                <Button Grid.Column="3" Content="Xóa" Style="{StaticResource QuietButton}"
+                                                        Foreground="#FF9B9B" Padding="5,0"
+                                                        Command="{Binding DataContext.RemoveQuestionCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                        CommandParameter="{Binding}" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </StackPanel>
-                        <StackPanel Grid.Column="1" Margin="7,0,0,10">
-                            <TextBlock Text="Hạn hoàn thành" Foreground="#B8C7DB" FontSize="10" />
-                            <DatePicker SelectedDate="{Binding NewAssessmentDueDate, Mode=TwoWay}"
-                                        Margin="0,4,0,0" />
+                    </ScrollViewer>
+                    <Grid Grid.Row="2" Margin="0,10,0,0">
+                        <TextBlock Text="{Binding StatusMessage}" Foreground="#F4B860"
+                                   FontSize="10" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   Margin="0,0,240,0" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="Hủy" Style="{StaticResource NavButton}" Padding="12,7"
+                                    Margin="0,0,7,0" Command="{Binding CloseCreateAssessmentCommand}" />
+                            <Button Content="Lưu vào ngân hàng" Style="{StaticResource PrimaryButton}" Padding="13,7"
+                                    Command="{Binding CreateAssessmentCommand}" />
                         </StackPanel>
                     </Grid>
-                    <TextBlock Text="{Binding StatusMessage}" Foreground="#F4B860"
-                               FontSize="10" TextWrapping="Wrap" Margin="0,0,0,8" />
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid Panel.ZIndex="30" Background="#B3000000"
+              Visibility="{Binding IsAssignDialogOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Border Width="470" Background="#0F1929" BorderBrush="#293A52" BorderThickness="1"
+                    CornerRadius="14" Padding="22" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel>
+                    <TextBlock Text="Giao bài kiểm tra cho lớp" Foreground="#EAF1FA"
+                               FontSize="17" FontWeight="Bold" />
+                    <TextBlock Text="{Binding SelectedAssessment.Title}" Foreground="#9AAAC2"
+                               FontSize="10" TextWrapping="Wrap" Margin="0,5,0,14" />
+                    <TextBlock Text="LỚP ĐƯỢC PHÂN CÔNG" Foreground="#B8C7DB" FontSize="9" />
+                    <ComboBox ItemsSource="{Binding ClassNames}" SelectedItem="{Binding AssignmentClass}"
+                              Style="{StaticResource RoleComboBox}" Margin="0,4,0,10" />
+                    <TextBlock Text="HẠN NỘP" Foreground="#B8C7DB" FontSize="9" />
+                    <DatePicker SelectedDate="{Binding AssignmentDueDate, Mode=TwoWay}" Margin="0,4,0,12" />
+                    <TextBlock Text="Khi xác nhận, bài sẽ mở cho học viên trong lớp và danh sách bài nộp sẽ được tạo theo roster hiện tại."
+                               Foreground="#8293AB" FontSize="9" TextWrapping="Wrap" Margin="0,0,0,14" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button Content="Hủy" Style="{StaticResource NavButton}" Padding="13,8"
-                                Margin="0,0,8,0" Command="{Binding CloseCreateAssessmentCommand}" />
-                        <Button Content="Tạo bản nháp" Style="{StaticResource PrimaryButton}" Padding="14,8"
-                                Command="{Binding CreateAssessmentCommand}" />
+                        <Button Content="Hủy" Style="{StaticResource NavButton}" Padding="12,7"
+                                Margin="0,0,7,0" Command="{Binding CloseAssignAssessmentCommand}" />
+                        <Button Content="Xác nhận giao bài" Style="{StaticResource PrimaryButton}" Padding="13,7"
+                                Command="{Binding AssignAssessmentCommand}" />
                     </StackPanel>
                 </StackPanel>
             </Border>

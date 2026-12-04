@@ -157,10 +157,12 @@ public sealed class SchoolStudentRecord : TaskMind.Apps.Utilities.ViewModelBase
         string cohort,
         string admissionStatus,
         IEnumerable<string> registeredCourses,
-        IEnumerable<SchoolStudentEvaluation>? evaluations = null)
+        IEnumerable<SchoolStudentEvaluation>? evaluations = null,
+        string email = "")
     {
         Id = id;
         StudentCode = studentCode;
+        Email = email;
         _name = name;
         _assignedTeacher = assignedTeacher;
         _academicYear = academicYear;
@@ -176,6 +178,7 @@ public sealed class SchoolStudentRecord : TaskMind.Apps.Utilities.ViewModelBase
 
     public string Id { get; }
     public string StudentCode { get; }
+    public string Email { get; }
     public string Name { get => _name; set => SetProperty(ref _name, value); }
     public string AssignedTeacher
     {
@@ -298,7 +301,8 @@ public sealed record SchoolClassStudent(
     string Id,
     string StudentCode,
     string Name,
-    IReadOnlyList<SchoolStudentEvaluation> Evaluations);
+    IReadOnlyList<SchoolStudentEvaluation> Evaluations,
+    string Email = "");
 
 public sealed record SchoolStudentEvaluation(
     string Title,
