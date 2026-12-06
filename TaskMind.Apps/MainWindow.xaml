@@ -10,75 +10,21 @@
         MinHeight="620"
         MinWidth="900"
         WindowStartupLocation="CenterScreen"
-       
+
         AllowsTransparency="True"
         ResizeMode="CanResizeWithGrip"
         WindowStyle="None"
         Background="#0B1220"
         DataContext="{StaticResource NavigationViewModel}">
     <Window.Resources>
-        <Style x:Key="WindowBackButton" TargetType="Button">
-            <Setter Property="Background" Value="#111A2A" />
-            <Setter Property="Foreground" Value="#B8C7DB" />
-            <Setter Property="BorderBrush" Value="#293A52" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="11,5" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="BackBorder"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="8">
-                            <ContentPresenter Margin="{TemplateBinding Padding}"
-                                              HorizontalAlignment="Center"
-                                              VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="BackBorder" Property="Background" Value="#18263B" />
-                                <Setter TargetName="BackBorder" Property="BorderBrush" Value="#4D9FFF" />
-                                <Setter Property="Foreground" Value="#EAF1FA" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="BackBorder" Property="Opacity" Value="0.45" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="WindowCloseButton" TargetType="Button">
-            <Setter Property="Width" Value="42" />
-            <Setter Property="Height" Value="36" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="#9AAAC2" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="FontSize" Value="17" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="CloseBorder"
-                                Background="{TemplateBinding Background}"
-                                CornerRadius="6">
-                            <ContentPresenter HorizontalAlignment="Center"
-                                              VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="CloseBorder" Property="Background" Value="#C42B1C" />
-                                <Setter Property="Foreground" Value="White" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/TaskMind.Apps;component/Styles/Views/MainWindowStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+
+
+        </ResourceDictionary>
     </Window.Resources>
     <Grid Background="#0B1220">
         <Grid.RowDefinitions>

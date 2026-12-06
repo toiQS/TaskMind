@@ -3,23 +3,14 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:userModels="clr-namespace:TaskMind.Apps.Models.Users">
     <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/TaskMind.Apps;component/Styles/Views/UserSkillsViewStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
-        <HierarchicalDataTemplate DataType="{x:Type userModels:UserSkillTreeNode}" ItemsSource="{Binding Children}">
-            <StackPanel Orientation="Horizontal" Margin="2">
-                <TextBlock Text="{Binding Name}" Foreground="#D6E0EE" FontSize="11"/>
-                <TextBlock Text="{Binding LevelLabel, StringFormat=  ·  {0}}" Foreground="#78B8FF" FontSize="10">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding LevelLabel}" Value="">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-            </StackPanel>
-        </HierarchicalDataTemplate>
+
+
+        </ResourceDictionary>
     </UserControl.Resources>
     <ScrollViewer Background="#0B1220" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="32,26,34,32">

@@ -2,7 +2,13 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/TaskMind.Apps;component/Styles/Views/StudentSectionViewStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+
+        </ResourceDictionary>
     </UserControl.Resources>
     <ScrollViewer Background="#0B1220" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="32,26,34,32">
@@ -83,42 +89,7 @@
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Border x:Name="DayCard" Background="#111A2A" BorderBrush="#293A52" BorderThickness="1"
-                                CornerRadius="8" Padding="8" Margin="0,0,7,7">
-                            <StackPanel>
-                                <TextBlock Text="{Binding DayName}" Foreground="#8293AB"
-                                           FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                                <TextBlock Text="{Binding DayNumber}" Foreground="#EAF1FA"
-                                           FontSize="19" FontWeight="Bold" HorizontalAlignment="Center"
-                                           Margin="0,3,0,8" />
-                                <ItemsControl ItemsSource="{Binding Events}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Background="#142743" CornerRadius="5"
-                                                    Padding="6" Margin="0,0,0,5">
-                                                <StackPanel>
-                                                    <TextBlock Text="{Binding StartAt, StringFormat={}{0:HH:mm}}"
-                                                               Foreground="#78B8FF" FontSize="9" />
-                                                    <TextBlock Text="{Binding Title}" Foreground="#D6E0EE"
-                                                               FontSize="10" FontWeight="SemiBold"
-                                                               TextWrapping="Wrap" Margin="0,2,0,0" />
-                                                    <TextBlock Text="{Binding Detail}" Foreground="#8293AB"
-                                                               FontSize="9" TextWrapping="Wrap" Margin="0,2,0,0" />
-                                                </StackPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </Border>
-                        <DataTemplate.Triggers>
-                            <DataTrigger Binding="{Binding IsToday}" Value="True">
-                                <Setter TargetName="DayCard" Property="BorderBrush" Value="#4D9FFF" />
-                                <Setter TargetName="DayCard" Property="Background" Value="#142743" />
-                            </DataTrigger>
-                        </DataTemplate.Triggers>
-                    </DataTemplate>
+                    <StaticResource ResourceKey="StudentSectionViewResource001" />
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
@@ -378,58 +349,11 @@
                     Visibility="{Binding ShowGenericItems, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <ScrollViewer MaxHeight="{Binding GenericItemsMaxHeight}">
                     <ScrollViewer.Style>
-                        <Style TargetType="ScrollViewer">
-                            <Setter Property="VerticalScrollBarVisibility" Value="Disabled" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsRegistration}" Value="True">
-                                    <Setter Property="Height" Value="460" />
-                                    <Setter Property="VerticalScrollBarVisibility" Value="Visible" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
+                        <StaticResource ResourceKey="StudentSectionViewResource002" />
                     </ScrollViewer.Style>
                     <ItemsControl ItemsSource="{Binding ItemsView}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border BorderBrush="#1F3048" BorderThickness="0,0,0,1" Padding="0,13">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Margin="0,0,18,0" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Title}" Foreground="#D6E0EE"
-                                                       FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                            <TextBlock Text="{Binding Detail}" Foreground="#8293AB"
-                                                       FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="1" HorizontalAlignment="Right">
-                                            <TextBlock Text="{Binding Status}" Foreground="#78B8FF"
-                                                       FontSize="10" HorizontalAlignment="Right" />
-                                            <TextBlock Text="{Binding Meta}" Foreground="#60728C"
-                                                       FontSize="9" HorizontalAlignment="Right" Margin="0,4,0,0" />
-                                            <Button Content="{Binding ActionText}"
-                                                    Command="{Binding DataContext.ItemActionCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
-                                                    CommandParameter="{Binding}"
-                                                    IsEnabled="{Binding IsActionEnabled}"
-                                                    Padding="10,6"
-                                                    Margin="0,8,0,0">
-                                                <Button.Style>
-                                                    <Style TargetType="Button" BasedOn="{StaticResource NavButton}">
-                                                        <Setter Property="Padding" Value="10,6" />
-                                                        <Setter Property="Margin" Value="0,8,0,0" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding ActionText}" Value="">
-                                                                <Setter Property="Visibility" Value="Collapsed" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Button.Style>
-                                            </Button>
-                                        </StackPanel>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
+                            <StaticResource ResourceKey="StudentSectionViewResource003" />
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>

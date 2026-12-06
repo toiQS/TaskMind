@@ -11,110 +11,17 @@
         WindowStyle="None"
         Background="#0B1220">
     <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/TaskMind.Apps;component/Styles/Views/StaffProjectDetailsWindowStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
-        <Style x:Key="FlatTabButton" TargetType="Button">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="#9AAAC2" />
-            <Setter Property="BorderThickness" Value="0,0,0,2" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="TabBorder"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="5">
-                            <ContentPresenter Margin="{TemplateBinding Padding}"
-                                              HorizontalAlignment="Center"
-                                              VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="TabBorder" Property="Opacity" Value="0.88" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="TabBorder" Property="Opacity" Value="0.72" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="TabBorder" Property="Opacity" Value="0.45" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="MainTabButton" TargetType="Button" BasedOn="{StaticResource FlatTabButton}">
-            <Setter Property="Padding" Value="16,12" />
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding IsInformationTabSelected}" Value="True">
-                    <Setter Property="Background" Value="#142743" />
-                    <Setter Property="Foreground" Value="#EAF1FA" />
-                    <Setter Property="BorderBrush" Value="#4D9FFF" />
-                </DataTrigger>
-                <DataTrigger Binding="{Binding IsMembersTabSelected}" Value="True">
-                    <Setter Property="Background" Value="#142743" />
-                    <Setter Property="Foreground" Value="#EAF1FA" />
-                    <Setter Property="BorderBrush" Value="#4D9FFF" />
-                </DataTrigger>
-                <DataTrigger Binding="{Binding IsProgressTabSelected}" Value="True">
-                    <Setter Property="Background" Value="#142743" />
-                    <Setter Property="Foreground" Value="#EAF1FA" />
-                    <Setter Property="BorderBrush" Value="#4D9FFF" />
-                </DataTrigger>
-                <DataTrigger Binding="{Binding IsSourceTabSelected}" Value="True">
-                    <Setter Property="Background" Value="#142743" />
-                    <Setter Property="Foreground" Value="#EAF1FA" />
-                    <Setter Property="BorderBrush" Value="#4D9FFF" />
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-        <Style x:Key="EnvironmentButton" TargetType="Button" BasedOn="{StaticResource FlatTabButton}">
-            <Setter Property="Background" Value="#111A2A" />
-            <Setter Property="BorderBrush" Value="#293A52" />
-            <Setter Property="BorderThickness" Value="1,1,1,1" />
-            <Setter Property="Padding" Value="14,9" />
-            <Setter Property="Margin" Value="0,0,8,0" />
-            <Setter Property="FontSize" Value="10" />
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                    <Setter Property="Background" Value="#142743" />
-                    <Setter Property="BorderBrush" Value="#4D9FFF" />
-                    <Setter Property="Foreground" Value="#EAF1FA" />
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-        <Style x:Key="SourceTabButton" TargetType="Button" BasedOn="{StaticResource FlatTabButton}">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Padding" Value="11,9" />
-            <Setter Property="FontSize" Value="10" />
-            <Setter Property="BorderThickness" Value="0,0,0,2" />
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding SelectedEnvironment.IsChangesSelected}" Value="True">
-                    <Setter Property="Background" Value="#142743" />
-                    <Setter Property="BorderBrush" Value="#4D9FFF" />
-                    <Setter Property="Foreground" Value="#EAF1FA" />
-                </DataTrigger>
-                <DataTrigger Binding="{Binding SelectedEnvironment.IsHistorySelected}" Value="True">
-                    <Setter Property="Background" Value="#142743" />
-                    <Setter Property="BorderBrush" Value="#4D9FFF" />
-                    <Setter Property="Foreground" Value="#EAF1FA" />
-                </DataTrigger>
-                <DataTrigger Binding="{Binding SelectedEnvironment.IsLogsSelected}" Value="True">
-                    <Setter Property="Background" Value="#142743" />
-                    <Setter Property="BorderBrush" Value="#4D9FFF" />
-                    <Setter Property="Foreground" Value="#EAF1FA" />
-                </DataTrigger>
-                <DataTrigger Binding="{Binding SelectedEnvironment.IsFilesSelected}" Value="True">
-                    <Setter Property="Background" Value="#142743" />
-                    <Setter Property="BorderBrush" Value="#4D9FFF" />
-                    <Setter Property="Foreground" Value="#EAF1FA" />
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
+
+
+
+
+
+        </ResourceDictionary>
     </Window.Resources>
 
     <Grid>
@@ -305,106 +212,7 @@
                     <ItemsControl ItemsSource="{Binding Milestones}"
                                   Visibility="{Binding HasMilestones, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Background="#111A2A" BorderBrush="#293A52" BorderThickness="1"
-                                        CornerRadius="9" Padding="16" Margin="0,0,0,9">
-                                    <StackPanel>
-                                        <Grid>
-                                            <TextBlock Text="{Binding Title}" Foreground="#D6E0EE"
-                                                       FontSize="12" FontWeight="SemiBold"
-                                                       Margin="0,0,90,0" />
-                                            <TextBlock Text="{Binding ProgressPercent, StringFormat={}{0}%}"
-                                                       Foreground="#78B8FF" FontSize="11" FontWeight="SemiBold"
-                                                       HorizontalAlignment="Right" />
-                                        </Grid>
-                                        <Grid Margin="0,6,0,0">
-                                            <TextBlock Text="{Binding Status}" Foreground="#8293AB" FontSize="9" />
-                                            <TextBlock Text="{Binding UpdatedAt}" Foreground="#60728C"
-                                                       FontSize="9" HorizontalAlignment="Right" />
-                                        </Grid>
-                                        <ProgressBar Value="{Binding ProgressPercent, Mode=OneWay}" Maximum="100"
-                                                     Height="6" Margin="0,9,0,0"
-                                                     Background="#24344B" Foreground="#4D9FFF" />
-                                        <TextBlock Text="{Binding ProgressDetailsLabel}" Foreground="#9AAAC2"
-                                                   FontSize="9" Margin="0,8,0,0" />
-                                        <TextBlock Text="{Binding AssigneesLabel}" Foreground="#9AAAC2"
-                                                   FontSize="10" TextWrapping="Wrap" Margin="0,5,0,5" />
-                                        <ItemsControl ItemsSource="{Binding Requirements}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Background="#0F1929" CornerRadius="6"
-                                                            Padding="9,7" Margin="0,3,0,0">
-                                                        <Grid>
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="*" />
-                                                                <ColumnDefinition Width="Auto" />
-                                                            </Grid.ColumnDefinitions>
-                                                            <StackPanel>
-                                                                <TextBlock Text="{Binding Title}" Foreground="#D6E0EE"
-                                                                           FontSize="10" TextWrapping="Wrap" />
-                                                                <TextBlock Foreground="#8293AB" FontSize="9"
-                                                                           Margin="0,3,0,0">
-                                                                    <Run Text="{Binding Weight}" />
-                                                                    <Run Text=" điểm · " />
-                                                                    <Run Text="{Binding AssigneeName}" />
-                                                                </TextBlock>
-                                                            </StackPanel>
-                                                            <Button Grid.Column="1" Padding="8,4"
-                                                                    Margin="8,0,0,0"
-                                                                    Command="{Binding DataContext.ToggleRequirementCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                    CommandParameter="{Binding}">
-                                                                <Button.Style>
-                                                                    <Style TargetType="Button" BasedOn="{StaticResource NavButton}">
-                                                                        <Setter Property="Content" Value="Hoàn thành" />
-                                                                        <Style.Triggers>
-                                                                            <DataTrigger Binding="{Binding IsCompleted}" Value="True">
-                                                                                <Setter Property="Content" Value="Đã xong" />
-                                                                            </DataTrigger>
-                                                                            <DataTrigger Binding="{Binding DataContext.CanManageProgress, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
-                                                                                <Setter Property="Visibility" Value="Collapsed" />
-                                                                            </DataTrigger>
-                                                                        </Style.Triggers>
-                                                                    </Style>
-                                                                </Button.Style>
-                                                            </Button>
-                                                            <TextBlock Grid.Column="1" Text="{Binding StatusLabel}"
-                                                                       FontSize="9"
-                                                                       VerticalAlignment="Center">
-                                                                <TextBlock.Style>
-                                                                    <Style TargetType="TextBlock">
-                                                                        <Setter Property="Foreground" Value="#77D99B" />
-                                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                                        <Style.Triggers>
-                                                                            <DataTrigger Binding="{Binding DataContext.CanManageProgress, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
-                                                                                <Setter Property="Visibility" Value="Visible" />
-                                                                            </DataTrigger>
-                                                                            <DataTrigger Binding="{Binding IsCompleted}" Value="False">
-                                                                                <Setter Property="Foreground" Value="#8293AB" />
-                                                                            </DataTrigger>
-                                                                        </Style.Triggers>
-                                                                    </Style>
-                                                                </TextBlock.Style>
-                                                            </TextBlock>
-                                                        </Grid>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
-                                                    Margin="0,8,0,0"
-                                                    Visibility="{Binding DataContext.CanManageProgress, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                            <Button Content="Sửa" Style="{StaticResource NavButton}"
-                                                    Padding="10,5" Margin="0,0,6,0"
-                                                    Command="{Binding DataContext.EditMilestoneCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                    CommandParameter="{Binding}" />
-                                            <Button Content="Xóa" Style="{StaticResource NavButton}"
-                                                    Foreground="#FF9B9B" Padding="10,5"
-                                                    Command="{Binding DataContext.DeleteMilestoneCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                    CommandParameter="{Binding}" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
+                            <StaticResource ResourceKey="StaffProjectDetailsWindowResource001" />
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <TextBlock Text="Chưa có giai đoạn nào. Hãy thêm giai đoạn đầu tiên cho dự án."
@@ -489,31 +297,7 @@
                                          Background="Transparent" BorderThickness="0" Margin="6"
                                          Visibility="{Binding SelectedEnvironment.IsChangesSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <ListBox.ItemContainerStyle>
-                                        <Style TargetType="ListBoxItem">
-                                            <Setter Property="Padding" Value="0" />
-                                            <Setter Property="Margin" Value="0,0,0,3" />
-                                            <Setter Property="Background" Value="Transparent" />
-                                            <Setter Property="BorderThickness" Value="0" />
-                                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                            <Setter Property="Template">
-                                                <Setter.Value>
-                                                    <ControlTemplate TargetType="ListBoxItem">
-                                                        <Border x:Name="ItemBorder" Background="{TemplateBinding Background}"
-                                                                CornerRadius="5">
-                                                            <ContentPresenter />
-                                                        </Border>
-                                                        <ControlTemplate.Triggers>
-                                                            <Trigger Property="IsSelected" Value="True">
-                                                                <Setter TargetName="ItemBorder" Property="Background" Value="#142743" />
-                                                            </Trigger>
-                                                            <Trigger Property="IsMouseOver" Value="True">
-                                                                <Setter TargetName="ItemBorder" Property="Background" Value="#18263B" />
-                                                            </Trigger>
-                                                        </ControlTemplate.Triggers>
-                                                    </ControlTemplate>
-                                                </Setter.Value>
-                                            </Setter>
-                                        </Style>
+                                        <StaticResource ResourceKey="StaffProjectDetailsWindowResource002" />
                                     </ListBox.ItemContainerStyle>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
@@ -544,31 +328,7 @@
                                          Background="Transparent" BorderThickness="0" Margin="6"
                                          Visibility="{Binding SelectedEnvironment.IsHistorySelected, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <ListBox.ItemContainerStyle>
-                                        <Style TargetType="ListBoxItem">
-                                            <Setter Property="Padding" Value="0" />
-                                            <Setter Property="Margin" Value="0,0,0,3" />
-                                            <Setter Property="Background" Value="Transparent" />
-                                            <Setter Property="BorderThickness" Value="0" />
-                                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                            <Setter Property="Template">
-                                                <Setter.Value>
-                                                    <ControlTemplate TargetType="ListBoxItem">
-                                                        <Border x:Name="ItemBorder" Background="{TemplateBinding Background}"
-                                                                CornerRadius="5">
-                                                            <ContentPresenter />
-                                                        </Border>
-                                                        <ControlTemplate.Triggers>
-                                                            <Trigger Property="IsSelected" Value="True">
-                                                                <Setter TargetName="ItemBorder" Property="Background" Value="#142743" />
-                                                            </Trigger>
-                                                            <Trigger Property="IsMouseOver" Value="True">
-                                                                <Setter TargetName="ItemBorder" Property="Background" Value="#18263B" />
-                                                            </Trigger>
-                                                        </ControlTemplate.Triggers>
-                                                    </ControlTemplate>
-                                                </Setter.Value>
-                                            </Setter>
-                                        </Style>
+                                        <StaticResource ResourceKey="StaffProjectDetailsWindowResource003" />
                                     </ListBox.ItemContainerStyle>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
@@ -616,31 +376,7 @@
                                              SelectedItem="{Binding SelectedEnvironment.SelectedPendingUploadFile, Mode=TwoWay}"
                                              Background="Transparent" BorderThickness="0" Margin="0,0,0,8">
                                         <ListBox.ItemContainerStyle>
-                                            <Style TargetType="ListBoxItem">
-                                                <Setter Property="Padding" Value="0" />
-                                                <Setter Property="Margin" Value="0,0,0,3" />
-                                                <Setter Property="Background" Value="Transparent" />
-                                                <Setter Property="BorderThickness" Value="0" />
-                                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                                <Setter Property="Template">
-                                                    <Setter.Value>
-                                                        <ControlTemplate TargetType="ListBoxItem">
-                                                            <Border x:Name="ItemBorder" Background="{TemplateBinding Background}"
-                                                                    CornerRadius="5">
-                                                                <ContentPresenter />
-                                                            </Border>
-                                                            <ControlTemplate.Triggers>
-                                                                <Trigger Property="IsSelected" Value="True">
-                                                                    <Setter TargetName="ItemBorder" Property="Background" Value="#142743" />
-                                                                </Trigger>
-                                                                <Trigger Property="IsMouseOver" Value="True">
-                                                                    <Setter TargetName="ItemBorder" Property="Background" Value="#18263B" />
-                                                                </Trigger>
-                                                            </ControlTemplate.Triggers>
-                                                        </ControlTemplate>
-                                                    </Setter.Value>
-                                                </Setter>
-                                            </Style>
+                                            <StaticResource ResourceKey="StaffProjectDetailsWindowResource004" />
                                         </ListBox.ItemContainerStyle>
                                         <ListBox.ItemTemplate>
                                             <DataTemplate>
@@ -666,31 +402,7 @@
                                              SelectedItem="{Binding SelectedEnvironment.SelectedUploadedFile, Mode=TwoWay}"
                                              Background="Transparent" BorderThickness="0">
                                         <ListBox.ItemContainerStyle>
-                                            <Style TargetType="ListBoxItem">
-                                                <Setter Property="Padding" Value="0" />
-                                                <Setter Property="Margin" Value="0,0,0,3" />
-                                                <Setter Property="Background" Value="Transparent" />
-                                                <Setter Property="BorderThickness" Value="0" />
-                                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                                <Setter Property="Template">
-                                                    <Setter.Value>
-                                                        <ControlTemplate TargetType="ListBoxItem">
-                                                            <Border x:Name="ItemBorder" Background="{TemplateBinding Background}"
-                                                                    CornerRadius="5">
-                                                                <ContentPresenter />
-                                                            </Border>
-                                                            <ControlTemplate.Triggers>
-                                                                <Trigger Property="IsSelected" Value="True">
-                                                                    <Setter TargetName="ItemBorder" Property="Background" Value="#142743" />
-                                                                </Trigger>
-                                                                <Trigger Property="IsMouseOver" Value="True">
-                                                                    <Setter TargetName="ItemBorder" Property="Background" Value="#18263B" />
-                                                                </Trigger>
-                                                            </ControlTemplate.Triggers>
-                                                        </ControlTemplate>
-                                                    </Setter.Value>
-                                                </Setter>
-                                            </Style>
+                                            <StaticResource ResourceKey="StaffProjectDetailsWindowResource005" />
                                         </ListBox.ItemContainerStyle>
                                         <ListBox.ItemTemplate>
                                             <DataTemplate>
@@ -735,48 +447,7 @@
                                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
                                         <ItemsControl ItemsSource="{Binding SelectedEnvironment.SelectedDiffLines}">
                                             <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border x:Name="DiffLineBackground" Padding="0,3" Background="Transparent">
-                                                        <Grid>
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="40" />
-                                                                <ColumnDefinition Width="40" />
-                                                                <ColumnDefinition Width="22" />
-                                                                <ColumnDefinition Width="*" />
-                                                            </Grid.ColumnDefinitions>
-                                                            <TextBlock Text="{Binding OldLine}" Foreground="#60728C"
-                                                                       FontFamily="Consolas" FontSize="10"
-                                                                       HorizontalAlignment="Center" />
-                                                            <TextBlock Grid.Column="1" Text="{Binding NewLine}"
-                                                                       Foreground="#60728C" FontFamily="Consolas"
-                                                                       FontSize="10" HorizontalAlignment="Center" />
-                                                            <TextBlock x:Name="DiffSign" Grid.Column="2"
-                                                                       Text="{Binding Kind}" Foreground="#8293AB"
-                                                                       FontFamily="Consolas" FontSize="10"
-                                                                       HorizontalAlignment="Center" />
-                                                            <TextBlock x:Name="DiffText" Grid.Column="3" Text="{Binding Text}"
-                                                                       Foreground="#C5D0DE" FontFamily="Consolas"
-                                                                       FontSize="10" TextWrapping="NoWrap" />
-                                                        </Grid>
-                                                    </Border>
-                                                    <DataTemplate.Triggers>
-                                                        <DataTrigger Binding="{Binding Kind}" Value="addition">
-                                                            <Setter TargetName="DiffLineBackground" Property="Background" Value="#10271F" />
-                                                            <Setter TargetName="DiffSign" Property="Text" Value="+" />
-                                                            <Setter TargetName="DiffSign" Property="Foreground" Value="#77D99B" />
-                                                            <Setter TargetName="DiffText" Property="Foreground" Value="#B8E8C6" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding Kind}" Value="deletion">
-                                                            <Setter TargetName="DiffLineBackground" Property="Background" Value="#2A191E" />
-                                                            <Setter TargetName="DiffSign" Property="Text" Value="-" />
-                                                            <Setter TargetName="DiffSign" Property="Foreground" Value="#FF8A8A" />
-                                                            <Setter TargetName="DiffText" Property="Foreground" Value="#F1C0C0" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding Kind}" Value="context">
-                                                            <Setter TargetName="DiffSign" Property="Text" Value=" " />
-                                                        </DataTrigger>
-                                                    </DataTemplate.Triggers>
-                                                </DataTemplate>
+                                                <StaticResource ResourceKey="StaffProjectDetailsWindowResource006" />
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                     </ScrollViewer>
@@ -912,17 +583,7 @@
         <Border Grid.Row="3" Background="#0F1929" BorderBrush="#1F3048" BorderThickness="0,1,0,0"
                 Padding="14,10">
             <Border.Style>
-                <Style TargetType="Border">
-                    <Setter Property="Visibility" Value="Visible" />
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsSourceTabSelected}" Value="False">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                        <DataTrigger Binding="{Binding SelectedEnvironment.IsFilesSelected}" Value="True">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
+                <StaticResource ResourceKey="StaffProjectDetailsWindowResource007" />
             </Border.Style>
             <Grid>
                 <Grid.ColumnDefinitions>

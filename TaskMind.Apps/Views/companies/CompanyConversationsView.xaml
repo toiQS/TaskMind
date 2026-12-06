@@ -2,7 +2,13 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/TaskMind.Apps;component/Styles/Views/CompanyConversationsViewStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+
+        </ResourceDictionary>
     </UserControl.Resources>
     <Grid Background="#0B1220">
         <Grid Margin="30,24,30,28">
@@ -53,82 +59,10 @@
                                  BorderThickness="0"
                                  ScrollViewer.VerticalScrollBarVisibility="Auto">
                             <ListBox.ItemContainerStyle>
-                                <Style TargetType="ListBoxItem">
-                                    <Setter Property="Padding" Value="0" />
-                                    <Setter Property="Margin" Value="0,0,0,6" />
-                                    <Setter Property="Background" Value="Transparent" />
-                                    <Setter Property="BorderThickness" Value="0" />
-                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="ListBoxItem">
-                                                <Border x:Name="ItemBorder" Background="{TemplateBinding Background}" CornerRadius="8">
-                                                    <ContentPresenter />
-                                                </Border>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsSelected" Value="True">
-                                                        <Setter TargetName="ItemBorder" Property="Background" Value="#142743" />
-                                                    </Trigger>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="ItemBorder" Property="Background" Value="#18263B" />
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Style>
+                                <StaticResource ResourceKey="CompanyConversationsViewResource001" />
                             </ListBox.ItemContainerStyle>
                             <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid Margin="10,11">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Name}"
-                                                       Foreground="#D6E0EE"
-                                                       FontSize="12"
-                                                       FontWeight="SemiBold"
-                                                       TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding Context}"
-                                                       Foreground="#60728C"
-                                                       FontSize="10"
-                                                       Margin="0,4,0,0" />
-                                            <TextBlock Text="{Binding LastMessage}"
-                                                       Foreground="#8293AB"
-                                                       FontSize="10"
-                                                       Margin="0,7,0,0"
-                                                       TextTrimming="CharacterEllipsis" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="1" HorizontalAlignment="Right">
-                                            <TextBlock Text="{Binding LastMessageTime}"
-                                                       Foreground="#60728C"
-                                                       FontSize="9"
-                                                       HorizontalAlignment="Right" />
-                                            <Border Background="#4D9FFF"
-                                                    CornerRadius="9"
-                                                    Padding="6,2"
-                                                    Margin="0,8,0,0"
-                                                    HorizontalAlignment="Right">
-                                                <Border.Style>
-                                                    <Style TargetType="Border">
-                                                        <Setter Property="Visibility" Value="Visible" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding UnreadCount}" Value="0">
-                                                                <Setter Property="Visibility" Value="Collapsed" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Border.Style>
-                                                <TextBlock Text="{Binding UnreadCount}"
-                                                           Foreground="#06111F"
-                                                           FontSize="9"
-                                                           FontWeight="Bold" />
-                                            </Border>
-                                        </StackPanel>
-                                    </Grid>
-                                </DataTemplate>
+                                <StaticResource ResourceKey="CompanyConversationsViewResource002" />
                             </ListBox.ItemTemplate>
                         </ListBox>
                     </Border>
@@ -215,41 +149,7 @@
                                 <ItemsControl ItemsSource="{Binding SelectedMessages}"
                                               Visibility="{Binding HasMessages, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border CornerRadius="10"
-                                                    Padding="12"
-                                                    Margin="0,0,0,10">
-                                                <Border.Style>
-                                                    <Style TargetType="Border">
-                                                        <Setter Property="Background" Value="#18263B" />
-                                                        <Setter Property="HorizontalAlignment" Value="Left" />
-                                                        <Setter Property="MaxWidth" Value="420" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsOutgoing}" Value="True">
-                                                                <Setter Property="HorizontalAlignment" Value="Right" />
-                                                                <Setter Property="Background" Value="#142743" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Border.Style>
-                                                <StackPanel>
-                                                    <TextBlock Text="{Binding Sender}"
-                                                               Foreground="#78B8FF"
-                                                               FontSize="10"
-                                                               FontWeight="SemiBold" />
-                                                    <TextBlock Text="{Binding Content}"
-                                                               Foreground="#D6E0EE"
-                                                               FontSize="12"
-                                                               TextWrapping="Wrap"
-                                                               Margin="0,5,0,0" />
-                                                    <TextBlock Text="{Binding Time}"
-                                                               Foreground="#60728C"
-                                                               FontSize="9"
-                                                               HorizontalAlignment="Right"
-                                                               Margin="0,6,0,0" />
-                                                </StackPanel>
-                                            </Border>
-                                        </DataTemplate>
+                                        <StaticResource ResourceKey="CompanyConversationsViewResource003" />
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                                 <TextBlock Text="Chưa có tin nhắn trong hội thoại này."

@@ -9,7 +9,13 @@
         WindowStartupLocation="CenterOwner"
         Background="#0B1220">
     <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/TaskMind.Apps;component/Styles/Views/StudentExamWindowStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+
+        </ResourceDictionary>
     </Window.Resources>
     <Grid Margin="28">
         <Grid.RowDefinitions>
@@ -29,62 +35,7 @@
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <ItemsControl ItemsSource="{Binding Questions}">
                 <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Border Background="#111A2A" BorderBrush="#293A52" BorderThickness="1"
-                                CornerRadius="10" Padding="16" Margin="0,0,0,12">
-                            <StackPanel>
-                                <TextBlock Text="{Binding Prompt}" Foreground="#EAF1FA"
-                                           FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                <ComboBox ItemsSource="{Binding Options}"
-                                          SelectedItem="{Binding Answer, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                          Background="#0F1929" Foreground="#EAF1FA"
-                                          BorderBrush="#293A52" Padding="8" Margin="0,12,0,0">
-                                    <ComboBox.Style>
-                                        <Style TargetType="ComboBox" BasedOn="{StaticResource RoleComboBox}">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsTrueFalse}" Value="True">
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </ComboBox.Style>
-                                </ComboBox>
-                                <TextBox Text="{Binding Answer, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         AcceptsReturn="True" TextWrapping="Wrap"
-                                         MinHeight="100" VerticalScrollBarVisibility="Auto"
-                                         Background="#0F1929" Foreground="#EAF1FA" BorderBrush="#293A52"
-                                         Padding="10" Margin="0,12,0,0">
-                                    <TextBox.Style>
-                                        <Style TargetType="TextBox">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsEssay}" Value="True">
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding IsCode}" Value="True">
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBox.Style>
-                                </TextBox>
-                                <Grid Visibility="{Binding IsCode, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                      Margin="0,10,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox Grid.Column="0" Text="{Binding DataContext.CodeFilePath, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
-                                             IsReadOnly="True" Background="#0F1929" Foreground="#9AAAC2"
-                                             BorderBrush="#293A52" Padding="9" />
-                                    <Button Grid.Column="1" Content="Chọn tệp mã nguồn"
-                                            Command="{Binding DataContext.BrowseCodeFileCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
-                                            Style="{StaticResource NavButton}" Padding="12,7" Margin="8,0,0,0" />
-                                </Grid>
-                            </StackPanel>
-                        </Border>
-                    </DataTemplate>
+                    <StaticResource ResourceKey="StudentExamWindowResource001" />
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </ScrollViewer>

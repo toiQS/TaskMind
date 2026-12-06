@@ -1,6 +1,13 @@
 <UserControl x:Class="TaskMind.Apps.Views.RoleSelectionView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/TaskMind.Apps;component/Styles/Views/RoleSelectionViewStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
     <Grid Background="#0B1220">
         <ScrollViewer VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
@@ -63,93 +70,10 @@
                                 </ItemsPanelTemplate>
                             </ListBox.ItemsPanel>
                             <ListBox.ItemContainerStyle>
-                                <Style TargetType="ListBoxItem">
-                                    <Setter Property="Padding" Value="0" />
-                                    <Setter Property="Margin" Value="0,0,10,10" />
-                                    <Setter Property="Background" Value="Transparent" />
-                                    <Setter Property="BorderThickness" Value="0" />
-                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="ListBoxItem">
-                                                <ContentPresenter />
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Style>
+                                <StaticResource ResourceKey="RoleSelectionViewResource001" />
                             </ListBox.ItemContainerStyle>
                             <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <Border x:Name="RoleCard"
-                                            MinHeight="76"
-                                            Padding="14,12"
-                                            Background="#111A2A"
-                                            BorderBrush="#293A52"
-                                            BorderThickness="1"
-                                            CornerRadius="10">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="40" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-
-                                            <Border Width="34"
-                                                    Height="34"
-                                                    CornerRadius="9"
-                                                    Background="#142743"
-                                                    VerticalAlignment="Top">
-                                                <TextBlock Text="{Binding Symbol}"
-                                                           Foreground="#4D9FFF"
-                                                           FontSize="14"
-                                                           FontWeight="Bold"
-                                                           HorizontalAlignment="Center"
-                                                           VerticalAlignment="Center" />
-                                            </Border>
-                                            <StackPanel Grid.Column="1" Margin="10,0,8,0">
-                                                <TextBlock Text="{Binding Title}"
-                                                           Foreground="#EAF1FA"
-                                                           FontSize="13"
-                                                           FontWeight="SemiBold"
-                                                           TextWrapping="Wrap" />
-                                                <TextBlock Text="{Binding Description}"
-                                                           Foreground="#8293AB"
-                                                           FontSize="11"
-                                                           TextWrapping="Wrap"
-                                                           Margin="0,4,0,0" />
-                                            </StackPanel>
-                                            <TextBlock Grid.Column="2"
-                                                       Text="&#x2713;"
-                                                       Foreground="#4D9FFF"
-                                                       FontSize="15"
-                                                       FontWeight="Bold"
-                                                       VerticalAlignment="Center">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=IsSelected}"
-                                                                         Value="True">
-                                                                <Setter Property="Visibility" Value="Visible" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </Grid>
-                                    </Border>
-                                    <DataTemplate.Triggers>
-                                        <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=IsSelected}"
-                                                     Value="True">
-                                            <Setter TargetName="RoleCard" Property="Background" Value="#142743" />
-                                            <Setter TargetName="RoleCard" Property="BorderBrush" Value="#4D9FFF" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=IsMouseOver}"
-                                                     Value="True">
-                                            <Setter TargetName="RoleCard" Property="BorderBrush" Value="#466384" />
-                                        </DataTrigger>
-                                    </DataTemplate.Triggers>
-                                </DataTemplate>
+                                <StaticResource ResourceKey="RoleSelectionViewResource002" />
                             </ListBox.ItemTemplate>
                         </ListBox>
 

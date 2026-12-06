@@ -1,0 +1,46 @@
+<ResourceDictionary
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style TargetType="ListBoxItem" x:Key="TeacherNominationsViewResource001">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="Margin" Value="0,0,0,6" />
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="BorderThickness" Value="0" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <ContentPresenter />
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+    <DataTemplate x:Key="TeacherNominationsViewResource002">
+                                    <Border x:Name="NominationCard" Background="#0F1929" BorderBrush="#293A52"
+                                            BorderThickness="1" CornerRadius="8" Padding="9">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding StudentName}" Foreground="#EAF1FA"
+                                                           FontSize="11" FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding TargetPosition}" Foreground="#9AAAC2"
+                                                           FontSize="9" Margin="0,3,0,0" />
+                                                <TextBlock Text="{Binding NominatedAt}" Foreground="#60728C"
+                                                           FontSize="8" Margin="0,3,0,0" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1" Text="{Binding StatusLabel}"
+                                                       Foreground="#FFBE69" FontSize="8" Margin="8,2,0,0" />
+                                        </Grid>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=IsSelected}"
+                                                     Value="True">
+                                            <Setter TargetName="NominationCard" Property="Background" Value="#142743" />
+                                            <Setter TargetName="NominationCard" Property="BorderBrush" Value="#4D9FFF" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+</ResourceDictionary>

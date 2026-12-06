@@ -2,7 +2,13 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/TaskMind.Apps;component/Styles/Views/AdminServicePackagesViewStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+
+        </ResourceDictionary>
     </UserControl.Resources>
     <Grid Background="#0B1220">
         <ScrollViewer VerticalScrollBarVisibility="Auto"
@@ -72,14 +78,7 @@
                             Command="{Binding SelectCatalogCommand}"
                             Padding="14,10">
                         <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource NavButton}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsCatalogSelected}" Value="True">
-                                        <Setter Property="Background" Value="#142743" />
-                                        <Setter Property="Foreground" Value="#4D9FFF" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
+                            <StaticResource ResourceKey="AdminServicePackagesViewResource001" />
                         </Button.Style>
                     </Button>
                     <Button Content="Gán gói cho tổ chức"
@@ -87,14 +86,7 @@
                             Padding="14,10"
                             Margin="8,0,0,0">
                         <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource NavButton}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsAssignmentsSelected}" Value="True">
-                                        <Setter Property="Background" Value="#142743" />
-                                        <Setter Property="Foreground" Value="#4D9FFF" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
+                            <StaticResource ResourceKey="AdminServicePackagesViewResource002" />
                         </Button.Style>
                     </Button>
                 </StackPanel>
