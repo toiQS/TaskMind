@@ -1,0 +1,58 @@
+<UserControl x:Class="TaskMind.Apps.Views.Auths.EmailVerificationView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Background="#0B1220">
+        <Border MaxWidth="480"
+                Margin="24"
+                Padding="38,34"
+                Background="#0F1929"
+                BorderBrush="#1F3048"
+                BorderThickness="1"
+                CornerRadius="20"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center">
+            <StackPanel>
+                <TextBlock Text="Xác minh email"
+                           Foreground="#EAF1FA"
+                           FontSize="28"
+                           FontWeight="Bold" />
+                <TextBlock Text="Nhập email và mã xác minh được gửi tới bạn."
+                           Foreground="#9AAAC2"
+                           FontSize="14"
+                           TextWrapping="Wrap"
+                           Margin="0,8,0,24" />
+
+                <TextBlock Text="Email" Foreground="#D6E0EE" Margin="0,0,0,7" />
+                <TextBox Style="{StaticResource InputBox}"
+                         Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="Email" />
+
+                <Button Content="Gửi mã xác minh"
+                        Style="{StaticResource LinkButton}"
+                        Command="{Binding RequestVerificationCommand}"
+                        HorizontalAlignment="Right"
+                        Margin="0,8,0,18" />
+
+                <TextBlock Text="Mã xác minh" Foreground="#D6E0EE" Margin="0,0,0,7" />
+                <TextBox Style="{StaticResource InputBox}"
+                         Text="{Binding VerificationToken, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="Mã xác minh" />
+
+                <TextBlock Text="{Binding StatusMessage}"
+                           Foreground="#F4B860"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           Margin="0,14,0,8" />
+                <Button Content="Xác nhận email"
+                        Style="{StaticResource PrimaryButton}"
+                        Command="{Binding ConfirmVerificationCommand}"
+                        MinHeight="46" />
+                <Button Content="Quay lại đăng nhập"
+                        Style="{StaticResource LinkButton}"
+                        Command="{Binding BackToLoginCommand}"
+                        HorizontalAlignment="Center"
+                        Margin="0,14,0,0" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

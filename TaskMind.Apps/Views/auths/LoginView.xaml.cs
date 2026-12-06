@@ -1,6 +1,6 @@
 using System.Windows.Controls;
 
-namespace TaskMind.Apps.Views;
+namespace TaskMind.Apps.Views.Auths;
 
 public partial class LoginView : UserControl
 {

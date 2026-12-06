@@ -4,6 +4,7 @@
   <Project Path="TaskMind.Apps/TaskMind.Apps.csproj" Id="8b37fd7a-d308-465c-ab5f-c5f95924491a" />
   <Project Path="TaskMind.Aspires/TaskMind.Aspires.AppHost/TaskMind.Aspires.AppHost.csproj" Id="69f6e426-8104-40fd-aa83-37b97a0cecce" />
   <Project Path="TaskMind.Aspires/TaskMind.Aspires.ServiceDefaults/TaskMind.Aspires.ServiceDefaults.csproj" />
+  <Project Path="TaskMind.Consoles/TaskMind.Consoles.csproj" Id="6fc69890-e71e-4a5d-9926-53d828b0fa60" />
   <Project Path="TaskMind.DomainLayer/TaskMind.DomainLayer.csproj" Id="9faa4cd9-adae-46b5-8649-204e9ad8ade9" />
   <Project Path="TaskMind.InfrastructorLayer/TaskMind.InfrastructorLayer.csproj" Id="c54e2846-dfb2-455b-90f4-e3144a7db78a" />
   <Project Path="TaskMind.Testing/TaskMind.Testing.csproj" Id="e991616f-b9ac-42c1-9d28-bc23a0e98b13" />

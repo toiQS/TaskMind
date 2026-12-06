@@ -1,7 +1,10 @@
+using System.IO;
 using System.Windows.Input;
+using TaskMind.Apps.Models.Auths;
 using TaskMind.Apps.Models.Companies;
 using TaskMind.Apps.Utilities;
 using TaskMind.Apps.ViewModels.Admins;
+using TaskMind.Apps.ViewModels.Auths;
 using TaskMind.Apps.ViewModels.Companies;
 using TaskMind.Apps.ViewModels.Schools;
 using TaskMind.Apps.ViewModels.Staffs;
@@ -13,22 +16,27 @@ namespace TaskMind.Apps.ViewModels
 {
     public sealed class NavigationViewModel : ViewModelBase
     {
+        public string _appPath { get; private set; }
         private object _currentView;
         private readonly Stack<object> _history = new();
+        private readonly AuthModel _authModel = new();
 
         public NavigationViewModel()
         {
-            //var loginViewModel = new LoginViewModel();
-            //loginViewModel.LoginSucceeded += (_, _) =>
-            //    ShowRoleSelection();
+            //var selectrole = new RoleSelectionViewModel();
+            //selectrole.RoleSelected += role =>
+            //    NavigateTo(CreateDashboard(role.Value));
+            //_currentView = selectrole;
 
-            //_currentView = loginViewModel;
 
-            var selectrole = new RoleSelectionViewModel();
-            selectrole.RoleSelected += role =>
-                NavigateTo(CreateDashboard(role.Value));
-            _currentView = selectrole;
+            var loginViewModel = new LoginViewModel(_authModel);
+            loginViewModel.NavigationRequested += NavigateAuth;
+            loginViewModel.LoginSucceeded += (_, _) =>
+                ShowRoleSelection();
+
+            _currentView = loginViewModel;
             GoBackCommand = new RelayCommand(_ => GoBack(), _ => CanGoBack);
+          
         }
 
         public object CurrentView
@@ -108,9 +116,31 @@ namespace TaskMind.Apps.ViewModels
 
         private LoginViewModel CreateLoginViewModel()
         {
-            var loginViewModel = new LoginViewModel();
+            var loginViewModel = new LoginViewModel(_authModel);
+            loginViewModel.NavigationRequested += NavigateAuth;
             loginViewModel.LoginSucceeded += (_, _) => ShowRoleSelection();
             return loginViewModel;
+        }
+
+        private void NavigateAuth(AuthPage page)
+        {
+            if (page == AuthPage.Login)
+            {
+                NavigateTo(CreateLoginViewModel());
+                return;
+            }
+
+            AuthViewModel viewModel = page switch
+            {
+                AuthPage.Register => new RegisterViewModel(_authModel),
+                AuthPage.EmailVerification => new EmailVerificationViewModel(_authModel),
+                AuthPage.PasswordResetRequest => new PasswordResetRequestViewModel(_authModel),
+                AuthPage.PasswordResetConfirmation => new PasswordResetConfirmationViewModel(_authModel),
+                _ => throw new ArgumentOutOfRangeException(nameof(page), page, "Trang xác thực không được hỗ trợ.")
+            };
+
+            viewModel.NavigationRequested += NavigateAuth;
+            NavigateTo(viewModel);
         }
 
         private void GoBack()
@@ -123,5 +153,7 @@ namespace TaskMind.Apps.ViewModels
             OnPropertyChanged(nameof(CanGoBack));
             CommandManager.InvalidateRequerySuggested();
         }
+
+       
     }
 }

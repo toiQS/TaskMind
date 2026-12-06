@@ -34,6 +34,21 @@ public sealed class EntityRelationshipTests
         AssertForeignKey<TestQuestion>(model, "TestPaperId", typeof(TestPaper));
     }
 
+    [TestMethod]
+    public void DemoSeedAccountEmailQueriesTranslateForPostgreSql()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationLayerTestDbContext>()
+            .UseNpgsql("Host=localhost;Database=TaskMind")
+            .Options;
+        using var db = new ApplicationLayerTestDbContext(options);
+        var demoEmails = new[] { "admin@taskmind.test" };
+
+        _ = db.Users
+            .Where(account => demoEmails.Contains(account.Profile.Email))
+            .Select(account => account.Profile.Email)
+            .ToQueryString();
+    }
+
     private static void AssertCollectionForeignKeys<TRelated>(
         Microsoft.EntityFrameworkCore.Metadata.IModel model,
         Type referencedType,

@@ -87,6 +87,16 @@ if (adminSeed is not null)
     await SeededAdminInitializer.SeedAsync(dbContext, adminSeed);
 }
 
+if (app.Environment.IsDevelopment())
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    var credentialsFilePath = Path.Combine(
+        app.Environment.ContentRootPath,
+        ".taskmind-seed-credentials.txt");
+    await SeededDemoDataInitializer.SeedAsync(dbContext, credentialsFilePath);
+}
+
 app.MapDefaultEndpoints();
 
 // Configure the HTTP request pipeline.

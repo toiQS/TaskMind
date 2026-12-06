@@ -62,6 +62,8 @@ BenchmarkDotNet.Artifacts/
 project.lock.json
 project.fragment.lock.json
 artifacts/
+TaskMind.APIs/.taskmind-seed-credentials.txt
+TaskMind.APIs/.taskmind-seed-credentials.txt.pending
 
 # ASP.NET Scaffolding
 ScaffoldingReadMe.txt
