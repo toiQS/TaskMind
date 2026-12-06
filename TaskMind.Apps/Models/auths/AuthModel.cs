@@ -8,5 +8,4 @@ public sealed class AuthModel
     public string EmailVerificationToken { get; set; } = string.Empty;
     public string PasswordResetToken { get; set; } = string.Empty;
     public string NewPassword { get; set; } = string.Empty;
-    public bool RememberMe { get; set; }
 }

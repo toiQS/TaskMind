@@ -232,6 +232,7 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
 
     private void ChooseLocalStorage()
     {
+        
         if (IsStorageConfigured)
             return;
 
@@ -263,6 +264,7 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsLocalStorageConfigured));
         OnPropertyChanged(nameof(StorageDisplayAddress));
         ProjectUpdated?.Invoke(Project);
+
     }
 
     public void RefreshMembers(IEnumerable<StaffProjectMember> members)

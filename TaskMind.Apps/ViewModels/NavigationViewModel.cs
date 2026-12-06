@@ -19,8 +19,6 @@ namespace TaskMind.Apps.ViewModels
         private object _currentView;
         private readonly Stack<object> _history = new();
         private readonly AuthModel _authModel = new();
-        private readonly SessionStore _sessionStore = new(AppPath);
-
         public NavigationViewModel()
         {
             //var selectrole = new RoleSelectionViewModel();
@@ -116,7 +114,7 @@ namespace TaskMind.Apps.ViewModels
 
         private LoginViewModel CreateLoginViewModel()
         {
-            var loginViewModel = new LoginViewModel(_authModel, _sessionStore);   // thêm _sessionStore
+            var loginViewModel = new LoginViewModel(_authModel);
             loginViewModel.NavigationRequested += NavigateAuth;
             loginViewModel.LoginSucceeded += (_, _) => ShowRoleSelection();
             return loginViewModel;
