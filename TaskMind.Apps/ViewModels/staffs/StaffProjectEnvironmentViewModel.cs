@@ -20,8 +20,14 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
     private string _updateNote = string.Empty;
     private string _statusMessage = string.Empty;
     private bool _isSelected;
+    private bool _isStorageConfigured;
 
-    public StaffProjectEnvironmentViewModel(StaffProjectEnvironment environment, string uploaderName)
+    public StaffProjectEnvironmentViewModel(
+        StaffProjectEnvironment environment,
+        string uploaderName,
+        string? projectId = null,
+        string? storageType = null,
+        string? storageRoot = null)
     {
         ArgumentNullException.ThrowIfNull(environment);
         ArgumentException.ThrowIfNullOrWhiteSpace(uploaderName);
@@ -32,7 +38,12 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
         Logs = new ObservableCollection<string>(environment.Logs);
         FileVersions = [];
         PendingUploadFiles = [];
-        _sourcePath = environment.SourcePath;
+        _isStorageConfigured = storageType == "Local";
+        _sourcePath = ResolveSourcePath(
+            environment,
+            projectId,
+            storageType,
+            storageRoot);
         _selectedChange = Changes.FirstOrDefault();
         _selectedHistoryEntry = History.FirstOrDefault();
         SelectSourceTabCommand = new RelayCommand(SelectSourceTab);
@@ -59,6 +70,7 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
     public bool HasSelectedPendingUploadFile => SelectedPendingUploadFile is not null;
     public bool HasSelectedUploadedFile => SelectedUploadedFile is not null;
     public bool HasNoSelectedFile => !HasSelectedPendingUploadFile && !HasSelectedUploadedFile;
+    public bool IsStorageConfigured => _isStorageConfigured;
 
     public string SourcePath
     {
@@ -161,6 +173,13 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
     public RelayCommand UploadSelectedFileCommand { get; }
     public RelayCommand StageLatestFileCommand { get; }
 
+    internal void ConfigureStorage(string projectId, string storageType, string? storageRoot)
+    {
+        _isStorageConfigured = storageType == "Local";
+        OnPropertyChanged(nameof(IsStorageConfigured));
+        SourcePath = ResolveSourcePath(Environment, projectId, storageType, storageRoot);
+    }
+
     private void SelectSourceTab(object? parameter)
     {
         if (parameter is not string tab || tab is not ("Changes" or "History" or "Logs" or "Files"))
@@ -183,6 +202,11 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
 
     private void SelectUploadFiles()
     {
+        if (!IsStorageConfigured)
+        {
+            StatusMessage = "Chọn nơi lưu trữ dự án trước khi tải mã nguồn lên.";
+            return;
+        }
         var dialog = new OpenFileDialog
         {
             Title = "Chọn tệp mã nguồn cần tải lên",
@@ -251,6 +275,11 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
 
     private void UploadSelectedFile()
     {
+        if (!IsStorageConfigured)
+        {
+            StatusMessage = "Chọn nơi lưu trữ dự án trước khi tải mã nguồn lên.";
+            return;
+        }
         if (SelectedPendingUploadFile is not { } pendingFile)
         {
             StatusMessage = "Vui lòng chọn một tệp trong danh sách chờ tải lên.";
@@ -379,6 +408,18 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
         }
 
         return diffLines;
+    }
+
+    private static string ResolveSourcePath(
+        StaffProjectEnvironment environment,
+        string? projectId,
+        string? storageType,
+        string? storageRoot)
+    {
+        if (storageType == "Local" &&
+            !string.IsNullOrWhiteSpace(storageRoot))
+            return Path.Combine(storageRoot, environment.Key);
+        return environment.SourcePath;
     }
 
     private static string NormalizeTargetPath(string targetPath)

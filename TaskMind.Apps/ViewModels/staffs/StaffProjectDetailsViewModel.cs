@@ -23,6 +23,8 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
     private bool _isEditingMilestone;
     private StaffProjectMilestone? _editingMilestone;
     private StaffProjectMilestone? _pendingDeleteMilestone;
+    private string? _storageType;
+    private string? _storageRoot;
 
     public StaffProjectDetailsViewModel(StaffProject project, StaffUserContext? currentUser = null)
     {
@@ -37,6 +39,8 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
             throw new ArgumentOutOfRangeException(nameof(currentUser), "Cấp bậc nhân sự không được hỗ trợ.");
 
         _project = project;
+        _storageType = project.StorageType;
+        _storageRoot = project.StorageRoot;
         Milestones = new ObservableCollection<StaffProjectMilestone>(project.Milestones);
         RequirementDrafts = [];
         Milestones.CollectionChanged += (_, _) =>
@@ -47,7 +51,12 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
         };
         Environments = new ObservableCollection<StaffProjectEnvironmentViewModel>(
             project.Environments.Select(environment =>
-                new StaffProjectEnvironmentViewModel(environment, CurrentUser.Name)));
+                new StaffProjectEnvironmentViewModel(
+                    environment,
+                    CurrentUser.Name,
+                    project.Id,
+                    project.StorageType,
+                    project.StorageRoot)));
         _selectedEnvironment = Environments.FirstOrDefault();
         _selectedEnvironment?.SetSelected(true);
         SelectMainTabCommand = new RelayCommand(SelectMainTab);
@@ -61,6 +70,7 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
         SaveMilestoneCommand = new RelayCommand(_ => SaveMilestone());
         ConfirmDeleteMilestoneCommand = new RelayCommand(_ => ConfirmDeleteMilestone());
         CancelProgressDialogCommand = new RelayCommand(_ => CancelProgressDialog());
+        ChooseLocalStorageCommand = new RelayCommand(_ => ChooseLocalStorage());
     }
     public StaffProject Project
     {
@@ -196,6 +206,15 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
     public bool IsMembersTabSelected => SelectedMainTab == "Members";
     public bool IsProgressTabSelected => SelectedMainTab == "Progress";
     public bool IsSourceTabSelected => SelectedMainTab == "Source";
+    public bool IsStorageConfigured =>
+        _storageType == "Local";
+    public bool IsStorageNotConfigured => !IsStorageConfigured;
+    public bool IsLocalStorageConfigured => _storageType == "Local";
+    public string StorageDisplayAddress => _storageType switch
+    {
+        "Local" => _storageRoot ?? string.Empty,
+        _ => "Chưa chọn nơi lưu trữ"
+    };
     public RelayCommand AddMilestoneCommand { get; }
     public RelayCommand EditMilestoneCommand { get; }
     public RelayCommand DeleteMilestoneCommand { get; }
@@ -207,8 +226,44 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
     public RelayCommand CancelProgressDialogCommand { get; }
     public RelayCommand SelectMainTabCommand { get; }
     public RelayCommand SelectEnvironmentCommand { get; }
+    public RelayCommand ChooseLocalStorageCommand { get; }
 
     public event Action<StaffProject>? ProjectUpdated;
+
+    private void ChooseLocalStorage()
+    {
+        if (IsStorageConfigured)
+            return;
+
+        var dialog = new OpenFolderDialog
+        {
+            Title = $"Chọn nơi lưu trữ dự án {Project.Title}"
+        };
+        if (dialog.ShowDialog() != true ||
+            string.IsNullOrWhiteSpace(dialog.FolderName))
+            return;
+
+        ConfigureStorage("Local", dialog.FolderName.Trim());
+    }
+
+    private void ConfigureStorage(string storageType, string? storageRoot)
+    {
+        _storageType = storageType;
+        _storageRoot = storageRoot;
+        Project = Project with
+        {
+            StorageType = storageType,
+            StorageRoot = storageRoot
+        };
+        foreach (var environment in Environments)
+            environment.ConfigureStorage(Project.Id, storageType, storageRoot);
+
+        OnPropertyChanged(nameof(IsStorageConfigured));
+        OnPropertyChanged(nameof(IsStorageNotConfigured));
+        OnPropertyChanged(nameof(IsLocalStorageConfigured));
+        OnPropertyChanged(nameof(StorageDisplayAddress));
+        ProjectUpdated?.Invoke(Project);
+    }
 
     public void RefreshMembers(IEnumerable<StaffProjectMember> members)
     {

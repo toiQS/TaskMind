@@ -10,5 +10,7 @@ public sealed record StaffProject(
     int ProgressPercent,
     IReadOnlyList<StaffProjectMember> Members,
     IReadOnlyList<StaffProjectMilestone> Milestones,
-    IReadOnlyList<StaffProjectEnvironment> Environments);
+    IReadOnlyList<StaffProjectEnvironment> Environments,
+    string? StorageType = null,
+    string? StorageRoot = null);
 

@@ -250,17 +250,29 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <StackPanel>
-                        <TextBlock Text="ĐƯỜNG DẪN MÃ NGUỒN" Foreground="#8293AB"
-                                   FontSize="9" FontWeight="SemiBold" Margin="0,0,0,5" />
-                        <TextBox Text="{Binding SelectedEnvironment.SourcePath, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource InputBox}" FontSize="10" Padding="10,7"
-                                 MinHeight="34" />
+                    <StackPanel Visibility="{Binding IsStorageNotConfigured, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Text="CHỌN NƠI LƯU TRỮ DỰ ÁN"
+                                   Foreground="#8293AB" FontSize="9" FontWeight="SemiBold"
+                                   Margin="0,0,0,5" />
+                        <TextBlock Text="Việc này chỉ cần thực hiện một lần. Các thư mục môi trường sẽ được ứng dụng phân chia tự động."
+                                   Foreground="#60728C" FontSize="9" Margin="0,0,0,8" />
                     </StackPanel>
-                    <Button Grid.Column="1" Content="Chọn thư mục..."
-                            Style="{StaticResource NavButton}" FontSize="10" Padding="12,8"
-                            VerticalAlignment="Bottom" Margin="8,0,0,0"
-                            Command="{Binding SelectedEnvironment.BrowseSourcePathCommand}" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                VerticalAlignment="Bottom"
+                                Visibility="{Binding IsStorageNotConfigured, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Button Content="Chọn thư mục trên máy"
+                                Style="{StaticResource NavButton}" FontSize="10" Padding="12,8"
+                                Command="{Binding ChooseLocalStorageCommand}" />
+                    </StackPanel>
+
+                    <StackPanel Grid.ColumnSpan="2"
+                                Visibility="{Binding IsStorageConfigured, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Text="NƠI LƯU TRỮ DỰ ÁN" Foreground="#8293AB"
+                                   FontSize="9" FontWeight="SemiBold" Margin="0,0,0,5" />
+                        <TextBox Text="{Binding StorageDisplayAddress, Mode=OneWay}"
+                                 Style="{StaticResource InputBox}" FontSize="10" Padding="10,7"
+                                 MinHeight="34" IsReadOnly="True" />
+                    </StackPanel>
                 </Grid>
 
                 <Border Grid.Row="2" Background="#0F1929" BorderBrush="#293A52"
