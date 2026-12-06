@@ -6,13 +6,6 @@ using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Admins;
 
-public enum AdminWorkflowCreationMode
-{
-    None,
-    Skill,
-    SubscriptionInvoice
-}
-
 public class AdminWorkflowViewModel : ViewModelBase
 {
     private readonly AdminWorkflowCreationMode _creationMode;

@@ -1,0 +1,8 @@
+using System.Collections.ObjectModel;
+using TaskMind.Apps.Models.Admins;
+using TaskMind.Apps.Utilities;
+
+namespace TaskMind.Apps.ViewModels.Admins;
+
+public sealed record AdminConversationStatusFilter(string? Status, string Label);
+

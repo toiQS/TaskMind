@@ -5,8 +5,6 @@ using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Admins;
 
-public sealed record AdminPackageOption(string Value, string Label);
-
 public sealed class AdminServicePackagesViewModel : ViewModelBase
 {
     private readonly AdminServicePackageWorkspace _workspace;

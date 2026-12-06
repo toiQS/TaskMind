@@ -1,0 +1,206 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.IO;
+using TaskMind.Apps.Models.Conversations;
+using TaskMind.Apps.Models.Staffs;
+using TaskMind.Apps.Utilities;
+
+namespace TaskMind.Apps.ViewModels.Staffs;
+
+public sealed class StaffProjectsViewModel : ViewModelBase
+{
+    public StaffProjectsViewModel(StaffUserContext? currentUser = null)
+    {
+        CurrentUser = currentUser ?? new(
+            "Nguyễn Hoàng Yến",
+            "yen.nguyen@example.com",
+            "Quản lý dự án",
+            StaffPositionLevel.Manager,
+            "Công ty GreenTech");
+        Projects =
+        [
+            new("PRJ-001", "Nền tảng GreenTech", "Phát triển giải pháp quản lý năng lượng xanh.",
+                "Quản lý dự án", "Đang thực hiện", "Cập nhật 12 phút trước", 68,
+                [
+                    new("Nguyễn Hoàng Yến", "Quản lý dự án", "Y"),
+                    new("Lê Minh Khang", "Kỹ sư phần mềm", "K"),
+                    new("Phạm Quốc Bảo", "Thiết kế sản phẩm", "B")
+                ],
+                [
+                    new("Khảo sát & phạm vi", "28/11/2026",
+                    [
+                        new("gt-r1", "Thu thập phạm vi nghiệp vụ", 5, true, "Nguyễn Hoàng Yến"),
+                        new("gt-r2", "Chốt tiêu chí nghiệm thu", 5, true, "Nguyễn Hoàng Yến"),
+                        new("gt-r3", "Lập kế hoạch triển khai", 5, true, "Nguyễn Hoàng Yến")
+                    ]),
+                    new("Phát triển tính năng", "Cập nhật hôm nay",
+                    [
+                        new("gt-r4", "Xây dựng API theo dõi năng lượng", 10, true, "Lê Minh Khang"),
+                        new("gt-r5", "Thiết kế dashboard tiêu thụ", 8, true, "Phạm Quốc Bảo"),
+                        new("gt-r6", "Cảnh báo khi vượt ngưỡng", 4, false, "Lê Minh Khang"),
+                        new("gt-r7", "Tích hợp biểu đồ dữ liệu", 3, false, "Phạm Quốc Bảo")
+                    ]),
+                    new("Kiểm thử tích hợp", "Dự kiến 08/12/2026",
+                    [
+                        new("gt-r8", "Kiểm thử tải dữ liệu", 1, true, "Võ Ngọc Mai"),
+                        new("gt-r9", "Kiểm thử phân quyền", 4, false, "Võ Ngọc Mai")
+                    ]),
+                    new("Phát hành", "Dự kiến 15/12/2026",
+                    [
+                        new("gt-r10", "Chuẩn bị môi trường sản phẩm", 2, false, "Nguyễn Hoàng Yến"),
+                        new("gt-r11", "Theo dõi sau phát hành", 3, false, "Nguyễn Hoàng Yến")
+                    ])
+                ],
+                CreateEnvironments("greentech")),
+            new("PRJ-002", "Ứng dụng quản lý lớp học", "Xây dựng công cụ phối hợp cho lớp học.",
+                "Thành viên · Kỹ sư phần mềm", "Đang thực hiện", "Cập nhật hôm qua", 42,
+                [
+                    new("Trần Minh Phúc", "Quản lý dự án", "P"),
+                    new("Nguyễn Hoàng Yến", "Kỹ sư phần mềm", "Y")
+                ],
+                [
+                    new("Phân tích yêu cầu", "25/11/2026",
+                    [
+                        new("class-r1", "Hoàn thiện luồng nghiệp vụ lớp học", 5, true, "Trần Minh Phúc")
+                    ]),
+                    new("Phát triển ứng dụng", "Cập nhật hôm qua",
+                    [
+                        new("class-r2", "Xây dựng màn hình quản lý lớp", 8, true, "Nguyễn Hoàng Yến"),
+                        new("class-r3", "Tạo chức năng điểm danh", 8, true, "Trần Minh Phúc"),
+                        new("class-r4", "Kết nối thông báo", 10, false, "Nguyễn Hoàng Yến"),
+                        new("class-r5", "Phân quyền giáo viên", 8, false, "Trần Minh Phúc"),
+                        new("class-r6", "Xuất báo cáo lớp", 6, false, "Nguyễn Hoàng Yến")
+                    ]),
+                    new("Kiểm thử người dùng", "Dự kiến 12/12/2026",
+                    [
+                        new("class-r7", "Kiểm thử trải nghiệm trên thiết bị di động", 5, false, "Nguyễn Hoàng Yến")
+                    ])
+                ],
+                CreateEnvironments("classroom")),
+            new("PRJ-003", "Cổng thông tin nội bộ", "Tối ưu trải nghiệm và luồng thông tin nhân sự.",
+                "Cộng tác viên", "Đang chờ", "Cập nhật 2 ngày trước", 15,
+                [
+                    new("Đặng Gia Hân", "Quản lý sản phẩm", "H"),
+                    new("Nguyễn Hoàng Yến", "Cộng tác viên", "Y")
+                ],
+                [
+                    new("Khởi tạo dự án", "Cập nhật 2 ngày trước",
+                    [
+                        new("portal-r1", "Thống nhất mục tiêu dự án", 3, true, "Đặng Gia Hân"),
+                        new("portal-r2", "Lập danh sách yêu cầu còn lại", 10, false, "Đặng Gia Hân"),
+                        new("portal-r3", "Xác định nhóm người dùng", 5, false, "Nguyễn Hoàng Yến")
+                    ]),
+                    new("Thiết kế trải nghiệm", "Chưa lên lịch",
+                    [
+                        new("portal-r4", "Thiết kế luồng tra cứu thông tin", 1, false, "Đặng Gia Hân")
+                    ]),
+                    new("Triển khai", "Chưa lên lịch",
+                    [
+                        new("portal-r5", "Xây dựng trang thông tin nội bộ", 1, false, "Nguyễn Hoàng Yến")
+                    ])
+                ],
+                CreateEnvironments("portal"))
+        ];
+        OpenProjectCommand = new RelayCommand(OpenProject);
+    }
+
+    public ObservableCollection<StaffProject> Projects { get; }
+    public StaffUserContext CurrentUser { get; }
+    public string DataNotice => "DỮ LIỆU MINH HỌA · TƯƠNG ỨNG DANH SÁCH DỰ ÁN VÀ THÀNH VIÊN";
+    public RelayCommand OpenProjectCommand { get; }
+
+    public event Action<StaffProject, StaffUserContext>? ProjectOpenRequested;
+
+    private void OpenProject(object? parameter)
+    {
+        if (parameter is not StaffProject project)
+            throw new ArgumentException("Dự án cần mở không hợp lệ.", nameof(parameter));
+
+        ProjectOpenRequested?.Invoke(project, CurrentUser);
+    }
+
+    public void UpdateProject(StaffProject updatedProject)
+    {
+        ArgumentNullException.ThrowIfNull(updatedProject);
+        var existingProject = Projects.FirstOrDefault(project => project.Id == updatedProject.Id);
+        if (existingProject is null)
+            throw new InvalidOperationException($"Không tìm thấy dự án {updatedProject.Id}.");
+
+        Projects[Projects.IndexOf(existingProject)] = updatedProject;
+    }
+
+    private static IReadOnlyList<StaffProjectEnvironment> CreateEnvironments(string projectKey) =>
+    [
+        new("dev", "Môi trường Dev", GetSourcePath(projectKey, "dev"),
+            [
+                new($"src/{projectKey}/ProjectOverviewViewModel.cs", "M", 8, 2,
+                [
+                    new("context", "24", "24", "public sealed class ProjectOverviewViewModel"),
+                    new("deletion", "25", "", "    private string _status = \"Draft\";"),
+                    new("addition", "", "25", "    private string _status = \"InProgress\";"),
+                    new("context", "26", "26", "    public string Status => _status;"),
+                    new("addition", "", "27", "    public int ProgressPercent => 68;"),
+                    new("addition", "", "28", "    public string UpdatedAt => \"12 phút trước\";")
+                ])
+            ],
+            [
+                new("Lê Minh Khang", "Cập nhật luồng xử lý dự án", "10:42 hôm nay", 2),
+                new("Phạm Quốc Bảo", "Thêm giao diện thành viên", "Hôm qua, 16:20", 1)
+            ],
+            [
+                "[10:42:18] [INFO] Dev workspace khởi động.",
+                "[10:42:21] [INFO] Đã tải cấu hình phát triển.",
+                "[10:43:02] [INFO] Hot reload hoàn tất."
+            ]),
+        new("test", "Môi trường Test", GetSourcePath(projectKey, "test"),
+            [
+                new($"tests/{projectKey}/ProjectWorkflowTests.cs", "A", 6, 0,
+                [
+                    new("addition", "", "1", "public sealed class ProjectWorkflowTests"),
+                    new("addition", "", "2", "{"),
+                    new("addition", "", "3", "    [TestMethod]"),
+                    new("addition", "", "4", "    public void ProjectProgress_IsWithinRange()"),
+                    new("addition", "", "5", "    {"),
+                    new("addition", "", "6", "        Assert.IsTrue(progress is >= 0 and <= 100);")
+                ])
+            ],
+            [
+                new("CI Runner", "Bắt đầu bộ kiểm thử tích hợp", "10:35 hôm nay", 1),
+                new("CI Runner", "24 kiểm thử thành công, 0 thất bại", "10:38 hôm nay", 1)
+            ],
+            [
+                "[10:35:10] [INFO] Test pipeline bắt đầu.",
+                "[10:37:54] [PASS] 24 tests passed.",
+                "[10:38:01] [INFO] Test coverage: 86%."
+            ]),
+        new("production", "Môi trường Sản phẩm", GetSourcePath(projectKey, "production"),
+            [
+                new($"deploy/{projectKey}/release.yml", "M", 4, 1,
+                [
+                    new("context", "8", "8", "name: Deploy production"),
+                    new("deletion", "9", "", "  replicas: 2"),
+                    new("addition", "", "9", "  replicas: 3"),
+                    new("addition", "", "10", "  healthCheck: enabled"),
+                    new("addition", "", "11", "  rollingUpdate: true")
+                ])
+            ],
+            [
+                new("Nguyễn Hoàng Yến", "Phê duyệt kế hoạch phát hành", "Hôm qua, 17:20", 1),
+                new("Release Bot", "Phiên bản 1.4.0 đã được triển khai", "Hôm qua, 17:45", 1)
+            ],
+            [
+                "[17:42:12] [INFO] Bắt đầu triển khai phiên bản 1.4.0.",
+                "[17:44:38] [PASS] Health check passed.",
+                "[17:45:00] [INFO] Deployment completed."
+            ])
+    ];
+
+    private static string GetSourcePath(string projectKey, string environmentKey) =>
+        Path.Combine(
+            System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyDocuments),
+            "TaskMind",
+            "Projects",
+            projectKey,
+            environmentKey);
+}
+

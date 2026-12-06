@@ -1,0 +1,14 @@
+namespace TaskMind.Apps.Models.Staffs;
+
+public sealed record StaffProject(
+    string Id,
+    string Title,
+    string Description,
+    string Role,
+    string Status,
+    string UpdatedAt,
+    int ProgressPercent,
+    IReadOnlyList<StaffProjectMember> Members,
+    IReadOnlyList<StaffProjectMilestone> Milestones,
+    IReadOnlyList<StaffProjectEnvironment> Environments);
+

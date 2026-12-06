@@ -6,62 +6,6 @@ using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Admins;
 
-public sealed record AdminAssessmentQuestion(
-    string Type,
-    string Prompt,
-    string Options,
-    decimal Points,
-    string CorrectAnswer = "")
-{
-    public string CorrectAnswerLabel => string.IsNullOrWhiteSpace(CorrectAnswer)
-        ? "Chấm thủ công"
-        : $"Đáp án: {CorrectAnswer}";
-}
-
-public sealed record AdminAssessmentPaper(
-    string Id,
-    string Title,
-    string Skill,
-    string SkillLevel,
-    int DurationMinutes,
-    IReadOnlyList<AdminAssessmentQuestion> Questions,
-    bool IsActive)
-{
-    public string QuestionTypeSummary => string.Join(" · ",
-        Questions.Select(question => question.Type).Distinct(StringComparer.Ordinal));
-    public string QuestionCountLabel => $"{Questions.Count} câu";
-    public string AssignmentLabel => IsActive
-        ? $"Tự động giao ngẫu nhiên · {SkillLevel}"
-        : "Đang tạm đóng";
-}
-
-public sealed record AdminAssessmentFile(string FileName, string? Content)
-{
-    public bool IsReadable => Content is not null;
-}
-
-public sealed record AdminAssessmentSubmission(
-    string Id,
-    string UserName,
-    string AssessmentTitle,
-    string Skill,
-    string SkillLevel,
-    string SubmittedAt,
-    string AnswerSummary,
-    decimal? Score = null,
-    string? Feedback = null,
-    IReadOnlyList<AdminAssessmentFile>? AttachedFiles = null,
-    bool RequiresFileReview = false)
-{
-    public IReadOnlyList<AdminAssessmentFile> Files =>
-        AttachedFiles ?? Array.Empty<AdminAssessmentFile>();
-    public bool CanGrade => !RequiresFileReview ||
-                            (Files.Count > 0 && Files.All(file => file.IsReadable));
-    public bool IsGraded => Score.HasValue;
-    public string Status => IsGraded ? $"Đã chấm · {Score:0.##}/10" : "Chờ Admin chấm";
-    public string FeedbackLabel => Feedback ?? string.Empty;
-}
-
 public sealed class AdminAssessmentsViewModel : ViewModelBase
 {
     private bool _isCreateDialogOpen;

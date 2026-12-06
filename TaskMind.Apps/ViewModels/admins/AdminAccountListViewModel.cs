@@ -6,10 +6,6 @@ using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Admins;
 
-public sealed record AccountRoleFilter(AdminAccountRole? Role, string Label);
-public sealed record AccountStatusFilter(AdminAccountStatus? Status, string Label);
-public sealed record AccountStatusChoice(AdminAccountStatus Status, string Label);
-
 public sealed class AdminAccountListViewModel : ViewModelBase
 {
     private readonly AdminAccountWorkspace _workspace;

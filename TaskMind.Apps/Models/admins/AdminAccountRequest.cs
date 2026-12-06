@@ -1,18 +1,5 @@
 namespace TaskMind.Apps.Models.Admins;
 
-public enum AdminAccountRequestKind
-{
-    Verification,
-    AccessAppeal
-}
-
-public enum AdminAccountRequestStatus
-{
-    Pending,
-    Approved,
-    Rejected
-}
-
 public sealed record AdminAccountRequest(
     string Id,
     string AccountId,

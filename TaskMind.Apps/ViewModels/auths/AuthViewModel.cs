@@ -3,15 +3,6 @@ using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Auths;
 
-public enum AuthPage
-{
-    Login,
-    Register,
-    EmailVerification,
-    PasswordResetRequest,
-    PasswordResetConfirmation
-}
-
 public abstract class AuthViewModel : ViewModelBase
 {
     private string _statusMessage = string.Empty;

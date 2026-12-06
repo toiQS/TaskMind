@@ -4,8 +4,6 @@ using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Admins;
 
-public sealed record AccountRequestStatusFilter(AdminAccountRequestStatus? Status, string Label);
-
 public sealed class AdminAccountRequestsViewModel : ViewModelBase
 {
     private readonly AdminAccountWorkspace _workspace;

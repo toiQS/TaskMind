@@ -1,16 +1,5 @@
 namespace TaskMind.Apps.Models.Admins;
 
-public sealed record AdminConversationMessage(
-    string Id,
-    string SenderName,
-    string Content,
-    DateTime SentAtUtc,
-    bool IsWithdrawn = false)
-{
-    public string SentAtLabel => SentAtUtc.ToLocalTime().ToString("dd/MM HH:mm");
-    public string DisplayContent => IsWithdrawn ? "Tin nhắn đã được thu hồi." : Content;
-}
-
 public sealed record AdminConversation(
     string Id,
     string Name,
@@ -43,15 +32,4 @@ public sealed record AdminConversation(
     public bool HasAdminAction => !string.IsNullOrWhiteSpace(LastAdminActionLabel);
     public string LastAdminAction => LastAdminActionLabel ?? string.Empty;
     public string LastAdminReason => LastActionReason ?? string.Empty;
-}
-
-public sealed record AdminConversationAuditEntry(
-    string ConversationId,
-    string ConversationName,
-    string Action,
-    string Reason,
-    DateTime OccurredAtUtc)
-{
-    public string EntryLabel =>
-        $"{OccurredAtUtc.ToLocalTime():dd/MM HH:mm} · {Action}: {Reason}";
 }

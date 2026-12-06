@@ -1,24 +1,5 @@
 namespace TaskMind.Apps.Models.Admins;
 
-public enum AdminAccountRole
-{
-    Admin,
-    AdminCompany,
-    AdminSchool,
-    Staff,
-    Teacher,
-    Student,
-    User
-}
-
-public enum AdminAccountStatus
-{
-    Active,
-    Paused,
-    Blocked,
-    Deleted
-}
-
 public sealed record AdminAccountRecord(
     string Id,
     string DisplayName,

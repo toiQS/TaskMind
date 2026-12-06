@@ -4,8 +4,6 @@ using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Admins;
 
-public sealed record AdminConversationStatusFilter(string? Status, string Label);
-
 public sealed class AdminConversationsViewModel : ViewModelBase
 {
     private static readonly DateTime NowUtc = DateTime.UtcNow;
