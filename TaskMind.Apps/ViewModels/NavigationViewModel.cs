@@ -1,4 +1,3 @@
-using System.IO;
 using System.Windows.Input;
 using TaskMind.Apps.Models.Auths;
 using TaskMind.Apps.Models.Companies;
@@ -20,6 +19,7 @@ namespace TaskMind.Apps.ViewModels
         private object _currentView;
         private readonly Stack<object> _history = new();
         private readonly AuthModel _authModel = new();
+        private readonly SessionStore _sessionStore = new(AppPath);
 
         public NavigationViewModel()
         {
@@ -29,14 +29,14 @@ namespace TaskMind.Apps.ViewModels
             //_currentView = selectrole;
 
 
-            var loginViewModel = new LoginViewModel(_authModel);
+            var loginViewModel = CreateLoginViewModel();
             loginViewModel.NavigationRequested += NavigateAuth;
             loginViewModel.LoginSucceeded += (_, _) =>
                 ShowRoleSelection();
 
             _currentView = loginViewModel;
             GoBackCommand = new RelayCommand(_ => GoBack(), _ => CanGoBack);
-          
+
         }
 
         public object CurrentView
@@ -116,7 +116,7 @@ namespace TaskMind.Apps.ViewModels
 
         private LoginViewModel CreateLoginViewModel()
         {
-            var loginViewModel = new LoginViewModel(_authModel);
+            var loginViewModel = new LoginViewModel(_authModel, _sessionStore);   // thêm _sessionStore
             loginViewModel.NavigationRequested += NavigateAuth;
             loginViewModel.LoginSucceeded += (_, _) => ShowRoleSelection();
             return loginViewModel;
@@ -154,6 +154,6 @@ namespace TaskMind.Apps.ViewModels
             CommandManager.InvalidateRequerySuggested();
         }
 
-       
+
     }
 }

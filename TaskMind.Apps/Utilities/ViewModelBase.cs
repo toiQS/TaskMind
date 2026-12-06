@@ -1,13 +1,12 @@
 ﻿using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
-using System.Web;
 
 namespace TaskMind.Apps.Utilities
 {
     public class ViewModelBase : INotifyPropertyChanged
     {
-       
+
         public event PropertyChangedEventHandler? PropertyChanged;
 
         protected bool SetProperty<T>(
@@ -23,23 +22,15 @@ namespace TaskMind.Apps.Utilities
         protected void OnPropertyChanged([CallerMemberName] string propertyName = "") =>
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 
-        private string CheckEnviroment()
+        private static readonly Lazy<string> _appPath = new(() =>
         {
-            var pathApp = Directory.GetCurrentDirectory();
+            var path = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "TaskMind");
+            Directory.CreateDirectory(path);
+            return path;
+        });
 
-            for (int i = 0; i < 4; i++)
-            {
-                pathApp = Directory.GetParent(pathApp)!.FullName;
-            }
-
-            var ForderAppDatas = Path.Combine(pathApp, "AppDatas");
-            if (!Directory.Exists(ForderAppDatas))
-            {
-                Directory.CreateDirectory(ForderAppDatas);
-            }
-            return ForderAppDatas;
-        }
-
-        public string AppPath => CheckEnviroment(); // Property to get the application path
+        public static string AppPath => _appPath.Value;
     }
 }

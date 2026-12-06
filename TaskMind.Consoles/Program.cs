@@ -1,9 +1,7 @@
 ﻿Console.WriteLine("Hello, World!");
 
-var pathApp = Directory.GetCurrentDirectory();
-
-for (int i = 0; i < 4; i++)
-{
-    pathApp = Directory.GetParent(pathApp)!.FullName;
-}
-Console.WriteLine(pathApp);
+var path = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "TaskMind");
+Directory.CreateDirectory(path);
+Console.WriteLine($"AppPath: {path}");
