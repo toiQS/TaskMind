@@ -5,7 +5,7 @@ using System.Windows.Media.Animation;
 
 namespace TaskMind.Apps.Models.locals
 {
-    public sealed class ProjectStaffModel
+    public sealed class ProjectStaffLocalModel
     {
         public Guid ProjectId { get; set; } 
         public string PathDevEnvironment { get; set; } = string.Empty;

@@ -7,6 +7,7 @@ public sealed class LoginViewModel : AuthViewModel
 {
     private readonly AuthModel _model;
     private readonly LocalStorage<AuthLocalModel> _authStorage = new("auth.json");
+    private readonly LocalStorage<SettingLocalModel> _settingStorage = new("settings.json");
 
     public LoginViewModel(AuthModel model) : base(model)
     {
@@ -27,9 +28,17 @@ public sealed class LoginViewModel : AuthViewModel
     private void Login()
     {
         if (_model.RememberMe)
+        {
             _authStorage.Save(new AuthLocalModel { Email = Email, Password = Password });
+            _settingStorage.Save(new SettingLocalModel { RememberMe = true });
+        }
+            
         else
+        {
+            _settingStorage.Clear();
+            _settingStorage.Save(new SettingLocalModel {RememberMe = false });
             _authStorage.Clear();
+        }
 
         if (string.IsNullOrWhiteSpace(Email) || string.IsNullOrWhiteSpace(Password))
         {
@@ -44,11 +53,16 @@ public sealed class LoginViewModel : AuthViewModel
     }
     private void LoadSavedAccount()
     {
-        var savedAccount = _authStorage.Load();
-        if (savedAccount != null)
+        var settings = _settingStorage.Load();
+        if (settings != null && settings.RememberMe)
         {
-            Email = savedAccount.Email;
-            Password = savedAccount.Password;
+            RememberMe = true;
+            var savedAccount = _authStorage.Load();
+            if (savedAccount != null)
+            {
+                Email = savedAccount.Email;
+                Password = savedAccount.Password;
+            }
         }
     }
 

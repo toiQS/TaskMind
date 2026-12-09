@@ -4,8 +4,8 @@ using System.Text;
 
 namespace TaskMind.Apps.Models.locals
 {
-    public sealed class SettingModel
+    public sealed class SettingLocalModel
     {
-        public bool IsRememberMe { get; set; }
+        public bool RememberMe { get; set; }
     }
 }
