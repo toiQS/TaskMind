@@ -2,6 +2,7 @@ using Microsoft.Win32;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Text;
+using TaskMind.Apps.Models.locals;
 using TaskMind.Apps.Models.Staffs;
 using TaskMind.Apps.Utilities;
 
@@ -26,6 +27,7 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
     private StaffProjectMilestone? _pendingDeleteMilestone;
     private string? _storageType;
     private string? _storageRoot;
+    private readonly LocalStorage<List<ProjectStaffLocalModel>> _projectStaffStorage = new("project_staff.json");
 
     public StaffProjectDetailsViewModel(StaffProject project, StaffUserContext? currentUser = null)
     {
@@ -226,9 +228,27 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
     public bool IsLocalStorageConfigured => _storageType == "Local";
     public string StorageDisplayAddress => _storageType switch
     {
+        /// load dữ liệu từ local storage, nếu chưa chọn thì hiển thị thông báo
+        
         "Local" => _storageRoot ?? string.Empty,
         _ => "Chưa chọn nơi lưu trữ"
     };
+    private void LoadSavedProjectStaff()
+    {
+       
+        var savedProjects = _projectStaffStorage.Load();
+        if(savedProjects != null)
+        {
+            var projectStaff = savedProjects.FirstOrDefault(p => p.ProjectId == Project.Id);
+            if (projectStaff != null)
+            {
+                Project = Project with
+                {
+                    
+                };
+            }
+        }
+    }
     public RelayCommand AddMilestoneCommand { get; }
     public RelayCommand EditMilestoneCommand { get; }
     public RelayCommand DeleteMilestoneCommand { get; }
@@ -266,6 +286,9 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
     {
         _storageType = storageType;
         _storageRoot = storageRoot;
+        
+        
+
         Project = Project with
         {
             StorageType = storageType,
@@ -278,6 +301,8 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsStorageNotConfigured));
         OnPropertyChanged(nameof(IsLocalStorageConfigured));
         OnPropertyChanged(nameof(StorageDisplayAddress));
+
+
         ProjectUpdated?.Invoke(Project);
         System.Windows.Input.CommandManager.InvalidateRequerySuggested();
 

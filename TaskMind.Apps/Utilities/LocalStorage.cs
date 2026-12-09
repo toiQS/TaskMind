@@ -39,6 +39,19 @@ namespace TaskMind.Apps.Utilities
         private string FullPath(string? name = null) =>
             Path.Combine(_filePath, $"{name ?? _fileName}.dat");
 
+        private byte[]? ReadDecrypted(string? fileName)
+        {
+            try
+            {
+                var encrypted = File.ReadAllBytes(FullPath(fileName));
+                return ProtectedData.Unprotect(encrypted, Entropy, DataProtectionScope.CurrentUser);
+            }
+            catch (FileNotFoundException)
+            {
+                return null;
+            }
+        }
+
         public byte[] Encrypt(T content)
         {
             var json = JsonSerializer.SerializeToUtf8Bytes(content);
@@ -67,25 +80,31 @@ namespace TaskMind.Apps.Utilities
 
         public T? Load(string? fileName = null)
         {
-            var path = FullPath(fileName);
-            if (!File.Exists(path)) return null;
+            var decrypted = ReadDecrypted(fileName);
+            if (decrypted == null) return null;
 
-            byte[]? decrypted = null;
             try
             {
-                var encrypted = File.ReadAllBytes(path);
-                decrypted = ProtectedData.Unprotect(encrypted, Entropy, DataProtectionScope.CurrentUser);
                 return JsonSerializer.Deserialize<T>(decrypted);
-            }
-            catch (Exception ex) when (ex is CryptographicException or JsonException)
-            {
-                System.Diagnostics.Debug.WriteLine($"Corrupted storage: {ex.Message}");
-                Clear(fileName);
-                return null;
             }
             finally
             {
-                if (decrypted != null) CryptographicOperations.ZeroMemory(decrypted);
+                CryptographicOperations.ZeroMemory(decrypted);
+            }
+        }
+
+        public List<T>? LoadAll(string? fileName = null)
+        {
+            var decrypted = ReadDecrypted(fileName);
+            if (decrypted == null) return null;
+
+            try
+            {
+                return JsonSerializer.Deserialize<List<T>>(decrypted);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(decrypted);
             }
         }
 

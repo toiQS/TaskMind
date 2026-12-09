@@ -1,6 +1,7 @@
 namespace TaskMind.Apps.Models.Staffs;
 
-public sealed record StaffProject(
+public sealed record 
+    StaffProject(
     Guid Id,
     string Title,
     string Description,

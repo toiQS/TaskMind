@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.IO;
+using System.Net.NetworkInformation;
 using TaskMind.Apps.Models.Conversations;
 using TaskMind.Apps.Models.Staffs;
 using TaskMind.Apps.Utilities;
@@ -9,6 +10,7 @@ namespace TaskMind.Apps.ViewModels.Staffs;
 
 public sealed class StaffProjectsViewModel : ViewModelBase
 {
+    
     public StaffProjectsViewModel(StaffUserContext? currentUser = null)
     {
         CurrentUser = currentUser ?? new(
@@ -212,6 +214,7 @@ public sealed class StaffProjectsViewModel : ViewModelBase
             projectKey,
             environmentKey);
 
+    
     private static IReadOnlyList<StaffProjectEnvironment> CreateUnclonedEnvironments() =>
     [
         new("dev", "Môi trường Dev", string.Empty, [], [], []),
