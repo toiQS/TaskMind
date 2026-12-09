@@ -4,7 +4,7 @@ using System.Globalization;
 namespace TaskMind.Apps.Models.Admins;
 
 public sealed record AdminServicePackage(
-    string Id,
+    Guid Id,
     string Name,
     string AppliesTo,
     decimal Price,

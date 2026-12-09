@@ -101,7 +101,7 @@ public abstract class SchoolManagementViewModel : ViewModelBase
     }
 
     protected SchoolManagementRecord CreateRecordModel(string name, string detail) =>
-        new($"{Title}-{_nextId++:000}", name, detail);
+        new(Guid.NewGuid(), name, detail);
 
     private void ToggleStatus()
     {

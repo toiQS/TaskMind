@@ -26,7 +26,6 @@ public sealed class AdminAssessmentsViewModel : ViewModelBase
     private AdminAssessmentSubmission? _selectedSubmission;
     private UserSkillAssessmentSubmission? _selectedSkillSubmission;
     private AdminAssessmentFile? _selectedSubmissionFile;
-    private int _nextPaperNumber = 107;
 
     public AdminAssessmentsViewModel()
     {
@@ -38,36 +37,36 @@ public sealed class AdminAssessmentsViewModel : ViewModelBase
         _selectedQuestionType = QuestionTypes[0];
         Papers =
         [
-            new("EXAM-101", "C# căn bản", "C#", "Cơ bản", 45,
+            new(Guid.NewGuid(), "C# căn bản", "C#", "Cơ bản", 45,
                 [
                     new("Đúng / Sai", "C# là ngôn ngữ có kiểu dữ liệu tĩnh.", "Đúng; Sai", 2, "Đúng"),
                     new("Tự luận", "Giải thích sự khác nhau giữa interface và abstract class.", "", 3),
                     new("Tệp mã nguồn", "Viết hàm kiểm tra chuỗi đối xứng.", "Tệp .cs, .py, .js, .ts, .java, .cpp hoặc .zip", 5)
                 ], true),
-            new("EXAM-102", "Truy vấn SQL", "SQL", "Trung cấp", 30,
+            new(Guid.NewGuid(), "Truy vấn SQL", "SQL", "Trung cấp", 30,
                 [
                     new("Đúng / Sai", "WHERE lọc dòng trước khi GROUP BY.", "Đúng; Sai", 3),
                     new("Tự luận", "Nêu cách xử lý bản ghi trùng trong kết quả truy vấn.", "", 7)
                 ], true),
-            new("EXAM-103", "Lập trình .NET", ".NET", "Nâng cao", 60,
+            new(Guid.NewGuid(), "Lập trình .NET", ".NET", "Nâng cao", 60,
                 [
                     new("Tệp mã nguồn", "Cài đặt API truy vấn danh sách theo từ khóa.", "Tệp mã nguồn; chấm thủ công", 10)
                 ], true),
-            new("EXAM-104", "C# chuyên gia", "C#", "Chuyên gia", 60,
+            new(Guid.NewGuid(), "C# chuyên gia", "C#", "Chuyên gia", 60,
                 [
                     new("Trắc nghiệm", "Vì sao nên dùng CancellationToken trong thao tác async có thể hủy?",
                         "Truyền tín hiệu hủy qua các lớp; Tự động tạo transaction; Thay thế exception", 5,
                         "Truyền tín hiệu hủy qua các lớp"),
                     new("Tự luận", "Giải thích lợi ích của immutable data trong thiết kế ứng dụng.", "", 5)
                 ], true),
-            new("EXAM-105", ".NET chuyên gia", ".NET", "Chuyên gia", 60,
+            new(Guid.NewGuid(), ".NET chuyên gia", ".NET", "Chuyên gia", 60,
                 [
                     new("Trắc nghiệm", "DI lifetime Scoped thường phù hợp với phạm vi nào?",
                         "Một request/đơn vị công việc; Toàn thời gian chạy; Mỗi lần gọi property", 5,
                         "Một request/đơn vị công việc"),
                     new("Tự luận", "Trình bày cách xử lý exception ở ranh giới phù hợp.", "", 5)
                 ], true),
-            new("EXAM-106", "SQL nâng cao", "SQL", "Nâng cao", 45,
+            new(Guid.NewGuid(), "SQL nâng cao", "SQL", "Nâng cao", 45,
                 [
                     new("Trắc nghiệm", "Index có thể gây đánh đổi nào?",
                         "Tăng chi phí ghi và dung lượng; Luôn tăng tốc mọi truy vấn; Loại bỏ khóa ngoại", 5,
@@ -77,7 +76,7 @@ public sealed class AdminAssessmentsViewModel : ViewModelBase
         ];
         Submissions =
         [
-            new("SUB-201", "Nguyễn Minh Anh", "C# căn bản", "C#", "Cơ bản", "04/12/2026 · 09:15",
+            new(Guid.NewGuid(), "Nguyễn Minh Anh", "C# căn bản", "C#", "Cơ bản", "04/12/2026 · 09:15",
                 "Đã trả lời câu đúng/sai và tự luận. Tệp đính kèm: palindrome.cs",
                 AttachedFiles:
                 [
@@ -97,7 +96,7 @@ public sealed class AdminAssessmentsViewModel : ViewModelBase
                         """)
                 ],
                 RequiresFileReview: true),
-            new("SUB-202", "Trần Quốc Bảo", "Lập trình .NET", ".NET", "Nâng cao", "04/12/2026 · 10:02",
+            new(Guid.NewGuid(), "Trần Quốc Bảo", "Lập trình .NET", ".NET", "Nâng cao", "04/12/2026 · 10:02",
                 "Tệp mã nguồn đã nộp: search-api.zip · 4 tệp",
                 AttachedFiles:
                 [
@@ -142,7 +141,7 @@ public sealed class AdminAssessmentsViewModel : ViewModelBase
                         """)
                 ],
                 RequiresFileReview: true),
-            new("SUB-203", "Lê Thu Hà", "Truy vấn SQL", "SQL", "Trung cấp", "03/12/2026 · 16:40",
+            new(Guid.NewGuid(), "Lê Thu Hà", "Truy vấn SQL", "SQL", "Trung cấp", "03/12/2026 · 16:40",
                 "Đã trả lời các câu hỏi.", 8.5m, "Phân tích rõ ràng, truy vấn đúng.")
         ];
         UserSkillAssessmentStore.Submissions.CollectionChanged += OnUserSkillSubmissionsChanged;
@@ -457,7 +456,7 @@ public sealed class AdminAssessmentsViewModel : ViewModelBase
         }
 
         var paper = new AdminAssessmentPaper(
-            $"EXAM-{_nextPaperNumber++}",
+            Guid.NewGuid(),
             title,
             SelectedSkill,
             SelectedSkillLevel,

@@ -1,7 +1,7 @@
 namespace TaskMind.Apps.Models.Admins;
 
 public sealed record AdminConversationMessage(
-    string Id,
+    Guid Id,
     string SenderName,
     string Content,
     DateTime SentAtUtc,

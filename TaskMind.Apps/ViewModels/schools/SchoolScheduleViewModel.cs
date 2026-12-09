@@ -544,7 +544,7 @@ public sealed class SchoolScheduleViewModel : ViewModelBase
         }
 
         offering = new SchoolCourseOffering(
-            $"OFFERING-{Guid.NewGuid():N}",
+            Guid.NewGuid(),
             subject.Name,
             teacherName.Trim(),
             scheduleDays.Trim(),
@@ -634,7 +634,7 @@ public sealed class SchoolScheduleViewModel : ViewModelBase
     {
         var teacher = subject.SubjectTeachers[teacherIndex];
         return new SchoolCourseOffering(
-            $"SAMPLE-{subject.Id}",
+            Guid.NewGuid(),
             subject.Name,
             teacher.Name,
             days,

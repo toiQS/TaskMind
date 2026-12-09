@@ -4,10 +4,10 @@ using System.Globalization;
 namespace TaskMind.Apps.Models.Admins;
 
 public sealed record AdminOrganizationPackageAssignment(
-    string Id,
+    Guid Id,
     string Name,
     string OrganizationType,
-    string PackageId,
+    Guid PackageId,
     string PackageName,
     string Status,
     string? LastActionReason = null)

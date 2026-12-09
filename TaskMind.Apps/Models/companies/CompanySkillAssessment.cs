@@ -3,8 +3,8 @@ using System.Globalization;
 namespace TaskMind.Apps.Models.Companies;
 
 public sealed record CompanySkillAssessment(
-    string Id,
-    string ProjectId,
+    Guid Id,
+    Guid ProjectId,
     string ProjectName,
     string StaffName,
     string Skill,

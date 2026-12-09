@@ -3,7 +3,7 @@ using System.Globalization;
 namespace TaskMind.Apps.Models.Companies;
 
 public sealed record CompanyStudentNomination(
-    string Id,
+    Guid Id,
     string StudentName,
     string StudentCode,
     string InstitutionName,

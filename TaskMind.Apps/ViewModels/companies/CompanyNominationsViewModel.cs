@@ -24,25 +24,25 @@ public sealed class CompanyNominationsViewModel : ViewModelBase
 
         _companyName = companyName.Trim();
         Nominations = [];
-        AddDemoNomination(new("NOM-001", "Nguyễn Minh Anh", "HV001", "Trung tâm Kỹ năng Mở",
+        AddDemoNomination(new(Guid.NewGuid(), "Nguyễn Minh Anh", "HV001", "Trung tâm Kỹ năng Mở",
                 "K2026", "2026-2027", "Product Designer",
                 "UI/UX, Figma, Prototype, nghiên cứu người dùng",
                 "Điểm trung bình 8,8/10; đồ án prototype đạt loại xuất sắc.",
                 "Cô Minh · Cố vấn chương trình", "02/12/2026",
                 CompanyStudentNominationStatus.Pending));
-        AddDemoNomination(new("NOM-002", "Trần Quốc Bảo", "HV002", "Học viện Công nghệ Sao Việt",
+        AddDemoNomination(new(Guid.NewGuid(), "Trần Quốc Bảo", "HV002", "Học viện Công nghệ Sao Việt",
                 "K2025", "2025-2026", "Backend Developer",
                 "C#, .NET, SQL, REST API",
                 "Hoàn thành dự án API quản lý lớp học; điểm đánh giá kỹ thuật 8,5/10.",
                 "Thầy Quang · Trưởng bộ môn", "01/12/2026",
                 CompanyStudentNominationStatus.Pending));
-        AddDemoNomination(new("NOM-003", "Lê Thu Hà", "HV003", "Trung tâm Kỹ năng Mở",
+        AddDemoNomination(new(Guid.NewGuid(), "Lê Thu Hà", "HV003", "Trung tâm Kỹ năng Mở",
                 "K2026", "2026-2027", "Junior .NET Developer",
                 "C#, LINQ, SQL Server, Git",
                 "Kết quả học phần .NET 9,0/10; có sản phẩm thực hành cá nhân.",
                 "Cô Minh · Cố vấn chương trình", "28/11/2026",
                 CompanyStudentNominationStatus.InterviewInvited));
-        AddDemoNomination(new("NOM-004", "Phạm Gia Huy", "HV004", "Cao đẳng Kỹ thuật Đông Nam",
+        AddDemoNomination(new(Guid.NewGuid(), "Phạm Gia Huy", "HV004", "Cao đẳng Kỹ thuật Đông Nam",
                 "K2025", "2025-2026", "QA Tester",
                 "Kiểm thử phần mềm, viết test case, Jira",
                 "Thực hiện đồ án kiểm thử ứng dụng thương mại điện tử.",

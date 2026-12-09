@@ -1,7 +1,7 @@
 namespace TaskMind.Apps.Models.Admins;
 
 public sealed record AdminConversationAuditEntry(
-    string ConversationId,
+    Guid ConversationId,
     string ConversationName,
     string Action,
     string Reason,

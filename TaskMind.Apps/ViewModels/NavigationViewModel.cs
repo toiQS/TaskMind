@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using TaskMind.Apps.Models.Auths;
 using TaskMind.Apps.Models.Companies;
+using TaskMind.Apps.Models.locals;
 using TaskMind.Apps.Utilities;
 using TaskMind.Apps.ViewModels.Admins;
 using TaskMind.Apps.ViewModels.Auths;

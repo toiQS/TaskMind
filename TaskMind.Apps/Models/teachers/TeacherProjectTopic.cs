@@ -12,7 +12,7 @@ public sealed class TeacherProjectTopic : ViewModelBase
     private bool _isOpen;
 
     public TeacherProjectTopic(
-        string id,
+        Guid id,
         string title,
         string description,
         string className,
@@ -48,7 +48,7 @@ public sealed class TeacherProjectTopic : ViewModelBase
         };
     }
 
-    public string Id { get; }
+    public Guid Id { get; }
     public string Title { get => _title; set => SetProperty(ref _title, value); }
     public string Description { get => _description; set => SetProperty(ref _description, value); }
     public string ClassName { get; }

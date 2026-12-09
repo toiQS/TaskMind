@@ -36,7 +36,7 @@ public sealed class AdminOrganizationsViewModel : AdminWorkflowViewModel
                 return Array.Empty<DashboardMetric>();
 
             var item = SelectedItem;
-            if (item.Id.StartsWith("COMP-", StringComparison.Ordinal))
+            if (item.Category.Contains("công ty", StringComparison.OrdinalIgnoreCase))
             {
                 return
                 [
@@ -49,7 +49,8 @@ public sealed class AdminOrganizationsViewModel : AdminWorkflowViewModel
                 ];
             }
 
-            if (item.Id.StartsWith("SCHOOL-", StringComparison.Ordinal))
+            if (item.Category.Contains("trường", StringComparison.OrdinalIgnoreCase) ||
+                item.Category.Contains("cơ sở đào tạo", StringComparison.OrdinalIgnoreCase))
             {
                 return
                 [
@@ -74,7 +75,7 @@ public sealed class AdminOrganizationsViewModel : AdminWorkflowViewModel
         }
     }
 
-    private string GetPackageName(string organizationId)
+    private string GetPackageName(Guid organizationId)
     {
         var assignment = _packageWorkspace.Assignments
             .FirstOrDefault(value => value.Id == organizationId);
@@ -130,31 +131,31 @@ public sealed class AdminOrganizationsViewModel : AdminWorkflowViewModel
     private static IEnumerable<AdminWorkflowItem> CreateItems(AdminServicePackageWorkspace workspace)
     {
         ArgumentNullException.ThrowIfNull(workspace);
-        var companyAssignment = workspace.Assignments.Single(assignment => assignment.Id == "COMP-002");
-        var schoolAssignment = workspace.Assignments.Single(assignment => assignment.Id == "SCHOOL-002");
+        var companyAssignment = workspace.Assignments.Single(assignment => assignment.OrganizationType == "Company");
+        var schoolAssignment = workspace.Assignments.Single(assignment => assignment.OrganizationType == "School");
         var companyPackage = companyAssignment.PackageName;
         var schoolPackage = schoolAssignment.PackageName;
         return
         [
-            new("COMP-001", "Công ty Ánh Dương", "Đăng ký công ty",
+            new(Guid.NewGuid(), "Công ty Ánh Dương", "Đăng ký công ty",
                 "Người đăng ký: Nguyễn Minh An · MST: ***-***-921 · Email: contact@anhduong.vn",
                 "Chờ duyệt", "10 phút trước", ["Phê duyệt", "Từ chối"]),
-            new("SCHOOL-001", "Trường Công nghệ Số", "Đăng ký cơ sở đào tạo",
+            new(Guid.NewGuid(), "Trường Công nghệ Số", "Đăng ký cơ sở đào tạo",
                 "Người đăng ký: Trần Ngọc Hà · Hồ sơ đang chờ Admin hệ thống rà soát.",
                 "Chờ duyệt", "50 phút trước", ["Phê duyệt", "Từ chối"]),
-            new("COMP-002", "Công ty Sao Mai", "Tổ chức đã xác minh",
+            new(companyAssignment.Id, "Công ty Sao Mai", "Tổ chức đã xác minh · Công ty",
                 $"Đại diện: Nguyễn Hoàng Yến · Gói hiện tại: {companyPackage}",
                 "Active", "Đang hoạt động", ["Tạm ngưng"]),
-            new("SCHOOL-002", "Trung tâm Kỹ năng Mở", "Tổ chức đã xác minh",
+            new(schoolAssignment.Id, "Trung tâm Kỹ năng Mở", "Tổ chức đã xác minh · Trường",
                 $"Đại diện: Phạm Quốc Bảo · Gói hiện tại: {schoolPackage}",
                 "Blocked", "Đã tạm ngưng", ["Kích hoạt lại"]),
-            new("STAFF-102", "Phạm Quốc Bảo", "Nhân sự · Công ty Sao Mai",
+            new(Guid.NewGuid(), "Phạm Quốc Bảo", "Nhân sự · Công ty Sao Mai",
                 "Ghi nhận Staff rời tổ chức; bản ghi liên kết được giữ lại làm lịch sử.",
                 "Active", "Đang hoạt động", ["Ghi nhận rời tổ chức"]),
-            new("STUDENT-205", "Đặng Gia Hân", "Học viên · Trường Công nghệ Số",
+            new(Guid.NewGuid(), "Đặng Gia Hân", "Học viên · Trường Công nghệ Số",
                 "Ghi nhận Student rời tổ chức; bản ghi liên kết được giữ lại làm lịch sử.",
                 "Active", "Đang hoạt động", ["Ghi nhận rời tổ chức"]),
-            new("TEACHER-081", "Võ Ngọc Mai", "Giáo viên · Trường Công nghệ Số",
+            new(Guid.NewGuid(), "Võ Ngọc Mai", "Giáo viên · Trường Công nghệ Số",
                 "Ghi nhận Teacher rời tổ chức; bản ghi liên kết được giữ lại làm lịch sử.",
                 "Active", "Đang hoạt động", ["Ghi nhận rời tổ chức"])
         ];

@@ -9,7 +9,7 @@ namespace TaskMind.Apps.ViewModels.Staffs;
 
 public sealed class StaffConversationsViewModel : ViewModelBase
 {
-    private const string CurrentStaffId = "staff-yen";
+    private static readonly Guid CurrentStaffId = ConversationStore.StaffYenId;
     private readonly ObservableCollection<Conversation> _companyConversations;
     private readonly ConversationMessageViewCollection _selectedMessages;
     private Conversation? _selectedConversation;

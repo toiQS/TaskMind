@@ -21,15 +21,15 @@ public sealed class CompanyInterviewsViewModel : CompanyManagementViewModel
         "Phỏng vấn",
         "Theo dõi lịch, ứng viên và kết quả các buổi phỏng vấn tuyển dụng.",
         [
-            CreateInterview("INT-001", "Nguyễn Minh Anh", "Product Designer · Vòng chuyên môn",
+            CreateInterview(Guid.NewGuid(), "Nguyễn Minh Anh", "Product Designer · Vòng chuyên môn",
                 "Chờ xác nhận", "Trao đổi kinh nghiệm thiết kế sản phẩm và giải quyết bài toán trải nghiệm.",
                 [new("Thời gian", "02/12/2026 · 14:00"), new("Hình thức", "Trực tuyến"), new("Người phỏng vấn", "Phạm Quốc Bảo"), new("Tin tuyển dụng", "Product Designer")],
                 [Confirm, Cancel]),
-            CreateInterview("INT-002", "Trần Quốc Huy", "Backend Developer · Vòng kỹ thuật",
+            CreateInterview(Guid.NewGuid(), "Trần Quốc Huy", "Backend Developer · Vòng kỹ thuật",
                 "Đã xác nhận", "Đánh giá kiến thức backend, thiết kế API và xử lý dữ liệu.",
                 [new("Thời gian", "03/12/2026 · 09:30"), new("Hình thức", "Trực tiếp · Phòng họp tầng 3"), new("Người phỏng vấn", "Lê Minh Khang"), new("Tin tuyển dụng", "Backend Developer")],
                 [Complete, Cancel]),
-            CreateInterview("INT-003", "Lê Thu Hà", "Product Designer · Vòng làm quen",
+            CreateInterview(Guid.NewGuid(), "Lê Thu Hà", "Product Designer · Vòng làm quen",
                 "Đã hoàn thành", "Ứng viên đã hoàn tất buổi trao đổi ban đầu.",
                 [new("Thời gian", "30/11/2026 · 10:00"), new("Hình thức", "Trực tuyến"), new("Người phỏng vấn", "Đặng Gia Hân"), new("Kết quả", "Chờ cập nhật")],
                 [])
@@ -55,7 +55,7 @@ public sealed class CompanyInterviewsViewModel : CompanyManagementViewModel
     }
 
     private static CompanyManagementRecord CreateInterview(
-        string id,
+        Guid id,
         string title,
         string subtitle,
         string status,

@@ -7,7 +7,7 @@ namespace TaskMind.Apps.Models.Conversations;
 public sealed class Conversation : ViewModelBase
 {
     public Conversation(
-        string id,
+        Guid id,
         string name,
         string context,
         IEnumerable<ConversationMessage> messages,
@@ -29,7 +29,7 @@ public sealed class Conversation : ViewModelBase
         };
     }
 
-    public string Id { get; }
+    public Guid Id { get; }
     public string Name { get; }
     public string Context { get; }
     public ObservableCollection<ConversationMessage> Messages { get; }

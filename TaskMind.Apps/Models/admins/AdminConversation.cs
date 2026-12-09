@@ -1,7 +1,7 @@
 namespace TaskMind.Apps.Models.Admins;
 
 public sealed record AdminConversation(
-    string Id,
+    Guid Id,
     string Name,
     string Scope,
     DateTime CreatedAtUtc,

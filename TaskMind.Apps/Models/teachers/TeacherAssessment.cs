@@ -16,7 +16,7 @@ public sealed class TeacherAssessment : ViewModelBase
     private bool _isAssigned;
 
     public TeacherAssessment(
-        string id,
+        Guid id,
         string title,
         string className,
         int durationMinutes,
@@ -41,7 +41,7 @@ public sealed class TeacherAssessment : ViewModelBase
             submission.PropertyChanged += (_, _) => OnSubmissionStatsChanged();
     }
 
-    public string Id { get; }
+    public Guid Id { get; }
     public string Title { get => _title; set => SetProperty(ref _title, value); }
     public string ClassName
     {

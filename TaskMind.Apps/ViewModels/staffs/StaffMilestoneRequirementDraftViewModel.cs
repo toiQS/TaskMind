@@ -15,7 +15,7 @@ public sealed class StaffMilestoneRequirementDraftViewModel : ViewModelBase
     private string _assigneeName;
 
     public StaffMilestoneRequirementDraftViewModel(
-        string id,
+        Guid id,
         string title,
         int weight,
         bool isCompleted,
@@ -32,7 +32,7 @@ public sealed class StaffMilestoneRequirementDraftViewModel : ViewModelBase
         AssigneeOptions = assigneeOptions;
     }
 
-    public string Id { get; }
+    public Guid Id { get; }
     public IReadOnlyList<int> WeightOptions { get; }
     public IReadOnlyList<string> AssigneeOptions { get; }
 

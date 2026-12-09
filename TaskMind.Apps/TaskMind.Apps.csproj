@@ -9,6 +9,13 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="Models\enviroments\**" />
+    <EmbeddedResource Remove="Models\enviroments\**" />
+    <None Remove="Models\enviroments\**" />
+    <Page Remove="Models\enviroments\**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Resource Include="Images\logo.png" />
   </ItemGroup>
 

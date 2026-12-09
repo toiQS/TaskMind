@@ -30,7 +30,7 @@ public sealed class StudentIndependentProject : ViewModelBase
     }
 
     public StudentProject Project { get; }
-    public string Id => Project.Id;
+    public Guid Id => Project.Id;
     public string Title => Project.Title;
     public string Description => Project.Description;
     public DateTime CreatedAt { get; }

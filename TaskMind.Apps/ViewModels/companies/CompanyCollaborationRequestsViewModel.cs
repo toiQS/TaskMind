@@ -14,17 +14,17 @@ public sealed class CompanyCollaborationRequestsViewModel : ViewModelBase
         CanManageRequests = canManageRequests;
         Requests =
         [
-            new("INV-001", CompanyCollaborationRequestType.ProjectInvitation,
+            new(Guid.NewGuid(), CompanyCollaborationRequestType.ProjectInvitation,
                 "Mời tham gia dự án nền tảng năng lượng xanh", "Công ty Sao Mai",
                 "Nền tảng năng lượng xanh",
                 "Mời đội ngũ GreenTech phối hợp phát triển mô-đun theo dõi mức tiêu thụ năng lượng.",
                 "02/12/2026", CompanyCollaborationRequestStatus.Pending),
-            new("REQ-001", CompanyCollaborationRequestType.ExternalRequest,
+            new(Guid.NewGuid(), CompanyCollaborationRequestType.ExternalRequest,
                 "Đề nghị hợp tác tư vấn giải pháp", "Công ty Ánh Dương",
                 "Hệ thống quản lý năng lượng nhà máy",
                 "Đề nghị trao đổi về phạm vi, tiến độ và đội ngũ cho dự án triển khai hệ thống quản lý năng lượng.",
                 "01/12/2026", CompanyCollaborationRequestStatus.Pending),
-            new("INV-002", CompanyCollaborationRequestType.ProjectInvitation,
+            new(Guid.NewGuid(), CompanyCollaborationRequestType.ProjectInvitation,
                 "Mời tham gia dự án chuyển đổi số", "Công ty Minh Phát",
                 "Cổng dịch vụ khách hàng",
                 "Lời mời phối hợp xây dựng cổng dịch vụ khách hàng doanh nghiệp.",

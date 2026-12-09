@@ -271,7 +271,7 @@ public sealed class StudentDashboardViewModel : RoleDashboardViewModel
         var projects = new[]
         {
             new StudentProject(
-                "EDU-PRJ-001",
+                Guid.NewGuid(),
                 "Ứng dụng quản lý lớp học",
                 "Xây dựng nền tảng hỗ trợ giảng viên và học viên quản lý hoạt động học tập.",
                 "Đồ án môn Lập trình .NET",
@@ -302,7 +302,7 @@ public sealed class StudentDashboardViewModel : RoleDashboardViewModel
                     ])
                 ]),
             new StudentProject(
-                "EDU-PRJ-002",
+                Guid.NewGuid(),
                 "GreenTech - Giải pháp năng lượng xanh",
                 "Dự án liên môn về theo dõi mức tiêu thụ năng lượng và đề xuất giải pháp tiết kiệm.",
                 "Dự án liên môn · Nhà trường",

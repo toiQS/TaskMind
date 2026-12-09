@@ -16,7 +16,7 @@ public sealed class TeacherClass : ViewModelBase
     private bool _isActive;
 
     public TeacherClass(
-        string id,
+        Guid id,
         string name,
         string detail,
         string scheduleDays,
@@ -51,7 +51,7 @@ public sealed class TeacherClass : ViewModelBase
         source.Students.CollectionChanged += (_, _) => RefreshStudents();
     }
 
-    public string Id { get; }
+    public Guid Id { get; }
     public SchoolManagementRecord? SchoolRecord { get; }
     public string Name
     {

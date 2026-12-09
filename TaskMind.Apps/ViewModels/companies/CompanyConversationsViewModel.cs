@@ -37,14 +37,14 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
         TargetTypes = [EmployeeTarget, CandidateTarget];
         ParticipantOptions =
         [
-            new(new("staff-yen", "Nguyễn Hoàng Yến", "Quản lý dự án", "Nhân sự"), OnParticipantSelectionChanged),
-            new(new("staff-khang", "Lê Minh Khang", "Quản lý dự án", "Nhân sự"), OnParticipantSelectionChanged),
-            new(new("staff-bao", "Phạm Quốc Bảo", "Thiết kế sản phẩm", "Nhân sự"), OnParticipantSelectionChanged),
-            new(new("staff-mai", "Võ Ngọc Mai", "Kỹ sư phần mềm", "Nhân sự"), OnParticipantSelectionChanged),
-            new(new("staff-han", "Đặng Gia Hân", "Chuyên viên tuyển dụng", "Nhân sự"), OnParticipantSelectionChanged),
-            new(new("candidate-minh-anh", "Nguyễn Minh Anh", "Product Designer", "Ứng viên", "Chờ phỏng vấn"), OnParticipantSelectionChanged),
-            new(new("candidate-quoc-huy", "Trần Quốc Huy", "Backend Developer", "Ứng viên", "Đang phỏng vấn"), OnParticipantSelectionChanged),
-            new(new("candidate-thu-ha", "Lê Thu Hà", "Product Designer", "Ứng viên", "Đã hoàn thành"), OnParticipantSelectionChanged)
+            new(new(ConversationStore.StaffYenId, "Nguyễn Hoàng Yến", "Quản lý dự án", "Nhân sự"), OnParticipantSelectionChanged),
+            new(new(ConversationStore.StaffKhangId, "Lê Minh Khang", "Quản lý dự án", "Nhân sự"), OnParticipantSelectionChanged),
+            new(new(ConversationStore.StaffBaoId, "Phạm Quốc Bảo", "Thiết kế sản phẩm", "Nhân sự"), OnParticipantSelectionChanged),
+            new(new(ConversationStore.StaffMaiId, "Võ Ngọc Mai", "Kỹ sư phần mềm", "Nhân sự"), OnParticipantSelectionChanged),
+            new(new(ConversationStore.StaffHanId, "Đặng Gia Hân", "Chuyên viên tuyển dụng", "Nhân sự"), OnParticipantSelectionChanged),
+            new(new(ConversationStore.CandidateMinhAnhId, "Nguyễn Minh Anh", "Product Designer", "Ứng viên", "Chờ phỏng vấn"), OnParticipantSelectionChanged),
+            new(new(Guid.NewGuid(), "Trần Quốc Huy", "Backend Developer", "Ứng viên", "Đang phỏng vấn"), OnParticipantSelectionChanged),
+            new(new(Guid.NewGuid(), "Lê Thu Hà", "Product Designer", "Ứng viên", "Đã hoàn thành"), OnParticipantSelectionChanged)
         ];
         CreateConversationCommand = new RelayCommand(_ => OpenCreateDialog());
         ConfirmCreateConversationCommand = new RelayCommand(_ => ConfirmCreateConversation());
@@ -231,7 +231,7 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
                 ? "Doanh nghiệp · Nội bộ"
                 : NewConversationContext.Trim();
         var conversation = new Conversation(
-            $"CHAT-{Conversations.Count + 1:000}",
+            Guid.NewGuid(),
             name,
             context,
             Array.Empty<ConversationMessage>(),

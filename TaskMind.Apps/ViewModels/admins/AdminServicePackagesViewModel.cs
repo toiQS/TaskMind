@@ -20,7 +20,7 @@ public sealed class AdminServicePackagesViewModel : ViewModelBase
     private bool _isPackageActive = true;
     private string _packageReason = string.Empty;
     private string _packageFormMessage = string.Empty;
-    private string _selectedAssignmentPackageId = string.Empty;
+    private Guid _selectedAssignmentPackageId;
     private string _assignmentReason = string.Empty;
     private string _assignmentMessage = string.Empty;
     private string _statusMessage = string.Empty;
@@ -209,7 +209,7 @@ public sealed class AdminServicePackagesViewModel : ViewModelBase
         private set => SetProperty(ref _isPackageDialogOpen, value);
     }
 
-    public string SelectedAssignmentPackageId
+    public Guid SelectedAssignmentPackageId
     {
         get => _selectedAssignmentPackageId;
         set => SetProperty(ref _selectedAssignmentPackageId, value);
@@ -375,7 +375,7 @@ public sealed class AdminServicePackagesViewModel : ViewModelBase
         if (_editingPackage is null)
         {
             var createdPackage = new AdminServicePackage(
-                $"PKG-PREVIEW-{Guid.NewGuid():N}",
+                Guid.NewGuid(),
                 name,
                 SelectedPackageAudience,
                 price,
@@ -416,7 +416,7 @@ public sealed class AdminServicePackagesViewModel : ViewModelBase
         var availablePackages = AvailablePackages.ToArray();
         SelectedAssignmentPackageId = availablePackages.Any(package => package.Id == assignment.PackageId)
             ? assignment.PackageId
-            : availablePackages.FirstOrDefault()?.Id ?? string.Empty;
+            : availablePackages.FirstOrDefault()?.Id ?? Guid.Empty;
         AssignmentReason = string.Empty;
         AssignmentMessage = string.Empty;
         IsAssignmentDialogOpen = true;

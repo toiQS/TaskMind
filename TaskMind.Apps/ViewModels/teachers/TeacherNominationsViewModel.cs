@@ -181,7 +181,7 @@ public sealed class TeacherNominationsViewModel : ViewModelBase
         }
 
         var nomination = new CompanyStudentNomination(
-            $"TEACHER-NOM-{Guid.NewGuid():N}",
+            Guid.NewGuid(),
             student.Name,
             student.StudentCode,
             "Nhà trường",

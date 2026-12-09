@@ -1,6 +1,6 @@
-namespace TaskMind.Apps.Models.enviroments;
+namespace TaskMind.Apps.Models.locals;
 
-public class AuthDataModel
+public sealed class AuthLocalModel  
 {
     public string Email { get; set; } = string.Empty;
     public string Password { get; set; } = string.Empty;

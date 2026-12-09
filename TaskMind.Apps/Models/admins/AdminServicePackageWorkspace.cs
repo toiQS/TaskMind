@@ -7,24 +7,25 @@ public sealed class AdminServicePackageWorkspace
 {
     public AdminServicePackageWorkspace()
     {
+        var starterPackageId = Guid.NewGuid();
         Packages =
         [
-            new("PKG-STARTER", "Starter", "Both", 0m, "Monthly",
+            new(starterPackageId, "Starter", "Both", 0m, "Monthly",
                 ["Hồ sơ tổ chức", "Báo cáo cơ bản", "1 quản trị viên"], true),
-            new("PKG-GROWTH", "Growth", "Company", 1_490_000m, "Monthly",
+            new(Guid.NewGuid(), "Growth", "Company", 1_490_000m, "Monthly",
                 ["Quản lý dự án nâng cao", "Báo cáo hoạt động", "5 quản trị viên"], true),
-            new("PKG-CAMPUS", "Campus", "School", 990_000m, "Monthly",
+            new(Guid.NewGuid(), "Campus", "School", 990_000m, "Monthly",
                 ["Quản lý lớp học", "Quản lý giảng viên", "Báo cáo đào tạo"], true),
-            new("PKG-ENTERPRISE", "Enterprise", "Both", 4_900_000m, "Yearly",
+            new(Guid.NewGuid(), "Enterprise", "Both", 4_900_000m, "Yearly",
                 ["Không giới hạn dự án", "Báo cáo nâng cao", "Hỗ trợ ưu tiên"], true),
-            new("PKG-LEGACY", "Legacy", "Both", 590_000m, "Monthly",
+            new(Guid.NewGuid(), "Legacy", "Both", 590_000m, "Monthly",
                 ["Quyền lợi gói cũ"], false)
         ];
 
         Assignments =
         [
-            new("COMP-002", "Công ty Sao Mai", "Company", "PKG-STARTER", "Starter", "Active"),
-            new("SCHOOL-002", "Trung tâm Kỹ năng Mở", "School", "PKG-STARTER", "Starter", "Blocked")
+            new(Guid.NewGuid(), "Công ty Sao Mai", "Company", starterPackageId, "Starter", "Active"),
+            new(Guid.NewGuid(), "Trung tâm Kỹ năng Mở", "School", starterPackageId, "Starter", "Blocked")
         ];
     }
 
@@ -32,7 +33,7 @@ public sealed class AdminServicePackageWorkspace
     public ObservableCollection<AdminOrganizationPackageAssignment> Assignments { get; }
     public ObservableCollection<AdminServicePackageAuditEntry> AuditEntries { get; } = [];
 
-    public AdminServicePackage? FindPackage(string packageId) =>
+    public AdminServicePackage? FindPackage(Guid packageId) =>
         Packages.FirstOrDefault(package => package.Id == packageId);
 
     public void UpdatePackage(AdminServicePackage updatedPackage)

@@ -145,19 +145,19 @@ public sealed class StaffRecruitmentViewModel : ViewModelBase
 
     private static StaffRecruitmentCandidateApplication[] CreateCandidateApplications() =>
     [
-        new("APP-001", "Nguyễn Minh Anh", "minhanh.nguyen@example.com", "Product Designer",
+        new(Guid.NewGuid(), "Nguyễn Minh Anh", "minhanh.nguyen@example.com", "Product Designer",
             "Hôm nay, 09:14", "Submitted", "3 năm kinh nghiệm thiết kế sản phẩm.",
             "Figma · UX Research · Design System"),
-        new("APP-002", "Trần Quốc Huy", "quochuy.tran@example.com", "Backend Developer",
+        new(Guid.NewGuid(), "Trần Quốc Huy", "quochuy.tran@example.com", "Backend Developer",
             "Hôm nay, 08:42", "UnderReview", "5 năm phát triển dịch vụ .NET và hệ thống phân tán.",
             "C# · ASP.NET Core · PostgreSQL · Docker"),
-        new("APP-003", "Lê Thu Hà", "thuha.le@example.com", "Product Designer",
+        new(Guid.NewGuid(), "Lê Thu Hà", "thuha.le@example.com", "Product Designer",
             "Hôm qua, 15:30", "Shortlisted", "4 năm thiết kế ứng dụng web và di động.",
             "Figma · Prototyping · Accessibility"),
-        new("APP-004", "Phạm Gia Bảo", "giabao.pham@example.com", "QA Engineer",
+        new(Guid.NewGuid(), "Phạm Gia Bảo", "giabao.pham@example.com", "QA Engineer",
             "Hôm qua, 11:10", "Accepted", "2 năm kiểm thử tự động và kiểm thử API.",
             "Playwright · API Testing · SQL"),
-        new("APP-005", "Võ Ngọc Mai", "ngocmai.vo@example.com", "Backend Developer",
+        new(Guid.NewGuid(), "Võ Ngọc Mai", "ngocmai.vo@example.com", "Backend Developer",
             "02/12/2026, 16:20", "Rejected", "Kinh nghiệm phát triển ứng dụng doanh nghiệp.",
             "Java · Spring · MySQL")
     ];

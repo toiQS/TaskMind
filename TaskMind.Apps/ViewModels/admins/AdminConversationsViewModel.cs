@@ -20,33 +20,33 @@ public sealed class AdminConversationsViewModel : ViewModelBase
     {
         Conversations =
         [
-            new("CHAT-001", "Nhóm dự án GreenTech", "Trao đổi · Dự án GreenTech",
+            new(Guid.NewGuid(), "Nhóm dự án GreenTech", "Trao đổi · Dự án GreenTech",
                 NowUtc.AddDays(-12),
                 ["Lê Minh Khang", "Phạm Quốc Bảo", "Võ Ngọc Mai"],
                 [
-                    new("MSG-001", "Phạm Quốc Bảo", "Bản kiểm thử đã sẵn sàng.", NowUtc.AddMinutes(-42)),
-                    new("MSG-002", "Võ Ngọc Mai", "Mình đã kiểm tra và gửi lại kết quả.", NowUtc.AddMinutes(-28)),
-                    new("MSG-003", "Lê Minh Khang", "Cảm ơn, đã cập nhật dự án.", NowUtc.AddMinutes(-15))
+                    new(Guid.NewGuid(), "Phạm Quốc Bảo", "Bản kiểm thử đã sẵn sàng.", NowUtc.AddMinutes(-42)),
+                    new(Guid.NewGuid(), "Võ Ngọc Mai", "Mình đã kiểm tra và gửi lại kết quả.", NowUtc.AddMinutes(-28)),
+                    new(Guid.NewGuid(), "Lê Minh Khang", "Cảm ơn, đã cập nhật dự án.", NowUtc.AddMinutes(-15))
                 ]),
-            new("CHAT-002", "Nhóm tổ chức Sao Mai", "Tổ chức · Công ty Sao Mai",
+            new(Guid.NewGuid(), "Nhóm tổ chức Sao Mai", "Tổ chức · Công ty Sao Mai",
                 NowUtc.AddDays(-30),
                 ["Nguyễn Hoàng Yến", "Lê Minh Khang", "Phạm Quốc Bảo", "Đỗ Tuấn Anh", "Bùi Thanh Tùng"],
                 [
-                    new("MSG-004", "Nguyễn Hoàng Yến", "Đã nhận thông báo từ hệ thống.", NowUtc.AddHours(-4)),
-                    new("MSG-005", "Phạm Quốc Bảo", "Tôi sẽ theo dõi yêu cầu này.", NowUtc.AddHours(-3))
+                    new(Guid.NewGuid(), "Nguyễn Hoàng Yến", "Đã nhận thông báo từ hệ thống.", NowUtc.AddHours(-4)),
+                    new(Guid.NewGuid(), "Phạm Quốc Bảo", "Tôi sẽ theo dõi yêu cầu này.", NowUtc.AddHours(-3))
                 ]),
-            new("CHAT-003", "Nhóm giảng viên kỹ năng", "Tổ chức · Trường Công nghệ Số",
+            new(Guid.NewGuid(), "Nhóm giảng viên kỹ năng", "Tổ chức · Trường Công nghệ Số",
                 NowUtc.AddDays(-8),
                 ["Trần Minh Phúc", "Võ Ngọc Mai", "Đặng Gia Hân"],
                 [
-                    new("MSG-006", "Võ Ngọc Mai", "Lịch học tuần tới đã được cập nhật.", NowUtc.AddDays(-1)),
-                    new("MSG-007", "Trần Minh Phúc", "Cảm ơn mọi người.", NowUtc.AddHours(-20), true)
+                    new(Guid.NewGuid(), "Võ Ngọc Mai", "Lịch học tuần tới đã được cập nhật.", NowUtc.AddDays(-1)),
+                    new(Guid.NewGuid(), "Trần Minh Phúc", "Cảm ơn mọi người.", NowUtc.AddHours(-20), true)
                 ]),
-            new("CHAT-004", "Nhóm hỗ trợ cũ", "Tổ chức · Trung tâm Kỹ năng Mở",
+            new(Guid.NewGuid(), "Nhóm hỗ trợ cũ", "Tổ chức · Trung tâm Kỹ năng Mở",
                 NowUtc.AddDays(-90),
                 ["Phạm Quốc Bảo", "Đặng Gia Hân"],
                 [
-                    new("MSG-008", "Phạm Quốc Bảo", "Nhóm hỗ trợ đã kết thúc.", NowUtc.AddDays(-30), true)
+                    new(Guid.NewGuid(), "Phạm Quốc Bảo", "Nhóm hỗ trợ đã kết thúc.", NowUtc.AddDays(-30), true)
                 ],
                 Status: "Deleted")
         ];
@@ -102,7 +102,7 @@ public sealed class AdminConversationsViewModel : ViewModelBase
                 .Where(conversation => SelectedStatusFilter.Status is null ||
                                        conversation.Status == SelectedStatusFilter.Status)
                 .Where(conversation => search.Length == 0 ||
-                                      conversation.Id.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                                      conversation.Id.ToString().Contains(search, StringComparison.OrdinalIgnoreCase) ||
                                       conversation.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                                       conversation.Scope.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                                       conversation.MemberNames.Any(member =>

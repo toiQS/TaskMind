@@ -25,7 +25,6 @@ public sealed class TeacherClassesViewModel : ViewModelBase
     private string _editScheduleTime = string.Empty;
     private string _editLocation = string.Empty;
     private string _statusMessage = string.Empty;
-    private int _nextClassId = 4;
 
     public TeacherClassesViewModel()
     {
@@ -153,7 +152,7 @@ public sealed class TeacherClassesViewModel : ViewModelBase
         }
 
         var newClass = new SchoolManagementRecord(
-            $"CLASS-{_nextClassId++:000}",
+            Guid.NewGuid(),
             name,
             NewClassDetail.Trim(),
             teachers: [$"{CurrentTeacherName} · Giảng viên phụ trách"]);

@@ -19,19 +19,19 @@ public sealed class CompanyAppointmentsViewModel : CompanyManagementViewModel
         "Lịch hẹn",
         "Xem thông tin buổi hẹn và quản lý trạng thái lịch làm việc của doanh nghiệp.",
         [
-            CreateAppointment("APT-001", "Rà soát tiến độ GreenTech", "Dự án · GreenTech",
+            CreateAppointment(Guid.NewGuid(), "Rà soát tiến độ GreenTech", "Dự án · GreenTech",
                 "Sắp diễn ra", "Cập nhật tiến độ, rà soát rủi ro và thống nhất các đầu việc tiếp theo.",
                 [new("Thời gian", "02/12/2026 · 09:00 - 09:45"), new("Địa điểm", "Phòng họp Sao Mai · Tầng 5"), new("Người tham dự", "Nguyễn Hoàng Yến, Trần Minh Phúc, Đặng Gia Hân")],
                 [Complete, Cancel]),
-            CreateAppointment("APT-002", "Phỏng vấn Product Designer", "Tuyển dụng · Product Designer",
+            CreateAppointment(Guid.NewGuid(), "Phỏng vấn Product Designer", "Tuyển dụng · Product Designer",
                 "Sắp diễn ra", "Phỏng vấn vòng chuyên môn với ứng viên cho vị trí Product Designer.",
                 [new("Thời gian", "02/12/2026 · 14:00 - 14:45"), new("Địa điểm", "Họp trực tuyến"), new("Người tham dự", "Đặng Gia Hân, Phạm Quốc Bảo")],
                 [Complete, Cancel]),
-            CreateAppointment("APT-003", "Trao đổi giai đoạn 2", "Dự án · Nền tảng học tập số",
+            CreateAppointment(Guid.NewGuid(), "Trao đổi giai đoạn 2", "Dự án · Nền tảng học tập số",
                 "Đã xác nhận", "Thống nhất phạm vi công việc và kế hoạch triển khai giai đoạn 2.",
                 [new("Thời gian", "03/12/2026 · 10:30 - 11:15"), new("Địa điểm", "Phòng họp Sao Mai · Tầng 3"), new("Người tham dự", "Nguyễn Hoàng Yến, Lê Minh Khang, Võ Ngọc Mai")],
                 [Complete, Cancel]),
-            CreateAppointment("APT-004", "Họp nhóm quản lý tuần", "Nội bộ · Quản lý",
+            CreateAppointment(Guid.NewGuid(), "Họp nhóm quản lý tuần", "Nội bộ · Quản lý",
                 "Đã xác nhận", "Tổng hợp hoạt động tuần và kế hoạch ưu tiên cho tuần tiếp theo.",
                 [new("Thời gian", "04/12/2026 · 15:00 - 16:00"), new("Địa điểm", "Phòng họp trực tuyến"), new("Người tham dự", "Nguyễn Hoàng Yến, Lê Minh Khang, Đặng Gia Hân")],
                 [Complete, Cancel])
@@ -55,7 +55,7 @@ public sealed class CompanyAppointmentsViewModel : CompanyManagementViewModel
     }
 
     private static CompanyManagementRecord CreateAppointment(
-        string id,
+        Guid id,
         string title,
         string subtitle,
         string status,

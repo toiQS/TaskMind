@@ -1,7 +1,7 @@
 namespace TaskMind.Apps.Models.Admins;
 
 public sealed record AdminAccountRecord(
-    string Id,
+    Guid Id,
     string DisplayName,
     string Email,
     AdminAccountRole Role,
@@ -9,7 +9,7 @@ public sealed record AdminAccountRecord(
     bool IsVerified,
     DateTime CreatedAtUtc,
     string? Organization,
-    string? LinkedUserId,
+    Guid? LinkedUserId,
     string? LastActionReason)
 {
     public string RoleLabel => Role switch
@@ -32,6 +32,6 @@ public sealed record AdminAccountRecord(
     public string CreatedAtLabel => CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy");
     public bool CanChangeStatus => Status != AdminAccountStatus.Deleted;
     public string OrganizationLabel => Organization ?? "—";
-    public string LinkedUserIdLabel => LinkedUserId ?? "—";
+    public string LinkedUserIdLabel => LinkedUserId?.ToString() ?? "—";
     public string LastActionReasonLabel => LastActionReason ?? "Chưa có";
 }

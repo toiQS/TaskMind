@@ -25,7 +25,7 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
     public StaffProjectEnvironmentViewModel(
         StaffProjectEnvironment environment,
         string uploaderName,
-        string? projectId = null,
+        Guid? projectId = null,
         string? storageType = null,
         string? storageRoot = null)
     {
@@ -173,7 +173,7 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
     public RelayCommand UploadSelectedFileCommand { get; }
     public RelayCommand StageLatestFileCommand { get; }
 
-    internal void ConfigureStorage(string projectId, string storageType, string? storageRoot)
+    internal void ConfigureStorage(Guid projectId, string storageType, string? storageRoot)
     {
         _isStorageConfigured = storageType == "Local";
         OnPropertyChanged(nameof(IsStorageConfigured));
@@ -412,7 +412,7 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
 
     private static string ResolveSourcePath(
         StaffProjectEnvironment environment,
-        string? projectId,
+        Guid? projectId,
         string? storageType,
         string? storageRoot)
     {

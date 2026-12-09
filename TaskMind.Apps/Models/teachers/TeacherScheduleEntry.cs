@@ -7,14 +7,15 @@ using TaskMind.Apps.Utilities;
 namespace TaskMind.Apps.Models.Teachers;
 
 public sealed record TeacherScheduleEntry(
-    string Id,
+    Guid Id,
     string Title,
     string Type,
     DateTime Date,
     string Time,
     string Location,
-    string RelatedClass)
+    string RelatedClass,
+    bool IsSchoolClass = false)
 {
-    public bool CanRemove => !Id.StartsWith("SCHOOL-", StringComparison.Ordinal);
+    public bool CanRemove => !IsSchoolClass;
 }
 

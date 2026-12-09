@@ -23,7 +23,6 @@ public sealed class TeacherScheduleViewModel : ViewModelBase
     private string _newEventContext = string.Empty;
     private string _statusMessage = string.Empty;
     private bool _isCreateDialogOpen;
-    private int _nextEventId = 6;
 
     public TeacherScheduleViewModel()
     {
@@ -158,7 +157,7 @@ public sealed class TeacherScheduleViewModel : ViewModelBase
 
     private void RefreshSchoolScheduleEvents()
     {
-        foreach (var entry in Events.Where(entry => entry.Id.StartsWith("SCHOOL-", StringComparison.Ordinal)).ToArray())
+        foreach (var entry in Events.Where(entry => entry.IsSchoolClass).ToArray())
             Events.Remove(entry);
 
         foreach (var record in SchoolClassesViewModel.ScheduleRecords)
@@ -174,13 +173,14 @@ public sealed class TeacherScheduleViewModel : ViewModelBase
 
                 var day = _weekStart.AddDays(((int)dayOfWeek + 6) % 7);
                 Events.Add(new(
-                    $"SCHOOL-{record.Id}-{day:yyyyMMdd}",
+                    Guid.NewGuid(),
                     record.Name,
                     "Giảng dạy",
                     day,
                     record.ScheduleTime,
                     string.IsNullOrWhiteSpace(record.ScheduleLocation) ? "Chưa xếp phòng" : record.ScheduleLocation,
-                    record.Name));
+                    record.Name,
+                    IsSchoolClass: true));
             }
         }
     }
@@ -252,7 +252,7 @@ public sealed class TeacherScheduleViewModel : ViewModelBase
 
         var date = NewEventDate.Value.Date;
         Events.Add(new(
-            $"EVENT-{_nextEventId++:000}",
+            Guid.NewGuid(),
             title,
             NewEventType,
             date,

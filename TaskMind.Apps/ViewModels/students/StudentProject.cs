@@ -13,7 +13,7 @@ namespace TaskMind.Apps.ViewModels.Students;
 public sealed class StudentProject : ViewModelBase
 {
     public StudentProject(
-        string id,
+        Guid id,
         string title,
         string description,
         string courseName,
@@ -36,7 +36,7 @@ public sealed class StudentProject : ViewModelBase
             task.PropertyChanged += OnTaskPropertyChanged;
     }
 
-    public string Id { get; }
+    public Guid Id { get; }
     public string Title { get; }
     public string Description { get; }
     public string CourseName { get; }

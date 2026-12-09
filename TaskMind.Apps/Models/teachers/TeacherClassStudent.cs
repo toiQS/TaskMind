@@ -7,7 +7,7 @@ using TaskMind.Apps.Utilities;
 namespace TaskMind.Apps.Models.Teachers;
 
 public sealed record TeacherClassStudent(
-    string Id,
+    Guid Id,
     string StudentCode,
     string Name,
     IReadOnlyList<TeacherStudentEvaluation> Evaluations);

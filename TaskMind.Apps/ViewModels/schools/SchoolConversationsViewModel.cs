@@ -20,7 +20,7 @@ public sealed class SchoolConversationsViewModel : ViewModelBase
     {
         Conversations = ConversationStore.SchoolConversations;
         _selectedConversation = Conversations[0];
-        _selectedMessages = new ConversationMessageViewCollection("school-admin");
+        _selectedMessages = new ConversationMessageViewCollection(ConversationStore.SchoolAdminId);
         _selectedMessages.SetSource(_selectedConversation);
         CreateConversationCommand = new RelayCommand(_ => CreateConversation());
         SendMessageCommand = new RelayCommand(_ => SendMessage());
@@ -89,11 +89,11 @@ public sealed class SchoolConversationsViewModel : ViewModelBase
         }
 
         var conversation = new Conversation(
-            $"CHAT-{Conversations.Count + 1:000}",
+            Guid.NewGuid(),
             name,
             "Trao đổi nội bộ · Nhà trường",
             Array.Empty<ConversationMessage>(),
-            [new("teacher-minh", "Cô Minh", "Giảng viên", "Giảng viên", null, "Thành viên")]);
+            [new(ConversationStore.TeacherMinhId, "Cô Minh", "Giảng viên", "Giảng viên", null, "Thành viên")]);
         Conversations.Insert(0, conversation);
         SelectedConversation = conversation;
         NewConversationName = string.Empty;
@@ -111,7 +111,7 @@ public sealed class SchoolConversationsViewModel : ViewModelBase
 
         SelectedConversation.AddMessage(
             new ConversationMessage(
-                "school-admin", "Quản trị nhà trường", content, DateTime.Now.ToString("HH:mm")));
+                ConversationStore.SchoolAdminId, "Quản trị nhà trường", content, DateTime.Now.ToString("HH:mm")));
         MessageText = string.Empty;
         StatusMessage = "Tin nhắn đã được thêm vào bản xem trước.";
     }

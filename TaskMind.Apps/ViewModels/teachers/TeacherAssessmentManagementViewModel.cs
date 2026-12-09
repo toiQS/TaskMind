@@ -40,7 +40,6 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
     private string _editAssessmentDueDate = string.Empty;
     private string _gradeScore = string.Empty;
     private string _statusMessage = string.Empty;
-    private int _nextAssessmentId = 4;
 
     public TeacherAssessmentManagementViewModel()
     {
@@ -52,7 +51,7 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
         BankAssessments = TeacherAssessmentStore.BankAssessments;
         TeacherAssessment[] demoAssessments =
         [
-            new("ASSESS-001", "Kiểm tra giữa kỳ .NET", "Lập trình .NET", 45, "30/11/2026", "Đang mở",
+            new(Guid.NewGuid(), "Kiểm tra giữa kỳ .NET", "Lập trình .NET", 45, "30/11/2026", "Đang mở",
             [
                 new("Câu 1: kiểu dữ liệu nguyên", ["int", "string", "bool", "char"], 2m),
                 new("Câu 2: truy vấn LINQ", ["Where", "Select", "OrderBy", "All"], 3m)
@@ -69,7 +68,7 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
                     new("Câu 2: truy vấn LINQ", "OrderBy")
                 ])
             ]),
-            new("ASSESS-002", "Bài thực hành LINQ", "Lập trình .NET", 60, "05/12/2026", "Đang mở",
+            new(Guid.NewGuid(), "Bài thực hành LINQ", "Lập trình .NET", 60, "05/12/2026", "Đang mở",
             [
                 new("Lọc các đơn hàng còn hiệu lực.", ["Where", "Join", "Select", "GroupBy"], 5m),
                 new("Sắp xếp danh sách theo ngày tạo.", ["Select", "OrderBy", "Any", "Count"], 5m)
@@ -87,7 +86,6 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
             foreach (var assessment in demoAssessments)
                 Assessments.Add(assessment);
         }
-        _nextAssessmentId = GetNextAssessmentId();
         Reviews =
         [
             new("Trần Minh", "C#", "Cơ bản", "Trung cấp", "Hoàn thành bài thực hành và dự án .NET.", "1 giờ trước", "Đang chờ"),
@@ -506,7 +504,7 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
         }
 
         var topic = new TeacherProjectTopic(
-            $"PROJECT-{Guid.NewGuid():N}",
+            Guid.NewGuid(),
             title,
             description,
             classRecord.Name,
@@ -591,7 +589,7 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
         }
 
         var assessment = new TeacherAssessment(
-            $"ASSESS-{_nextAssessmentId++:000}",
+            Guid.NewGuid(),
             title,
             "Ngân hàng bài kiểm",
             duration,
@@ -662,16 +660,6 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
 
         question = new TeacherAssessmentQuestion(prompt, options, points, type.Value);
         return true;
-    }
-
-    private static int GetNextAssessmentId()
-    {
-        var ids = TeacherAssessmentStore.AssignedAssessments
-            .Concat(TeacherAssessmentStore.BankAssessments)
-            .Select(assessment => assessment.Id)
-            .Where(id => id.StartsWith("ASSESS-", StringComparison.OrdinalIgnoreCase))
-            .Select(id => int.TryParse(id["ASSESS-".Length..], out var value) ? value : 0);
-        return Math.Max(2, ids.DefaultIfEmpty(0).Max()) + 1;
     }
 
     private void ResetQuestionFields()

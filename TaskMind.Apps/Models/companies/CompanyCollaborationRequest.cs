@@ -3,7 +3,7 @@ using System.Globalization;
 namespace TaskMind.Apps.Models.Companies;
 
 public sealed record CompanyCollaborationRequest(
-    string Id,
+    Guid Id,
     CompanyCollaborationRequestType Type,
     string Title,
     string Organization,

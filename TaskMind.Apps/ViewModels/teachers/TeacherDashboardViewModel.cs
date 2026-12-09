@@ -8,7 +8,7 @@ namespace TaskMind.Apps.ViewModels.Teachers;
 
 public sealed class TeacherDashboardViewModel : RoleDashboardViewModel
 {
-    public const string PreviewTeacherId = "teacher-minh";
+    public static Guid PreviewTeacherId => ConversationStore.TeacherMinhId;
     public const string PreviewTeacherName = "Cô Minh";
 
     private readonly Dictionary<string, ViewModelBase> _sectionCache = new(StringComparer.Ordinal);

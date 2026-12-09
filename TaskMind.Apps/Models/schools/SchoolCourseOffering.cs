@@ -7,7 +7,7 @@ public sealed class SchoolCourseOffering : TaskMind.Apps.Utilities.ViewModelBase
     private bool _isRegistrationOpen;
 
     public SchoolCourseOffering(
-        string id,
+        Guid id,
         string subjectName,
         string teacherName,
         string scheduleDays,
@@ -28,7 +28,7 @@ public sealed class SchoolCourseOffering : TaskMind.Apps.Utilities.ViewModelBase
         _isRegistrationOpen = isRegistrationOpen;
     }
 
-    public string Id { get; }
+    public Guid Id { get; }
     public string SubjectName { get; }
     public string TeacherName { get; }
     public string ScheduleDays { get; }

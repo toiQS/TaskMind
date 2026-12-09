@@ -19,7 +19,7 @@ public sealed class StaffProjectsViewModel : ViewModelBase
             "Công ty GreenTech");
         Projects =
         [
-            new("PRJ-001", "Nền tảng GreenTech", "Phát triển giải pháp quản lý năng lượng xanh.",
+            new(Guid.NewGuid(), "Nền tảng GreenTech", "Phát triển giải pháp quản lý năng lượng xanh.",
                 "Quản lý dự án", "Đang thực hiện", "Cập nhật 12 phút trước", 68,
                 [
                     new("Nguyễn Hoàng Yến", "Quản lý dự án", "Y"),
@@ -29,30 +29,30 @@ public sealed class StaffProjectsViewModel : ViewModelBase
                 [
                     new("Khảo sát & phạm vi", "28/11/2026",
                     [
-                        new("gt-r1", "Thu thập phạm vi nghiệp vụ", 5, true, "Nguyễn Hoàng Yến"),
-                        new("gt-r2", "Chốt tiêu chí nghiệm thu", 5, true, "Nguyễn Hoàng Yến"),
-                        new("gt-r3", "Lập kế hoạch triển khai", 5, true, "Nguyễn Hoàng Yến")
+                        new(Guid.NewGuid(), "Thu thập phạm vi nghiệp vụ", 5, true, "Nguyễn Hoàng Yến"),
+                        new(Guid.NewGuid(), "Chốt tiêu chí nghiệm thu", 5, true, "Nguyễn Hoàng Yến"),
+                        new(Guid.NewGuid(), "Lập kế hoạch triển khai", 5, true, "Nguyễn Hoàng Yến")
                     ]),
                     new("Phát triển tính năng", "Cập nhật hôm nay",
                     [
-                        new("gt-r4", "Xây dựng API theo dõi năng lượng", 10, true, "Lê Minh Khang"),
-                        new("gt-r5", "Thiết kế dashboard tiêu thụ", 8, true, "Phạm Quốc Bảo"),
-                        new("gt-r6", "Cảnh báo khi vượt ngưỡng", 4, false, "Lê Minh Khang"),
-                        new("gt-r7", "Tích hợp biểu đồ dữ liệu", 3, false, "Phạm Quốc Bảo")
+                        new(Guid.NewGuid(), "Xây dựng API theo dõi năng lượng", 10, true, "Lê Minh Khang"),
+                        new(Guid.NewGuid(), "Thiết kế dashboard tiêu thụ", 8, true, "Phạm Quốc Bảo"),
+                        new(Guid.NewGuid(), "Cảnh báo khi vượt ngưỡng", 4, false, "Lê Minh Khang"),
+                        new(Guid.NewGuid(), "Tích hợp biểu đồ dữ liệu", 3, false, "Phạm Quốc Bảo")
                     ]),
                     new("Kiểm thử tích hợp", "Dự kiến 08/12/2026",
                     [
-                        new("gt-r8", "Kiểm thử tải dữ liệu", 1, true, "Võ Ngọc Mai"),
-                        new("gt-r9", "Kiểm thử phân quyền", 4, false, "Võ Ngọc Mai")
+                        new(Guid.NewGuid(), "Kiểm thử tải dữ liệu", 1, true, "Võ Ngọc Mai"),
+                        new(Guid.NewGuid(), "Kiểm thử phân quyền", 4, false, "Võ Ngọc Mai")
                     ]),
                     new("Phát hành", "Dự kiến 15/12/2026",
                     [
-                        new("gt-r10", "Chuẩn bị môi trường sản phẩm", 2, false, "Nguyễn Hoàng Yến"),
-                        new("gt-r11", "Theo dõi sau phát hành", 3, false, "Nguyễn Hoàng Yến")
+                        new(Guid.NewGuid(), "Chuẩn bị môi trường sản phẩm", 2, false, "Nguyễn Hoàng Yến"),
+                        new(Guid.NewGuid(), "Theo dõi sau phát hành", 3, false, "Nguyễn Hoàng Yến")
                     ])
                 ],
                 CreateEnvironments("greentech")),
-            new("PRJ-002", "Ứng dụng quản lý lớp học", "Xây dựng công cụ phối hợp cho lớp học.",
+            new(Guid.NewGuid(), "Ứng dụng quản lý lớp học", "Xây dựng công cụ phối hợp cho lớp học.",
                 "Thành viên · Kỹ sư phần mềm", "Đang thực hiện", "Cập nhật hôm qua", 42,
                 [
                     new("Trần Minh Phúc", "Quản lý dự án", "P"),
@@ -61,23 +61,23 @@ public sealed class StaffProjectsViewModel : ViewModelBase
                 [
                     new("Phân tích yêu cầu", "25/11/2026",
                     [
-                        new("class-r1", "Hoàn thiện luồng nghiệp vụ lớp học", 5, true, "Trần Minh Phúc")
+                        new(Guid.NewGuid(), "Hoàn thiện luồng nghiệp vụ lớp học", 5, true, "Trần Minh Phúc")
                     ]),
                     new("Phát triển ứng dụng", "Cập nhật hôm qua",
                     [
-                        new("class-r2", "Xây dựng màn hình quản lý lớp", 8, true, "Nguyễn Hoàng Yến"),
-                        new("class-r3", "Tạo chức năng điểm danh", 8, true, "Trần Minh Phúc"),
-                        new("class-r4", "Kết nối thông báo", 10, false, "Nguyễn Hoàng Yến"),
-                        new("class-r5", "Phân quyền giáo viên", 8, false, "Trần Minh Phúc"),
-                        new("class-r6", "Xuất báo cáo lớp", 6, false, "Nguyễn Hoàng Yến")
+                        new(Guid.NewGuid(), "Xây dựng màn hình quản lý lớp", 8, true, "Nguyễn Hoàng Yến"),
+                        new(Guid.NewGuid(), "Tạo chức năng điểm danh", 8, true, "Trần Minh Phúc"),
+                        new(Guid.NewGuid(), "Kết nối thông báo", 10, false, "Nguyễn Hoàng Yến"),
+                        new(Guid.NewGuid(), "Phân quyền giáo viên", 8, false, "Trần Minh Phúc"),
+                        new(Guid.NewGuid(), "Xuất báo cáo lớp", 6, false, "Nguyễn Hoàng Yến")
                     ]),
                     new("Kiểm thử người dùng", "Dự kiến 12/12/2026",
                     [
-                        new("class-r7", "Kiểm thử trải nghiệm trên thiết bị di động", 5, false, "Nguyễn Hoàng Yến")
+                        new(Guid.NewGuid(), "Kiểm thử trải nghiệm trên thiết bị di động", 5, false, "Nguyễn Hoàng Yến")
                     ])
                 ],
                 CreateEnvironments("classroom")),
-            new("PRJ-003", "Cổng thông tin nội bộ", "Tối ưu trải nghiệm và luồng thông tin nhân sự.",
+            new(Guid.NewGuid(), "Cổng thông tin nội bộ", "Tối ưu trải nghiệm và luồng thông tin nhân sự.",
                 "Cộng tác viên", "Đang chờ", "Cập nhật 2 ngày trước", 15,
                 [
                     new("Đặng Gia Hân", "Quản lý sản phẩm", "H"),
@@ -86,17 +86,17 @@ public sealed class StaffProjectsViewModel : ViewModelBase
                 [
                     new("Khởi tạo dự án", "Cập nhật 2 ngày trước",
                     [
-                        new("portal-r1", "Thống nhất mục tiêu dự án", 3, true, "Đặng Gia Hân"),
-                        new("portal-r2", "Lập danh sách yêu cầu còn lại", 10, false, "Đặng Gia Hân"),
-                        new("portal-r3", "Xác định nhóm người dùng", 5, false, "Nguyễn Hoàng Yến")
+                        new(Guid.NewGuid(), "Thống nhất mục tiêu dự án", 3, true, "Đặng Gia Hân"),
+                        new(Guid.NewGuid(), "Lập danh sách yêu cầu còn lại", 10, false, "Đặng Gia Hân"),
+                        new(Guid.NewGuid(), "Xác định nhóm người dùng", 5, false, "Nguyễn Hoàng Yến")
                     ]),
                     new("Thiết kế trải nghiệm", "Chưa lên lịch",
                     [
-                        new("portal-r4", "Thiết kế luồng tra cứu thông tin", 1, false, "Đặng Gia Hân")
+                        new(Guid.NewGuid(), "Thiết kế luồng tra cứu thông tin", 1, false, "Đặng Gia Hân")
                     ]),
                     new("Triển khai", "Chưa lên lịch",
                     [
-                        new("portal-r5", "Xây dựng trang thông tin nội bộ", 1, false, "Nguyễn Hoàng Yến")
+                        new(Guid.NewGuid(), "Xây dựng trang thông tin nội bộ", 1, false, "Nguyễn Hoàng Yến")
                     ])
                 ],
                 CreateEnvironments("portal"))

@@ -7,7 +7,7 @@ using TaskMind.Apps.Utilities;
 namespace TaskMind.Apps.ViewModels.Admins;
 
 public sealed record AdminAssessmentSubmission(
-    string Id,
+    Guid Id,
     string UserName,
     string AssessmentTitle,
     string Skill,

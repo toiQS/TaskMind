@@ -41,7 +41,7 @@ public static class StudentProjectWorkspaceFactory
                 milestone.Title,
                 milestone.DueAt,
                 milestone.Tasks.Select(task => new StaffProjectMilestoneRequirement(
-                    Guid.NewGuid().ToString("N"),
+                    Guid.NewGuid(),
                     task.Title,
                     task.Weight,
                     task.IsCompleted,
@@ -88,7 +88,7 @@ public static class StudentProjectWorkspaceFactory
             Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
             "TaskMind",
             "StudentProjects",
-            project.Id);
+            project.Id.ToString());
 
         return
         [

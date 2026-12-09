@@ -32,24 +32,24 @@ public sealed class SchoolSubjectsViewModel : SchoolEditableManagementViewModel
     private static ObservableCollection<SchoolManagementRecord> GetSubjectRecords() =>
         _subjectRecords ??= new ObservableCollection<SchoolManagementRecord>(
         [
-            new("SUBJECT-001", "Công nghệ thông tin", "6 lớp · 3 giảng viên minh họa",
+            new(Guid.NewGuid(), "Công nghệ thông tin", "6 lớp · 3 giảng viên minh họa",
                 subjectTeachers:
                 [
-                    new("TEACHER-001", "Lê Quốc Long", "Lập trình phần mềm"),
-                    new("TEACHER-002", "Phạm Ngọc Mai", "Khoa học dữ liệu"),
-                    new("TEACHER-003", "Trần Minh Quân", "Cơ sở dữ liệu")
+                    new(Guid.NewGuid(), "Lê Quốc Long", "Lập trình phần mềm"),
+                    new(Guid.NewGuid(), "Phạm Ngọc Mai", "Khoa học dữ liệu"),
+                    new(Guid.NewGuid(), "Trần Minh Quân", "Cơ sở dữ liệu")
                 ]),
-            new("SUBJECT-002", "Thiết kế sản phẩm", "4 lớp · 2 giảng viên minh họa",
+            new(Guid.NewGuid(), "Thiết kế sản phẩm", "4 lớp · 2 giảng viên minh họa",
                 subjectTeachers:
                 [
-                    new("TEACHER-004", "Nguyễn Thu Hà", "Thiết kế giao diện"),
-                    new("TEACHER-005", "Võ Thanh Tâm", "Trải nghiệm người dùng")
+                    new(Guid.NewGuid(), "Nguyễn Thu Hà", "Thiết kế giao diện"),
+                    new(Guid.NewGuid(), "Võ Thanh Tâm", "Trải nghiệm người dùng")
                 ]),
-            new("SUBJECT-003", "Kinh doanh", "3 lớp · 2 giảng viên minh họa",
+            new(Guid.NewGuid(), "Kinh doanh", "3 lớp · 2 giảng viên minh họa",
                 subjectTeachers:
                 [
-                    new("TEACHER-006", "Đặng Gia Hân", "Marketing"),
-                    new("TEACHER-007", "Bùi Thanh Tùng", "Quản trị kinh doanh")
+                    new(Guid.NewGuid(), "Đặng Gia Hân", "Marketing"),
+                    new(Guid.NewGuid(), "Bùi Thanh Tùng", "Quản trị kinh doanh")
                 ])
         ]);
 

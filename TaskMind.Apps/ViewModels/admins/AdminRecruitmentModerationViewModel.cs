@@ -8,10 +8,10 @@ public sealed class AdminRecruitmentModerationViewModel : AdminWorkflowViewModel
         "Kiểm duyệt tuyển dụng",
         "Hủy tin tuyển dụng vi phạm; ghi lý do và thông báo cho công ty theo nghiệp vụ.",
         [
-            new("JOB-001", "Kỹ sư phần mềm", "Công ty Sao Mai · Open",
+            new(Guid.NewGuid(), "Kỹ sư phần mềm", "Công ty Sao Mai · Open",
                 "Tin tuyển dụng bị báo cáo và đang chờ Admin hệ thống rà soát.",
                 "Open", "45 phút trước", ["Hủy tin vi phạm"]),
-            new("JOB-002", "Thực tập sinh dữ liệu", "Công ty Ánh Dương · Open",
+            new(Guid.NewGuid(), "Thực tập sinh dữ liệu", "Công ty Ánh Dương · Open",
                 "Có nội dung cần kiểm tra trước khi tiếp tục hiển thị.",
                 "Open", "Hôm nay", ["Hủy tin vi phạm"])
         ])

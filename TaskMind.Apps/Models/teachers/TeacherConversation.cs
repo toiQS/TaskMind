@@ -9,10 +9,10 @@ namespace TaskMind.Apps.Models.Teachers;
 public sealed class TeacherConversation : INotifyPropertyChanged
 {
     private readonly Conversation _source;
-    private readonly string _teacherId;
+    private readonly Guid _teacherId;
     private readonly string _teacherName;
 
-    public TeacherConversation(Conversation source, string teacherId, string teacherName)
+    public TeacherConversation(Conversation source, Guid teacherId, string teacherName)
     {
         _source = source;
         _teacherId = teacherId;

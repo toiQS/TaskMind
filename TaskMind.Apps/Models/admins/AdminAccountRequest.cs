@@ -1,8 +1,8 @@
 namespace TaskMind.Apps.Models.Admins;
 
 public sealed record AdminAccountRequest(
-    string Id,
-    string AccountId,
+    Guid Id,
+    Guid AccountId,
     string AccountName,
     string AccountEmail,
     AdminAccountRole AccountRole,

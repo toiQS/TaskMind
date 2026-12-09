@@ -6,6 +6,9 @@ namespace TaskMind.Apps.ViewModels.Companies;
 
 public sealed class CompanyProjectsViewModel : ViewModelBase
 {
+    internal static readonly Guid PreviewProjectOneId = Guid.NewGuid();
+    internal static readonly Guid PreviewProjectTwoId = Guid.NewGuid();
+
     private CompanyProject _selectedProject;
     private string _editedTitle = string.Empty;
     private string _editedDescription = string.Empty;
@@ -25,7 +28,7 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
     {
         Projects =
         [
-            new("PRJ-001", "Nền tảng học tập số",
+            new(PreviewProjectOneId, "Nền tảng học tập số",
                 "Phát triển nền tảng học tập trực tuyến cho doanh nghiệp, hỗ trợ quản lý khóa học và theo dõi tiến độ.",
                 "Phát triển sản phẩm",
                 CompanyProjectStatus.InProgress,
@@ -36,7 +39,7 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
                     new("Phạm Quốc Bảo", "Member"),
                     new("Võ Ngọc Mai", "Member")
                 ]),
-            new("PRJ-002", "GreenTech",
+            new(PreviewProjectTwoId, "GreenTech",
                 "Ứng dụng quản lý và tối ưu mức tiêu thụ năng lượng cho doanh nghiệp.",
                 "Ứng dụng công nghệ",
                 CompanyProjectStatus.InProgress,
@@ -46,7 +49,7 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
                     new("Trần Minh Phúc", "Project Manager"),
                     new("Đặng Gia Hân", "Member")
                 ]),
-            new("PRJ-003", "Cổng thông tin nội bộ",
+            new(Guid.NewGuid(), "Cổng thông tin nội bộ",
                 "Xây dựng cổng thông tin nội bộ phục vụ hoạt động và truyền thông doanh nghiệp.",
                 "Chuyển đổi số",
                 CompanyProjectStatus.Paused,
@@ -55,7 +58,7 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
                     new("Nguyễn Hoàng Yến", "Owner"),
                     new("Lê Minh Khang", "Project Manager")
                 ]),
-            new("PRJ-004", "Ứng dụng chăm sóc khách hàng",
+            new(Guid.NewGuid(), "Ứng dụng chăm sóc khách hàng",
                 "Nâng cấp trải nghiệm hỗ trợ và chăm sóc khách hàng.",
                 "Sản phẩm",
                 CompanyProjectStatus.Completed,
@@ -340,12 +343,9 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
         }
     }
 
-    private string NextProjectId()
+    private Guid NextProjectId()
     {
-        var nextId = 1;
-        while (Projects.Any(project => project.Id == $"PRJ-{nextId:000}"))
-            nextId++;
-        return $"PRJ-{nextId:000}";
+        return Guid.NewGuid();
     }
 
     private static IReadOnlyList<(string Name, string Position)> AvailableProjectMembers { get; } =

@@ -237,7 +237,7 @@ public sealed class SchoolNominationsViewModel : ViewModelBase
             ? $"{SelectedTeacher.Trim()} · Giảng viên đề cử"
             : $"{student.Name} · Học viên tự tiến cử";
         var nomination = new CompanyStudentNomination(
-            $"SCHOOL-NOM-{Guid.NewGuid():N}",
+            Guid.NewGuid(),
             student.Name,
             student.StudentCode,
             InstitutionName,

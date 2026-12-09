@@ -1,7 +1,7 @@
 namespace TaskMind.Apps.Models.Staffs;
 
 public sealed record StaffRecruitmentCandidateApplication(
-    string Id,
+    Guid Id,
     string CandidateName,
     string Email,
     string Position,

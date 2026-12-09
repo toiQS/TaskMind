@@ -5,7 +5,7 @@ using TaskMind.Apps.Utilities;
 namespace TaskMind.Apps.Models.Conversations;
 
 public sealed record ConversationMessage(
-    string SenderId,
+    Guid SenderId,
     string Sender,
     string Content,
     string Time);

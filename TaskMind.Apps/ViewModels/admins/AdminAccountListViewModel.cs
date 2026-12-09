@@ -85,7 +85,7 @@ public sealed class AdminAccountListViewModel : ViewModelBase
                 .Where(account => SelectedStatusFilter.Status is null ||
                                   account.Status == SelectedStatusFilter.Status)
                 .Where(account => search.Length == 0 ||
-                                  account.Id.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                                  account.Id.ToString().Contains(search, StringComparison.OrdinalIgnoreCase) ||
                                   account.DisplayName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                                   account.Email.Contains(search, StringComparison.OrdinalIgnoreCase))
                 .ToArray();
@@ -294,7 +294,7 @@ public sealed class AdminAccountListViewModel : ViewModelBase
         }
 
         Accounts.Add(new AdminAccountRecord(
-            $"PREVIEW-{Guid.NewGuid():N}",
+            Guid.NewGuid(),
             email,
             email,
             AdminAccountRole.Admin,

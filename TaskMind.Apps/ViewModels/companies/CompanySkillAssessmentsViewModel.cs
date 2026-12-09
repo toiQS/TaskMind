@@ -6,7 +6,7 @@ namespace TaskMind.Apps.ViewModels.Companies;
 
 public sealed class CompanySkillAssessmentsViewModel : ViewModelBase
 {
-    private readonly HashSet<string> _authorizedProjectIds;
+    private readonly HashSet<Guid> _authorizedProjectIds;
     private readonly string _responsiblePerson;
     private CompanyProject? _selectedProject;
     private string? _selectedStaffName;
@@ -28,7 +28,7 @@ public sealed class CompanySkillAssessmentsViewModel : ViewModelBase
         ArgumentException.ThrowIfNullOrWhiteSpace(responsiblePerson);
         ArgumentNullException.ThrowIfNull(authorizedProjects);
         var availableProjectIds = projects.Select(project => project.Id)
-            .ToHashSet(StringComparer.Ordinal);
+            .ToHashSet();
         if (authorizedProjects.Count == 0)
             throw new UnauthorizedAccessException("Bạn chưa được phân công đứng đầu dự án nào.");
         if (authorizedProjects.Any(project => !availableProjectIds.Contains(project.Id)))
@@ -37,19 +37,19 @@ public sealed class CompanySkillAssessmentsViewModel : ViewModelBase
         _responsiblePerson = responsiblePerson;
         Projects = new ObservableCollection<CompanyProject>(authorizedProjects);
         _authorizedProjectIds = authorizedProjects.Select(project => project.Id)
-            .ToHashSet(StringComparer.Ordinal);
+            .ToHashSet();
         Reviews = new ObservableCollection<CompanySkillAssessment>(
         new CompanySkillAssessment[]
         {
-            new("SKL-001", "PRJ-001", "Nền tảng học tập số", "Lê Minh Khang",
+            new(Guid.NewGuid(), CompanyProjectsViewModel.PreviewProjectOneId, "Nền tảng học tập số", "Lê Minh Khang",
                 "Phát triển phần mềm", 2, 3,
                 "Chủ động xử lý lỗi và hoàn thành các đầu việc kỹ thuật đúng hạn.",
                 "Nguyễn Hoàng Yến", "02/12/2026"),
-            new("SKL-002", "PRJ-002", "GreenTech", "Đặng Gia Hân",
+            new(Guid.NewGuid(), CompanyProjectsViewModel.PreviewProjectTwoId, "GreenTech", "Đặng Gia Hân",
                 "Giao tiếp", 3, 2,
                 "Cần cải thiện việc cập nhật tiến độ và phản hồi các bên liên quan.",
                 "Trần Minh Phúc", "01/12/2026"),
-            new("SKL-003", "PRJ-001", "Nền tảng học tập số", "Võ Ngọc Mai",
+            new(Guid.NewGuid(), CompanyProjectsViewModel.PreviewProjectOneId, "Nền tảng học tập số", "Võ Ngọc Mai",
                 "Thiết kế sản phẩm", 2, 3,
                 "Thiết kế mới đáp ứng tốt yêu cầu truy cập và trải nghiệm người dùng.",
                 "Nguyễn Hoàng Yến", "29/11/2026")
@@ -219,7 +219,7 @@ public sealed class CompanySkillAssessmentsViewModel : ViewModelBase
         }
 
         var review = new CompanySkillAssessment(
-            $"SKL-{Reviews.Count + 1:000}",
+            Guid.NewGuid(),
             project.Id,
             project.Title,
             SelectedStaffName,

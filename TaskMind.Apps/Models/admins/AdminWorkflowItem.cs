@@ -1,7 +1,7 @@
 namespace TaskMind.Apps.Models.Admins;
 
 public sealed record AdminWorkflowItem(
-    string Id,
+    Guid Id,
     string Title,
     string Category,
     string Description,

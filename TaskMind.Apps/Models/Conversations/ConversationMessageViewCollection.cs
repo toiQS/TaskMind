@@ -6,10 +6,10 @@ namespace TaskMind.Apps.Models.Conversations;
 
 public sealed class ConversationMessageViewCollection : ObservableCollection<ConversationMessageView>
 {
-    private readonly string _currentUserId;
+    private readonly Guid _currentUserId;
     private Conversation? _source;
 
-    public ConversationMessageViewCollection(string currentUserId)
+    public ConversationMessageViewCollection(Guid currentUserId)
     {
         _currentUserId = currentUserId;
     }

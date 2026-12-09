@@ -12,7 +12,7 @@ public sealed class SchoolManagementRecord : TaskMind.Apps.Utilities.ViewModelBa
     private bool _isActive;
 
     public SchoolManagementRecord(
-        string id,
+        Guid id,
         string name,
         string detail,
         bool isActive = true,
@@ -46,7 +46,7 @@ public sealed class SchoolManagementRecord : TaskMind.Apps.Utilities.ViewModelBa
         };
     }
 
-    public string Id { get; }
+    public Guid Id { get; }
     public ObservableCollection<string> Teachers { get; }
     public bool HasNoTeachers => Teachers.Count == 0 && SubjectTeachers.Count == 0;
     public ObservableCollection<SchoolClassStudent> Students { get; }

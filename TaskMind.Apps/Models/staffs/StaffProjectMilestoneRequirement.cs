@@ -1,7 +1,7 @@
 namespace TaskMind.Apps.Models.Staffs;
 
 public sealed record StaffProjectMilestoneRequirement(
-    string Id,
+    Guid Id,
     string Title,
     int Weight,
     bool IsCompleted,

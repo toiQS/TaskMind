@@ -35,8 +35,6 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
     private string _editAdmissionStatus = string.Empty;
     private string _editRegisteredCourses = string.Empty;
     private string _statusMessage = string.Empty;
-    private int _nextStudentId = 11;
-    private int _nextClassId = 4;
 
     public SchoolStudentsViewModel()
     {
@@ -50,8 +48,6 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
         ClassFilters = [];
         SchoolClassesViewModel.ScheduleRecords.CollectionChanged += OnClassRecordsChanged;
         UpdateFilterOptions();
-        _nextStudentId = Students.Count + 1;
-        _nextClassId = SchoolClassesViewModel.ScheduleRecords.Count + 1;
         NewAssignedTeacher = TeacherNames.FirstOrDefault() ?? string.Empty;
         CreateStudentCommand = new RelayCommand(_ => CreateStudent());
         ImportExcelCommand = new RelayCommand(_ => ImportExcel());
@@ -196,7 +192,7 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
                     ClassRecord = classRecord,
                     Student = student
                 }))
-                .GroupBy(entry => entry.Student.Id, StringComparer.OrdinalIgnoreCase)
+                .GroupBy(entry => entry.Student.Id)
                 .Select(group =>
                 {
                     var first = group.First();
@@ -213,7 +209,7 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
                         first.Student.Email);
                 }));
         _studentRecords.Add(new(
-            "STU-010", "HV010", "Ngô Hà My", string.Empty, "2026-2027", "K2026",
+            Guid.NewGuid(), "HV010", "Ngô Hà My", string.Empty, "2026-2027", "K2026",
             "Đạt chuẩn", Array.Empty<string>(), email: "ha.my@taskmind.edu.vn"));
 
         _studentRecords.CollectionChanged += (_, _) =>
@@ -404,7 +400,7 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
         }
 
         var student = new SchoolStudentRecord(
-            $"STU-{_nextStudentId++:000}",
+            Guid.NewGuid(),
             studentCode,
             name,
             NewAssignedTeacher == "Chưa phân công" ? string.Empty : NewAssignedTeacher,
@@ -440,7 +436,6 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
                 StringComparer.OrdinalIgnoreCase);
             var stagedStudents = new List<SchoolStudentRecord>();
             var duplicateCount = 0;
-            var nextId = _nextStudentId;
 
             foreach (var row in importedRows)
             {
@@ -473,7 +468,7 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
                 }
 
                 stagedStudents.Add(new SchoolStudentRecord(
-                    $"STU-{nextId++:000}",
+                    Guid.NewGuid(),
                     row.StudentCode.Trim(),
                     row.Name.Trim(),
                     assignedTeacher,
@@ -487,7 +482,6 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
             foreach (var student in stagedStudents)
                 Students.Add(student);
 
-            _nextStudentId = nextId;
             if (stagedStudents.Count > 0)
                 SelectedStudent = stagedStudents[^1];
 
@@ -578,7 +572,7 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
         foreach (var course in newCourseNames)
         {
             SchoolClassesViewModel.ScheduleRecords.Add(new SchoolManagementRecord(
-                $"CLASS-{_nextClassId++:000}",
+                Guid.NewGuid(),
                 course,
                 "Lớp được hình thành từ đăng ký môn học của học viên.",
                 teachers: [],

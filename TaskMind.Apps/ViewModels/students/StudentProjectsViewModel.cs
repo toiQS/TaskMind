@@ -273,7 +273,7 @@ public sealed class StudentProjectsViewModel : ViewModelBase
             throw new InvalidOperationException("Không thể tạo dự án vì tài khoản hiện tại không có trong danh sách học viên đang học của trường.");
 
         var studentProject = new StudentProject(
-            $"STU-PRJ-{Guid.NewGuid():N}",
+            Guid.NewGuid(),
             title,
             NewProjectDescription.Trim(),
             "Dự án tự tạo · Nhà trường",
@@ -462,7 +462,7 @@ public sealed class StudentProjectsViewModel : ViewModelBase
     private static ObservableCollection<StudentProject> CreateAssignedProjects() =>
     [
         new(
-            "EDU-PRJ-001",
+            Guid.NewGuid(),
             "Ứng dụng quản lý lớp học",
             "Xây dựng nền tảng hỗ trợ giảng viên và học viên quản lý hoạt động học tập.",
             "Đồ án môn Lập trình .NET",
@@ -493,7 +493,7 @@ public sealed class StudentProjectsViewModel : ViewModelBase
                 ])
             ]),
         new(
-            "EDU-PRJ-002",
+            Guid.NewGuid(),
             "GreenTech - Giải pháp năng lượng xanh",
             "Dự án liên môn về theo dõi mức tiêu thụ năng lượng và đề xuất giải pháp tiết kiệm.",
             "Dự án liên môn · Nhà trường",
@@ -676,7 +676,7 @@ public sealed class StudentProjectsViewModel : ViewModelBase
 
         var leader = selectedMembers.First(member => member.StudentCode == PreviewStudentCode);
         var team = new TeacherProjectTeam(
-            $"TEAM-{Guid.NewGuid():N}",
+            Guid.NewGuid(),
             leader.StudentCode,
             leader.Name,
             selectedMembers,

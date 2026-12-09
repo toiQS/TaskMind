@@ -9,7 +9,7 @@ public sealed class TeacherProjectTeam : ViewModelBase
     private string _reviewNote;
 
     public TeacherProjectTeam(
-        string id,
+        Guid id,
         string leaderCode,
         string leaderName,
         IEnumerable<TeacherProjectMember> members,
@@ -24,7 +24,7 @@ public sealed class TeacherProjectTeam : ViewModelBase
         _reviewNote = string.Empty;
     }
 
-    public string Id { get; }
+    public Guid Id { get; }
     public string LeaderCode { get; }
     public string LeaderName { get; }
     public ObservableCollection<TeacherProjectMember> Members { get; }

@@ -14,7 +14,7 @@ public sealed class SchoolStudentRecord : TaskMind.Apps.Utilities.ViewModelBase
     private bool _isArchived;
 
     public SchoolStudentRecord(
-        string id,
+        Guid id,
         string studentCode,
         string name,
         string assignedTeacher,
@@ -41,7 +41,7 @@ public sealed class SchoolStudentRecord : TaskMind.Apps.Utilities.ViewModelBase
         RegisteredCourses.CollectionChanged += (_, _) => OnPropertyChanged(nameof(RegisteredCourseSummary));
     }
 
-    public string Id { get; }
+    public Guid Id { get; }
     public string StudentCode { get; }
     public string Email { get; }
     public string Name { get => _name; set => SetProperty(ref _name, value); }

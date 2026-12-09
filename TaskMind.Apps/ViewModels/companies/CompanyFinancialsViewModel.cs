@@ -30,10 +30,10 @@ public sealed class CompanyFinancialsViewModel : ViewModelBase
         FinancePermissions = financePermissions;
         Entries =
         [
-            new("FIN-001", "Doanh thu", "Hợp đồng", "Thanh toán giai đoạn 1 · GreenTech", 45_000_000m, "01/12/2026"),
-            new("FIN-002", "Chi", "Nhân sự", "Chi phí nhân sự tháng 12", 28_000_000m, "02/12/2026"),
-            new("FIN-003", "Doanh thu", "Dịch vụ", "Phí triển khai nền tảng học tập", 32_500_000m, "02/12/2026"),
-            new("FIN-004", "Chi", "Vận hành", "Chi phí máy chủ và dịch vụ đám mây", 6_800_000m, "03/12/2026")
+            new(Guid.NewGuid(), "Doanh thu", "Hợp đồng", "Thanh toán giai đoạn 1 · GreenTech", 45_000_000m, "01/12/2026"),
+            new(Guid.NewGuid(), "Chi", "Nhân sự", "Chi phí nhân sự tháng 12", 28_000_000m, "02/12/2026"),
+            new(Guid.NewGuid(), "Doanh thu", "Dịch vụ", "Phí triển khai nền tảng học tập", 32_500_000m, "02/12/2026"),
+            new(Guid.NewGuid(), "Chi", "Vận hành", "Chi phí máy chủ và dịch vụ đám mây", 6_800_000m, "03/12/2026")
         ];
         EntryTypes = ["Doanh thu", "Chi"];
         AddEntryCommand = new RelayCommand(_ => AddEntry());
@@ -157,7 +157,7 @@ public sealed class CompanyFinancialsViewModel : ViewModelBase
         }
 
         var entry = new CompanyFinancialEntry(
-            $"FIN-{Entries.Count + 1:000}",
+            Guid.NewGuid(),
             EntryType,
             EntryCategory.Trim(),
             EntryDescription.Trim(),

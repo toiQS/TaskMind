@@ -3,7 +3,7 @@ using System.Globalization;
 namespace TaskMind.Apps.Models.Companies;
 
 public sealed record CompanyFinancialEntry(
-    string Id,
+    Guid Id,
     string Type,
     string Category,
     string Description,

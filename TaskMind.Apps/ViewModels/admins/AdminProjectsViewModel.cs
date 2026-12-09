@@ -8,15 +8,15 @@ public sealed class AdminProjectsViewModel : AdminWorkflowViewModel
         "Quản lý dự án",
         "Giám sát dự án và dùng quyền Admin để tạm dừng, hủy hoặc gỡ thành viên khi cần.",
         [
-            new("PROJECT-001", "Nền tảng học tập mở", "Company · InProgress",
+            new(Guid.NewGuid(), "Nền tảng học tập mở", "Company · InProgress",
                 "Chủ sở hữu: Công ty Sao Mai · Thành viên đang hoạt động: 8",
                 "InProgress", "20 phút trước",
                 ["Buộc tạm dừng", "Buộc hủy", "Gỡ thành viên: Nguyễn An"]),
-            new("PROJECT-002", "Ứng dụng GreenTech", "OpenSource · Paused",
+            new(Guid.NewGuid(), "Ứng dụng GreenTech", "OpenSource · Paused",
                 "Dự án đang tạm dừng; chưa có yêu cầu trao đổi thương mại.",
                 "Paused", "1 giờ trước",
                 ["Buộc hủy", "Gỡ thành viên: Lê Bình"]),
-            new("PROJECT-003", "Cộng đồng .NET", "School · Completed",
+            new(Guid.NewGuid(), "Cộng đồng .NET", "School · Completed",
                 "Dự án đã hoàn tất; không cho phép thêm thành viên mới.",
                 "Completed", "Hôm qua", Array.Empty<string>())
         ])

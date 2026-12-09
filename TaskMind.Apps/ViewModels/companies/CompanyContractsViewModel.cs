@@ -35,7 +35,7 @@ public sealed class CompanyContractsViewModel : CompanyManagementViewModel
         "Hợp đồng",
         "Xem thông tin hợp đồng trao đổi và quản lý các thao tác khả dụng.",
         [
-            CreateContract("CON-001", "Hợp đồng GreenTech", "GreenTech · Đối tác: Sao Mai",
+            CreateContract(Guid.NewGuid(), "Hợp đồng GreenTech", "GreenTech · Đối tác: Sao Mai",
                 "Đang thương lượng", "Phát triển và triển khai mô-đun quản lý năng lượng.",
                 [
                     new("Bên A", "Công ty Sao Mai · Đại diện: Nguyễn Hoàng Yến"),
@@ -64,7 +64,7 @@ public sealed class CompanyContractsViewModel : CompanyManagementViewModel
                 Hợp đồng có hiệu lực kể từ ngày được đại diện hợp lệ của hai bên ký xác nhận.
                 """,
                 [Activate, Dispute, Cancel]),
-            CreateContract("CON-002", "Hợp đồng nền tảng học tập", "Giai đoạn 2 · Đối tác: EduNext",
+            CreateContract(Guid.NewGuid(), "Hợp đồng nền tảng học tập", "Giai đoạn 2 · Đối tác: EduNext",
                 "Đang thực hiện", "Mở rộng nền tảng học tập và triển khai các tính năng giai đoạn 2.",
                 [
                     new("Bên A", "Công ty Sao Mai · Đại diện: Nguyễn Hoàng Yến"),
@@ -93,7 +93,7 @@ public sealed class CompanyContractsViewModel : CompanyManagementViewModel
                 Hợp đồng có hiệu lực từ ngày ký. Mọi thay đổi phạm vi hoặc chi phí phải được hai bên xác nhận bằng văn bản; tranh chấp được ưu tiên giải quyết thông qua thương lượng.
                 """,
                 [Complete, Dispute, Cancel]),
-            CreateContract("CON-003", "Hợp đồng tư vấn sản phẩm", "Tư vấn trải nghiệm người dùng",
+            CreateContract(Guid.NewGuid(), "Hợp đồng tư vấn sản phẩm", "Tư vấn trải nghiệm người dùng",
                 "Đã hoàn thành", "Tư vấn và đánh giá trải nghiệm sản phẩm doanh nghiệp.",
                 [
                     new("Bên A", "Công ty Sao Mai · Đại diện: Nguyễn Hoàng Yến"),
@@ -228,7 +228,7 @@ public sealed class CompanyContractsViewModel : CompanyManagementViewModel
         if (!TryParseContractValue(NewContractValue, out var value) || value <= 0)
             throw new InvalidOperationException("Giá trị hợp đồng không hợp lệ.");
 
-        var contractId = $"CON-{DateTime.Now:yyyyMMddHHmmssfff}";
+        var contractId = Guid.NewGuid();
         var contractTitle = NewRecordTitle.Trim();
         var partner = NewContractPartner.Trim();
         var contractValue = value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN"));
@@ -305,7 +305,7 @@ public sealed class CompanyContractsViewModel : CompanyManagementViewModel
         decimal.TryParse(value, NumberStyles.Number, CultureInfo.GetCultureInfo("vi-VN"), out amount);
 
     private static CompanyManagementRecord CreateContract(
-        string id,
+        Guid id,
         string title,
         string subtitle,
         string status,

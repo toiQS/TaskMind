@@ -345,7 +345,7 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
         }
 
         RequirementDrafts.Add(new StaffMilestoneRequirementDraftViewModel(
-            Guid.NewGuid().ToString("N"),
+            Guid.NewGuid(),
             title,
             NewRequirementWeight,
             false,
