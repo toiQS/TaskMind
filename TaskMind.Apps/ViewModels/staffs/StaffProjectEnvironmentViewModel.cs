@@ -27,7 +27,8 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
         string uploaderName,
         Guid? projectId = null,
         string? storageType = null,
-        string? storageRoot = null)
+        string? storageRoot = null,
+        string? sourcePathOverride = null)
     {
         ArgumentNullException.ThrowIfNull(environment);
         ArgumentException.ThrowIfNullOrWhiteSpace(uploaderName);
@@ -39,11 +40,8 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
         FileVersions = [];
         PendingUploadFiles = [];
         _isStorageConfigured = storageType == "Local";
-        _sourcePath = ResolveSourcePath(
-            environment,
-            projectId,
-            storageType,
-            storageRoot);
+        _sourcePath = sourcePathOverride ?? ResolveSourcePath(
+            environment, projectId, storageType, storageRoot);
         _selectedChange = Changes.FirstOrDefault();
         _selectedHistoryEntry = History.FirstOrDefault();
         SelectSourceTabCommand = new RelayCommand(SelectSourceTab);
@@ -75,8 +73,14 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
     public string SourcePath
     {
         get => _sourcePath;
-        set => SetProperty(ref _sourcePath, value);
+        set
+        {
+            if (SetProperty(ref _sourcePath, value))
+                SourcePathChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
+
+    public event EventHandler? SourcePathChanged;
 
     public bool IsSelected
     {

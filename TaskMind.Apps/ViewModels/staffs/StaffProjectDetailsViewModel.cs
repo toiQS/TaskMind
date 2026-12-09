@@ -27,6 +27,7 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
     private StaffProjectMilestone? _pendingDeleteMilestone;
     private string? _storageType;
     private string? _storageRoot;
+    private bool _isConfiguringStorage;
     private readonly LocalStorage<List<ProjectStaffLocalModel>> _projectStaffStorage = new("project_staff.json");
 
     public StaffProjectDetailsViewModel(StaffProject project, StaffUserContext? currentUser = null)
@@ -41,10 +42,11 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
         if (!Enum.IsDefined(CurrentUser.PositionLevel))
             throw new ArgumentOutOfRangeException(nameof(currentUser), "Cấp bậc nhân sự không được hỗ trợ.");
 
-        _project = project;
-        _storageType = project.StorageType;
-        _storageRoot = project.StorageRoot;
-        Milestones = new ObservableCollection<StaffProjectMilestone>(project.Milestones);
+        var savedStorage = LoadSavedProjectStaff(project);
+        _project = RestoreSavedProjectStorage(project, savedStorage);
+        _storageType = Project.StorageType;
+        _storageRoot = Project.StorageRoot;
+        Milestones = new ObservableCollection<StaffProjectMilestone>(Project.Milestones);
         RequirementDrafts = [];
         Milestones.CollectionChanged += (_, _) =>
         {
@@ -53,13 +55,16 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
             OnPropertyChanged(nameof(MilestoneCount));
         };
         Environments = new ObservableCollection<StaffProjectEnvironmentViewModel>(
-            project.Environments.Select(environment =>
+            Project.Environments.Select(environment =>
                 new StaffProjectEnvironmentViewModel(
                     environment,
                     CurrentUser.Name,
-                    project.Id,
-                    project.StorageType,
-                    project.StorageRoot)));
+                    Project.Id,
+                    Project.StorageType,
+                    Project.StorageRoot,
+                    GetSavedEnvironmentPath(savedStorage, environment.Key))));
+        foreach (var environment in Environments)
+            environment.SourcePathChanged += OnEnvironmentSourcePathChanged;
         _selectedEnvironment = Environments.FirstOrDefault();
         _selectedEnvironment?.SetSelected(true);
         SelectMainTabCommand = new RelayCommand(SelectMainTab);
@@ -233,22 +238,91 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
         "Local" => _storageRoot ?? string.Empty,
         _ => "Chưa chọn nơi lưu trữ"
     };
-    private void LoadSavedProjectStaff()
+    private ProjectStaffLocalModel? LoadSavedProjectStaff(StaffProject project)
     {
-       
         var savedProjects = _projectStaffStorage.Load();
-        if(savedProjects != null)
-        {
-            var projectStaff = savedProjects.FirstOrDefault(p => p.ProjectId == Project.Id);
-            if (projectStaff != null)
-            {
-                Project = Project with
-                {
-                    
-                };
-            }
-        }
+        return savedProjects?.FirstOrDefault(saved => saved.ProjectId == project.Id);
     }
+
+    private static StaffProject RestoreSavedProjectStorage(
+        StaffProject project,
+        ProjectStaffLocalModel? savedStorage)
+    {
+        if (savedStorage is null)
+            return project;
+
+        var storageRoot = string.IsNullOrWhiteSpace(savedStorage.StorageRoot)
+            ? project.StorageRoot
+            : savedStorage.StorageRoot;
+        var storageType = string.IsNullOrWhiteSpace(savedStorage.StorageType)
+            ? string.IsNullOrWhiteSpace(storageRoot) ? project.StorageType : "Local"
+            : savedStorage.StorageType;
+        var environments = project.Environments
+            .Select(environment =>
+            {
+                var savedPath = GetSavedEnvironmentPath(savedStorage, environment.Key);
+                return string.IsNullOrWhiteSpace(savedPath)
+                    ? environment
+                    : environment with { SourcePath = savedPath };
+            })
+            .ToArray();
+
+        return project with
+        {
+            StorageType = storageType,
+            StorageRoot = storageRoot,
+            Environments = environments
+        };
+    }
+
+    private static string? GetSavedEnvironmentPath(
+        ProjectStaffLocalModel? savedStorage,
+        string environmentKey)
+    {
+        if (savedStorage is null)
+            return null;
+
+        var path = environmentKey.ToLowerInvariant() switch
+        {
+            "dev" or "development" => savedStorage.PathDevEnvironment,
+            "test" or "testing" => savedStorage.PathTestEnvironment,
+            "prod" or "production" => savedStorage.PathProdEnvironment,
+            _ => null
+        };
+        return string.IsNullOrWhiteSpace(path) ? null : path;
+    }
+
+    private void OnEnvironmentSourcePathChanged(object? sender, EventArgs e)
+    {
+        if (!_isConfiguringStorage)
+            SaveProjectStorage();
+    }
+
+    private void SaveProjectStorage()
+    {
+        var savedProjects = _projectStaffStorage.Load() ?? [];
+        var savedStorage = new ProjectStaffLocalModel
+        {
+            ProjectId = Project.Id,
+            StorageType = _storageType,
+            StorageRoot = _storageRoot,
+            PathDevEnvironment = GetEnvironmentPath("dev", "development"),
+            PathTestEnvironment = GetEnvironmentPath("test", "testing"),
+            PathProdEnvironment = GetEnvironmentPath("prod", "production")
+        };
+
+        var existingIndex = savedProjects.FindIndex(saved => saved.ProjectId == Project.Id);
+        if (existingIndex < 0)
+            savedProjects.Add(savedStorage);
+        else
+            savedProjects[existingIndex] = savedStorage;
+
+        _projectStaffStorage.Save(savedProjects);
+    }
+
+    private string GetEnvironmentPath(params string[] keys) =>
+        Environments.FirstOrDefault(environment =>
+            keys.Contains(environment.Key, StringComparer.OrdinalIgnoreCase))?.SourcePath ?? string.Empty;
     public RelayCommand AddMilestoneCommand { get; }
     public RelayCommand EditMilestoneCommand { get; }
     public RelayCommand DeleteMilestoneCommand { get; }
@@ -267,7 +341,6 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
 
     private void ChooseLocalStorage()
     {
-        
         if (IsStorageConfigured)
             return;
 
@@ -294,14 +367,23 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
             StorageType = storageType,
             StorageRoot = storageRoot
         };
-        foreach (var environment in Environments)
-            environment.ConfigureStorage(Project.Id, storageType, storageRoot);
+        _isConfiguringStorage = true;
+        try
+        {
+            foreach (var environment in Environments)
+                environment.ConfigureStorage(Project.Id, storageType, storageRoot);
+        }
+        finally
+        {
+            _isConfiguringStorage = false;
+        }
 
         OnPropertyChanged(nameof(IsStorageConfigured));
         OnPropertyChanged(nameof(IsStorageNotConfigured));
         OnPropertyChanged(nameof(IsLocalStorageConfigured));
         OnPropertyChanged(nameof(StorageDisplayAddress));
 
+        SaveProjectStorage();
 
         ProjectUpdated?.Invoke(Project);
         System.Windows.Input.CommandManager.InvalidateRequerySuggested();
@@ -316,8 +398,9 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
             return;
         }
 
-        SourceSetupStatusMessage =
-            $"Chức năng clone mã nguồn sẽ được triển khai sau. Thư mục đích: {StorageDisplayAddress}";
+        //SourceSetupStatusMessage =
+        //    $"Chức năng clone mã nguồn sẽ được triển khai sau. Thư mục đích: {StorageDisplayAddress}";
+
     }
 
     public void RefreshMembers(IEnumerable<StaffProjectMember> members)

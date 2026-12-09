@@ -21,7 +21,7 @@ public sealed class StaffProjectsViewModel : ViewModelBase
             "Công ty GreenTech");
         Projects =
         [
-            new(Guid.NewGuid(), "Nền tảng GreenTech", "Phát triển giải pháp quản lý năng lượng xanh.",
+            new(Guid.Parse("7d65f32f-24b9-4c70-9ec8-0ee7c9f649e1"), "Nền tảng GreenTech", "Phát triển giải pháp quản lý năng lượng xanh.",
                 "Quản lý dự án", "Đang thực hiện", "Cập nhật 12 phút trước", 68,
                 [
                     new("Nguyễn Hoàng Yến", "Quản lý dự án", "Y"),
@@ -54,7 +54,7 @@ public sealed class StaffProjectsViewModel : ViewModelBase
                     ])
                 ],
                 CreateEnvironments("greentech")),
-            new(Guid.NewGuid(), "Ứng dụng quản lý lớp học", "Xây dựng công cụ phối hợp cho lớp học.",
+            new(Guid.Parse("9a0be80b-f66a-4a7c-80a3-fce71d6e4bc1"), "Ứng dụng quản lý lớp học", "Xây dựng công cụ phối hợp cho lớp học.",
                 "Thành viên · Kỹ sư phần mềm", "Đang thực hiện", "Cập nhật hôm qua", 42,
                 [
                     new("Trần Minh Phúc", "Quản lý dự án", "P"),
@@ -79,7 +79,7 @@ public sealed class StaffProjectsViewModel : ViewModelBase
                     ])
                 ],
                 CreateEnvironments("classroom")),
-            new(Guid.NewGuid(), "Cổng thông tin nội bộ", "Tối ưu trải nghiệm và luồng thông tin nhân sự.",
+            new(Guid.Parse("f6bbcd48-a92c-4882-9b82-084751025c1f"), "Cổng thông tin nội bộ", "Tối ưu trải nghiệm và luồng thông tin nhân sự.",
                 "Cộng tác viên", "Đang chờ", "Cập nhật 2 ngày trước", 15,
                 [
                     new("Đặng Gia Hân", "Quản lý sản phẩm", "H"),
@@ -102,7 +102,7 @@ public sealed class StaffProjectsViewModel : ViewModelBase
                     ])
                 ],
                 CreateEnvironments("portal")),
-            new(Guid.NewGuid(), "Nền tảng phân tích dữ liệu", "Xây dựng nền tảng phân tích dữ liệu vận hành cho công ty.",
+            new(Guid.Parse("bca76b6d-bcf6-4b79-9c2c-9a7a48bf21d8"), "Nền tảng phân tích dữ liệu", "Xây dựng nền tảng phân tích dữ liệu vận hành cho công ty.",
                 "Thành viên · Kỹ sư phần mềm", "Mới tham gia", "Vừa được thêm vào dự án", 0,
                 [
                     new(CurrentUser.Name, "Kỹ sư phần mềm", GetInitial(CurrentUser.Name)),
