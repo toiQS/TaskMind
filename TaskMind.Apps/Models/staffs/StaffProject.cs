@@ -12,5 +12,6 @@ public sealed record StaffProject(
     IReadOnlyList<StaffProjectMilestone> Milestones,
     IReadOnlyList<StaffProjectEnvironment> Environments,
     string? StorageType = null,
-    string? StorageRoot = null);
+    string? StorageRoot = null,
+    bool IsSourceCloned = true);
 

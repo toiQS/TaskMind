@@ -17,6 +17,7 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
     private string _newRequirementAssigneeName = string.Empty;
     private string _milestoneDialogMessage = string.Empty;
     private string _progressStatusMessage = string.Empty;
+    private string _sourceSetupStatusMessage = string.Empty;
     private int _newRequirementWeight = 1;
     private bool _isMilestoneDialogOpen;
     private bool _isDeleteConfirmationOpen;
@@ -71,6 +72,7 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
         ConfirmDeleteMilestoneCommand = new RelayCommand(_ => ConfirmDeleteMilestone());
         CancelProgressDialogCommand = new RelayCommand(_ => CancelProgressDialog());
         ChooseLocalStorageCommand = new RelayCommand(_ => ChooseLocalStorage());
+        CloneSourceCommand = new RelayCommand(_ => CloneSource(), _ => IsStorageConfigured);
     }
     public StaffProject Project
     {
@@ -122,6 +124,7 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
     }
     public bool IsAnyProgressDialogOpen => IsMilestoneDialogOpen || IsDeleteConfirmationOpen;
     public bool HasProgressStatusMessage => !string.IsNullOrWhiteSpace(ProgressStatusMessage);
+    public bool HasSourceSetupStatusMessage => !string.IsNullOrWhiteSpace(SourceSetupStatusMessage);
     public string MilestoneDialogTitle => IsEditingMilestone ? "Cập nhật giai đoạn" : "Thêm giai đoạn";
     public string DeleteMilestoneTitle => _pendingDeleteMilestone?.Title ?? string.Empty;
     public string ProgressPermissionNotice => CanManageProgress
@@ -174,6 +177,16 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
         }
     }
 
+    public string SourceSetupStatusMessage
+    {
+        get => _sourceSetupStatusMessage;
+        private set
+        {
+            if (SetProperty(ref _sourceSetupStatusMessage, value))
+                OnPropertyChanged(nameof(HasSourceSetupStatusMessage));
+        }
+    }
+
     public StaffProjectEnvironmentViewModel? SelectedEnvironment
     {
         get => _selectedEnvironment;
@@ -206,6 +219,7 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
     public bool IsMembersTabSelected => SelectedMainTab == "Members";
     public bool IsProgressTabSelected => SelectedMainTab == "Progress";
     public bool IsSourceTabSelected => SelectedMainTab == "Source";
+    public bool IsSourceNotCloned => !Project.IsSourceCloned;
     public bool IsStorageConfigured =>
         _storageType == "Local";
     public bool IsStorageNotConfigured => !IsStorageConfigured;
@@ -227,6 +241,7 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
     public RelayCommand SelectMainTabCommand { get; }
     public RelayCommand SelectEnvironmentCommand { get; }
     public RelayCommand ChooseLocalStorageCommand { get; }
+    public RelayCommand CloneSourceCommand { get; }
 
     public event Action<StaffProject>? ProjectUpdated;
 
@@ -264,7 +279,20 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsLocalStorageConfigured));
         OnPropertyChanged(nameof(StorageDisplayAddress));
         ProjectUpdated?.Invoke(Project);
+        System.Windows.Input.CommandManager.InvalidateRequerySuggested();
 
+    }
+
+    private void CloneSource()
+    {
+        if (!IsStorageConfigured)
+        {
+            SourceSetupStatusMessage = "Chọn nơi lưu mã nguồn trước khi clone.";
+            return;
+        }
+
+        SourceSetupStatusMessage =
+            $"Chức năng clone mã nguồn sẽ được triển khai sau. Thư mục đích: {StorageDisplayAddress}";
     }
 
     public void RefreshMembers(IEnumerable<StaffProjectMember> members)

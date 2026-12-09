@@ -99,7 +99,16 @@ public sealed class StaffProjectsViewModel : ViewModelBase
                         new(Guid.NewGuid(), "Xây dựng trang thông tin nội bộ", 1, false, "Nguyễn Hoàng Yến")
                     ])
                 ],
-                CreateEnvironments("portal"))
+                CreateEnvironments("portal")),
+            new(Guid.NewGuid(), "Nền tảng phân tích dữ liệu", "Xây dựng nền tảng phân tích dữ liệu vận hành cho công ty.",
+                "Thành viên · Kỹ sư phần mềm", "Mới tham gia", "Vừa được thêm vào dự án", 0,
+                [
+                    new(CurrentUser.Name, "Kỹ sư phần mềm", GetInitial(CurrentUser.Name)),
+                    new("Lê Minh Khang", "Quản lý dự án", "K")
+                ],
+                [],
+                CreateUnclonedEnvironments(),
+                IsSourceCloned: false)
         ];
         OpenProjectCommand = new RelayCommand(OpenProject);
     }
@@ -202,5 +211,17 @@ public sealed class StaffProjectsViewModel : ViewModelBase
             "Projects",
             projectKey,
             environmentKey);
+
+    private static IReadOnlyList<StaffProjectEnvironment> CreateUnclonedEnvironments() =>
+    [
+        new("dev", "Môi trường Dev", string.Empty, [], [], []),
+        new("test", "Môi trường Test", string.Empty, [], [], []),
+        new("production", "Môi trường Sản phẩm", string.Empty, [], [], [])
+    ];
+
+    private static string GetInitial(string name) =>
+        name.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() is { Length: > 0 } lastName
+            ? lastName[..1].ToUpperInvariant()
+            : "?";
 }
 
