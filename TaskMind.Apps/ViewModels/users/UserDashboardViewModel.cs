@@ -21,6 +21,7 @@ public sealed class UserDashboardViewModel : RoleDashboardViewModel
         Sections =
         [
             new("Overview", "Tổng quan", "T"),
+            new("Projects", "Dự án cá nhân", "DA"),
             new("Profile", "Thông tin cá nhân", "HS"),
             new("Experience", "Kinh nghiệm", "KN"),
             new("Skills", "Kỹ năng", "K"),
@@ -59,6 +60,7 @@ public sealed class UserDashboardViewModel : RoleDashboardViewModel
         ViewModelBase section = key switch
         {
             "Overview" => new UserOverviewViewModel(),
+            "Projects" => new UserProjectsViewModel(),
             "Profile" => new UserProfileViewModel(),
             "Experience" => new UserExperienceViewModel(),
             "Skills" => CreateSkillsViewModel(),

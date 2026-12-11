@@ -20,6 +20,8 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
     private string _statusMessage = string.Empty;
     private string _cloneStatusMessage = string.Empty;
     private StudentProjectFileVersion? _selectedFile;
+    private StudentProjectSourceChange? _selectedChange;
+    private StudentProjectSourceHistoryEntry? _selectedHistoryEntry;
     private string _selectedSourceTab = "Changes";
 
     public StudentProjectSourceEnvironmentViewModel(
@@ -31,6 +33,8 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
         _uploaderName = uploaderName;
         _sourcePath = environment.SourcePath;
         LoadStoredFiles();
+        _selectedChange = Changes.FirstOrDefault();
+        _selectedHistoryEntry = History.FirstOrDefault();
         SelectSourceTabCommand = new RelayCommand(SelectSourceTab);
         SelectFileCommand = new RelayCommand(_ => SelectFile());
         ChooseSourcePathCommand = new RelayCommand(_ => ChooseSourcePath());
@@ -120,6 +124,18 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
             if (SetProperty(ref _selectedFile, value))
                 System.Windows.Input.CommandManager.InvalidateRequerySuggested();
         }
+    }
+
+    public StudentProjectSourceChange? SelectedChange
+    {
+        get => _selectedChange;
+        set => SetProperty(ref _selectedChange, value);
+    }
+
+    public StudentProjectSourceHistoryEntry? SelectedHistoryEntry
+    {
+        get => _selectedHistoryEntry;
+        set => SetProperty(ref _selectedHistoryEntry, value);
     }
 
     public RelayCommand SelectSourceTabCommand { get; }
@@ -366,8 +382,12 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
             added,
             removed,
             summary));
+        SelectedChange = Changes[0];
         var note = $"{version.UploadedBy} tải lên {version.FileName} · {version.Version} · {version.Description}";
-        History.Insert(0, new(version.UploadedBy, note, $"{uploadedAt:HH:mm} hôm nay", 1));
+        var historyEntry = new StudentProjectSourceHistoryEntry(
+            version.UploadedBy, note, $"{uploadedAt:HH:mm} hôm nay", 1);
+        History.Insert(0, historyEntry);
+        SelectedHistoryEntry = historyEntry;
         Logs.Insert(0, $"[{uploadedAt:HH:mm:ss}] [UPLOAD] {targetPath} | {version.Version} | {version.UploadedBy}");
     }
 

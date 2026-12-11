@@ -225,6 +225,9 @@
             <DataTemplate DataType="{x:Type userVm:UserOverviewViewModel}">
                 <userViews:UserOverviewView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type userVm:UserProjectsViewModel}">
+                <userViews:UserProjectsView />
+            </DataTemplate>
             <DataTemplate DataType="{x:Type userVm:UserProfileViewModel}">
                 <userViews:UserProfileView />
             </DataTemplate>

@@ -121,6 +121,7 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
                 OnPropertyChanged(nameof(IsChangesSelected));
                 OnPropertyChanged(nameof(IsHistorySelected));
                 OnPropertyChanged(nameof(IsLogsSelected));
+                OnPropertyChanged(nameof(IsFilesSelected));
             }
         }
     }
