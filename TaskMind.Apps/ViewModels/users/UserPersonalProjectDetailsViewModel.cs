@@ -1,17 +1,15 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using Microsoft.Win32;
-using TaskMind.Apps.Models.Staffs;
 using TaskMind.Apps.Models.Users;
 using TaskMind.Apps.Utilities;
-using TaskMind.Apps.ViewModels.Staffs;
 
 namespace TaskMind.Apps.ViewModels.Users;
 
 public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
 {
     private UserPersonalProject _project;
-    private StaffProjectEnvironmentViewModel? _selectedEnvironment;
+    private UserProjectEnvironmentViewModel? _selectedEnvironment;
     private string? _storageRoot;
     private string _selectedTab = "Information";
     private string _sourceSetupStatusMessage = string.Empty;
@@ -40,7 +38,7 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
         private set => SetProperty(ref _project, value);
     }
 
-    public ObservableCollection<StaffProjectEnvironmentViewModel> Environments { get; }
+    public ObservableCollection<UserProjectEnvironmentViewModel> Environments { get; }
     public RelayCommand SelectTabCommand { get; }
     public RelayCommand SelectEnvironmentCommand { get; }
     public RelayCommand ChooseLocalStorageCommand { get; }
@@ -48,7 +46,7 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
 
     public event Action<UserPersonalProject>? ProjectUpdated;
 
-    public StaffProjectEnvironmentViewModel? SelectedEnvironment
+    public UserProjectEnvironmentViewModel? SelectedEnvironment
     {
         get => _selectedEnvironment;
         set
@@ -78,13 +76,12 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
         }
     }
 
-    private StaffProjectEnvironmentViewModel CreateEnvironment(string key, string title)
+    private UserProjectEnvironmentViewModel CreateEnvironment(string key, string title)
     {
-        var environment = new StaffProjectEnvironment(key, title, string.Empty, [], [], []);
-        var viewModel = new StaffProjectEnvironmentViewModel(
+        var environment = new UserProjectEnvironment(key, title, string.Empty, [], [], []);
+        var viewModel = new UserProjectEnvironmentViewModel(
             environment,
             "Bạn",
-            Project.Id,
             IsStorageConfigured ? "Local" : null,
             _storageRoot);
         return viewModel;
@@ -105,7 +102,7 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
 
     private void SelectEnvironment(object? parameter)
     {
-        if (parameter is not StaffProjectEnvironmentViewModel environment ||
+        if (parameter is not UserProjectEnvironmentViewModel environment ||
             !Environments.Contains(environment))
         {
             throw new ArgumentException("Môi trường không thuộc dự án hiện tại.", nameof(parameter));

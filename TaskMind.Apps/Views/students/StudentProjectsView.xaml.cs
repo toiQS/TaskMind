@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using TaskMind.Apps.Models.Students;
 using TaskMind.Apps.ViewModels.Students;
 
 namespace TaskMind.Apps.Views.Students;

@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Net.Mail;
 using System.Windows.Input;
 using TaskMind.Apps.Models.Schools;
+using TaskMind.Apps.Models.Students;
 using TaskMind.Apps.Models.Teachers;
 using TaskMind.Apps.Utilities;
 using TaskMind.Apps.ViewModels.Schools;
@@ -365,7 +366,8 @@ public sealed class StudentProjectsViewModel : ViewModelBase
             return;
         }
 
-        project.Invitations.Insert(0, new(student.StudentCode, student.Name, student.Email, DateTime.Now));
+        project.Invitations.Insert(0, new StudentProjectInvitationViewModel(
+            new StudentProjectInvitation(student.StudentCode, student.Name, student.Email, DateTime.Now)));
         InviteCandidate = null;
         InviteEmail = string.Empty;
         IsInviteDialogOpen = false;
@@ -376,7 +378,7 @@ public sealed class StudentProjectsViewModel : ViewModelBase
     {
         var project = SelectedIndependentProject ??
                       throw new InvalidOperationException("Chưa chọn dự án.");
-        if (parameter is not StudentProjectInvitation invitation || !project.Invitations.Contains(invitation))
+        if (parameter is not StudentProjectInvitationViewModel invitation || !project.Invitations.Contains(invitation))
             throw new ArgumentException("Lời mời không thuộc dự án đang chọn.", nameof(parameter));
         if (invitation.Status != "Pending")
         {
@@ -391,7 +393,7 @@ public sealed class StudentProjectsViewModel : ViewModelBase
             return;
         }
 
-        invitation.Status = "Accepted";
+        invitation.UpdateStatus("Accepted");
         if (!project.Members.Any(member =>
                 member.StudentCode.Equals(student.StudentCode, StringComparison.OrdinalIgnoreCase)))
         {
@@ -407,7 +409,7 @@ public sealed class StudentProjectsViewModel : ViewModelBase
     {
         var project = SelectedIndependentProject ??
                       throw new InvalidOperationException("Chưa chọn dự án.");
-        if (parameter is not StudentProjectInvitation invitation || !project.Invitations.Contains(invitation))
+        if (parameter is not StudentProjectInvitationViewModel invitation || !project.Invitations.Contains(invitation))
             throw new ArgumentException("Lời mời không thuộc dự án đang chọn.", nameof(parameter));
         if (invitation.Status != "Pending")
         {
@@ -415,7 +417,7 @@ public sealed class StudentProjectsViewModel : ViewModelBase
             return;
         }
 
-        invitation.Status = "Declined";
+        invitation.UpdateStatus("Declined");
         StatusMessage = $"Đã từ chối lời mời của {project.Title}.";
         CommandManager.InvalidateRequerySuggested();
     }

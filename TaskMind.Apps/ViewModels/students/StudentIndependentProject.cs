@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Net.Mail;
 using System.Windows.Input;
 using TaskMind.Apps.Models.Schools;
+using TaskMind.Apps.Models.Students;
 using TaskMind.Apps.Models.Teachers;
 using TaskMind.Apps.Utilities;
 using TaskMind.Apps.ViewModels.Schools;
@@ -35,7 +36,7 @@ public sealed class StudentIndependentProject : ViewModelBase
     public string Description => Project.Description;
     public DateTime CreatedAt { get; }
     public ObservableCollection<StudentIndependentProjectMember> Members { get; }
-    public ObservableCollection<StudentProjectInvitation> Invitations { get; }
+    public ObservableCollection<StudentProjectInvitationViewModel> Invitations { get; }
     public int MemberCount => Members.Count;
     public bool HasInvitations => Invitations.Count > 0;
     public bool HasNoInvitations => !HasInvitations;

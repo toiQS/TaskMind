@@ -28,6 +28,7 @@ public sealed class UserProjectsViewModel : ViewModelBase
         CloseDialogCommand = new RelayCommand(_ => CloseDialog());
         SoftDeleteProjectCommand = new RelayCommand(SoftDeleteProject);
         RestoreProjectCommand = new RelayCommand(RestoreProject);
+        OpenProjectDetailsCommand = new RelayCommand(OpenProjectDetails);
         RefreshVisibleProjects();
     }
 
@@ -39,6 +40,9 @@ public sealed class UserProjectsViewModel : ViewModelBase
     public RelayCommand CloseDialogCommand { get; }
     public RelayCommand SoftDeleteProjectCommand { get; }
     public RelayCommand RestoreProjectCommand { get; }
+    public RelayCommand OpenProjectDetailsCommand { get; }
+
+    public event Action<UserPersonalProject>? ProjectDetailsRequested;
 
     public bool HasProjects => VisibleProjects.Count > 0;
     public bool HasNoProjects => !HasProjects;
@@ -201,6 +205,17 @@ public sealed class UserProjectsViewModel : ViewModelBase
             .ToList();
         SaveProjects(updatedProjects);
         StatusMessage = "Đã khôi phục dự án.";
+    }
+
+    private void OpenProjectDetails(object? parameter)
+    {
+        if (parameter is not UserPersonalProject project ||
+            !_projects.Any(item => item.Id == project.Id))
+        {
+            throw new ArgumentException("Dự án cần mở chi tiết không hợp lệ.", nameof(parameter));
+        }
+
+        ProjectDetailsRequested?.Invoke(GetProjectDetails(project.Id));
     }
 
     private void CloseDialog()

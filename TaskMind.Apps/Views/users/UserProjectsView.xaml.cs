@@ -7,21 +7,35 @@ namespace TaskMind.Apps.Views.Users;
 
 public partial class UserProjectsView : UserControl
 {
-    public UserProjectsView() => InitializeComponent();
+    private UserProjectsViewModel? _subscribedViewModel;
 
-    private void OpenProjectDetails_Click(object sender, RoutedEventArgs e)
+    public UserProjectsView()
     {
-        if (sender is not Button { DataContext: UserPersonalProject project } ||
-            DataContext is not UserProjectsViewModel viewModel)
-        {
-            MessageBox.Show(
-                Window.GetWindow(this),
-                "Không thể xác định dự án cần mở. Vui lòng tải lại danh sách và thử lại.",
-                "Lỗi mở dự án",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+        InitializeComponent();
+        DataContextChanged += OnDataContextChanged;
+        Loaded += (_, _) => SetProjectDetailsSubscription(DataContext as UserProjectsViewModel);
+        Unloaded += (_, _) => SetProjectDetailsSubscription(null);
+    }
+
+    private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e) =>
+        SetProjectDetailsSubscription(IsLoaded ? e.NewValue as UserProjectsViewModel : null);
+
+    private void SetProjectDetailsSubscription(UserProjectsViewModel? viewModel)
+    {
+        if (ReferenceEquals(_subscribedViewModel, viewModel))
             return;
-        }
+
+        if (_subscribedViewModel is not null)
+            _subscribedViewModel.ProjectDetailsRequested -= OpenProjectDetails;
+        _subscribedViewModel = viewModel;
+        if (_subscribedViewModel is not null)
+            _subscribedViewModel.ProjectDetailsRequested += OpenProjectDetails;
+    }
+
+    private void OpenProjectDetails(UserPersonalProject project)
+    {
+        if (_subscribedViewModel is not { } viewModel)
+            return;
 
         UserPersonalProjectDetailsViewModel? detailsViewModel = null;
         try

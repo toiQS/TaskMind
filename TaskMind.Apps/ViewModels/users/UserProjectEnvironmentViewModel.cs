@@ -1,0 +1,466 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Win32;
+using TaskMind.Apps.Models.Users;
+using TaskMind.Apps.Utilities;
+
+namespace TaskMind.Apps.ViewModels.Users;
+
+public sealed class UserProjectEnvironmentViewModel : ViewModelBase
+{
+    private readonly string _uploaderName;
+    private readonly UserProjectEnvironment _environment;
+    private UserProjectChange? _selectedChange;
+    private UserProjectHistoryEntry? _selectedHistoryEntry;
+    private UserProjectFileVersion? _selectedUploadedFile;
+    private UserPendingUploadFileViewModel? _selectedPendingUploadFile;
+    private string _selectedSourceTab = "Changes";
+    private string _sourcePath;
+    private string _updateNote = string.Empty;
+    private string _statusMessage = string.Empty;
+    private bool _isSelected;
+    private bool _isStorageConfigured;
+
+    public UserProjectEnvironmentViewModel(
+        UserProjectEnvironment environment,
+        string uploaderName,
+        string? storageType = null,
+        string? storageRoot = null)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        ArgumentException.ThrowIfNullOrWhiteSpace(uploaderName);
+        _environment = environment;
+        _uploaderName = uploaderName;
+        Changes = new ObservableCollection<UserProjectChange>(environment.Changes);
+        History = new ObservableCollection<UserProjectHistoryEntry>(environment.History);
+        Logs = new ObservableCollection<string>(environment.Logs);
+        FileVersions = [];
+        PendingUploadFiles = [];
+        _isStorageConfigured = storageType == "Local";
+        _sourcePath = ResolveSourcePath(environment, storageType, storageRoot);
+        if (_isStorageConfigured && !string.IsNullOrWhiteSpace(_sourcePath))
+            LoadStoredFiles();
+
+        _selectedChange = Changes.FirstOrDefault();
+        _selectedHistoryEntry = History.FirstOrDefault();
+        SelectSourceTabCommand = new RelayCommand(SelectSourceTab);
+        SaveNoteCommand = new RelayCommand(_ => SaveNote());
+        SelectUploadFilesCommand = new RelayCommand(_ => SelectUploadFiles());
+        UploadSelectedFileCommand = new AsyncRelayCommand(UploadSelectedFileAsync);
+        StageLatestFileCommand = new RelayCommand(_ => StageLatestFileForUpdate(), _ => SelectedUploadedFile is not null);
+    }
+
+    public ObservableCollection<UserProjectChange> Changes { get; }
+    public ObservableCollection<UserProjectHistoryEntry> History { get; }
+    public ObservableCollection<string> Logs { get; }
+    public ObservableCollection<UserProjectFileVersion> FileVersions { get; }
+    public ObservableCollection<UserPendingUploadFileViewModel> PendingUploadFiles { get; }
+    public string Key => _environment.Key;
+    public string Title => _environment.Title;
+    public string UploaderName => _uploaderName;
+    public IEnumerable<UserProjectFileVersion> LatestFiles =>
+        FileVersions.Where(file => !file.IsHidden)
+            .OrderByDescending(file => file.UploadedAt)
+            .ToArray();
+    public bool HasSelectedPendingUploadFile => SelectedPendingUploadFile is not null;
+    public bool HasSelectedUploadedFile => SelectedUploadedFile is not null;
+    public bool HasNoSelectedFile => !HasSelectedPendingUploadFile && !HasSelectedUploadedFile;
+    public bool IsStorageConfigured => _isStorageConfigured;
+    public IReadOnlyList<UserProjectDiffLine> SelectedDiffLines =>
+        SelectedChange?.DiffLines ?? Array.Empty<UserProjectDiffLine>();
+
+    public string SourcePath
+    {
+        get => _sourcePath;
+        private set => SetProperty(ref _sourcePath, value);
+    }
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        private set => SetProperty(ref _isSelected, value);
+    }
+
+    public UserProjectChange? SelectedChange
+    {
+        get => _selectedChange;
+        set
+        {
+            if (SetProperty(ref _selectedChange, value))
+                OnPropertyChanged(nameof(SelectedDiffLines));
+        }
+    }
+
+    public UserProjectHistoryEntry? SelectedHistoryEntry
+    {
+        get => _selectedHistoryEntry;
+        set => SetProperty(ref _selectedHistoryEntry, value);
+    }
+
+    public string SelectedSourceTab
+    {
+        get => _selectedSourceTab;
+        private set
+        {
+            if (!SetProperty(ref _selectedSourceTab, value))
+                return;
+
+            OnPropertyChanged(nameof(IsChangesSelected));
+            OnPropertyChanged(nameof(IsHistorySelected));
+            OnPropertyChanged(nameof(IsLogsSelected));
+            OnPropertyChanged(nameof(IsFilesSelected));
+        }
+    }
+
+    public bool IsChangesSelected => SelectedSourceTab == "Changes";
+    public bool IsHistorySelected => SelectedSourceTab == "History";
+    public bool IsLogsSelected => SelectedSourceTab == "Logs";
+    public bool IsFilesSelected => SelectedSourceTab == "Files";
+
+    public UserPendingUploadFileViewModel? SelectedPendingUploadFile
+    {
+        get => _selectedPendingUploadFile;
+        set
+        {
+            if (!SetProperty(ref _selectedPendingUploadFile, value))
+                return;
+
+            OnPropertyChanged(nameof(HasSelectedPendingUploadFile));
+            OnPropertyChanged(nameof(HasNoSelectedFile));
+            if (value is not null)
+                SelectedUploadedFile = null;
+        }
+    }
+
+    public UserProjectFileVersion? SelectedUploadedFile
+    {
+        get => _selectedUploadedFile;
+        set
+        {
+            if (!SetProperty(ref _selectedUploadedFile, value))
+                return;
+
+            OnPropertyChanged(nameof(HasSelectedUploadedFile));
+            OnPropertyChanged(nameof(HasNoSelectedFile));
+            System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+            if (value is not null)
+                SelectedPendingUploadFile = null;
+        }
+    }
+
+    public string UpdateNote
+    {
+        get => _updateNote;
+        set => SetProperty(ref _updateNote, value);
+    }
+
+    public string StatusMessage
+    {
+        get => _statusMessage;
+        private set => SetProperty(ref _statusMessage, value);
+    }
+
+    public RelayCommand SelectSourceTabCommand { get; }
+    public RelayCommand SaveNoteCommand { get; }
+    public RelayCommand SelectUploadFilesCommand { get; }
+    public AsyncRelayCommand UploadSelectedFileCommand { get; }
+    public RelayCommand StageLatestFileCommand { get; }
+
+    internal void SetSelected(bool isSelected) => IsSelected = isSelected;
+
+    internal void ConfigureStorage(Guid projectId, string storageType, string? storageRoot)
+    {
+        _isStorageConfigured = storageType == "Local";
+        OnPropertyChanged(nameof(IsStorageConfigured));
+        SourcePath = ResolveSourcePath(_environment, storageType, storageRoot);
+    }
+
+    internal void ReloadStoredFiles()
+    {
+        if (_isStorageConfigured && !string.IsNullOrWhiteSpace(SourcePath))
+            LoadStoredFiles();
+    }
+
+    private void SelectSourceTab(object? parameter)
+    {
+        if (parameter is not string tab || tab is not ("Changes" or "History" or "Logs" or "Files"))
+            throw new ArgumentException("Danh mục mã nguồn không hợp lệ.", nameof(parameter));
+
+        SelectedSourceTab = tab;
+    }
+
+    private void SelectUploadFiles()
+    {
+        if (!IsStorageConfigured)
+        {
+            StatusMessage = "Chọn nơi lưu trữ dự án trước khi tải mã nguồn lên.";
+            return;
+        }
+
+        var dialog = new OpenFileDialog
+        {
+            Title = "Chọn tệp mã nguồn cần tải lên",
+            Multiselect = true,
+            Filter = "Tệp mã nguồn và văn bản|*.cs;*.xaml;*.json;*.xml;*.js;*.ts;*.tsx;*.jsx;*.py;*.java;*.go;*.rs;*.sql;*.md;*.txt;*.yml;*.yaml;*.html;*.css|Tất cả tệp (*.*)|*.*"
+        };
+        if (dialog.ShowDialog() != true)
+            return;
+
+        var stagedCount = 0;
+        var errors = new List<string>();
+        foreach (var filePath in dialog.FileNames)
+        {
+            try
+            {
+                var fileInfo = new FileInfo(filePath);
+                if (fileInfo.Length > LocalProjectFileStorage.MaximumContentSizeBytes)
+                {
+                    errors.Add($"{fileInfo.Name}: vượt quá giới hạn 1 MB.");
+                    continue;
+                }
+
+                var content = File.ReadAllText(filePath, new UTF8Encoding(false, true));
+                var pendingFile = new UserPendingUploadFileViewModel(
+                    filePath,
+                    fileInfo.Name,
+                    content,
+                    $"Tải lên {fileInfo.Name}");
+                PendingUploadFiles.Add(pendingFile);
+                SelectedPendingUploadFile = pendingFile;
+                stagedCount++;
+            }
+            catch (Exception exception) when (
+                exception is IOException or UnauthorizedAccessException or DecoderFallbackException)
+            {
+                errors.Add($"{Path.GetFileName(filePath)}: {exception.Message}");
+            }
+        }
+
+        StatusMessage = errors.Count == 0
+            ? $"Đã thêm {stagedCount} tệp vào danh sách chờ tải lên."
+            : stagedCount == 0
+                ? $"Không thể thêm tệp: {string.Join(" ", errors)}"
+                : $"Đã thêm {stagedCount} tệp; một số tệp không thể đọc: {string.Join(" ", errors)}";
+    }
+
+    private void StageLatestFileForUpdate()
+    {
+        if (SelectedUploadedFile is not { } latestFile)
+            throw new InvalidOperationException("Chưa chọn tệp đã tải lên để tạo phiên bản mới.");
+
+        var pendingFile = new UserPendingUploadFileViewModel(
+            latestFile.TargetPath,
+            latestFile.FileName,
+            latestFile.Content,
+            $"Cập nhật nội dung {latestFile.FileName}",
+            latestFile.TargetPath);
+        PendingUploadFiles.Add(pendingFile);
+        SelectedPendingUploadFile = pendingFile;
+        StatusMessage = $"Đã tạo bản nháp mới từ {latestFile.FileName}; chỉnh sửa nội dung rồi tải lên để tạo phiên bản tiếp theo.";
+    }
+
+    private async Task UploadSelectedFileAsync()
+    {
+        if (!IsStorageConfigured)
+        {
+            StatusMessage = "Chọn nơi lưu trữ dự án trước khi tải mã nguồn lên.";
+            return;
+        }
+        if (SelectedPendingUploadFile is not { } pendingFile)
+        {
+            StatusMessage = "Vui lòng chọn một tệp trong danh sách chờ tải lên.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(SourcePath))
+        {
+            StatusMessage = "Vui lòng chọn hoặc nhập đường dẫn mã nguồn trước khi tải tệp.";
+            return;
+        }
+
+        string targetPath;
+        try
+        {
+            targetPath = NormalizeTargetPath(pendingFile.TargetPath);
+        }
+        catch (ArgumentException exception)
+        {
+            StatusMessage = exception.Message;
+            return;
+        }
+
+        if (Encoding.UTF8.GetByteCount(pendingFile.Content) > LocalProjectFileStorage.MaximumContentSizeBytes)
+        {
+            StatusMessage = "Nội dung sau khi chỉnh sửa vượt quá giới hạn 1 MB.";
+            return;
+        }
+
+        var previousVersions = FileVersions
+            .Where(file => string.Equals(file.TargetPath, targetPath, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        var previousLatestFile = previousVersions.FirstOrDefault(file => !file.IsHidden);
+        var nextVersion = previousVersions
+            .Select(file => int.TryParse(file.Version.TrimStart('v'), out var number) ? number : 0)
+            .DefaultIfEmpty(0)
+            .Max() + 1;
+        var fileName = Path.GetFileName(targetPath);
+        var uploadedAt = DateTime.Now;
+        var description = string.IsNullOrWhiteSpace(pendingFile.Description)
+            ? $"Tải lên {fileName}"
+            : pendingFile.Description.Trim();
+
+        UserProjectFileVersion version;
+        try
+        {
+            var storedVersion = await new LocalProjectFileStorage(SourcePath).SaveVersionAsync(
+                targetPath,
+                $"v{nextVersion}",
+                UploaderName,
+                description,
+                uploadedAt,
+                pendingFile.Content);
+            version = ToUserFileVersion(storedVersion);
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or
+                CryptographicException or JsonException or ArgumentException)
+        {
+            StatusMessage = $"Không thể lưu {fileName}: {exception.Message}";
+            return;
+        }
+
+        for (var index = 0; index < FileVersions.Count; index++)
+        {
+            if (string.Equals(FileVersions[index].TargetPath, targetPath, StringComparison.OrdinalIgnoreCase))
+                FileVersions[index] = FileVersions[index] with { IsHidden = true };
+        }
+
+        FileVersions.Insert(0, version);
+        OnPropertyChanged(nameof(LatestFiles));
+        SelectedUploadedFile = version;
+
+        var diffLines = CreateDiffLines(previousLatestFile?.Content, pendingFile.Content);
+        Changes.Insert(0, new(
+            targetPath,
+            previousLatestFile is null ? "Added" : "Modified",
+            diffLines.Count(line => line.Kind == "addition"),
+            diffLines.Count(line => line.Kind == "deletion"),
+            diffLines));
+        SelectedChange = Changes[0];
+
+        var uploadNote = $"{UploaderName} tải lên {fileName} · {version.Version} · {description}";
+        History.Insert(0, new(UploaderName, uploadNote, $"{uploadedAt:HH:mm} hôm nay", 1));
+        Logs.Insert(0, $"[{uploadedAt:HH:mm:ss}] [UPLOAD] {targetPath} | {version.Version} | {UploaderName} | {description}");
+
+        var pendingIndex = PendingUploadFiles.IndexOf(pendingFile);
+        PendingUploadFiles.RemoveAt(pendingIndex);
+        SelectedPendingUploadFile = PendingUploadFiles.Count == 0
+            ? null
+            : PendingUploadFiles[Math.Min(pendingIndex, PendingUploadFiles.Count - 1)];
+        StatusMessage = $"Đã lưu {fileName} ({version.Version}) vào kho file local. Phiên bản cũ được giữ lại.";
+    }
+
+    private void LoadStoredFiles()
+    {
+        try
+        {
+            var storedFiles = new LocalProjectFileStorage(SourcePath).LoadVersions();
+            FileVersions.Clear();
+            foreach (var file in storedFiles)
+                FileVersions.Add(ToUserFileVersion(file));
+
+            OnPropertyChanged(nameof(LatestFiles));
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or
+                CryptographicException or JsonException or ArgumentException)
+        {
+            StatusMessage = $"Không thể đọc kho file local: {exception.Message}";
+        }
+    }
+
+    private static UserProjectFileVersion ToUserFileVersion(LocalStoredProjectFileVersion file) =>
+        new(
+            file.FileName,
+            file.TargetPath,
+            file.Version,
+            file.UploadedBy,
+            file.Description,
+            file.UploadedAt,
+            file.Content,
+            file.IsHidden);
+
+    private void SaveNote()
+    {
+        var note = UpdateNote.Trim();
+        if (note.Length == 0)
+        {
+            StatusMessage = "Vui lòng nhập ghi chú cập nhật.";
+            return;
+        }
+
+        var timestamp = DateTime.Now;
+        History.Insert(0, new("Bạn", note, $"{timestamp:HH:mm} hôm nay", 0));
+        Logs.Insert(0, $"[{timestamp:HH:mm:ss}] [INFO] {note}");
+        SelectedHistoryEntry = History[0];
+        SelectedSourceTab = "History";
+        UpdateNote = string.Empty;
+        StatusMessage = "Đã lưu riêng vào lịch sử và log của môi trường này trong phiên xem trước.";
+    }
+
+    private static IReadOnlyList<UserProjectDiffLine> CreateDiffLines(string? previousContent, string currentContent)
+    {
+        var previousLines = string.IsNullOrEmpty(previousContent)
+            ? Array.Empty<string>()
+            : previousContent.Split('\n');
+        var currentLines = string.IsNullOrEmpty(currentContent)
+            ? Array.Empty<string>()
+            : currentContent.Split('\n');
+        var diffLines = new List<UserProjectDiffLine>();
+
+        for (var index = 0; index < Math.Max(previousLines.Length, currentLines.Length); index++)
+        {
+            var oldLine = index < previousLines.Length ? previousLines[index].TrimEnd('\r') : null;
+            var newLine = index < currentLines.Length ? currentLines[index].TrimEnd('\r') : null;
+            if (string.Equals(oldLine, newLine, StringComparison.Ordinal))
+            {
+                if (oldLine is not null)
+                    diffLines.Add(new("context", (index + 1).ToString(), (index + 1).ToString(), oldLine));
+                continue;
+            }
+
+            if (oldLine is not null)
+                diffLines.Add(new("deletion", (index + 1).ToString(), string.Empty, oldLine));
+            if (newLine is not null)
+                diffLines.Add(new("addition", string.Empty, (index + 1).ToString(), newLine));
+        }
+
+        return diffLines;
+    }
+
+    private static string ResolveSourcePath(
+        UserProjectEnvironment environment,
+        string? storageType,
+        string? storageRoot)
+    {
+        if (storageType == "Local" && !string.IsNullOrWhiteSpace(storageRoot))
+            return Path.Combine(storageRoot, environment.Key);
+
+        return environment.SourcePath;
+    }
+
+    private static string NormalizeTargetPath(string targetPath)
+    {
+        var normalizedPath = targetPath.Trim().Replace('\\', '/');
+        if (normalizedPath.Length == 0 ||
+            Path.IsPathRooted(normalizedPath) ||
+            normalizedPath.Split('/').Any(segment => segment is "" or "." or ".."))
+        {
+            throw new ArgumentException("Đường dẫn tệp phải là đường dẫn tương đối hợp lệ bên trong mã nguồn.");
+        }
+
+        return normalizedPath;
+    }
+}

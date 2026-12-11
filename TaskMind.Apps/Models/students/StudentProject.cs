@@ -1,17 +1,9 @@
-using Microsoft.Win32;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Windows.Data;
-using System.Windows.Input;
-using System.Windows.Threading;
-using TaskMind.Apps.Models;
-using TaskMind.Apps.Models.Students;
-using TaskMind.Apps.Models.Teachers;
-using TaskMind.Apps.Utilities;
 
-namespace TaskMind.Apps.ViewModels.Students;
+namespace TaskMind.Apps.Models.Students;
 
-public sealed class StudentProject : ViewModelBase
+public sealed class StudentProject : INotifyPropertyChanged
 {
     public StudentProject(
         Guid id,
@@ -47,6 +39,8 @@ public sealed class StudentProject : ViewModelBase
     public IReadOnlyList<StudentProjectMember> Members { get; private set; }
     public ObservableCollection<StudentProjectMilestone> Milestones { get; }
     public ObservableCollection<StudentProjectSourceEnvironment> SourceEnvironments { get; } = [];
+    public event PropertyChangedEventHandler? PropertyChanged;
+
     public void UpdateMembers(IEnumerable<StudentProjectMember> members)
     {
         ArgumentNullException.ThrowIfNull(members);
@@ -92,5 +86,8 @@ public sealed class StudentProject : ViewModelBase
         if (e.PropertyName == nameof(StudentProjectTask.IsCompleted))
             OnPropertyChanged(nameof(ProgressPercent));
     }
+
+    private void OnPropertyChanged(string propertyName) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 }
 

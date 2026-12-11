@@ -1,30 +1,30 @@
-using Microsoft.Win32;
-using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Windows.Data;
-using System.Windows.Input;
-using System.Windows.Threading;
-using TaskMind.Apps.Models;
-using TaskMind.Apps.Models.Teachers;
-using TaskMind.Apps.Utilities;
 
-namespace TaskMind.Apps.ViewModels.Students;
+namespace TaskMind.Apps.Models.Students;
 
 public sealed class StudentProjectTask(
     string title,
     bool isCompleted,
     string assigneeName = "",
-    int weight = 1) : ViewModelBase
+    int weight = 1) : INotifyPropertyChanged
 {
     private bool _isCompleted = isCompleted;
 
+    public event PropertyChangedEventHandler? PropertyChanged;
     public string Title { get; } = title;
     public string AssigneeName { get; } = assigneeName;
     public int Weight { get; } = weight;
     public bool IsCompleted
     {
         get => _isCompleted;
-        set => SetProperty(ref _isCompleted, value);
+        set
+        {
+            if (_isCompleted == value)
+                return;
+
+            _isCompleted = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsCompleted)));
+        }
     }
 }
 

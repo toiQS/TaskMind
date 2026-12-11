@@ -1,18 +1,12 @@
-using Microsoft.Win32;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Windows.Data;
-using System.Windows.Input;
-using System.Windows.Threading;
-using TaskMind.Apps.Models;
-using TaskMind.Apps.Models.Teachers;
-using TaskMind.Apps.Utilities;
 
-namespace TaskMind.Apps.ViewModels.Students;
+namespace TaskMind.Apps.Models.Students;
 
 public sealed class StudentProjectMilestone(string title, string dueAt, IEnumerable<StudentProjectTask> tasks)
-    : ViewModelBase
+    : INotifyPropertyChanged
 {
+    public event PropertyChangedEventHandler? PropertyChanged;
     public string Title { get; } = title;
     public string DueAt { get; } = dueAt;
     public ObservableCollection<StudentProjectTask> Tasks { get; } = new(tasks);
@@ -36,5 +30,8 @@ public sealed class StudentProjectMilestone(string title, string dueAt, IEnumera
         OnPropertyChanged(nameof(ProgressPercent));
         OnPropertyChanged(nameof(ProgressLabel));
     }
+
+    private void OnPropertyChanged(string propertyName) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 }
 
