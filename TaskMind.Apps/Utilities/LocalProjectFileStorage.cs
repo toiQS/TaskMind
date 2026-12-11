@@ -1,6 +1,5 @@
 using System.IO;
 using System.Text;
-using TaskMind.Apps.Models.Staffs;
 
 namespace TaskMind.Apps.Utilities;
 
@@ -24,7 +23,7 @@ public sealed class LocalProjectFileStorage
             "project_files", appDataPath);
     }
 
-    public IReadOnlyList<StaffProjectFileVersion> LoadVersions()
+    public IReadOnlyList<LocalStoredProjectFileVersion> LoadVersions()
     {
         var metadata = _metadataStorage.Load() ?? [];
         return metadata
@@ -33,7 +32,7 @@ public sealed class LocalProjectFileStorage
             {
                 var contentPath = GetContentPath(item.StorageObjectId);
                 var content = StrictUtf8.GetString(File.ReadAllBytes(contentPath));
-                return new StaffProjectFileVersion(
+                return new LocalStoredProjectFileVersion(
                     item.FileName,
                     item.TargetPath,
                     item.Version,
@@ -46,7 +45,7 @@ public sealed class LocalProjectFileStorage
             .ToArray();
     }
 
-    public async Task<StaffProjectFileVersion> SaveVersionAsync(
+    public async Task<LocalStoredProjectFileVersion> SaveVersionAsync(
         string targetPath,
         string version,
         string uploadedBy,
@@ -112,7 +111,7 @@ public sealed class LocalProjectFileStorage
             false));
         _metadataStorage.Save(metadata);
 
-        return new StaffProjectFileVersion(
+        return new LocalStoredProjectFileVersion(
             fileName,
             targetPath,
             version,
@@ -156,3 +155,13 @@ public sealed class LocalProjectFileStorage
         DateTime UploadedAt,
         bool IsHidden);
 }
+
+public sealed record LocalStoredProjectFileVersion(
+    string FileName,
+    string TargetPath,
+    string Version,
+    string UploadedBy,
+    string Description,
+    DateTime UploadedAt,
+    string Content,
+    bool IsHidden);

@@ -341,13 +341,14 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
         StaffProjectFileVersion version;
         try
         {
-            version = await new LocalProjectFileStorage(SourcePath).SaveVersionAsync(
+            var storedVersion = await new LocalProjectFileStorage(SourcePath).SaveVersionAsync(
                 targetPath,
                 $"v{nextVersion}",
                 UploaderName,
                 description,
                 uploadedAt,
                 pendingFile.Content);
+            version = ToStaffFileVersion(storedVersion);
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or
@@ -395,7 +396,7 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
             var storedFiles = new LocalProjectFileStorage(SourcePath).LoadVersions();
             FileVersions.Clear();
             foreach (var file in storedFiles)
-                FileVersions.Add(file);
+                FileVersions.Add(ToStaffFileVersion(file));
 
             OnPropertyChanged(nameof(LatestFiles));
         }
@@ -406,6 +407,17 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
             StatusMessage = $"Không thể đọc kho file local: {exception.Message}";
         }
     }
+
+    private static StaffProjectFileVersion ToStaffFileVersion(LocalStoredProjectFileVersion file) =>
+        new(
+            file.FileName,
+            file.TargetPath,
+            file.Version,
+            file.UploadedBy,
+            file.Description,
+            file.UploadedAt,
+            file.Content,
+            file.IsHidden);
 
     private void SaveNote()
     {
