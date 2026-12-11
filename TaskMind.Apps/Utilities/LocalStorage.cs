@@ -12,6 +12,8 @@ namespace TaskMind.Apps.Utilities
         public string _filePath { get; private set; }
         public string _fileName { get; private set; }
 
+
+        
         public LocalStorage(string fileName, string? filePath = null)
         {
             if (string.IsNullOrWhiteSpace(filePath))
@@ -36,6 +38,7 @@ namespace TaskMind.Apps.Utilities
             Directory.CreateDirectory(_filePath);
         }
 
+        
         private string FullPath(string? name = null) =>
             Path.Combine(_filePath, $"{name ?? _fileName}.dat");
 
@@ -52,6 +55,7 @@ namespace TaskMind.Apps.Utilities
             }
         }
 
+        // mã hóa nội dung
         public byte[] Encrypt(T content)
         {
             var json = JsonSerializer.SerializeToUtf8Bytes(content);
@@ -64,6 +68,7 @@ namespace TaskMind.Apps.Utilities
                 CryptographicOperations.ZeroMemory(json);
             }
         }
+
 
         public void Save(T content)
         {
@@ -93,21 +98,7 @@ namespace TaskMind.Apps.Utilities
             }
         }
 
-        public List<T>? LoadAll(string? fileName = null)
-        {
-            var decrypted = ReadDecrypted(fileName);
-            if (decrypted == null) return null;
-
-            try
-            {
-                return JsonSerializer.Deserialize<List<T>>(decrypted);
-            }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(decrypted);
-            }
-        }
-
+       
         public void Clear(string? fileName = null)
         {
             try
@@ -118,5 +109,11 @@ namespace TaskMind.Apps.Utilities
             }
             catch (IOException) { }
         }
+
+        public void CopyContentAndSave(string fileNamePath)
+        {
+            
+        }
+
     }
 }

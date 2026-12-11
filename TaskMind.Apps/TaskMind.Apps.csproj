@@ -25,4 +25,8 @@
     <Folder Include="Views\admins\" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Google.Apis.Drive.v3" Version="1.79.0.4344" />
+  </ItemGroup>
+
 </Project>
