@@ -109,11 +109,5 @@ namespace TaskMind.Apps.Utilities
             }
             catch (IOException) { }
         }
-
-        public void CopyContentAndSave(string fileNamePath)
-        {
-            
-        }
-
     }
 }

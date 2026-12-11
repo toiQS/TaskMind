@@ -2,7 +2,8 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 public enum ProjectStorageProvider
 {
-    GoogleDrive
+    GoogleDrive,
+    Local
 }
 
 public enum ProjectEnvironmentType

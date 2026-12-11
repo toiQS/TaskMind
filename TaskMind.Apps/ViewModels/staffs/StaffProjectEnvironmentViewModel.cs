@@ -1,7 +1,9 @@
 using Microsoft.Win32;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using TaskMind.Apps.Models.Staffs;
 using TaskMind.Apps.Utilities;
 
@@ -9,7 +11,6 @@ namespace TaskMind.Apps.ViewModels.Staffs;
 
 public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
 {
-    private const long MaximumUploadSizeBytes = 1_048_576;
     private readonly string _uploaderName;
     private StaffProjectChange? _selectedChange;
     private StaffProjectHistoryEntry? _selectedHistoryEntry;
@@ -42,13 +43,15 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
         _isStorageConfigured = storageType == "Local";
         _sourcePath = sourcePathOverride ?? ResolveSourcePath(
             environment, projectId, storageType, storageRoot);
+        if (_isStorageConfigured && !string.IsNullOrWhiteSpace(_sourcePath))
+            LoadStoredFiles();
         _selectedChange = Changes.FirstOrDefault();
         _selectedHistoryEntry = History.FirstOrDefault();
         SelectSourceTabCommand = new RelayCommand(SelectSourceTab);
         SaveNoteCommand = new RelayCommand(_ => SaveNote());
         BrowseSourcePathCommand = new RelayCommand(_ => BrowseSourcePath());
         SelectUploadFilesCommand = new RelayCommand(_ => SelectUploadFiles());
-        UploadSelectedFileCommand = new RelayCommand(_ => UploadSelectedFile());
+        UploadSelectedFileCommand = new AsyncRelayCommand(UploadSelectedFileAsync);
         StageLatestFileCommand = new RelayCommand(_ => StageLatestFileForUpdate(), _ => SelectedUploadedFile is not null);
     }
 
@@ -174,7 +177,7 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
     public RelayCommand SaveNoteCommand { get; }
     public RelayCommand BrowseSourcePathCommand { get; }
     public RelayCommand SelectUploadFilesCommand { get; }
-    public RelayCommand UploadSelectedFileCommand { get; }
+    public AsyncRelayCommand UploadSelectedFileCommand { get; }
     public RelayCommand StageLatestFileCommand { get; }
 
     internal void ConfigureStorage(Guid projectId, string storageType, string? storageRoot)
@@ -182,6 +185,12 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
         _isStorageConfigured = storageType == "Local";
         OnPropertyChanged(nameof(IsStorageConfigured));
         SourcePath = ResolveSourcePath(Environment, projectId, storageType, storageRoot);
+    }
+
+    internal void ReloadStoredFiles()
+    {
+        if (_isStorageConfigured && !string.IsNullOrWhiteSpace(SourcePath))
+            LoadStoredFiles();
     }
 
     private void SelectSourceTab(object? parameter)
@@ -201,7 +210,10 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
         if (Directory.Exists(SourcePath))
             dialog.InitialDirectory = SourcePath;
         if (dialog.ShowDialog() == true)
+        {
             SourcePath = dialog.FolderName;
+            LoadStoredFiles();
+        }
     }
 
     private void SelectUploadFiles()
@@ -227,7 +239,7 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
             try
             {
                 var fileInfo = new FileInfo(filePath);
-                if (fileInfo.Length > MaximumUploadSizeBytes)
+                if (fileInfo.Length > LocalProjectFileStorage.MaximumContentSizeBytes)
                 {
                     errors.Add($"{fileInfo.Name}: vượt quá giới hạn 1 MB.");
                     continue;
@@ -277,7 +289,7 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
         StatusMessage = $"Đã tạo bản nháp mới từ {latestFile.FileName}; chỉnh sửa nội dung rồi tải lên để tạo phiên bản tiếp theo.";
     }
 
-    private void UploadSelectedFile()
+    private async Task UploadSelectedFileAsync()
     {
         if (!IsStorageConfigured)
         {
@@ -306,7 +318,7 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
             return;
         }
 
-        if (Encoding.UTF8.GetByteCount(pendingFile.Content) > MaximumUploadSizeBytes)
+        if (Encoding.UTF8.GetByteCount(pendingFile.Content) > LocalProjectFileStorage.MaximumContentSizeBytes)
         {
             StatusMessage = "Nội dung sau khi chỉnh sửa vượt quá giới hạn 1 MB.";
             return;
@@ -321,26 +333,36 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
             .DefaultIfEmpty(0)
             .Max() + 1;
 
+        var fileName = Path.GetFileName(targetPath);
+        var uploadedAt = DateTime.Now;
+        var description = string.IsNullOrWhiteSpace(pendingFile.Description)
+            ? $"Tải lên {fileName}"
+            : pendingFile.Description.Trim();
+        StaffProjectFileVersion version;
+        try
+        {
+            version = await new LocalProjectFileStorage(SourcePath).SaveVersionAsync(
+                targetPath,
+                $"v{nextVersion}",
+                UploaderName,
+                description,
+                uploadedAt,
+                pendingFile.Content);
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or
+                CryptographicException or JsonException or ArgumentException)
+        {
+            StatusMessage = $"Không thể lưu {fileName}: {exception.Message}";
+            return;
+        }
+
         for (var index = 0; index < FileVersions.Count; index++)
         {
             if (string.Equals(FileVersions[index].TargetPath, targetPath, StringComparison.OrdinalIgnoreCase))
                 FileVersions[index] = FileVersions[index] with { IsHidden = true };
         }
 
-        var fileName = Path.GetFileName(targetPath);
-        var uploadedAt = DateTime.Now;
-        var description = string.IsNullOrWhiteSpace(pendingFile.Description)
-            ? $"Tải lên {fileName}"
-            : pendingFile.Description.Trim();
-        var version = new StaffProjectFileVersion(
-            fileName,
-            targetPath,
-            $"v{nextVersion}",
-            UploaderName,
-            description,
-            uploadedAt,
-            pendingFile.Content,
-            false);
         FileVersions.Insert(0, version);
         OnPropertyChanged(nameof(LatestFiles));
         SelectedUploadedFile = version;
@@ -363,7 +385,26 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
         SelectedPendingUploadFile = PendingUploadFiles.Count == 0
             ? null
             : PendingUploadFiles[Math.Min(pendingIndex, PendingUploadFiles.Count - 1)];
-        StatusMessage = $"Đã tải {fileName} ({version.Version}) lên bản xem trước. Phiên bản cũ được ẩn, không bị ghi đè.";
+        StatusMessage = $"Đã lưu {fileName} ({version.Version}) vào kho file local. Phiên bản cũ được giữ lại.";
+    }
+
+    private void LoadStoredFiles()
+    {
+        try
+        {
+            var storedFiles = new LocalProjectFileStorage(SourcePath).LoadVersions();
+            FileVersions.Clear();
+            foreach (var file in storedFiles)
+                FileVersions.Add(file);
+
+            OnPropertyChanged(nameof(LatestFiles));
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or
+                CryptographicException or JsonException or ArgumentException)
+        {
+            StatusMessage = $"Không thể đọc kho file local: {exception.Message}";
+        }
     }
 
     private void SaveNote()

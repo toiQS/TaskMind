@@ -398,7 +398,6 @@ public sealed class StudentProjectsViewModel : ViewModelBase
             project.Members.Add(new(student.StudentCode, student.Name, student.Email, "Thành viên"));
             project.Project.UpdateMembers(project.Members.Select(member =>
                 new StudentProjectMember(member.Name, member.Role, GetInitials(member.Name))));
-            StudentProjectWorkspaceFactory.RefreshMembers(project.Project);
         }
         StatusMessage = $"{student.Name} đã xác nhận và được thêm vào dự án.";
         CommandManager.InvalidateRequerySuggested();

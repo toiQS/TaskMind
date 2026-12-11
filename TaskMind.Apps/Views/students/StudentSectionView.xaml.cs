@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using TaskMind.Apps.ViewModels.Students;
-using TaskMind.Apps.Views.Staffs;
 
 namespace TaskMind.Apps.Views.Students;
 
@@ -67,9 +66,9 @@ public partial class StudentSectionView : UserControl
 
     private void OpenProjectDetails(StudentProject project)
     {
-        var window = new StaffProjectDetailsWindow
+        var window = new StudentProjectDetailsWindow
         {
-            DataContext = StudentProjectWorkspaceFactory.GetOrCreate(project),
+            DataContext = new StudentProjectDetailsViewModel(project),
             WindowStartupLocation = WindowStartupLocation.CenterOwner
         };
         if (Window.GetWindow(this) is { } owner)

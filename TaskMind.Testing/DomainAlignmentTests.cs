@@ -44,6 +44,19 @@ public sealed class DomainAlignmentTests
     }
 
     [TestMethod]
+    public void ProjectRepository_SupportsLocalStorageUsedByTheApp()
+    {
+        var repositoryId = Guid.NewGuid();
+        const string localRoot = @"C:\TaskMind\Projects\sample";
+
+        var result = ProjectRepository.Create(repositoryId, ProjectStorageProvider.Local, localRoot);
+
+        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual(ProjectStorageProvider.Local, result.Data!.StorageProvider);
+        Assert.AreEqual(localRoot, result.Data.StorageRootRef);
+    }
+
+    [TestMethod]
     public void ProjectProgress_RequiresAnActiveProjectLeadToManageMilestones()
     {
         var ownerId = Guid.NewGuid();

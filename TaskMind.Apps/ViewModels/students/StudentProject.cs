@@ -5,6 +5,7 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Threading;
 using TaskMind.Apps.Models;
+using TaskMind.Apps.Models.Students;
 using TaskMind.Apps.Models.Teachers;
 using TaskMind.Apps.Utilities;
 
@@ -45,6 +46,7 @@ public sealed class StudentProject : ViewModelBase
     public string UpdatedAt { get; private set; }
     public IReadOnlyList<StudentProjectMember> Members { get; private set; }
     public ObservableCollection<StudentProjectMilestone> Milestones { get; }
+    public ObservableCollection<StudentProjectSourceEnvironment> SourceEnvironments { get; } = [];
     public void UpdateMembers(IEnumerable<StudentProjectMember> members)
     {
         ArgumentNullException.ThrowIfNull(members);

@@ -1,0 +1,303 @@
+using Microsoft.Win32;
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Text;
+using TaskMind.Apps.Models.Students;
+using TaskMind.Apps.Utilities;
+
+namespace TaskMind.Apps.ViewModels.Students;
+
+public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
+{
+    private const long MaximumUploadSizeBytes = 1_048_576;
+    private readonly string _uploaderName;
+    private string _sourcePath;
+    private string _pendingFileName = string.Empty;
+    private string _targetPath = string.Empty;
+    private string _pendingContent = string.Empty;
+    private string _description = string.Empty;
+    private string _statusMessage = string.Empty;
+    private StudentProjectFileVersion? _selectedFile;
+    private string _selectedSourceTab = "Changes";
+
+    public StudentProjectSourceEnvironmentViewModel(
+        StudentProjectSourceEnvironment environment,
+        string uploaderName)
+    {
+        Environment = environment ?? throw new ArgumentNullException(nameof(environment));
+        ArgumentException.ThrowIfNullOrWhiteSpace(uploaderName);
+        _uploaderName = uploaderName;
+        _sourcePath = environment.SourcePath;
+        SelectSourceTabCommand = new RelayCommand(SelectSourceTab);
+        SelectFileCommand = new RelayCommand(_ => SelectFile());
+        ChooseSourcePathCommand = new RelayCommand(_ => ChooseSourcePath());
+        StageSelectedFileCommand = new RelayCommand(_ => StageSelectedFile(), _ => SelectedFile is not null);
+        SaveVersionCommand = new RelayCommand(_ => SaveVersion());
+        SelectedFile = LatestFiles.FirstOrDefault();
+    }
+
+    public StudentProjectSourceEnvironment Environment { get; }
+    public string Title => Environment.Title;
+    public ObservableCollection<StudentProjectFileVersion> FileVersions => Environment.FileVersions;
+    public ObservableCollection<StudentProjectSourceChange> Changes => Environment.Changes;
+    public ObservableCollection<StudentProjectSourceHistoryEntry> History => Environment.History;
+    public ObservableCollection<string> Logs => Environment.Logs;
+    public IEnumerable<StudentProjectFileVersion> LatestFiles =>
+        FileVersions.Where(file => !file.IsHidden)
+            .OrderByDescending(file => file.UploadedAt)
+            .ToArray();
+    public bool IsChangesSelected => _selectedSourceTab == "Changes";
+    public bool IsHistorySelected => _selectedSourceTab == "History";
+    public bool IsLogsSelected => _selectedSourceTab == "Logs";
+    public bool IsFilesSelected => _selectedSourceTab == "Files";
+
+    public string SourcePath
+    {
+        get => _sourcePath;
+        set
+        {
+            if (SetProperty(ref _sourcePath, value))
+                Environment.SourcePath = value;
+        }
+    }
+
+    public string PendingFileName
+    {
+        get => _pendingFileName;
+        private set => SetProperty(ref _pendingFileName, value);
+    }
+
+    public string TargetPath
+    {
+        get => _targetPath;
+        set => SetProperty(ref _targetPath, value);
+    }
+
+    public string PendingContent
+    {
+        get => _pendingContent;
+        set => SetProperty(ref _pendingContent, value);
+    }
+
+    public string Description
+    {
+        get => _description;
+        set => SetProperty(ref _description, value);
+    }
+
+    public string StatusMessage
+    {
+        get => _statusMessage;
+        private set => SetProperty(ref _statusMessage, value);
+    }
+
+    public StudentProjectFileVersion? SelectedFile
+    {
+        get => _selectedFile;
+        set
+        {
+            if (SetProperty(ref _selectedFile, value))
+                System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    public RelayCommand SelectSourceTabCommand { get; }
+    public RelayCommand SelectFileCommand { get; }
+    public RelayCommand ChooseSourcePathCommand { get; }
+    public RelayCommand StageSelectedFileCommand { get; }
+    public RelayCommand SaveVersionCommand { get; }
+
+    private void SelectFile()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = $"Chọn tệp cho {Title}",
+            Filter = "Tệp mã nguồn và văn bản|*.cs;*.xaml;*.json;*.xml;*.js;*.ts;*.tsx;*.jsx;*.py;*.java;*.go;*.rs;*.sql;*.md;*.txt;*.yml;*.yaml;*.html;*.css|Tất cả tệp (*.*)|*.*"
+        };
+        if (dialog.ShowDialog() != true)
+            return;
+
+        PendingFileName = string.Empty;
+        TargetPath = string.Empty;
+        PendingContent = string.Empty;
+        Description = string.Empty;
+        try
+        {
+            var fileInfo = new FileInfo(dialog.FileName);
+            if (fileInfo.Length > MaximumUploadSizeBytes)
+            {
+                StatusMessage = $"{fileInfo.Name}: vượt quá giới hạn 1 MB.";
+                return;
+            }
+
+            PendingContent = File.ReadAllText(fileInfo.FullName, new UTF8Encoding(false, true));
+            PendingFileName = fileInfo.Name;
+            TargetPath = fileInfo.Name;
+            Description = $"Tải lên {fileInfo.Name}";
+            SelectSourceTab("Files");
+            StatusMessage = $"Đã nạp {fileInfo.Name} vào bản nháp.";
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or DecoderFallbackException)
+        {
+            StatusMessage = $"Không thể đọc tệp: {exception.Message}";
+        }
+    }
+
+    private void ChooseSourcePath()
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = $"Chọn thư mục mã nguồn cho {Title}"
+        };
+        if (Directory.Exists(SourcePath))
+            dialog.InitialDirectory = SourcePath;
+        if (dialog.ShowDialog() == true)
+            SourcePath = dialog.FolderName;
+    }
+
+    private void StageSelectedFile()
+    {
+        if (SelectedFile is not { } selectedFile)
+            throw new InvalidOperationException("Chưa chọn tệp để tạo phiên bản mới.");
+
+        PendingFileName = selectedFile.FileName;
+        TargetPath = selectedFile.TargetPath;
+        PendingContent = selectedFile.Content;
+        Description = $"Cập nhật nội dung {selectedFile.FileName}";
+        SelectSourceTab("Files");
+        StatusMessage = $"Đã tạo bản nháp cập nhật cho {selectedFile.FileName}.";
+    }
+
+    private void SaveVersion()
+    {
+        if (string.IsNullOrWhiteSpace(SourcePath))
+        {
+            StatusMessage = "Vui lòng chọn thư mục mã nguồn trước khi lưu phiên bản.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(PendingFileName))
+        {
+            StatusMessage = "Vui lòng chọn tệp trước khi lưu phiên bản.";
+            return;
+        }
+
+        string targetPath;
+        try
+        {
+            targetPath = NormalizeTargetPath(TargetPath);
+        }
+        catch (ArgumentException exception)
+        {
+            StatusMessage = exception.Message;
+            return;
+        }
+
+        if (Encoding.UTF8.GetByteCount(PendingContent) > MaximumUploadSizeBytes)
+        {
+            StatusMessage = "Nội dung sau khi chỉnh sửa vượt quá giới hạn 1 MB.";
+            return;
+        }
+
+        var previousVersions = FileVersions
+            .Where(file => string.Equals(file.TargetPath, targetPath, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        var previousLatestFile = previousVersions.FirstOrDefault(file => !file.IsHidden);
+        var nextVersion = previousVersions
+            .Select(file => int.TryParse(file.Version.TrimStart('v'), out var number) ? number : 0)
+            .DefaultIfEmpty(0)
+            .Max() + 1;
+        for (var index = 0; index < FileVersions.Count; index++)
+        {
+            if (string.Equals(FileVersions[index].TargetPath, targetPath, StringComparison.OrdinalIgnoreCase))
+                FileVersions[index] = FileVersions[index] with { IsHidden = true };
+        }
+
+        var uploadedAt = DateTime.Now;
+        var fileName = Path.GetFileName(targetPath);
+        var version = new StudentProjectFileVersion(
+            fileName,
+            targetPath,
+            $"v{nextVersion}",
+            _uploaderName,
+            string.IsNullOrWhiteSpace(Description) ? $"Tải lên {fileName}" : Description.Trim(),
+            uploadedAt,
+            PendingContent,
+            false);
+        FileVersions.Insert(0, version);
+        OnPropertyChanged(nameof(LatestFiles));
+        SelectedFile = version;
+        AddChangeEntry(targetPath, previousLatestFile?.Content, PendingContent, uploadedAt, version);
+        PendingFileName = string.Empty;
+        TargetPath = string.Empty;
+        PendingContent = string.Empty;
+        Description = string.Empty;
+        StatusMessage = $"Đã tạo {fileName} ({version.Version}) trong bản xem trước; chưa ghi tệp xuống ổ đĩa.";
+    }
+
+    private void SelectSourceTab(object? parameter)
+    {
+        if (parameter is not string tab || tab is not ("Changes" or "History" or "Logs" or "Files"))
+            throw new ArgumentException("Danh mục mã nguồn không hợp lệ.", nameof(parameter));
+
+        _selectedSourceTab = tab;
+        OnPropertyChanged(nameof(IsChangesSelected));
+        OnPropertyChanged(nameof(IsHistorySelected));
+        OnPropertyChanged(nameof(IsLogsSelected));
+        OnPropertyChanged(nameof(IsFilesSelected));
+    }
+
+    private void AddChangeEntry(
+        string targetPath,
+        string? previousContent,
+        string currentContent,
+        DateTime uploadedAt,
+        StudentProjectFileVersion version)
+    {
+        var oldLines = string.IsNullOrEmpty(previousContent) ? Array.Empty<string>() : previousContent.Split('\n');
+        var newLines = string.IsNullOrEmpty(currentContent) ? Array.Empty<string>() : currentContent.Split('\n');
+        var summary = new List<string>();
+        var lineCount = Math.Max(oldLines.Length, newLines.Length);
+        var added = 0;
+        var removed = 0;
+        for (var index = 0; index < lineCount; index++)
+        {
+            var oldLine = index < oldLines.Length ? oldLines[index].TrimEnd('\r') : null;
+            var newLine = index < newLines.Length ? newLines[index].TrimEnd('\r') : null;
+            if (string.Equals(oldLine, newLine, StringComparison.Ordinal))
+                continue;
+            if (oldLine is not null)
+            {
+                removed++;
+                summary.Add($"- {oldLine}");
+            }
+            if (newLine is not null)
+            {
+                added++;
+                summary.Add($"+ {newLine}");
+            }
+        }
+
+        Changes.Insert(0, new(
+            targetPath,
+            previousContent is null ? "Added" : "Modified",
+            added,
+            removed,
+            summary));
+        var note = $"{version.UploadedBy} tải lên {version.FileName} · {version.Version} · {version.Description}";
+        History.Insert(0, new(version.UploadedBy, note, $"{uploadedAt:HH:mm} hôm nay", 1));
+        Logs.Insert(0, $"[{uploadedAt:HH:mm:ss}] [UPLOAD] {targetPath} | {version.Version} | {version.UploadedBy}");
+    }
+
+    private static string NormalizeTargetPath(string targetPath)
+    {
+        var normalizedPath = targetPath.Trim().Replace('\\', '/');
+        if (normalizedPath.Length == 0 ||
+            Path.IsPathRooted(normalizedPath) ||
+            normalizedPath.Contains(':') ||
+            normalizedPath.Split('/').Any(segment => segment is "" or "." or ".."))
+            throw new ArgumentException("Đường dẫn tệp phải là đường dẫn tương đối hợp lệ bên trong mã nguồn.");
+
+        return normalizedPath;
+    }
+}

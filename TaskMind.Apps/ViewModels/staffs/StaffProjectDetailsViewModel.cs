@@ -378,6 +378,9 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
             _isConfiguringStorage = false;
         }
 
+        foreach (var environment in Environments)
+            environment.ReloadStoredFiles();
+
         OnPropertyChanged(nameof(IsStorageConfigured));
         OnPropertyChanged(nameof(IsStorageNotConfigured));
         OnPropertyChanged(nameof(IsLocalStorageConfigured));
