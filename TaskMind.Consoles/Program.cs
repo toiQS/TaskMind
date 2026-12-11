@@ -1,72 +1,41 @@
-﻿//Console.WriteLine("Hello, World!");
+﻿using Google.Apis.Auth.OAuth2;
+using Google.Apis.Drive.v3;
+using Google.Apis.Services;
+using Google.Apis.Upload;
+using Google.Apis.Util.Store;
+using DriveFile = Google.Apis.Drive.v3.Data.File;
 
-//var path = Path.Combine(
-//                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-//                "TaskMind");
-//Directory.CreateDirectory(path);
-//Console.WriteLine($"AppPath: {path}");
-
-
-//var localStorage = AppContext.BaseDirectory;
-//var slipstreamPath = localStorage.Split("\\");
-//int index = slipstreamPath.IndexOf("TaskMind");
-
-//// Không tìm thấy "TaskMind" -> dùng thư mục chạy app, tránh đường dẫn rỗng
-//string newPath = index >= 0
-//    ? string.Join("\\", slipstreamPath.Take(index + 1))
-//    : localStorage;
-
-//Console.WriteLine($"LocalStorage: {localStorage}");
-
-
-using Microsoft.Win32.SafeHandles;
-using System.Runtime.InteropServices;
-
-static class FileIdHelper
+namespace TaskMind.Consoles
 {
-    [StructLayout(LayoutKind.Sequential)]
-    private struct BY_HANDLE_FILE_INFORMATION
+
+    public class Program
     {
-        public uint FileAttributes;
-        public System.Runtime.InteropServices.ComTypes.FILETIME CreationTime;
-        public System.Runtime.InteropServices.ComTypes.FILETIME LastAccessTime;
-        public System.Runtime.InteropServices.ComTypes.FILETIME LastWriteTime;
-        public uint VolumeSerialNumber;
-        public uint FileSizeHigh;
-        public uint FileSizeLow;
-        public uint NumberOfLinks;
-        public uint FileIndexHigh;
-        public uint FileIndexLow;
-    }
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GetFileInformationByHandle(
-        SafeFileHandle hFile, out BY_HANDLE_FILE_INFORMATION lpFileInformation);
+        public static async Task Main()
+        {
+            string[] scopes = { DriveService.Scope.DriveFile };
 
-    public static (uint VolumeSerial, ulong FileId) GetFileId(string path)
-    {
-        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read,
-            FileShare.ReadWrite | FileShare.Delete);
+            using var stream = new FileStream("credentials.json", FileMode.Open, FileAccess.Read);
+            var credential = await GoogleWebAuthorizationBroker.AuthorizeAsync(
+                GoogleClientSecrets.FromStream(stream).Secrets,
+                scopes,
+                "user",
+                CancellationToken.None,
+                new FileDataStore("token.json", true));
 
-        if (!GetFileInformationByHandle(fs.SafeFileHandle, out var info))
-            throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            var service = new DriveService(new BaseClientService.Initializer
+            {
+                HttpClientInitializer = credential,
+                ApplicationName = "TaskMind"
+            });
 
-        ulong fileId = ((ulong)info.FileIndexHigh << 32) | info.FileIndexLow;
-        return (info.VolumeSerialNumber, fileId);
-    }
-}
-
-
-public static class Program
-{
-    public static void Main()
-    {
-        var (volume, id) = FileIdHelper.GetFileId(@"D:\Coding\TaskMind\TaskMind.Consoles\Program.cs");
-        Console.WriteLine($"Volume: {volume:X8}, FileId: {id}");
-
-        // Dùng làm khóa duy nhất
-        string key = $"{volume:X8}-{id:X16}";
-
-        Console.WriteLine(key);
+            // 2. Tạo thư mục gốc
+            var folder = await service.Files.Create(new DriveFile
+            {
+                Name = "TaskMind",
+                MimeType = "application/vnd.google-apps.folder"
+            }).ExecuteAsync();
+            Console.WriteLine($"Folder: {folder.Id}");
+        }
     }
 }
