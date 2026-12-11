@@ -184,6 +184,86 @@ public sealed class UserProjectEnvironmentViewModel : ViewModelBase
             LoadStoredFiles();
     }
 
+    internal async Task<string?> SavePromotedFileAsync(
+        UserProjectFileVersion sourceFile,
+        string sourceEnvironmentTitle)
+    {
+        ArgumentNullException.ThrowIfNull(sourceFile);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceEnvironmentTitle);
+
+        if (!IsStorageConfigured || string.IsNullOrWhiteSpace(SourcePath))
+            return $"Chưa cấu hình nơi lưu trữ cho môi trường {Title}.";
+
+        string targetPath;
+        try
+        {
+            targetPath = NormalizeTargetPath(sourceFile.TargetPath);
+        }
+        catch (ArgumentException exception)
+        {
+            return exception.Message;
+        }
+
+        if (Encoding.UTF8.GetByteCount(sourceFile.Content) > LocalProjectFileStorage.MaximumContentSizeBytes)
+            return "Nội dung file vượt quá giới hạn 1 MB.";
+
+        var previousVersions = FileVersions
+            .Where(file => string.Equals(file.TargetPath, targetPath, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        var previousLatestFile = previousVersions.FirstOrDefault(file => !file.IsHidden);
+        var nextVersion = previousVersions
+            .Select(file => int.TryParse(file.Version.TrimStart('v'), out var number) ? number : 0)
+            .DefaultIfEmpty(0)
+            .Max() + 1;
+        var fileName = Path.GetFileName(targetPath);
+        var uploadedAt = DateTime.Now;
+        var description = $"Đẩy từ {sourceEnvironmentTitle} · {sourceFile.Version}";
+
+        UserProjectFileVersion version;
+        try
+        {
+            var storedVersion = await new LocalProjectFileStorage(SourcePath).SaveVersionAsync(
+                targetPath,
+                $"v{nextVersion}",
+                UploaderName,
+                description,
+                uploadedAt,
+                sourceFile.Content);
+            version = ToUserFileVersion(storedVersion);
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or
+                CryptographicException or JsonException or ArgumentException)
+        {
+            return $"Không thể đẩy {fileName} lên {Title}: {exception.Message}";
+        }
+
+        for (var index = 0; index < FileVersions.Count; index++)
+        {
+            if (string.Equals(FileVersions[index].TargetPath, targetPath, StringComparison.OrdinalIgnoreCase))
+                FileVersions[index] = FileVersions[index] with { IsHidden = true };
+        }
+
+        FileVersions.Insert(0, version);
+        OnPropertyChanged(nameof(LatestFiles));
+        SelectedUploadedFile = version;
+
+        var diffLines = CreateDiffLines(previousLatestFile?.Content, sourceFile.Content);
+        Changes.Insert(0, new(
+            targetPath,
+            previousLatestFile is null ? "Added" : "Modified",
+            diffLines.Count(line => line.Kind == "addition"),
+            diffLines.Count(line => line.Kind == "deletion"),
+            diffLines));
+        SelectedChange = Changes[0];
+
+        var message = $"{UploaderName} đẩy {fileName} từ {sourceEnvironmentTitle} lên {Title} · {version.Version}";
+        History.Insert(0, new(UploaderName, message, $"{uploadedAt:HH:mm} hôm nay", 1));
+        Logs.Insert(0, $"[{uploadedAt:HH:mm:ss}] [PROMOTE] {targetPath} | {version.Version} | {sourceEnvironmentTitle} → {Title}");
+        StatusMessage = $"Đã đẩy {fileName} ({version.Version}) lên môi trường {Title}.";
+        return null;
+    }
+
     private void SelectSourceTab(object? parameter)
     {
         if (parameter is not string tab || tab is not ("Changes" or "History" or "Logs" or "Files"))

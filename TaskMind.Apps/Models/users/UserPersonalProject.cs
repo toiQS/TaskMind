@@ -12,4 +12,20 @@ public sealed record UserPersonalProject(
 {
     public string DisplayStatus => IsDeleted ? "Đã xóa mềm" : Status;
     public string? SourceStorageRoot { get; init; }
+    public IReadOnlyList<UserProjectMilestone> Milestones { get; init; } = [];
+
+    public int ProgressPercent
+    {
+        get
+        {
+            var requirements = Milestones.SelectMany(milestone => milestone.Requirements).ToArray();
+            var totalWeight = requirements.Sum(requirement => requirement.Weight);
+            return totalWeight == 0
+                ? 0
+                : (int)Math.Round(
+                    (double)requirements.Where(requirement => requirement.IsCompleted)
+                        .Sum(requirement => requirement.Weight) / totalWeight * 100,
+                    MidpointRounding.AwayFromZero);
+        }
+    }
 }

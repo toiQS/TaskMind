@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using Microsoft.Win32;
 using TaskMind.Apps.Models.Users;
@@ -13,6 +14,17 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
     private string? _storageRoot;
     private string _selectedTab = "Information";
     private string _sourceSetupStatusMessage = string.Empty;
+    private string _milestoneTitle = string.Empty;
+    private string _newRequirementTitle = string.Empty;
+    private string _milestoneDialogMessage = string.Empty;
+    private string _progressStatusMessage = string.Empty;
+    private int _newRequirementWeight = 1;
+    private bool _isMilestoneDialogOpen;
+    private bool _isDeleteConfirmationOpen;
+    private bool _isEditingMilestone;
+    private UserProjectMilestone? _editingMilestone;
+    private UserProjectMilestone? _pendingDeleteMilestone;
+    private string _promotionStatusMessage = string.Empty;
 
     public UserPersonalProjectDetailsViewModel(UserPersonalProject project)
     {
@@ -24,10 +36,30 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
             CreateEnvironment("test", "Test"),
             CreateEnvironment("prod", "Production")
         ];
+        foreach (var environment in Environments)
+            environment.PropertyChanged += OnEnvironmentPropertyChanged;
+        Milestones = new ObservableCollection<UserProjectMilestone>(project.Milestones);
+        RequirementDrafts = [];
+        Milestones.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(HasMilestones));
+            OnPropertyChanged(nameof(HasNoMilestones));
+            OnPropertyChanged(nameof(MilestoneCount));
+        };
         _selectedEnvironment = Environments[0];
         _selectedEnvironment.SetSelected(true);
         SelectTabCommand = new RelayCommand(SelectTab);
         SelectEnvironmentCommand = new RelayCommand(SelectEnvironment);
+        PromoteSelectedFileCommand = new AsyncRelayCommand(PromoteSelectedFileAsync, () => CanPromoteSelectedFile);
+        AddMilestoneCommand = new RelayCommand(_ => OpenNewMilestoneDialog());
+        EditMilestoneCommand = new RelayCommand(EditMilestone);
+        DeleteMilestoneCommand = new RelayCommand(DeleteMilestone);
+        AddRequirementCommand = new RelayCommand(_ => AddRequirement());
+        RemoveRequirementCommand = new RelayCommand(RemoveRequirement);
+        ToggleRequirementCommand = new RelayCommand(ToggleRequirement);
+        SaveMilestoneCommand = new RelayCommand(_ => SaveMilestone());
+        ConfirmDeleteMilestoneCommand = new RelayCommand(_ => ConfirmDeleteMilestone());
+        CancelProgressDialogCommand = new RelayCommand(_ => CancelProgressDialog());
         ChooseLocalStorageCommand = new RelayCommand(_ => ChooseLocalStorage());
         CloneSourceCommand = new RelayCommand(_ => CloneSource());
     }
@@ -39,8 +71,21 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
     }
 
     public ObservableCollection<UserProjectEnvironmentViewModel> Environments { get; }
+    public ObservableCollection<UserProjectMilestone> Milestones { get; }
+    public ObservableCollection<UserProjectRequirementDraftViewModel> RequirementDrafts { get; }
+    public IReadOnlyList<int> RequirementWeightOptions { get; } = Enumerable.Range(1, 10).ToArray();
     public RelayCommand SelectTabCommand { get; }
     public RelayCommand SelectEnvironmentCommand { get; }
+    public AsyncRelayCommand PromoteSelectedFileCommand { get; }
+    public RelayCommand AddMilestoneCommand { get; }
+    public RelayCommand EditMilestoneCommand { get; }
+    public RelayCommand DeleteMilestoneCommand { get; }
+    public RelayCommand AddRequirementCommand { get; }
+    public RelayCommand RemoveRequirementCommand { get; }
+    public RelayCommand ToggleRequirementCommand { get; }
+    public RelayCommand SaveMilestoneCommand { get; }
+    public RelayCommand ConfirmDeleteMilestoneCommand { get; }
+    public RelayCommand CancelProgressDialogCommand { get; }
     public RelayCommand ChooseLocalStorageCommand { get; }
     public RelayCommand CloneSourceCommand { get; }
 
@@ -56,11 +101,110 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
 
             foreach (var environment in Environments)
                 environment.SetSelected(ReferenceEquals(environment, value));
+            OnPropertyChanged(nameof(IsSelectedEnvironment));
+            OnPropertyChanged(nameof(SelectedEnvironmentTitle));
+            OnPropertyChanged(nameof(HasPromotionTarget));
+            OnPropertyChanged(nameof(CanPromoteSelectedFile));
+            OnPropertyChanged(nameof(PromotionButtonLabel));
+            PromotionStatusMessage = string.Empty;
+            System.Windows.Input.CommandManager.InvalidateRequerySuggested();
         }
     }
 
     public bool IsInformationTabSelected => _selectedTab == "Information";
+    public bool IsProgressTabSelected => _selectedTab == "Progress";
     public bool IsSourceTabSelected => _selectedTab == "Source";
+    public bool HasMilestones => Milestones.Count > 0;
+    public bool HasNoMilestones => !HasMilestones;
+    public int MilestoneCount => Milestones.Count;
+    public bool IsEditingMilestone => _isEditingMilestone;
+    public bool IsMilestoneDialogOpen
+    {
+        get => _isMilestoneDialogOpen;
+        private set
+        {
+            if (SetProperty(ref _isMilestoneDialogOpen, value))
+                OnPropertyChanged(nameof(IsAnyProgressDialogOpen));
+        }
+    }
+
+    public bool IsDeleteConfirmationOpen
+    {
+        get => _isDeleteConfirmationOpen;
+        private set
+        {
+            if (SetProperty(ref _isDeleteConfirmationOpen, value))
+                OnPropertyChanged(nameof(IsAnyProgressDialogOpen));
+        }
+    }
+
+    public bool IsAnyProgressDialogOpen => IsMilestoneDialogOpen || IsDeleteConfirmationOpen;
+    public bool HasProgressStatusMessage => !string.IsNullOrWhiteSpace(ProgressStatusMessage);
+    public string MilestoneDialogTitle => IsEditingMilestone ? "Cập nhật giai đoạn" : "Thêm giai đoạn";
+    public string DeleteMilestoneTitle => _pendingDeleteMilestone?.Title ?? string.Empty;
+    public string ProgressCalculationNotice =>
+        "Tiến độ tính theo điểm công sức: điểm của yêu cầu hoàn thành chia cho tổng điểm yêu cầu.";
+    public bool CanPromoteSelectedFile =>
+        IsStorageConfigured &&
+        SelectedEnvironment?.SelectedUploadedFile is not null &&
+        GetNextEnvironment(SelectedEnvironment) is { IsStorageConfigured: true };
+    public bool HasPromotionTarget => GetNextEnvironment(SelectedEnvironment) is not null;
+    public string PromotionButtonLabel =>
+        GetNextEnvironment(SelectedEnvironment) is { } nextEnvironment
+            ? $"Đẩy lên {nextEnvironment.Title}"
+            : "Không có môi trường kế tiếp";
+    public bool HasPromotionStatusMessage => !string.IsNullOrWhiteSpace(PromotionStatusMessage);
+    public string PromotionStatusMessage
+    {
+        get => _promotionStatusMessage;
+        private set
+        {
+            if (SetProperty(ref _promotionStatusMessage, value))
+                OnPropertyChanged(nameof(HasPromotionStatusMessage));
+        }
+    }
+
+    public string MilestoneTitle
+    {
+        get => _milestoneTitle;
+        set => SetProperty(ref _milestoneTitle, value);
+    }
+
+    public string NewRequirementTitle
+    {
+        get => _newRequirementTitle;
+        set => SetProperty(ref _newRequirementTitle, value);
+    }
+
+    public int NewRequirementWeight
+    {
+        get => _newRequirementWeight;
+        set
+        {
+            if (value is < 1 or > 10)
+                throw new ArgumentOutOfRangeException(nameof(value), "Trọng số yêu cầu phải từ 1 đến 10 điểm.");
+            SetProperty(ref _newRequirementWeight, value);
+        }
+    }
+
+    public string MilestoneDialogMessage
+    {
+        get => _milestoneDialogMessage;
+        private set => SetProperty(ref _milestoneDialogMessage, value);
+    }
+
+    public string ProgressStatusMessage
+    {
+        get => _progressStatusMessage;
+        private set
+        {
+            if (SetProperty(ref _progressStatusMessage, value))
+                OnPropertyChanged(nameof(HasProgressStatusMessage));
+        }
+    }
+
+    public bool IsSelectedEnvironment => SelectedEnvironment is not null;
+    public string SelectedEnvironmentTitle => SelectedEnvironment?.Title ?? string.Empty;
     public bool IsStorageConfigured => !string.IsNullOrWhiteSpace(_storageRoot);
     public bool IsStorageNotConfigured => !IsStorageConfigured;
     public bool HasSourceSetupStatusMessage => !string.IsNullOrWhiteSpace(_sourceSetupStatusMessage);
@@ -89,7 +233,7 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
 
     private void SelectTab(object? parameter)
     {
-        if (parameter is not string tab || tab is not ("Information" or "Source"))
+        if (parameter is not string tab || tab is not ("Information" or "Progress" or "Source"))
             throw new ArgumentException("Danh mục chi tiết dự án không hợp lệ.", nameof(parameter));
 
         if (_selectedTab == tab)
@@ -97,6 +241,7 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
 
         _selectedTab = tab;
         OnPropertyChanged(nameof(IsInformationTabSelected));
+        OnPropertyChanged(nameof(IsProgressTabSelected));
         OnPropertyChanged(nameof(IsSourceTabSelected));
     }
 
@@ -109,6 +254,239 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
         }
 
         SelectedEnvironment = environment;
+    }
+
+    private void OnEnvironmentPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is not (nameof(UserProjectEnvironmentViewModel.SelectedUploadedFile) or
+            nameof(UserProjectEnvironmentViewModel.HasSelectedUploadedFile)))
+        {
+            return;
+        }
+
+        OnPropertyChanged(nameof(CanPromoteSelectedFile));
+        OnPropertyChanged(nameof(HasPromotionTarget));
+        OnPropertyChanged(nameof(PromotionButtonLabel));
+        System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+    }
+
+    private async Task PromoteSelectedFileAsync()
+    {
+        var sourceEnvironment = SelectedEnvironment ??
+                                throw new InvalidOperationException("Chưa chọn môi trường nguồn.");
+        var sourceFile = sourceEnvironment.SelectedUploadedFile ??
+                         throw new InvalidOperationException("Chưa chọn file cần đẩy lên môi trường kế tiếp.");
+        var targetEnvironment = GetNextEnvironment(sourceEnvironment) ??
+                                throw new InvalidOperationException($"Môi trường {sourceEnvironment.Title} không thể đẩy file lên cấp tiếp theo.");
+
+        var errorMessage = await targetEnvironment.SavePromotedFileAsync(sourceFile, sourceEnvironment.Title);
+        PromotionStatusMessage = errorMessage ??
+                                 $"Đã đẩy {sourceFile.FileName} từ {sourceEnvironment.Title} lên {targetEnvironment.Title}.";
+    }
+
+    private UserProjectEnvironmentViewModel? GetNextEnvironment(UserProjectEnvironmentViewModel? environment) =>
+        environment?.Key switch
+        {
+            "dev" => Environments.FirstOrDefault(item => item.Key == "test"),
+            "test" => Environments.FirstOrDefault(item => item.Key == "prod"),
+            _ => null
+        };
+
+    private void OpenNewMilestoneDialog()
+    {
+        _editingMilestone = null;
+        _isEditingMilestone = false;
+        OnPropertyChanged(nameof(IsEditingMilestone));
+        OnPropertyChanged(nameof(MilestoneDialogTitle));
+        MilestoneTitle = string.Empty;
+        NewRequirementTitle = string.Empty;
+        NewRequirementWeight = 1;
+        MilestoneDialogMessage = string.Empty;
+        ResetRequirementDrafts([]);
+        IsMilestoneDialogOpen = true;
+    }
+
+    private void EditMilestone(object? parameter)
+    {
+        if (parameter is not UserProjectMilestone milestone || !Milestones.Contains(milestone))
+            throw new ArgumentException("Giai đoạn cần cập nhật không hợp lệ.", nameof(parameter));
+
+        _editingMilestone = milestone;
+        _isEditingMilestone = true;
+        OnPropertyChanged(nameof(IsEditingMilestone));
+        OnPropertyChanged(nameof(MilestoneDialogTitle));
+        MilestoneTitle = milestone.Title;
+        NewRequirementTitle = string.Empty;
+        NewRequirementWeight = 1;
+        MilestoneDialogMessage = string.Empty;
+        ResetRequirementDrafts(milestone.Requirements);
+        IsMilestoneDialogOpen = true;
+    }
+
+    private void AddRequirement()
+    {
+        var title = NewRequirementTitle.Trim();
+        if (title.Length == 0)
+        {
+            MilestoneDialogMessage = "Nhập tên chức năng hoặc yêu cầu trước khi thêm.";
+            return;
+        }
+
+        RequirementDrafts.Add(new(Guid.NewGuid(), title, NewRequirementWeight, false));
+        NewRequirementTitle = string.Empty;
+        MilestoneDialogMessage = string.Empty;
+    }
+
+    private void RemoveRequirement(object? parameter)
+    {
+        if (parameter is not UserProjectRequirementDraftViewModel requirement ||
+            !RequirementDrafts.Contains(requirement))
+        {
+            throw new ArgumentException("Yêu cầu cần xóa không hợp lệ.", nameof(parameter));
+        }
+
+        RequirementDrafts.Remove(requirement);
+    }
+
+    private void SaveMilestone()
+    {
+        var title = MilestoneTitle.Trim();
+        if (title.Length == 0)
+        {
+            MilestoneDialogMessage = "Tên giai đoạn không được để trống.";
+            return;
+        }
+        if (RequirementDrafts.Count == 0)
+        {
+            MilestoneDialogMessage = "Thêm ít nhất một chức năng hoặc yêu cầu cho giai đoạn.";
+            return;
+        }
+        if (RequirementDrafts.Any(requirement =>
+                string.IsNullOrWhiteSpace(requirement.Title) ||
+                requirement.Weight is < 1 or > 10))
+        {
+            MilestoneDialogMessage = "Tên yêu cầu không được để trống và trọng số phải từ 1 đến 10 điểm.";
+            return;
+        }
+
+        var milestone = new UserProjectMilestone(
+            title,
+            DateTimeOffset.UtcNow,
+            RequirementDrafts.Select(requirement => new UserProjectMilestoneRequirement(
+                requirement.Id,
+                requirement.Title.Trim(),
+                requirement.Weight,
+                requirement.IsCompleted)).ToArray());
+        if (_editingMilestone is not null)
+        {
+            var index = Milestones.IndexOf(_editingMilestone);
+            if (index < 0)
+                throw new InvalidOperationException("Giai đoạn cần cập nhật không còn trong dự án.");
+            Milestones[index] = milestone;
+        }
+        else
+        {
+            Milestones.Add(milestone);
+        }
+
+        UpdateProjectProgress();
+        ProgressStatusMessage = $"Đã {(IsEditingMilestone ? "cập nhật" : "thêm")} giai đoạn “{title}”.";
+        CancelProgressDialog();
+    }
+
+    private void ToggleRequirement(object? parameter)
+    {
+        if (parameter is not UserProjectMilestoneRequirement requirement)
+            throw new ArgumentException("Yêu cầu cần cập nhật không hợp lệ.", nameof(parameter));
+
+        var milestoneIndex = -1;
+        var requirementIndex = -1;
+        for (var index = 0; index < Milestones.Count; index++)
+        {
+            requirementIndex = Milestones[index].Requirements
+                .ToList()
+                .FindIndex(item => item.Id == requirement.Id);
+            if (requirementIndex < 0)
+                continue;
+
+            milestoneIndex = index;
+            break;
+        }
+
+        if (milestoneIndex < 0)
+            throw new InvalidOperationException($"Không tìm thấy yêu cầu {requirement.Id}.");
+
+        var milestone = Milestones[milestoneIndex];
+        var updatedRequirements = milestone.Requirements.ToArray();
+        updatedRequirements[requirementIndex] = requirement with { IsCompleted = !requirement.IsCompleted };
+        Milestones[milestoneIndex] = milestone with
+        {
+            UpdatedAt = DateTimeOffset.UtcNow,
+            Requirements = updatedRequirements
+        };
+        UpdateProjectProgress();
+        ProgressStatusMessage = $"Đã {(requirement.IsCompleted ? "đánh dấu chưa hoàn thành" : "hoàn thành")} yêu cầu “{requirement.Title}”.";
+    }
+
+    private void DeleteMilestone(object? parameter)
+    {
+        if (parameter is not UserProjectMilestone milestone || !Milestones.Contains(milestone))
+            throw new ArgumentException("Giai đoạn cần xóa không hợp lệ.", nameof(parameter));
+
+        _pendingDeleteMilestone = milestone;
+        OnPropertyChanged(nameof(DeleteMilestoneTitle));
+        IsDeleteConfirmationOpen = true;
+    }
+
+    private void ConfirmDeleteMilestone()
+    {
+        var milestone = _pendingDeleteMilestone ??
+                        throw new InvalidOperationException("Chưa chọn giai đoạn cần xóa.");
+        var index = Milestones.IndexOf(milestone);
+        if (index < 0)
+            throw new InvalidOperationException("Giai đoạn cần xóa không còn trong dự án.");
+
+        Milestones.RemoveAt(index);
+        UpdateProjectProgress();
+        ProgressStatusMessage = $"Đã xóa giai đoạn “{milestone.Title}”.";
+        CancelProgressDialog();
+    }
+
+    private void ResetRequirementDrafts(IReadOnlyList<UserProjectMilestoneRequirement> requirements)
+    {
+        RequirementDrafts.Clear();
+        foreach (var requirement in requirements)
+        {
+            RequirementDrafts.Add(new(
+                requirement.Id,
+                requirement.Title,
+                requirement.Weight,
+                requirement.IsCompleted));
+        }
+    }
+
+    private void UpdateProjectProgress()
+    {
+        Project = Project with
+        {
+            Milestones = Milestones.ToArray(),
+            UpdatedAt = DateTimeOffset.UtcNow
+        };
+        ProjectUpdated?.Invoke(Project);
+    }
+
+    private void CancelProgressDialog()
+    {
+        IsMilestoneDialogOpen = false;
+        IsDeleteConfirmationOpen = false;
+        _pendingDeleteMilestone = null;
+        _editingMilestone = null;
+        _isEditingMilestone = false;
+        OnPropertyChanged(nameof(IsEditingMilestone));
+        OnPropertyChanged(nameof(MilestoneDialogTitle));
+        OnPropertyChanged(nameof(DeleteMilestoneTitle));
+        NewRequirementTitle = string.Empty;
+        MilestoneDialogMessage = string.Empty;
     }
 
     private void ChooseLocalStorage()
@@ -132,6 +510,8 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsStorageConfigured));
         OnPropertyChanged(nameof(IsStorageNotConfigured));
         OnPropertyChanged(nameof(StorageDisplayAddress));
+        OnPropertyChanged(nameof(CanPromoteSelectedFile));
+        System.Windows.Input.CommandManager.InvalidateRequerySuggested();
         ProjectUpdated?.Invoke(Project);
         System.Windows.Input.CommandManager.InvalidateRequerySuggested();
     }

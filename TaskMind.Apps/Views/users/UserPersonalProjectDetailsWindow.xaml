@@ -12,6 +12,16 @@
         Background="#0B1220">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <Style x:Key="UserProjectEnvironmentButton"
+               TargetType="Button"
+               BasedOn="{StaticResource NavButton}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter Property="Background" Value="#142743" />
+                    <Setter Property="Foreground" Value="#78B8FF" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
     <Grid>
         <Grid.RowDefinitions>
@@ -40,6 +50,8 @@
             <StackPanel Orientation="Horizontal" Margin="14,0">
                 <Button Content="Thông tin dự án" Style="{StaticResource NavButton}"
                         Command="{Binding SelectTabCommand}" CommandParameter="Information" />
+                <Button Content="Tiến độ" Style="{StaticResource NavButton}"
+                        Command="{Binding SelectTabCommand}" CommandParameter="Progress" />
                 <Button Content="Mã nguồn" Style="{StaticResource NavButton}"
                         Command="{Binding SelectTabCommand}" CommandParameter="Source" />
             </StackPanel>
@@ -92,6 +104,134 @@
                 </StackPanel>
             </ScrollViewer>
 
+            <ScrollViewer Visibility="{Binding IsProgressTabSelected, Converter={StaticResource BooleanToVisibilityConverter}}"
+                          VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <Grid Margin="0,0,0,14">
+                        <StackPanel Margin="0,0,190,0">
+                            <TextBlock Text="Tiến độ dự án" Foreground="#EAF1FA"
+                                       FontSize="21" FontWeight="Bold" />
+                            <TextBlock Text="{Binding ProgressCalculationNotice}" Foreground="#8293AB"
+                                       FontSize="10" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        </StackPanel>
+                        <Button Content="＋  Thêm giai đoạn"
+                                Style="{StaticResource PrimaryButton}"
+                                Padding="13,8"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Command="{Binding AddMilestoneCommand}" />
+                    </Grid>
+                    <TextBlock Text="{Binding ProgressStatusMessage}" Foreground="#78B8FF"
+                               FontSize="10" TextWrapping="Wrap" Margin="0,0,0,10"
+                               Visibility="{Binding HasProgressStatusMessage, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <Border Background="#111A2A" BorderBrush="#293A52" BorderThickness="1"
+                            CornerRadius="10" Padding="20" Margin="0,0,0,14">
+                        <StackPanel>
+                            <Grid>
+                                <TextBlock Text="Tiến độ tổng thể" Foreground="#D6E0EE"
+                                           FontSize="13" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding Project.ProgressPercent, StringFormat={}{0}%}"
+                                           Foreground="#78B8FF" FontSize="14" FontWeight="Bold"
+                                           HorizontalAlignment="Right" />
+                            </Grid>
+                            <ProgressBar Value="{Binding Project.ProgressPercent, Mode=OneWay}" Maximum="100"
+                                         Height="10" Margin="0,14,0,0"
+                                         Background="#24344B" Foreground="#4D9FFF" />
+                            <TextBlock Text="{Binding Project.Status}" Foreground="#8293AB"
+                                       FontSize="10" Margin="0,9,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Grid Margin="0,4,0,10">
+                        <TextBlock Text="Các giai đoạn / nhiệm vụ" Foreground="#EAF1FA"
+                                   FontSize="14" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding MilestoneCount, StringFormat={}{0} mục}"
+                                   Foreground="#8293AB" FontSize="10" HorizontalAlignment="Right"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Milestones}"
+                                  Visibility="{Binding HasMilestones, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="#111A2A" BorderBrush="#293A52" BorderThickness="1"
+                                        CornerRadius="9" Padding="16" Margin="0,0,0,9">
+                                    <StackPanel>
+                                        <Grid>
+                                            <TextBlock Text="{Binding Title}" Foreground="#D6E0EE"
+                                                       FontSize="12" FontWeight="SemiBold" Margin="0,0,110,0" />
+                                            <TextBlock Text="{Binding ProgressPercent, StringFormat={}{0}%}"
+                                                       Foreground="#78B8FF" FontSize="11" FontWeight="SemiBold"
+                                                       HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <Grid Margin="0,6,0,0">
+                                            <TextBlock Text="{Binding Status}" Foreground="#8293AB" FontSize="9" />
+                                            <TextBlock Text="{Binding UpdatedAt, StringFormat={}{0:dd/MM/yyyy HH:mm}}"
+                                                       Foreground="#60728C" FontSize="9" HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <ProgressBar Value="{Binding ProgressPercent, Mode=OneWay}" Maximum="100"
+                                                     Height="6" Margin="0,9,0,0"
+                                                     Background="#24344B" Foreground="#4D9FFF" />
+                                        <TextBlock Text="{Binding ProgressDetailsLabel}" Foreground="#9AAAC2"
+                                                   FontSize="9" Margin="0,8,0,5" />
+                                        <ItemsControl ItemsSource="{Binding Requirements}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="#0F1929" CornerRadius="6"
+                                                            Padding="9,7" Margin="0,3,0,0">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Title}" Foreground="#D6E0EE"
+                                                                           FontSize="10" TextWrapping="Wrap" />
+                                                                <TextBlock Foreground="#8293AB" FontSize="9"
+                                                                           Margin="0,3,0,0">
+                                                                    <Run Text="{Binding Weight}" />
+                                                                    <Run Text=" điểm" />
+                                                                </TextBlock>
+                                                            </StackPanel>
+                                                            <Button Grid.Column="1" Padding="8,4" Margin="8,0,0,0"
+                                                                    Command="{Binding DataContext.ToggleRequirementCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                    CommandParameter="{Binding}">
+                                                                <Button.Style>
+                                                                    <Style TargetType="Button" BasedOn="{StaticResource NavButton}">
+                                                                        <Setter Property="Content" Value="Hoàn thành" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsCompleted}" Value="True">
+                                                                                <Setter Property="Content" Value="Đã xong" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Button.Style>
+                                                            </Button>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                                            <Button Content="Sửa" Style="{StaticResource NavButton}"
+                                                    Padding="10,5" Margin="0,0,6,0"
+                                                    Command="{Binding DataContext.EditMilestoneCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}" />
+                                            <Button Content="Xóa" Style="{StaticResource NavButton}"
+                                                    Foreground="#FF9B9B" Padding="10,5"
+                                                    Command="{Binding DataContext.DeleteMilestoneCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="Chưa có giai đoạn nào. Hãy thêm giai đoạn đầu tiên cho dự án."
+                               Foreground="#60728C" FontSize="11" TextWrapping="Wrap"
+                               HorizontalAlignment="Center" Margin="0,20"
+                               Visibility="{Binding HasNoMilestones, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                </StackPanel>
+            </ScrollViewer>
+
             <Grid Visibility="{Binding IsSourceTabSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -116,13 +256,15 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Content="{Binding Title}" Style="{StaticResource NavButton}"
+                                    <Button Content="{Binding Title}" Style="{StaticResource UserProjectEnvironmentButton}"
                                             Command="{Binding DataContext.SelectEnvironmentCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                             CommandParameter="{Binding}" Padding="10,7" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </StackPanel>
+                    <TextBlock Text="{Binding SelectedEnvironment.Title, StringFormat=Đang xem môi trường: {0}}"
+                               Foreground="#78B8FF" FontSize="9" Margin="0,0,0,8" />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -144,7 +286,7 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBox Text="{Binding StorageDisplayAddress}" IsReadOnly="True"
+                                <TextBox Text="{Binding StorageDisplayAddress, Mode=OneWay}" IsReadOnly="True"
                                          Style="{StaticResource InputBox}" FontSize="10"
                                          MinHeight="34" Padding="9,7" />
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
@@ -367,6 +509,15 @@
                                             Style="{StaticResource NavButton}" FontSize="10"
                                             Padding="12,8" HorizontalAlignment="Left" Margin="0,8,0,0"
                                             Visibility="{Binding SelectedEnvironment.HasSelectedUploadedFile, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <Button Content="{Binding DataContext.PromotionButtonLabel, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            Command="{Binding DataContext.PromoteSelectedFileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            IsEnabled="{Binding DataContext.CanPromoteSelectedFile, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            Style="{StaticResource PrimaryButton}" FontSize="10"
+                                            Padding="12,8" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                            Visibility="{Binding HasPromotionTarget, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <TextBlock Text="{Binding PromotionStatusMessage}" Foreground="#78B8FF"
+                                               FontSize="9" TextWrapping="Wrap" Margin="0,6,0,0"
+                                               Visibility="{Binding HasPromotionStatusMessage, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                     <TextBlock Text="{Binding SelectedEnvironment.StatusMessage}"
                                                Foreground="#78B8FF" FontSize="9" TextWrapping="Wrap"
                                                Margin="0,6,0,0" />
@@ -380,6 +531,116 @@
                     </Grid>
                 </Border>
             </Grid>
+        </Grid>
+
+        <Grid Grid.RowSpan="3" Panel.ZIndex="20" Background="#B3000000"
+              Visibility="{Binding IsAnyProgressDialogOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Border Width="520" MaxHeight="700" Background="#111A2A"
+                    BorderBrush="#293A52" BorderThickness="1" CornerRadius="14"
+                    Padding="22" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ScrollViewer MaxHeight="650" VerticalScrollBarVisibility="Auto">
+                    <Grid>
+                        <StackPanel Visibility="{Binding IsMilestoneDialogOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Text="{Binding MilestoneDialogTitle}" Foreground="#EAF1FA"
+                                       FontSize="18" FontWeight="Bold" />
+                            <TextBlock Text="{Binding ProgressCalculationNotice}"
+                                       Foreground="#8293AB" FontSize="11" TextWrapping="Wrap"
+                                       Margin="0,6,0,16" />
+                            <TextBlock Text="Tên giai đoạn / nhiệm vụ" Foreground="#B8C7DB" FontSize="11" />
+                            <TextBox Text="{Binding MilestoneTitle, UpdateSourceTrigger=PropertyChanged}"
+                                     Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                     Padding="10" Margin="0,5,0,14" />
+                            <TextBlock Text="CHỨC NĂNG / YÊU CẦU" Foreground="#60728C"
+                                       FontSize="10" FontWeight="SemiBold" Margin="0,0,0,6" />
+                            <Border Background="#0F1929" BorderBrush="#293A52" BorderThickness="1"
+                                    CornerRadius="8" Padding="9" Margin="0,0,0,10">
+                                <ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding RequirementDrafts}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,4">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="58" />
+                                                        <ColumnDefinition Width="66" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+                                                    <CheckBox Content="Hoàn tất"
+                                                              IsChecked="{Binding IsCompleted, Mode=TwoWay}"
+                                                              Foreground="#D6E0EE" FontSize="9"
+                                                              Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2"
+                                                              VerticalAlignment="Center" />
+                                                    <TextBox Grid.Row="0" Grid.Column="2" Grid.ColumnSpan="2"
+                                                             Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}"
+                                                             Background="#0B1220" Foreground="#EAF1FA"
+                                                             BorderBrush="#293A52" Padding="6" FontSize="10" />
+                                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Điểm"
+                                                               Foreground="#8293AB" FontSize="9"
+                                                               VerticalAlignment="Center" Margin="0,5,0,0" />
+                                                    <ComboBox Grid.Row="1" Grid.Column="1"
+                                                              ItemsSource="{Binding WeightOptions}"
+                                                              SelectedItem="{Binding Weight, Mode=TwoWay}"
+                                                              MinHeight="28" Padding="4" FontSize="9"
+                                                              Margin="0,4,5,0" />
+                                                    <Button Grid.Row="0" Grid.RowSpan="2" Grid.Column="3"
+                                                            Content="×" Style="{StaticResource QuietButton}"
+                                                            Foreground="#FF9B9B" Padding="8,4"
+                                                            Command="{Binding DataContext.RemoveRequirementCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Border>
+                            <TextBlock Text="Thêm yêu cầu mới" Foreground="#B8C7DB" FontSize="10" />
+                            <Grid Margin="0,5,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="70" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding NewRequirementTitle, UpdateSourceTrigger=PropertyChanged}"
+                                         Background="#0B1220" Foreground="#EAF1FA" BorderBrush="#293A52"
+                                         Padding="8" FontSize="10" />
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding RequirementWeightOptions}"
+                                          SelectedItem="{Binding NewRequirementWeight, Mode=TwoWay}"
+                                          MinHeight="32" Margin="6,0,0,0" />
+                                <Button Grid.Column="2" Content="Thêm" Style="{StaticResource NavButton}"
+                                        Padding="10,6" Margin="6,0,0,0"
+                                        Command="{Binding AddRequirementCommand}" />
+                            </Grid>
+                            <TextBlock Text="{Binding MilestoneDialogMessage}" Foreground="#FF9B9B"
+                                       FontSize="10" TextWrapping="Wrap" Margin="0,0,0,10" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Content="Hủy" Style="{StaticResource QuietButton}"
+                                        Padding="14,9" Command="{Binding CancelProgressDialogCommand}" />
+                                <Button Content="Lưu giai đoạn" Style="{StaticResource PrimaryButton}"
+                                        Padding="14,9" Margin="8,0,0,0"
+                                        Command="{Binding SaveMilestoneCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding IsDeleteConfirmationOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Text="Xóa giai đoạn?" Foreground="#EAF1FA"
+                                       FontSize="18" FontWeight="Bold" />
+                            <TextBlock Text="{Binding DeleteMilestoneTitle}"
+                                       Foreground="#9AAAC2" FontSize="12" TextWrapping="Wrap"
+                                       Margin="0,10,0,20" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Content="Hủy" Style="{StaticResource QuietButton}"
+                                        Padding="14,9" Command="{Binding CancelProgressDialogCommand}" />
+                                <Button Content="Xóa" Style="{StaticResource PrimaryButton}"
+                                        Background="#FF7777" Padding="14,9" Margin="8,0,0,0"
+                                        Command="{Binding ConfirmDeleteMilestoneCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </Border>
         </Grid>
     </Grid>
 </Window>
