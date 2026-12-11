@@ -18,6 +18,7 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
     private string _pendingContent = string.Empty;
     private string _description = string.Empty;
     private string _statusMessage = string.Empty;
+    private string _cloneStatusMessage = string.Empty;
     private StudentProjectFileVersion? _selectedFile;
     private string _selectedSourceTab = "Changes";
 
@@ -33,6 +34,7 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
         SelectSourceTabCommand = new RelayCommand(SelectSourceTab);
         SelectFileCommand = new RelayCommand(_ => SelectFile());
         ChooseSourcePathCommand = new RelayCommand(_ => ChooseSourcePath());
+        CloneSourceCommand = new RelayCommand(_ => CloneSource());
         StageSelectedFileCommand = new RelayCommand(_ => StageSelectedFile(), _ => SelectedFile is not null);
         SaveVersionCommand = new AsyncRelayCommand(SaveVersionAsync);
         SelectedFile = LatestFiles.FirstOrDefault();
@@ -52,6 +54,8 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
     public bool IsHistorySelected => _selectedSourceTab == "History";
     public bool IsLogsSelected => _selectedSourceTab == "Logs";
     public bool IsFilesSelected => _selectedSourceTab == "Files";
+    public bool IsSourcePathConfigured => !string.IsNullOrWhiteSpace(SourcePath);
+    public bool HasCloneStatusMessage => !string.IsNullOrWhiteSpace(CloneStatusMessage);
 
     public string SourcePath
     {
@@ -61,7 +65,9 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
             if (SetProperty(ref _sourcePath, value))
             {
                 Environment.SourcePath = value;
+                OnPropertyChanged(nameof(IsSourcePathConfigured));
                 LoadStoredFiles();
+                System.Windows.Input.CommandManager.InvalidateRequerySuggested();
             }
         }
     }
@@ -96,6 +102,16 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
         private set => SetProperty(ref _statusMessage, value);
     }
 
+    public string CloneStatusMessage
+    {
+        get => _cloneStatusMessage;
+        private set
+        {
+            if (SetProperty(ref _cloneStatusMessage, value))
+                OnPropertyChanged(nameof(HasCloneStatusMessage));
+        }
+    }
+
     public StudentProjectFileVersion? SelectedFile
     {
         get => _selectedFile;
@@ -109,6 +125,7 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
     public RelayCommand SelectSourceTabCommand { get; }
     public RelayCommand SelectFileCommand { get; }
     public RelayCommand ChooseSourcePathCommand { get; }
+    public RelayCommand CloneSourceCommand { get; }
     public RelayCommand StageSelectedFileCommand { get; }
     public AsyncRelayCommand SaveVersionCommand { get; }
 
@@ -159,6 +176,18 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
             dialog.InitialDirectory = SourcePath;
         if (dialog.ShowDialog() == true)
             SourcePath = dialog.FolderName;
+    }
+
+    private void CloneSource()
+    {
+        if (!IsSourcePathConfigured)
+        {
+            CloneStatusMessage = "Vui lòng chọn thư mục đích trước khi clone mã nguồn.";
+            return;
+        }
+
+        CloneStatusMessage =
+            $"Chức năng clone mã nguồn đang chờ hoàn thiện. Thư mục đích: {SourcePath}";
     }
 
     private void StageSelectedFile()

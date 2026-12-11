@@ -179,15 +179,16 @@
 
                     <Border Background="#101F34" BorderBrush="#21436B" BorderThickness="1"
                             CornerRadius="8" Padding="12" Margin="0,0,0,12">
-                        <TextBlock Text="BẢN XEM TRƯỚC · CHƯA GHI NỘI DUNG FILE XUỐNG Ổ ĐĨA"
+                        <TextBlock Text="CLONE MÃ NGUỒN CHƯA TRIỂN KHAI · PHIÊN BẢN FILE LƯU LOCAL"
                                    Foreground="#78B8FF" FontSize="9" FontWeight="SemiBold" />
                     </Border>
 
-                    <TextBlock Text="Thư mục mã nguồn" Foreground="#9AAAC2"
+                    <TextBlock Text="Thư mục đích clone" Foreground="#9AAAC2"
                                FontSize="10" FontWeight="SemiBold" Margin="0,0,0,5" />
                     <Grid Margin="0,0,0,14">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBox Text="{Binding SelectedEnvironment.SourcePath, UpdateSourceTrigger=PropertyChanged}"
@@ -197,7 +198,16 @@
                                 Command="{Binding SelectedEnvironment.ChooseSourcePathCommand}"
                                 Background="#19395D" Foreground="#D6E0EE" BorderBrush="#31577E"
                                 Padding="12,7" Margin="8,0,0,0" />
+                        <Button Grid.Column="2" Content="Clone mã nguồn"
+                                Command="{Binding SelectedEnvironment.CloneSourceCommand}"
+                                IsEnabled="{Binding SelectedEnvironment.IsSourcePathConfigured}"
+                                Background="#19395D" Foreground="#D6E0EE" BorderBrush="#31577E"
+                                Padding="12,7" Margin="8,0,0,0" />
                     </Grid>
+                    <TextBlock Text="{Binding SelectedEnvironment.CloneStatusMessage}"
+                               Foreground="#78B8FF" FontSize="10" TextWrapping="Wrap"
+                               Margin="0,0,0,12"
+                               Visibility="{Binding SelectedEnvironment.HasCloneStatusMessage, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                         <Button Content="Changes" Command="{Binding SelectedEnvironment.SelectSourceTabCommand}"
