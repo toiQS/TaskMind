@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Input;
 using TaskMind.Apps.Models.Schools;
+using TaskMind.Apps.Models.Students;
 using TaskMind.Apps.Models.Teachers;
 using TaskMind.Apps.Utilities;
 using TaskMind.Apps.ViewModels.Schools;
@@ -134,6 +135,7 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
         ApproveProjectTeamCommand = new RelayCommand(parameter => ReviewProjectTeam(parameter, "Approve"));
         RejectProjectTeamCommand = new RelayCommand(parameter => ReviewProjectTeam(parameter, "Reject"));
         ToggleProjectTopicCommand = new RelayCommand(ToggleProjectTopic);
+        OpenStudentProjectDetailsCommand = new RelayCommand(OpenStudentProjectDetails);
         OpenAssessmentDetailsCommand = new RelayCommand(OpenAssessmentDetails);
         CloseAssessmentDetailsCommand = new RelayCommand(_ => IsDetailsOpen = false);
         BeginEditAssessmentCommand = new RelayCommand(_ => BeginEditAssessment(), _ => SelectedAssessment is not null && !IsEditingAssessment);
@@ -167,6 +169,7 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
     public RelayCommand ApproveProjectTeamCommand { get; }
     public RelayCommand RejectProjectTeamCommand { get; }
     public RelayCommand ToggleProjectTopicCommand { get; }
+    public RelayCommand OpenStudentProjectDetailsCommand { get; }
     public RelayCommand OpenAssessmentDetailsCommand { get; }
     public RelayCommand CloseAssessmentDetailsCommand { get; }
     public RelayCommand BeginEditAssessmentCommand { get; }
@@ -257,6 +260,8 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
         get => _statusMessage;
         private set => SetProperty(ref _statusMessage, value);
     }
+
+    public event Action<StudentProject>? StudentProjectDetailsRequested;
 
     public TeacherAssessment? SelectedAssessment
     {
@@ -544,12 +549,14 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
             }
             team.Status = TeacherProjectTeamStatus.Approved;
             team.ReviewNote = "Nhóm đã được giảng viên duyệt.";
+            team.Project?.UpdateStatus(team.StatusLabel);
             StatusMessage = $"Đã duyệt nhóm của {team.LeaderName}.";
         }
         else if (action == "Reject")
         {
             team.Status = TeacherProjectTeamStatus.Rejected;
             team.ReviewNote = "Vui lòng điều chỉnh thành viên hoặc kế hoạch nhóm rồi gửi lại.";
+            team.Project?.UpdateStatus(team.StatusLabel);
             StatusMessage = $"Đã yêu cầu nhóm của {team.LeaderName} chỉnh sửa.";
         }
         else
@@ -567,6 +574,49 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
         StatusMessage = topic.IsOpen
             ? $"Đã mở lại đề tài “{topic.Title}”."
             : $"Đã đóng nhận nhóm cho đề tài “{topic.Title}”.";
+    }
+
+    private void OpenStudentProjectDetails(object? parameter)
+    {
+        if (parameter is not TeacherProjectTeam team)
+            throw new ArgumentException("Nhóm dự án cần xem không hợp lệ.", nameof(parameter));
+
+        var topic = ProjectTopics.FirstOrDefault(candidate => candidate.Teams.Contains(team));
+        if (topic is null || !IsCurrentlyAssignedClass(topic.ClassName))
+        {
+            StatusMessage = "Chỉ có thể xem dự án thuộc lớp đang được phân công cho giảng viên hiện tại.";
+            return;
+        }
+        if (team.Status != TeacherProjectTeamStatus.Approved)
+        {
+            StatusMessage = "Chỉ có thể xem chi tiết dự án của nhóm đã được duyệt.";
+            return;
+        }
+
+        if (team.Project is null)
+        {
+            StatusMessage = "Nhóm chưa được liên kết với dữ liệu dự án của học viên.";
+            return;
+        }
+        StudentProjectDetailsRequested?.Invoke(team.Project);
+    }
+
+    private bool IsCurrentlyAssignedClass(string className) =>
+        _schoolClasses.Any(record =>
+            record.IsActive &&
+            record.Name.Equals(className, StringComparison.OrdinalIgnoreCase) &&
+            record.Teachers.Any(teacher =>
+                teacher.StartsWith(CurrentTeacherName, StringComparison.OrdinalIgnoreCase)));
+
+    private static string GetInitials(string name)
+    {
+        var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return words.Length switch
+        {
+            0 => string.Empty,
+            1 => words[0][..Math.Min(2, words[0].Length)].ToUpperInvariant(),
+            _ => string.Concat(words[0][0], words[^1][0]).ToUpperInvariant()
+        };
     }
 
     private void CreateAssessment()

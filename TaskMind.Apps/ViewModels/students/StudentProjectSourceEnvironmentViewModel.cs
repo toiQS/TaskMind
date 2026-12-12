@@ -23,6 +23,7 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
     private StudentProjectSourceChange? _selectedChange;
     private StudentProjectSourceHistoryEntry? _selectedHistoryEntry;
     private string _selectedSourceTab = "Changes";
+    private bool _lastSaveSucceeded;
 
     public StudentProjectSourceEnvironmentViewModel(
         StudentProjectSourceEnvironment environment,
@@ -145,6 +146,24 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
     public RelayCommand StageSelectedFileCommand { get; }
     public AsyncRelayCommand SaveVersionCommand { get; }
 
+    public async Task<bool> SavePromotedFileAsync(StudentProjectFileVersion file, string sourceEnvironmentTitle)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceEnvironmentTitle);
+        if (!IsSourcePathConfigured)
+        {
+            StatusMessage = "Vui lòng chọn thư mục mã nguồn đích trước khi đẩy tệp.";
+            return false;
+        }
+
+        PendingFileName = file.FileName;
+        TargetPath = file.TargetPath;
+        PendingContent = file.Content;
+        Description = $"Đẩy từ {sourceEnvironmentTitle} · {file.Version}";
+        await SaveVersionAsync();
+        return _lastSaveSucceeded;
+    }
+
     private void SelectFile()
     {
         var dialog = new OpenFileDialog
@@ -221,6 +240,7 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
 
     private async Task SaveVersionAsync()
     {
+        _lastSaveSucceeded = false;
         if (string.IsNullOrWhiteSpace(SourcePath))
         {
             StatusMessage = "Vui lòng chọn thư mục mã nguồn trước khi lưu phiên bản.";
@@ -298,6 +318,7 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
         PendingContent = string.Empty;
         Description = string.Empty;
         StatusMessage = $"Đã lưu {fileName} ({version.Version}) vào kho file local. Phiên bản cũ được giữ lại.";
+        _lastSaveSucceeded = true;
     }
 
     private void LoadStoredFiles()

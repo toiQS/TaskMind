@@ -50,6 +50,7 @@ public sealed class StudentProjectsViewModel : ViewModelBase
         DeclineProjectInvitationCommand = new RelayCommand(DeclineProjectInvitation);
         SelectWorkspaceCommand = new RelayCommand(SelectWorkspace);
         OpenProjectDetailsCommand = new RelayCommand(OpenProjectDetails);
+        OpenTeamProjectDetailsCommand = new RelayCommand(OpenTeamProjectDetails);
         SelectProjectTabCommand = new RelayCommand(SelectProjectTab);
         CloseProjectDialogCommand = new RelayCommand(_ => CloseProjectDialogs());
         _topics.CollectionChanged += OnTopicsChanged;
@@ -73,6 +74,7 @@ public sealed class StudentProjectsViewModel : ViewModelBase
     public RelayCommand DeclineProjectInvitationCommand { get; }
     public RelayCommand SelectWorkspaceCommand { get; }
     public RelayCommand OpenProjectDetailsCommand { get; }
+    public RelayCommand OpenTeamProjectDetailsCommand { get; }
     public RelayCommand SelectProjectTabCommand { get; }
     public RelayCommand CloseProjectDialogCommand { get; }
     public string DataNotice =>
@@ -449,6 +451,24 @@ public sealed class StudentProjectsViewModel : ViewModelBase
         ProjectDetailsRequested?.Invoke(project);
     }
 
+    private void OpenTeamProjectDetails(object? parameter)
+    {
+        if (parameter is not TeacherProjectTeam team || !MyTeams.Contains(team))
+            throw new ArgumentException("Nhóm dự án không thuộc học viên hiện tại.", nameof(parameter));
+        if (team.Status != TeacherProjectTeamStatus.Approved)
+        {
+            StatusMessage = "Chỉ có thể mở chi tiết dự án của nhóm đã được giảng viên duyệt.";
+            return;
+        }
+        if (team.Project is null)
+        {
+            StatusMessage = "Nhóm chưa được liên kết với dữ liệu dự án.";
+            return;
+        }
+
+        ProjectDetailsRequested?.Invoke(team.Project);
+    }
+
     private static string GetInitials(string name)
     {
         var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -682,6 +702,21 @@ public sealed class StudentProjectsViewModel : ViewModelBase
             leader.Name,
             selectedMembers,
             DateTime.Now.ToString("dd/MM/yyyy HH:mm"));
+        team.Project = new StudentProject(
+            team.Id,
+            topic.Title,
+            topic.Description,
+            topic.ClassName,
+            team.LeaderCode.Equals(PreviewStudentCode, StringComparison.OrdinalIgnoreCase)
+                ? "Trưởng nhóm"
+                : "Thành viên",
+            team.StatusLabel,
+            team.SubmittedAt,
+            team.Members.Select(member => new StudentProjectMember(
+                member.Name,
+                member.IsLeader ? "Trưởng nhóm" : "Thành viên",
+                GetInitials(member.Name))),
+            []);
         topic.Teams.Add(team);
         MyTeams.Add(team);
         OnPropertyChanged(nameof(HasMyTeams));

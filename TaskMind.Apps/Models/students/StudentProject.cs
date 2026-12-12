@@ -5,6 +5,8 @@ namespace TaskMind.Apps.Models.Students;
 
 public sealed class StudentProject : INotifyPropertyChanged
 {
+    private string _status;
+
     public StudentProject(
         Guid id,
         string title,
@@ -21,7 +23,7 @@ public sealed class StudentProject : INotifyPropertyChanged
         Description = description;
         CourseName = courseName;
         Role = role;
-        Status = status;
+        _status = status;
         UpdatedAt = updatedAt;
         Members = members.ToArray();
         Milestones = new(milestones);
@@ -34,7 +36,7 @@ public sealed class StudentProject : INotifyPropertyChanged
     public string Description { get; }
     public string CourseName { get; }
     public string Role { get; }
-    public string Status { get; }
+    public string Status => _status;
     public string UpdatedAt { get; private set; }
     public IReadOnlyList<StudentProjectMember> Members { get; private set; }
     public ObservableCollection<StudentProjectMilestone> Milestones { get; }
@@ -46,6 +48,16 @@ public sealed class StudentProject : INotifyPropertyChanged
         ArgumentNullException.ThrowIfNull(members);
         Members = members.ToArray();
         OnPropertyChanged(nameof(Members));
+    }
+
+    public void UpdateStatus(string status)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(status);
+        if (string.Equals(_status, status, StringComparison.Ordinal))
+            return;
+
+        _status = status;
+        OnPropertyChanged(nameof(Status));
     }
 
     public void UpdateMilestones(IEnumerable<StudentProjectMilestone> milestones, string updatedAt)

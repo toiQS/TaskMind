@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using TaskMind.Apps.Models.Students;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.Models.Teachers;
@@ -7,6 +8,7 @@ public sealed class TeacherProjectTeam : ViewModelBase
 {
     private TeacherProjectTeamStatus _status;
     private string _reviewNote;
+    private StudentProject? _project;
 
     public TeacherProjectTeam(
         Guid id,
@@ -28,6 +30,11 @@ public sealed class TeacherProjectTeam : ViewModelBase
     public string LeaderCode { get; }
     public string LeaderName { get; }
     public ObservableCollection<TeacherProjectMember> Members { get; }
+    public StudentProject? Project
+    {
+        get => _project;
+        set => SetProperty(ref _project, value);
+    }
     public string SubmittedAt { get; }
     public TeacherProjectTeamStatus Status
     {
@@ -38,11 +45,13 @@ public sealed class TeacherProjectTeam : ViewModelBase
             {
                 OnPropertyChanged(nameof(StatusLabel));
                 OnPropertyChanged(nameof(IsPending));
+                OnPropertyChanged(nameof(IsApproved));
             }
         }
     }
     public string ReviewNote { get => _reviewNote; set => SetProperty(ref _reviewNote, value); }
     public bool IsPending => Status == TeacherProjectTeamStatus.Pending;
+    public bool IsApproved => Status == TeacherProjectTeamStatus.Approved;
     public string StatusLabel => Status switch
     {
         TeacherProjectTeamStatus.Pending => "Chờ giảng viên duyệt",

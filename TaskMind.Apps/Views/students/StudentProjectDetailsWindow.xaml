@@ -46,6 +46,9 @@
                            FontSize="21" FontWeight="Bold" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding Project.CourseName}" Foreground="#78B8FF"
                            FontSize="11" Margin="0,6,0,0" />
+                <TextBlock Text="Chế độ xem giảng viên · chỉ đọc tiến độ"
+                           Foreground="#9AAAC2" FontSize="9" Margin="0,6,0,0"
+                           Visibility="{Binding IsTeacherViewer, Converter={StaticResource BooleanToVisibilityConverter}}" />
             </StackPanel>
         </Border>
         <StackPanel Grid.Row="2" Orientation="Horizontal" Background="#101A2A"
@@ -170,6 +173,7 @@
                                                 <DataTemplate>
                                                     <CheckBox Content="{Binding Title}"
                                                               IsChecked="{Binding IsCompleted, Mode=TwoWay}"
+                                                              IsEnabled="{Binding DataContext.CanEditProgress, RelativeSource={RelativeSource AncestorType=Window}}"
                                                               Foreground="#D6E0EE" FontSize="10"
                                                               Margin="0,5,0,0" />
                                                 </DataTemplate>
@@ -212,15 +216,27 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBox Text="{Binding SelectedEnvironment.SourcePath, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource InputBox}" MinHeight="36" FontSize="10" />
+                                 Style="{StaticResource InputBox}" MinHeight="36" FontSize="10"
+                                 IsReadOnly="{Binding IsTeacherViewer}" />
                         <Button Grid.Column="1" Content="Chọn thư mục"
                                 Command="{Binding SelectedEnvironment.ChooseSourcePathCommand}"
+                                IsEnabled="{Binding CanEditProgress}"
                                 Style="{StaticResource NavButton}" Padding="11,7" Margin="8,0,0,0" />
                         <Button Grid.Column="2" Content="Clone mã nguồn"
                                 Command="{Binding SelectedEnvironment.CloneSourceCommand}"
-                                IsEnabled="{Binding SelectedEnvironment.IsSourcePathConfigured}"
+                                IsEnabled="{Binding CanEditProgress}"
                                 Style="{StaticResource NavButton}" Padding="11,7" Margin="8,0,0,0" />
                     </Grid>
+                    <WrapPanel Margin="0,8,0,0">
+                        <Button Content="Đẩy file đã chọn lên môi trường kế tiếp"
+                                Command="{Binding PromoteSelectedFileCommand}"
+                                IsEnabled="{Binding CanPromoteSelectedFile}"
+                                Visibility="{Binding CanPromoteSourceFiles, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                Style="{StaticResource PrimaryButton}" FontSize="9" Padding="12,7" />
+                        <TextBlock Text="{Binding PromotionStatusMessage}" Foreground="#78B8FF"
+                                   FontSize="9" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   Margin="9,0,0,0" />
+                    </WrapPanel>
                     <TextBlock Text="{Binding SelectedEnvironment.CloneStatusMessage}"
                                Foreground="#78B8FF" FontSize="9" TextWrapping="Wrap" Margin="0,6,0,0"
                                Visibility="{Binding SelectedEnvironment.HasCloneStatusMessage, Converter={StaticResource BooleanToVisibilityConverter}}" />
@@ -372,18 +388,22 @@
                                                Foreground="#8293AB" FontSize="9" Margin="0,4,0,10" />
                                     <WrapPanel Margin="0,0,0,8">
                                         <Button Content="Chọn file" Command="{Binding SelectedEnvironment.SelectFileCommand}"
+                                                IsEnabled="{Binding DataContext.CanEditProgress, RelativeSource={RelativeSource AncestorType=Window}}"
                                                 Style="{StaticResource NavButton}" Padding="10,7" Margin="0,0,8,0" />
                                         <Button Content="Tạo bản cập nhật từ file đã chọn"
                                                 Command="{Binding SelectedEnvironment.StageSelectedFileCommand}"
+                                                IsEnabled="{Binding DataContext.CanEditProgress, RelativeSource={RelativeSource AncestorType=Window}}"
                                                 Style="{StaticResource NavButton}" Padding="10,7" />
                                     </WrapPanel>
                                     <TextBox Text="{Binding SelectedEnvironment.TargetPath, UpdateSourceTrigger=PropertyChanged}"
                                              Style="{StaticResource InputBox}" FontSize="10"
                                              MinHeight="36" Margin="0,0,0,8"
+                                             IsReadOnly="{Binding DataContext.IsTeacherViewer, RelativeSource={RelativeSource AncestorType=Window}}"
                                              ToolTip="Đường dẫn tương đối bên trong mã nguồn" />
                                     <TextBox Text="{Binding SelectedEnvironment.Description, UpdateSourceTrigger=PropertyChanged}"
                                              Style="{StaticResource InputBox}" FontSize="10"
                                              MinHeight="36" Margin="0,0,0,8"
+                                             IsReadOnly="{Binding DataContext.IsTeacherViewer, RelativeSource={RelativeSource AncestorType=Window}}"
                                              ToolTip="Ghi chú phiên bản" />
                                     <TextBox Text="{Binding SelectedEnvironment.PendingContent, UpdateSourceTrigger=PropertyChanged}"
                                              AcceptsReturn="True" TextWrapping="NoWrap"
@@ -391,9 +411,11 @@
                                              MinHeight="120" MaxHeight="220" Background="#0B1220"
                                              Foreground="#D6E0EE" BorderBrush="#293A52" CaretBrush="#4D9FFF"
                                              BorderThickness="1" FontFamily="Consolas" FontSize="10"
-                                             Padding="9" SelectionBrush="#31577E" />
+                                             Padding="9" SelectionBrush="#31577E"
+                                             IsReadOnly="{Binding DataContext.IsTeacherViewer, RelativeSource={RelativeSource AncestorType=Window}}" />
                                     <Button Content="Lưu phiên bản local"
                                             Command="{Binding SelectedEnvironment.SaveVersionCommand}"
+                                            IsEnabled="{Binding DataContext.CanEditProgress, RelativeSource={RelativeSource AncestorType=Window}}"
                                             HorizontalAlignment="Left" Style="{StaticResource PrimaryButton}"
                                             FontSize="10" Padding="14,8" Margin="0,10,0,0" />
                                     <TextBlock Text="{Binding SelectedEnvironment.StatusMessage}"

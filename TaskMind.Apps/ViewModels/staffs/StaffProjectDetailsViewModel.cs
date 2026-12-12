@@ -19,6 +19,7 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
     private string _milestoneDialogMessage = string.Empty;
     private string _progressStatusMessage = string.Empty;
     private string _sourceSetupStatusMessage = string.Empty;
+    private string _promotionStatusMessage = string.Empty;
     private int _newRequirementWeight = 1;
     private bool _isMilestoneDialogOpen;
     private bool _isDeleteConfirmationOpen;
@@ -64,7 +65,10 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
                     Project.StorageRoot,
                     GetSavedEnvironmentPath(savedStorage, environment.Key))));
         foreach (var environment in Environments)
+        {
             environment.SourcePathChanged += OnEnvironmentSourcePathChanged;
+            environment.PropertyChanged += OnEnvironmentPropertyChanged;
+        }
         _selectedEnvironment = Environments.FirstOrDefault();
         _selectedEnvironment?.SetSelected(true);
         SelectMainTabCommand = new RelayCommand(SelectMainTab);
@@ -80,6 +84,17 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
         CancelProgressDialogCommand = new RelayCommand(_ => CancelProgressDialog());
         ChooseLocalStorageCommand = new RelayCommand(_ => ChooseLocalStorage());
         CloneSourceCommand = new RelayCommand(_ => CloneSource(), _ => IsStorageConfigured);
+        PromoteSelectedFileCommand = new AsyncRelayCommand(PromoteSelectedFileAsync, () => CanPromoteSelectedFile);
+    }
+
+    public string PromotionStatusMessage
+    {
+        get => _promotionStatusMessage;
+        private set
+        {
+            if (SetProperty(ref _promotionStatusMessage, value))
+                OnPropertyChanged(nameof(HasPromotionStatusMessage));
+        }
     }
     public StaffProject Project
     {
@@ -90,6 +105,7 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
                 return;
 
             OnPropertyChanged(nameof(CanManageProgress));
+            OnPropertyChanged(nameof(CanPromoteSelectedFile));
         }
     }
 
@@ -107,6 +123,11 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
             (member.Role.Contains("Quản lý", StringComparison.OrdinalIgnoreCase) ||
              member.Role.Contains("Trưởng nhóm", StringComparison.OrdinalIgnoreCase) ||
              member.Role is "Project Manager" or "Owner"));
+    public bool CanPromoteSelectedFile =>
+        CanManageProgress &&
+        SelectedEnvironment?.SelectedUploadedFile is not null &&
+        GetNextEnvironment(SelectedEnvironment) is { IsStorageConfigured: true } target &&
+        !string.IsNullOrWhiteSpace(target.SourcePath);
     public bool HasMilestones => Milestones.Count > 0;
     public bool HasNoMilestones => !HasMilestones;
     public int MilestoneCount => Milestones.Count;
@@ -132,6 +153,7 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
     public bool IsAnyProgressDialogOpen => IsMilestoneDialogOpen || IsDeleteConfirmationOpen;
     public bool HasProgressStatusMessage => !string.IsNullOrWhiteSpace(ProgressStatusMessage);
     public bool HasSourceSetupStatusMessage => !string.IsNullOrWhiteSpace(SourceSetupStatusMessage);
+    public bool HasPromotionStatusMessage => !string.IsNullOrWhiteSpace(PromotionStatusMessage);
     public string MilestoneDialogTitle => IsEditingMilestone ? "Cập nhật giai đoạn" : "Thêm giai đoạn";
     public string DeleteMilestoneTitle => _pendingDeleteMilestone?.Title ?? string.Empty;
     public string ProgressPermissionNotice => CanManageProgress
@@ -204,6 +226,8 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
 
             foreach (var environment in Environments)
                 environment.SetSelected(ReferenceEquals(environment, value));
+            OnPropertyChanged(nameof(CanPromoteSelectedFile));
+            System.Windows.Input.CommandManager.InvalidateRequerySuggested();
         }
     }
 
@@ -296,6 +320,48 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
     {
         if (!_isConfiguringStorage)
             SaveProjectStorage();
+        OnPropertyChanged(nameof(CanPromoteSelectedFile));
+        System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+    }
+
+    private void OnEnvironmentPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(StaffProjectEnvironmentViewModel.SelectedUploadedFile))
+        {
+            OnPropertyChanged(nameof(CanPromoteSelectedFile));
+            System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    private async Task PromoteSelectedFileAsync()
+    {
+        EnsureCanManageProgress();
+        if (SelectedEnvironment?.SelectedUploadedFile is not { } file)
+            throw new InvalidOperationException("Chưa chọn phiên bản tệp để đẩy lên môi trường kế tiếp.");
+        if (GetNextEnvironment(SelectedEnvironment) is not { } targetEnvironment)
+            throw new InvalidOperationException("Môi trường đang chọn không có môi trường kế tiếp.");
+
+        if (await targetEnvironment.SavePromotedFileAsync(file, SelectedEnvironment.Title))
+        {
+            PromotionStatusMessage =
+                $"Đã đẩy {file.FileName} ({file.Version}) từ {SelectedEnvironment.Title} sang {targetEnvironment.Title}.";
+        }
+        else
+        {
+            PromotionStatusMessage = targetEnvironment.StatusMessage;
+        }
+    }
+
+    private StaffProjectEnvironmentViewModel? GetNextEnvironment(StaffProjectEnvironmentViewModel environment)
+    {
+        var nextKeys = environment.Key.ToLowerInvariant() switch
+        {
+            "dev" or "development" => new[] { "test", "testing" },
+            "test" or "testing" => new[] { "prod", "production" },
+            _ => Array.Empty<string>()
+        };
+        return Environments.FirstOrDefault(candidate =>
+            nextKeys.Contains(candidate.Key, StringComparer.OrdinalIgnoreCase));
     }
 
     private void SaveProjectStorage()
@@ -336,6 +402,7 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
     public RelayCommand SelectEnvironmentCommand { get; }
     public RelayCommand ChooseLocalStorageCommand { get; }
     public RelayCommand CloneSourceCommand { get; }
+    public AsyncRelayCommand PromoteSelectedFileCommand { get; }
 
     public event Action<StaffProject>? ProjectUpdated;
 

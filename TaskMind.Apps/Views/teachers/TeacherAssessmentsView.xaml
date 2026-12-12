@@ -325,6 +325,13 @@
                                                                                                     RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                                                                                                 CommandParameter="{Binding}" />
                                                                                     </StackPanel>
+                                                                                    <Button Content="Xem chi tiết dự án"
+                                                                                            Style="{StaticResource NavButton}"
+                                                                                            Padding="8,4" Margin="0,6,0,0"
+                                                                                            Visibility="{Binding IsApproved, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                                                            Command="{Binding DataContext.OpenStudentProjectDetailsCommand,
+                                                                                                RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                                                            CommandParameter="{Binding}" />
                                                                                 </StackPanel>
                                                                             </Grid>
                                                                         </Border>

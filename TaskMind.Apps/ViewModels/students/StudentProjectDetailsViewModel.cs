@@ -10,14 +10,23 @@ public sealed class StudentProjectDetailsViewModel : ViewModelBase
     private string _selectedTab = "Overview";
     private StudentProjectSourceEnvironmentViewModel? _selectedEnvironment;
 
-    public StudentProjectDetailsViewModel(StudentProject project)
+    public StudentProjectDetailsViewModel(
+        StudentProject project,
+        bool isTeacherViewer = false,
+        string? uploaderName = null)
     {
-        Project = project;
+        Project = project ?? throw new ArgumentNullException(nameof(project));
+        IsTeacherViewer = isTeacherViewer;
         SelectTabCommand = new RelayCommand(SelectTab);
         SourceEnvironments = new ObservableCollection<StudentProjectSourceEnvironmentViewModel>(
             GetSourceEnvironments(project).Select(environment =>
-                new StudentProjectSourceEnvironmentViewModel(environment, StudentProjectsViewModel.PreviewStudentName)));
+                new StudentProjectSourceEnvironmentViewModel(
+                    environment,
+                    uploaderName ?? StudentProjectsViewModel.PreviewStudentName)));
         _selectedEnvironment = SourceEnvironments.FirstOrDefault();
+        foreach (var environment in SourceEnvironments)
+            environment.PropertyChanged += OnEnvironmentPropertyChanged;
+        PromoteSelectedFileCommand = new AsyncRelayCommand(PromoteSelectedFileAsync, () => CanPromoteSelectedFile);
         foreach (var milestone in Project.Milestones)
         {
             foreach (var task in milestone.Tasks)
@@ -30,8 +39,13 @@ public sealed class StudentProjectDetailsViewModel : ViewModelBase
     }
 
     public StudentProject Project { get; }
+    public bool IsTeacherViewer { get; }
+    public bool CanEditProgress => !IsTeacherViewer;
+    public bool CanPromoteSourceFiles =>
+        IsTeacherViewer || Project.Role.Contains("Trưởng nhóm", StringComparison.OrdinalIgnoreCase);
     public ObservableCollection<StudentProjectSourceEnvironmentViewModel> SourceEnvironments { get; }
     public RelayCommand SelectTabCommand { get; }
+    public AsyncRelayCommand PromoteSelectedFileCommand { get; }
     public bool IsOverviewSelected => _selectedTab == "Overview";
     public bool IsMembersSelected => _selectedTab == "Members";
     public bool IsProgressSelected => _selectedTab == "Progress";
@@ -39,8 +53,28 @@ public sealed class StudentProjectDetailsViewModel : ViewModelBase
     public StudentProjectSourceEnvironmentViewModel? SelectedEnvironment
     {
         get => _selectedEnvironment;
-        set => SetProperty(ref _selectedEnvironment, value);
+        set
+        {
+            if (SetProperty(ref _selectedEnvironment, value))
+            {
+                OnPropertyChanged(nameof(CanPromoteSelectedFile));
+                System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+            }
+        }
     }
+
+    private string _promotionStatusMessage = string.Empty;
+    public string PromotionStatusMessage
+    {
+        get => _promotionStatusMessage;
+        private set => SetProperty(ref _promotionStatusMessage, value);
+    }
+
+    public bool CanPromoteSelectedFile =>
+        CanPromoteSourceFiles &&
+        SelectedEnvironment?.SelectedFile is not null &&
+        GetNextEnvironment(SelectedEnvironment) is { IsSourcePathConfigured: true } target &&
+        !string.IsNullOrWhiteSpace(target.SourcePath);
 
     public int OverallProgressPercent
     {
@@ -60,6 +94,58 @@ public sealed class StudentProjectDetailsViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsMembersSelected));
         OnPropertyChanged(nameof(IsProgressSelected));
         OnPropertyChanged(nameof(IsSourceSelected));
+    }
+
+    private void OnEnvironmentPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(StudentProjectSourceEnvironmentViewModel.SelectedFile)
+            or nameof(StudentProjectSourceEnvironmentViewModel.SourcePath))
+        {
+            OnPropertyChanged(nameof(CanPromoteSelectedFile));
+            System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    private async Task PromoteSelectedFileAsync()
+    {
+        if (!CanPromoteSourceFiles)
+            throw new UnauthorizedAccessException("Chỉ trưởng nhóm hoặc giảng viên được đẩy tệp lên môi trường kế tiếp.");
+        if (SelectedEnvironment?.SelectedFile is not { } file)
+            throw new InvalidOperationException("Chưa chọn phiên bản tệp để đẩy lên môi trường kế tiếp.");
+        if (GetNextEnvironment(SelectedEnvironment) is not { } targetEnvironment)
+            throw new InvalidOperationException("Môi trường đang chọn không có môi trường kế tiếp.");
+
+        if (await targetEnvironment.SavePromotedFileAsync(file, SelectedEnvironment.Title))
+        {
+            PromotionStatusMessage =
+                $"Đã đẩy {file.FileName} ({file.Version}) từ {SelectedEnvironment.Title} sang {targetEnvironment.Title}.";
+        }
+        else
+        {
+            PromotionStatusMessage = targetEnvironment.StatusMessage;
+        }
+    }
+
+    private StudentProjectSourceEnvironmentViewModel? GetNextEnvironment(
+        StudentProjectSourceEnvironmentViewModel environment)
+    {
+        var nextKey = environment.Environment.Key.ToLowerInvariant() switch
+        {
+            "dev" or "development" => "test",
+            "test" or "testing" => "prod",
+            "prod" or "production" => null,
+            _ => null
+        };
+        return nextKey switch
+        {
+            "test" => SourceEnvironments.FirstOrDefault(candidate =>
+                candidate.Environment.Key.Equals("test", StringComparison.OrdinalIgnoreCase) ||
+                candidate.Environment.Key.Equals("testing", StringComparison.OrdinalIgnoreCase)),
+            "prod" => SourceEnvironments.FirstOrDefault(candidate =>
+                candidate.Environment.Key.Equals("prod", StringComparison.OrdinalIgnoreCase) ||
+                candidate.Environment.Key.Equals("production", StringComparison.OrdinalIgnoreCase)),
+            _ => null
+        };
     }
 
     private static IReadOnlyList<StudentProjectSourceEnvironment> GetSourceEnvironments(StudentProject project)
@@ -94,6 +180,11 @@ public sealed class StudentProjectDetailsViewModel : ViewModelBase
             development.Logs.Add("[09:15:02] [INFO] Development workspace initialized");
             development.Logs.Add("[09:16:10] [BUILD] Student project preview ready");
             project.SourceEnvironments.Add(development);
+
+            project.SourceEnvironments.Add(new(
+                "Test",
+                "Môi trường kiểm thử",
+                Path.Combine(projectRoot, "test")));
 
             var production = new StudentProjectSourceEnvironment(
                 "Production",

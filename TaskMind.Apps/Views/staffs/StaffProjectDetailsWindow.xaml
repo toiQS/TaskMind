@@ -576,11 +576,21 @@
                                             <TextBlock Text="{Binding SelectedEnvironment.SelectedUploadedFile.Description}"
                                                        Foreground="#9AAAC2" FontSize="9" Margin="0,3,0,0" />
                                         </StackPanel>
-                                        <Button Content="Cập nhật file này"
-                                                Style="{StaticResource PrimaryButton}" FontSize="9" Padding="12,8"
-                                                HorizontalAlignment="Right" VerticalAlignment="Center"
-                                                Command="{Binding SelectedEnvironment.StageLatestFileCommand}" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <Button Content="Cập nhật file này"
+                                                    Style="{StaticResource PrimaryButton}" FontSize="9" Padding="12,8"
+                                                    Command="{Binding SelectedEnvironment.StageLatestFileCommand}" />
+                                            <Button Content="Đẩy lên môi trường kế tiếp"
+                                                    Style="{StaticResource NavButton}" FontSize="9" Padding="12,8"
+                                                    Margin="0,6,0,0"
+                                                    Visibility="{Binding DataContext.CanManageProgress, RelativeSource={RelativeSource AncestorType={x:Type Window}}, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                    IsEnabled="{Binding DataContext.CanPromoteSelectedFile, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                    Command="{Binding DataContext.PromoteSelectedFileCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" />
+                                        </StackPanel>
                                     </Grid>
+                                    <TextBlock Text="{Binding DataContext.PromotionStatusMessage, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                               Foreground="#78B8FF" FontSize="9" TextWrapping="Wrap" Margin="0,6,0,0"
+                                               Visibility="{Binding DataContext.HasPromotionStatusMessage, RelativeSource={RelativeSource AncestorType={x:Type Window}}, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                     <TextBlock Text="{Binding SelectedEnvironment.StatusMessage}" Foreground="#78B8FF"
                                                FontSize="9" TextWrapping="Wrap" Margin="0,6,0,0" />
                                 </StackPanel>

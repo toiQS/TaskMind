@@ -181,6 +181,28 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
     public AsyncRelayCommand UploadSelectedFileCommand { get; }
     public RelayCommand StageLatestFileCommand { get; }
 
+    public async Task<bool> SavePromotedFileAsync(StaffProjectFileVersion file, string sourceEnvironmentTitle)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceEnvironmentTitle);
+        if (!IsStorageConfigured)
+        {
+            StatusMessage = "Chọn nơi lưu trữ dự án trước khi đẩy tệp vào môi trường này.";
+            return false;
+        }
+
+        var pendingFile = new StaffPendingUploadFileViewModel(
+            file.TargetPath,
+            file.FileName,
+            file.Content,
+            $"Đẩy từ {sourceEnvironmentTitle} · {file.Version}",
+            file.TargetPath);
+        PendingUploadFiles.Add(pendingFile);
+        SelectedPendingUploadFile = pendingFile;
+        await UploadSelectedFileAsync();
+        return !PendingUploadFiles.Contains(pendingFile);
+    }
+
     internal void ConfigureStorage(Guid projectId, string storageType, string? storageRoot)
     {
         _isStorageConfigured = storageType == "Local";
