@@ -15,6 +15,7 @@ public sealed class UserProjectEnvironmentViewModel : ViewModelBase
     private readonly string _uploaderName;
     private readonly UserProjectEnvironment _environment;
     private readonly Guid _projectId;
+    private readonly string _projectName;
     private string? _storageType;
     private UserProjectChange? _selectedChange;
     private UserProjectHistoryEntry? _selectedHistoryEntry;
@@ -31,6 +32,7 @@ public sealed class UserProjectEnvironmentViewModel : ViewModelBase
         UserProjectEnvironment environment,
         string uploaderName,
         Guid projectId,
+        string projectName,
         string? storageType = null,
         string? storageRoot = null)
     {
@@ -39,6 +41,8 @@ public sealed class UserProjectEnvironmentViewModel : ViewModelBase
         _environment = environment;
         _uploaderName = uploaderName;
         _projectId = projectId;
+        ArgumentException.ThrowIfNullOrWhiteSpace(projectName);
+        _projectName = projectName;
         _storageType = storageType;
         Changes = new ObservableCollection<UserProjectChange>(environment.Changes);
         History = new ObservableCollection<UserProjectHistoryEntry>(environment.History);
@@ -202,7 +206,8 @@ public sealed class UserProjectEnvironmentViewModel : ViewModelBase
         if (_storageType != "GoogleDrive")
             throw new InvalidOperationException("Môi trường chưa được cấu hình với Google Drive.");
 
-        var storage = new GoogleDriveProjectFileStorage("users", _projectId, Key);
+        var storage = new GoogleDriveProjectFileStorage(
+            "users", _projectId, Key, projectName: _projectName);
         var count = await storage.CloneLatestFilesAsync(destinationPath, cancellationToken);
         SourcePath = destinationPath;
         StatusMessage = $"Đã clone {count} tệp mới nhất từ Google Drive vào {destinationPath}.";
@@ -234,7 +239,8 @@ public sealed class UserProjectEnvironmentViewModel : ViewModelBase
 
     private async Task LoadDriveVersionsAsync()
     {
-        var storedFiles = await new GoogleDriveProjectFileStorage("users", _projectId, Key)
+        var storedFiles = await new GoogleDriveProjectFileStorage(
+                "users", _projectId, Key, projectName: _projectName)
             .LoadVersionsAsync();
         ReplaceFileVersions(storedFiles);
     }
@@ -293,7 +299,8 @@ public sealed class UserProjectEnvironmentViewModel : ViewModelBase
         try
         {
             var storedVersion = _storageType == "GoogleDrive"
-                ? await new GoogleDriveProjectFileStorage("users", _projectId, Key)
+                ? await new GoogleDriveProjectFileStorage(
+                        "users", _projectId, Key, projectName: _projectName)
                     .SaveVersionAsync(targetPath, UploaderName, description, uploadedAt, sourceFile.Content)
                 : await new LocalProjectFileStorage(SourcePath).SaveVersionAsync(
                     targetPath,
@@ -487,7 +494,8 @@ public sealed class UserProjectEnvironmentViewModel : ViewModelBase
         try
         {
             var storedVersion = _storageType == "GoogleDrive"
-                ? await new GoogleDriveProjectFileStorage("users", _projectId, Key)
+                ? await new GoogleDriveProjectFileStorage(
+                        "users", _projectId, Key, projectName: _projectName)
                     .SaveVersionAsync(targetPath, UploaderName, description, uploadedAt, pendingFile.Content)
                 : await new LocalProjectFileStorage(SourcePath).SaveVersionAsync(
                     targetPath,

@@ -25,7 +25,8 @@ public sealed class StudentProjectDetailsViewModel : ViewModelBase
                 new StudentProjectSourceEnvironmentViewModel(
                     environment,
                     uploaderName ?? StudentProjectsViewModel.PreviewStudentName,
-                    project.Id)));
+                    project.Id,
+                    project.Title)));
         _selectedEnvironment = SourceEnvironments.FirstOrDefault();
         foreach (var environment in SourceEnvironments)
             environment.PropertyChanged += OnEnvironmentPropertyChanged;

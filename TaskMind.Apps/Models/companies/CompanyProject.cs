@@ -12,6 +12,9 @@ public sealed record CompanyProject(
     string LastUpdated,
     IReadOnlyList<CompanyProjectMember> Members)
 {
+    public string? SourceStoragePath { get; init; }
+    public string? SourceStorageType { get; init; }
+
     public string StatusLabel => Status switch
     {
         CompanyProjectStatus.InProgress => "Đang thực hiện",

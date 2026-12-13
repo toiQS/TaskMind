@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.IO;
 using System.Net.Mail;
+using System.Net.Http;
 using System.Windows.Input;
 using TaskMind.Apps.Models.Schools;
 using TaskMind.Apps.Models.Students;
@@ -42,7 +44,7 @@ public sealed class StudentProjectsViewModel : ViewModelBase
         ExistingProjects = AssignedProjects;
         SubmitTeamCommand = new RelayCommand(_ => SubmitTeam(), _ => CanSubmitTeam);
         CreateIndependentProjectCommand = new RelayCommand(_ => OpenCreateProjectDialog());
-        SaveIndependentProjectCommand = new RelayCommand(_ => CreateIndependentProject());
+        SaveIndependentProjectCommand = new AsyncRelayCommand(CreateIndependentProjectAsync);
         OpenInviteProjectDialogCommand = new RelayCommand(_ => OpenInviteProjectDialog());
         SearchInviteCandidateCommand = new RelayCommand(_ => SearchInviteCandidate());
         SendProjectInvitationCommand = new RelayCommand(_ => SendProjectInvitation(), _ => CanSendProjectInvitation);
@@ -66,7 +68,7 @@ public sealed class StudentProjectsViewModel : ViewModelBase
     public ObservableCollection<StudentProject> ExistingProjects { get; }
     public RelayCommand SubmitTeamCommand { get; }
     public RelayCommand CreateIndependentProjectCommand { get; }
-    public RelayCommand SaveIndependentProjectCommand { get; }
+    public AsyncRelayCommand SaveIndependentProjectCommand { get; }
     public RelayCommand OpenInviteProjectDialogCommand { get; }
     public RelayCommand SearchInviteCandidateCommand { get; }
     public RelayCommand SendProjectInvitationCommand { get; }
@@ -262,7 +264,7 @@ public sealed class StudentProjectsViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsTeacherTopicWorkspaceSelected));
     }
 
-    private void CreateIndependentProject()
+    private async Task CreateIndependentProjectAsync()
     {
         var title = NewProjectTitle.Trim();
         if (title.Length == 0)
@@ -271,9 +273,34 @@ public sealed class StudentProjectsViewModel : ViewModelBase
             return;
         }
 
+        if (CreatedProjects.Any(item =>
+                string.Equals(item.Project.Title.Trim(), title, StringComparison.OrdinalIgnoreCase)) ||
+            ExistingProjects.Any(item =>
+                string.Equals(item.Title.Trim(), title, StringComparison.OrdinalIgnoreCase)))
+        {
+            StatusMessage = $"Tên dự án “{title}” đã được sử dụng.";
+            return;
+        }
+
         var owner = FindEnrolledStudentByEmail(PreviewStudentEmail);
         if (owner is null)
             throw new InvalidOperationException("Không thể tạo dự án vì tài khoản hiện tại không có trong danh sách học viên đang học của trường.");
+
+        try
+        {
+            if (await GoogleDriveStorage.Shared.IsProjectNameInUseAsync("students", title))
+            {
+                StatusMessage = $"Tên dự án “{title}” đã được sử dụng trên Google Drive.";
+                return;
+            }
+        }
+        catch (Exception exception) when (
+            exception is Google.GoogleApiException or HttpRequestException or
+                IOException or InvalidOperationException or TaskCanceledException)
+        {
+            StatusMessage = $"Không thể kiểm tra tên dự án trên Google Drive: {exception.Message}";
+            return;
+        }
 
         var studentProject = new StudentProject(
             Guid.NewGuid(),
@@ -296,7 +323,7 @@ public sealed class StudentProjectsViewModel : ViewModelBase
         ExistingProjects.Insert(0, studentProject);
         NewProjectTitle = string.Empty;
         NewProjectDescription = string.Empty;
-        StatusMessage = $"Đã tạo dự án “{title}”. Bạn có thể tìm học viên bằng email để gửi lời mời.";
+        StatusMessage = $"Đã tạo dự án “{title}”. Mở chi tiết để chọn thư mục mã nguồn và khởi tạo Drive; bạn cũng có thể mời học viên bằng email.";
         IsCreateProjectDialogOpen = false;
         OnPropertyChanged(nameof(HasCreatedProjects));
         OnPropertyChanged(nameof(HasNoCreatedProjects));

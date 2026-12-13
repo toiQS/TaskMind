@@ -1,3 +1,5 @@
+using System.IO;
+using System.Net.Http;
 using System.Collections.ObjectModel;
 using TaskMind.Apps.Models.Users;
 using TaskMind.Apps.Utilities;
@@ -24,7 +26,7 @@ public sealed class UserProjectsViewModel : ViewModelBase
         ProjectStatuses = ["Đang thực hiện", "Tạm dừng", "Hoàn thành", "Đã hủy"];
         CreateProjectCommand = new RelayCommand(_ => OpenCreateDialog());
         EditProjectCommand = new RelayCommand(EditProject);
-        SaveProjectCommand = new RelayCommand(_ => SaveProject());
+        SaveProjectCommand = new AsyncRelayCommand(SaveProjectAsync);
         CloseDialogCommand = new RelayCommand(_ => CloseDialog());
         SoftDeleteProjectCommand = new RelayCommand(SoftDeleteProject);
         RestoreProjectCommand = new RelayCommand(RestoreProject);
@@ -36,7 +38,7 @@ public sealed class UserProjectsViewModel : ViewModelBase
     public IReadOnlyList<string> ProjectStatuses { get; }
     public RelayCommand CreateProjectCommand { get; }
     public RelayCommand EditProjectCommand { get; }
-    public RelayCommand SaveProjectCommand { get; }
+    public AsyncRelayCommand SaveProjectCommand { get; }
     public RelayCommand CloseDialogCommand { get; }
     public RelayCommand SoftDeleteProjectCommand { get; }
     public RelayCommand RestoreProjectCommand { get; }
@@ -121,7 +123,7 @@ public sealed class UserProjectsViewModel : ViewModelBase
         IsDialogOpen = true;
     }
 
-    private void SaveProject()
+    private async Task SaveProjectAsync()
     {
         var title = EditedTitle.Trim();
         if (title.Length == 0)
@@ -136,9 +138,49 @@ public sealed class UserProjectsViewModel : ViewModelBase
             return;
         }
 
+        var excludedProjectId = _editingProjectId;
+        if (_projects.Any(project =>
+                project.Id != excludedProjectId &&
+                string.Equals(project.Title.Trim(), title, StringComparison.OrdinalIgnoreCase)))
+        {
+            StatusMessage = $"Tên dự án “{title}” đã được sử dụng.";
+            return;
+        }
+
+        var existingProjectForNameCheck = excludedProjectId is Guid currentId
+            ? _projects.FirstOrDefault(project => project.Id == currentId)
+            : null;
+        var isProjectNameChanged = existingProjectForNameCheck is not null &&
+                                   !string.Equals(
+                                       existingProjectForNameCheck.Title,
+                                       title,
+                                       StringComparison.Ordinal);
+        try
+        {
+            if ((excludedProjectId is null || isProjectNameChanged) &&
+                await GoogleDriveStorage.Shared.IsProjectNameInUseAsync(
+                    "users", title, excludedProjectId))
+            {
+                StatusMessage = $"Tên dự án “{title}” đã được sử dụng trên Google Drive.";
+                return;
+            }
+
+            if (isProjectNameChanged &&
+                existingProjectForNameCheck is { SourceStorageType: "GoogleDrive" })
+                await GoogleDriveStorage.Shared.EnsureProjectFolderAsync(
+                    "users", existingProjectForNameCheck.Id, title);
+        }
+        catch (Exception exception) when (
+            exception is Google.GoogleApiException or HttpRequestException or
+                IOException or InvalidOperationException or TaskCanceledException)
+        {
+            StatusMessage = $"Không thể kiểm tra tên dự án trên Google Drive: {exception.Message}";
+            return;
+        }
+
         var now = DateTimeOffset.UtcNow;
         List<UserPersonalProject> updatedProjects;
-        var successMessage = "Đã tạo dự án.";
+        var successMessage = "Đã tạo dự án. Mở Chi tiết để chọn thư mục mã nguồn và khởi tạo Drive.";
         if (_editingProjectId is Guid projectId)
         {
             var existingProject = _projects.FirstOrDefault(project => project.Id == projectId);

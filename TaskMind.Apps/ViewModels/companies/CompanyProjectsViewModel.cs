@@ -1,4 +1,7 @@
+using Microsoft.Win32;
 using System.Collections.ObjectModel;
+using System.IO;
+using System.Net.Http;
 using TaskMind.Apps.Models.Companies;
 using TaskMind.Apps.Utilities;
 
@@ -8,6 +11,8 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
 {
     internal static readonly Guid PreviewProjectOneId = Guid.NewGuid();
     internal static readonly Guid PreviewProjectTwoId = Guid.NewGuid();
+    private readonly LocalStorage<List<CompanyProject>> _storage =
+        new("company_projects", AppPath);
 
     private CompanyProject _selectedProject;
     private string _editedTitle = string.Empty;
@@ -18,6 +23,7 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
     private string _actionReason = string.Empty;
     private string _dialogMessage = string.Empty;
     private string _statusMessage = string.Empty;
+    private string _projectSourceStatusMessage = string.Empty;
     private CompanyProjectStatus? _pendingStatus;
     private bool _isEditDialogOpen;
     private bool _isActionDialogOpen;
@@ -26,65 +32,28 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
 
     public CompanyProjectsViewModel()
     {
-        Projects =
-        [
-            new(PreviewProjectOneId, "Nền tảng học tập số",
-                "Phát triển nền tảng học tập trực tuyến cho doanh nghiệp, hỗ trợ quản lý khóa học và theo dõi tiến độ.",
-                "Phát triển sản phẩm",
-                CompanyProjectStatus.InProgress,
-                "12/04/2026", "Cập nhật 45 phút trước",
-                [
-                    new("Nguyễn Hoàng Yến", "Owner"),
-                    new("Lê Minh Khang", "Project Manager"),
-                    new("Phạm Quốc Bảo", "Member"),
-                    new("Võ Ngọc Mai", "Member")
-                ]),
-            new(PreviewProjectTwoId, "GreenTech",
-                "Ứng dụng quản lý và tối ưu mức tiêu thụ năng lượng cho doanh nghiệp.",
-                "Ứng dụng công nghệ",
-                CompanyProjectStatus.InProgress,
-                "02/06/2026", "Cập nhật 2 giờ trước",
-                [
-                    new("Nguyễn Hoàng Yến", "Owner"),
-                    new("Trần Minh Phúc", "Project Manager"),
-                    new("Đặng Gia Hân", "Member")
-                ]),
-            new(Guid.NewGuid(), "Cổng thông tin nội bộ",
-                "Xây dựng cổng thông tin nội bộ phục vụ hoạt động và truyền thông doanh nghiệp.",
-                "Chuyển đổi số",
-                CompanyProjectStatus.Paused,
-                "18/08/2026", "Cập nhật hôm qua",
-                [
-                    new("Nguyễn Hoàng Yến", "Owner"),
-                    new("Lê Minh Khang", "Project Manager")
-                ]),
-            new(Guid.NewGuid(), "Ứng dụng chăm sóc khách hàng",
-                "Nâng cấp trải nghiệm hỗ trợ và chăm sóc khách hàng.",
-                "Sản phẩm",
-                CompanyProjectStatus.Completed,
-                "05/02/2026", "Hoàn thành 27/11/2026",
-                [
-                    new("Nguyễn Hoàng Yến", "Owner"),
-                    new("Phạm Quốc Bảo", "Member")
-                ])
-        ];
+        var storedProjects = _storage.Load();
+        Projects = new ObservableCollection<CompanyProject>(
+            storedProjects is { Count: > 0 } ? storedProjects : CreatePreviewProjects());
         _selectedProject = Projects[0];
         ProjectMemberOptions = [];
         CreateProjectCommand = new RelayCommand(_ => OpenCreateProjectDialog());
-        SaveNewProjectCommand = new RelayCommand(_ => SaveNewProject());
+        SaveNewProjectCommand = new AsyncRelayCommand(SaveNewProjectAsync);
+        ChooseProjectSourceCommand = new AsyncRelayCommand(ChooseProjectSourceAsync);
         OpenProjectMembersCommand = new RelayCommand(_ => OpenProjectMembersDialog());
         SaveProjectMembersCommand = new RelayCommand(_ => SaveProjectMembers());
         OpenEditProjectCommand = new RelayCommand(_ => OpenEditProject());
         CloseDialogCommand = new RelayCommand(_ => CloseDialog());
-        SaveProjectDetailsCommand = new RelayCommand(_ => SaveProjectDetails());
+        SaveProjectDetailsCommand = new AsyncRelayCommand(SaveProjectDetailsAsync);
         RequestStatusChangeCommand = new RelayCommand(RequestStatusChange);
         ConfirmStatusChangeCommand = new RelayCommand(_ => ConfirmStatusChange());
     }
 
     public ObservableCollection<CompanyProject> Projects { get; }
     public ObservableCollection<ProjectMemberAssignmentOption> ProjectMemberOptions { get; }
-    public string DataNotice => "DỮ LIỆU MINH HỌA · CHƯA KẾT NỐI API";
+    public string DataNotice => "THÔNG TIN DỰ ÁN LƯU TRÊN THIẾT BỊ · MÃ NGUỒN ĐƯỢC LƯU TRÊN GOOGLE DRIVE";
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
+    public bool HasProjectSourceStatusMessage => !string.IsNullOrWhiteSpace(ProjectSourceStatusMessage);
     public bool IsAnyDialogOpen => IsEditDialogOpen || IsActionDialogOpen || IsCreateDialogOpen || IsMembersDialogOpen;
     public bool CanEditSelectedProject => IsSelectedProjectEditable;
     public bool CanPauseSelectedProject => SelectedProject.Status == CompanyProjectStatus.InProgress;
@@ -113,6 +82,7 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
             OnPropertyChanged(nameof(CanCompleteSelectedProject));
             OnPropertyChanged(nameof(CanCancelSelectedProject));
             OnPropertyChanged(nameof(IsSelectedProjectEditable));
+            ProjectSourceStatusMessage = string.Empty;
         }
     }
 
@@ -168,6 +138,16 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
         }
     }
 
+    public string ProjectSourceStatusMessage
+    {
+        get => _projectSourceStatusMessage;
+        private set
+        {
+            if (SetProperty(ref _projectSourceStatusMessage, value))
+                OnPropertyChanged(nameof(HasProjectSourceStatusMessage));
+        }
+    }
+
     public bool IsEditDialogOpen
     {
         get => _isEditDialogOpen;
@@ -218,12 +198,13 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
     };
 
     public RelayCommand CreateProjectCommand { get; }
-    public RelayCommand SaveNewProjectCommand { get; }
+    public AsyncRelayCommand SaveNewProjectCommand { get; }
+    public AsyncRelayCommand ChooseProjectSourceCommand { get; }
     public RelayCommand OpenProjectMembersCommand { get; }
     public RelayCommand SaveProjectMembersCommand { get; }
     public RelayCommand OpenEditProjectCommand { get; }
     public RelayCommand CloseDialogCommand { get; }
-    public RelayCommand SaveProjectDetailsCommand { get; }
+    public AsyncRelayCommand SaveProjectDetailsCommand { get; }
     public RelayCommand RequestStatusChangeCommand { get; }
     public RelayCommand ConfirmStatusChangeCommand { get; }
 
@@ -240,12 +221,19 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
         IsCreateDialogOpen = true;
     }
 
-    private void SaveNewProject()
+    private async Task SaveNewProjectAsync()
     {
         var title = NewProjectTitle.Trim();
         if (title.Length == 0)
         {
             DialogMessage = "Tên dự án không được để trống.";
+            return;
+        }
+
+        if (Projects.Any(project =>
+                string.Equals(project.Title.Trim(), title, StringComparison.OrdinalIgnoreCase)))
+        {
+            DialogMessage = $"Tên dự án “{title}” đã được sử dụng.";
             return;
         }
 
@@ -260,6 +248,22 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
         if (members is null)
             return;
 
+        try
+        {
+            if (await GoogleDriveStorage.Shared.IsProjectNameInUseAsync("companies", title))
+            {
+                DialogMessage = $"Tên dự án “{title}” đã được sử dụng trên Google Drive.";
+                return;
+            }
+        }
+        catch (Exception exception) when (
+            exception is Google.GoogleApiException or HttpRequestException or
+                IOException or InvalidOperationException or TaskCanceledException)
+        {
+            DialogMessage = $"Không thể kiểm tra tên dự án trên Google Drive: {exception.Message}";
+            return;
+        }
+
         var project = new CompanyProject(
             NextProjectId(),
             title,
@@ -270,9 +274,61 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
             "Vừa tạo",
             members);
         Projects.Insert(0, project);
+        PersistProjects();
         SelectedProject = project;
-        StatusMessage = $"Đã tạo dự án “{title}” và phân công {members.Length} thành viên trong bản xem trước.";
+        StatusMessage = $"Đã tạo dự án “{title}”. Chọn thư mục mã nguồn trong chi tiết dự án để khởi tạo Drive.";
         CloseDialog();
+    }
+
+    private async Task ChooseProjectSourceAsync()
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = $"Chọn thư mục mã nguồn cho {SelectedProject.Title}",
+            InitialDirectory = Directory.Exists(SelectedProject.SourceStoragePath)
+                ? SelectedProject.SourceStoragePath
+                : null
+        };
+        if (dialog.ShowDialog() != true || string.IsNullOrWhiteSpace(dialog.FolderName))
+            return;
+
+        var sourcePath = Path.GetFullPath(dialog.FolderName);
+        try
+        {
+            await GoogleDriveStorage.Shared.ValidateConnectionAsync();
+            if (await GoogleDriveStorage.Shared.IsProjectNameInUseAsync(
+                    "companies", SelectedProject.Title, SelectedProject.Id))
+            {
+                ProjectSourceStatusMessage =
+                    $"Tên dự án “{SelectedProject.Title}” đã được sử dụng trên Google Drive.";
+                return;
+            }
+
+            var storage = new GoogleDriveProjectFileStorage(
+                "companies",
+                SelectedProject.Id,
+                "source",
+                projectName: SelectedProject.Title);
+            var result = await storage.ImportLocalDirectoryAsync(sourcePath, "Doanh nghiệp");
+            ReplaceSelectedProject(SelectedProject with
+            {
+                SourceStoragePath = sourcePath,
+                SourceStorageType = "GoogleDrive",
+                LastUpdated = "Vừa khởi tạo mã nguồn trên Google Drive"
+            });
+            ProjectSourceStatusMessage = result.SkippedFileCount == 0
+                ? $"Đã tạo thư mục dự án trên Drive và tải {result.UploadedFileCount} tệp mã nguồn lên."
+                : $"Đã tải {result.UploadedFileCount} tệp lên Drive; bỏ qua {result.SkippedFileCount} tệp: {string.Join("; ", result.SkippedFiles.Take(3))}" +
+                  (result.SkippedFileCount > 3 ? $" và {result.SkippedFileCount - 3} tệp khác." : ".");
+        }
+        catch (Exception exception) when (
+            exception is Google.GoogleApiException or HttpRequestException or
+                IOException or InvalidOperationException or ArgumentException or
+                System.Text.Json.JsonException or TaskCanceledException)
+        {
+            ProjectSourceStatusMessage =
+                $"Không thể khởi tạo mã nguồn trên Google Drive: {exception.Message}";
+        }
     }
 
     private void OpenProjectMembersDialog()
@@ -369,7 +425,7 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
         IsEditDialogOpen = true;
     }
 
-    private void SaveProjectDetails()
+    private async Task SaveProjectDetailsAsync()
     {
         var title = EditedTitle.Trim();
         if (title.Length == 0)
@@ -380,6 +436,39 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
         if (!IsSelectedProjectEditable)
         {
             DialogMessage = "Không thể cập nhật dự án đã kết thúc.";
+            return;
+        }
+
+        if (Projects.Any(project =>
+                project.Id != SelectedProject.Id &&
+                string.Equals(project.Title.Trim(), title, StringComparison.OrdinalIgnoreCase)))
+        {
+            DialogMessage = $"Tên dự án “{title}” đã được sử dụng.";
+            return;
+        }
+
+        var isProjectNameChanged =
+            !string.Equals(SelectedProject.Title, title, StringComparison.Ordinal);
+        try
+        {
+            if (isProjectNameChanged &&
+                await GoogleDriveStorage.Shared.IsProjectNameInUseAsync(
+                    "companies", title, SelectedProject.Id))
+            {
+                DialogMessage = $"Tên dự án “{title}” đã được sử dụng trên Google Drive.";
+                return;
+            }
+
+            if (SelectedProject.SourceStorageType == "GoogleDrive" &&
+                isProjectNameChanged)
+                await GoogleDriveStorage.Shared.EnsureProjectFolderAsync(
+                    "companies", SelectedProject.Id, title);
+        }
+        catch (Exception exception) when (
+            exception is Google.GoogleApiException or HttpRequestException or
+                IOException or InvalidOperationException or TaskCanceledException)
+        {
+            DialogMessage = $"Không thể kiểm tra tên dự án trên Google Drive: {exception.Message}";
             return;
         }
 
@@ -444,8 +533,54 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
             throw new InvalidOperationException($"Không tìm thấy dự án {SelectedProject.Id} trong danh sách.");
 
         Projects[index] = updatedProject;
+        PersistProjects();
         SelectedProject = updatedProject;
     }
+
+    private void PersistProjects() => _storage.Save(Projects.ToList());
+
+    private static List<CompanyProject> CreatePreviewProjects() =>
+    [
+        new(PreviewProjectOneId, "Nền tảng học tập số",
+            "Phát triển nền tảng học tập trực tuyến cho doanh nghiệp, hỗ trợ quản lý khóa học và theo dõi tiến độ.",
+            "Phát triển sản phẩm",
+            CompanyProjectStatus.InProgress,
+            "12/04/2026", "Cập nhật 45 phút trước",
+            [
+                new("Nguyễn Hoàng Yến", "Owner"),
+                new("Lê Minh Khang", "Project Manager"),
+                new("Phạm Quốc Bảo", "Member"),
+                new("Võ Ngọc Mai", "Member")
+            ]),
+        new(PreviewProjectTwoId, "GreenTech",
+            "Ứng dụng quản lý và tối ưu mức tiêu thụ năng lượng cho doanh nghiệp.",
+            "Ứng dụng công nghệ",
+            CompanyProjectStatus.InProgress,
+            "02/06/2026", "Cập nhật 2 giờ trước",
+            [
+                new("Nguyễn Hoàng Yến", "Owner"),
+                new("Trần Minh Phúc", "Project Manager"),
+                new("Đặng Gia Hân", "Member")
+            ]),
+        new(Guid.NewGuid(), "Cổng thông tin nội bộ",
+            "Xây dựng cổng thông tin nội bộ phục vụ hoạt động và truyền thông doanh nghiệp.",
+            "Chuyển đổi số",
+            CompanyProjectStatus.Paused,
+            "18/08/2026", "Cập nhật hôm qua",
+            [
+                new("Nguyễn Hoàng Yến", "Owner"),
+                new("Lê Minh Khang", "Project Manager")
+            ]),
+        new(Guid.NewGuid(), "Ứng dụng chăm sóc khách hàng",
+            "Nâng cấp trải nghiệm hỗ trợ và chăm sóc khách hàng.",
+            "Sản phẩm",
+            CompanyProjectStatus.Completed,
+            "05/02/2026", "Hoàn thành 27/11/2026",
+            [
+                new("Nguyễn Hoàng Yến", "Owner"),
+                new("Phạm Quốc Bảo", "Member")
+            ])
+    ];
 
     private void CloseDialog()
     {

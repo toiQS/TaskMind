@@ -8,12 +8,14 @@ public sealed class GoogleDriveProjectFileStorage(
     string role,
     Guid projectId,
     string environmentKey,
-    GoogleDriveStorage? drive = null)
+    GoogleDriveStorage? drive = null,
+    string? projectName = null)
 {
     private const string StoredFilePrefix = ".taskmind-file-";
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly GoogleDriveStorage _drive = drive ?? GoogleDriveStorage.Shared;
+    private readonly string? _projectName = string.IsNullOrWhiteSpace(projectName) ? null : projectName.Trim();
 
     public async Task<IReadOnlyList<LocalStoredProjectFileVersion>> LoadVersionsAsync(
         CancellationToken cancellationToken = default)
@@ -112,6 +114,96 @@ public sealed class GoogleDriveProjectFileStorage(
         return version;
     }
 
+    public async Task<ProjectDirectoryImportResult> ImportLocalDirectoryAsync(
+        string sourcePath,
+        string uploadedBy,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(uploadedBy);
+        var root = Path.GetFullPath(sourcePath);
+        if (!Directory.Exists(root))
+            throw new DirectoryNotFoundException($"Không tìm thấy thư mục mã nguồn: {root}");
+
+        var folderId = await GetEnvironmentFolderIdAsync(cancellationToken);
+        var existingVersions = await LoadVersionsAsync(cancellationToken);
+        var nextVersions = existingVersions
+            .GroupBy(file => file.TargetPath, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                group => group.Key,
+                group => group.Max(file => GetVersionNumber(file.Version)) + 1,
+                StringComparer.OrdinalIgnoreCase);
+        var skippedFiles = new List<string>();
+        var uploadedCount = 0;
+        var enumerationOptions = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            AttributesToSkip = FileAttributes.ReparsePoint,
+            IgnoreInaccessible = false
+        };
+
+        foreach (var filePath in Directory.EnumerateFiles(root, "*", enumerationOptions))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var relativePath = Path.GetRelativePath(root, filePath);
+            if (relativePath.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                .Any(segment => segment.Equals(".taskmind", StringComparison.OrdinalIgnoreCase)))
+                continue;
+
+            var targetPath = relativePath.Replace(Path.DirectorySeparatorChar, '/');
+            if (new FileInfo(filePath).Length > LocalProjectFileStorage.MaximumContentSizeBytes)
+            {
+                skippedFiles.Add($"{targetPath}: vượt quá giới hạn 1 MB");
+                continue;
+            }
+
+            string content;
+            try
+            {
+                content = await File.ReadAllTextAsync(filePath, StrictUtf8, cancellationToken);
+            }
+            catch (DecoderFallbackException)
+            {
+                skippedFiles.Add($"{targetPath}: không phải tệp UTF-8 dạng văn bản");
+                continue;
+            }
+
+            if (StrictUtf8.GetByteCount(content) > LocalProjectFileStorage.MaximumContentSizeBytes)
+            {
+                skippedFiles.Add($"{targetPath}: vượt quá giới hạn 1 MB");
+                continue;
+            }
+
+            var versionNumber = nextVersions.TryGetValue(targetPath, out var nextVersion)
+                ? nextVersion
+                : 1;
+            var version = new LocalStoredProjectFileVersion(
+                Path.GetFileName(targetPath),
+                targetPath,
+                $"v{versionNumber}",
+                uploadedBy,
+                "Khởi tạo từ mã nguồn trên thiết bị",
+                DateTime.Now,
+                content,
+                false);
+            try
+            {
+                await UploadVersionMetadataAsync(folderId, version, cancellationToken);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                throw new IOException(
+                    $"Tải mã nguồn lên Drive bị dừng sau {uploadedCount} tệp. {exception.Message}",
+                    exception);
+            }
+
+            uploadedCount++;
+            nextVersions[targetPath] = versionNumber + 1;
+        }
+
+        return new(uploadedCount, skippedFiles.Count, skippedFiles);
+    }
+
     public async Task<int> CloneLatestFilesAsync(
         string destinationPath,
         CancellationToken cancellationToken = default)
@@ -124,7 +216,38 @@ public sealed class GoogleDriveProjectFileStorage(
     }
 
     public async Task<string> GetEnvironmentFolderIdAsync(CancellationToken cancellationToken = default) =>
-        await _drive.GetProjectEnvironmentFolderAsync(role, projectId, environmentKey, cancellationToken);
+        _projectName is null
+            ? await _drive.GetProjectEnvironmentFolderAsync(role, projectId, environmentKey, cancellationToken)
+            : await _drive.GetProjectEnvironmentFolderAsync(
+                role, projectId, _projectName, environmentKey, cancellationToken);
+
+    private async Task UploadVersionMetadataAsync(
+        string folderId,
+        LocalStoredProjectFileVersion version,
+        CancellationToken cancellationToken)
+    {
+        var payload = JsonSerializer.SerializeToUtf8Bytes(
+            new StoredVersion(
+                version.FileName,
+                version.TargetPath,
+                version.Version,
+                version.UploadedBy,
+                version.Description,
+                version.UploadedAt,
+                version.Content),
+            JsonOptions);
+
+        if (payload.Length > LocalProjectFileStorage.MaximumContentSizeBytes + 16_384)
+            throw new InvalidDataException("Metadata phiên bản vượt quá giới hạn cho phép.");
+
+        await using var stream = new MemoryStream(payload, writable: false);
+        await _drive.UploadAsync(
+            folderId,
+            $"{StoredFilePrefix}{Guid.NewGuid():N}.json",
+            stream,
+            "application/json",
+            cancellationToken);
+    }
 
     private static string NormalizeTargetPath(string targetPath)
     {
@@ -161,3 +284,8 @@ public sealed class GoogleDriveProjectFileStorage(
         DateTime UploadedAt,
         string Content);
 }
+
+public sealed record ProjectDirectoryImportResult(
+    int UploadedFileCount,
+    int SkippedFileCount,
+    IReadOnlyList<string> SkippedFiles);

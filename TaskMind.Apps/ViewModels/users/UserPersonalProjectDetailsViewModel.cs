@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Net.Http;
+using System.Text.Json;
 using Microsoft.Win32;
 using TaskMind.Apps.Models.Users;
 using TaskMind.Apps.Utilities;
@@ -64,7 +65,7 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
         SaveMilestoneCommand = new RelayCommand(_ => SaveMilestone());
         ConfirmDeleteMilestoneCommand = new RelayCommand(_ => ConfirmDeleteMilestone());
         CancelProgressDialogCommand = new RelayCommand(_ => CancelProgressDialog());
-        ChooseLocalStorageCommand = new RelayCommand(_ => ChooseLocalStorage());
+        ChooseLocalStorageCommand = new AsyncRelayCommand(ChooseLocalStorageAsync);
         CloneSourceCommand = new AsyncRelayCommand(CloneSourceAsync);
         ConnectGoogleDriveCommand = new AsyncRelayCommand(ConnectGoogleDriveAsync);
     }
@@ -91,7 +92,7 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
     public RelayCommand SaveMilestoneCommand { get; }
     public RelayCommand ConfirmDeleteMilestoneCommand { get; }
     public RelayCommand CancelProgressDialogCommand { get; }
-    public RelayCommand ChooseLocalStorageCommand { get; }
+    public AsyncRelayCommand ChooseLocalStorageCommand { get; }
     public AsyncRelayCommand CloneSourceCommand { get; }
     public AsyncRelayCommand ConnectGoogleDriveCommand { get; }
 
@@ -238,6 +239,7 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
             environment,
             "Bạn",
             Project.Id,
+            Project.Title,
             _storageType,
             _storageRoot);
         return viewModel;
@@ -501,7 +503,7 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
         MilestoneDialogMessage = string.Empty;
     }
 
-    private void ChooseLocalStorage()
+    private async Task ChooseLocalStorageAsync()
     {
         var dialog = new OpenFolderDialog
         {
@@ -511,26 +513,68 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
         if (dialog.ShowDialog() != true || string.IsNullOrWhiteSpace(dialog.FolderName))
             return;
 
-        _storageRoot = Path.GetFullPath(dialog.FolderName);
-        _storageType = "Local";
-        Project = Project with
+        var storageRoot = Path.GetFullPath(dialog.FolderName);
+        try
         {
-            SourceStorageRoot = _storageRoot,
-            SourceStorageType = _storageType
-        };
-        foreach (var environment in Environments)
-        {
-            environment.ConfigureStorage(Project.Id, _storageType, _storageRoot);
-            environment.ReloadStoredFiles();
-        }
+            await GoogleDriveStorage.Shared.ValidateConnectionAsync();
+            if (await GoogleDriveStorage.Shared.IsProjectNameInUseAsync(
+                    "users", Project.Title, Project.Id))
+            {
+                SourceSetupStatusMessage = $"Tên dự án “{Project.Title}” đã được sử dụng trên Google Drive.";
+                return;
+            }
 
-        OnPropertyChanged(nameof(IsStorageConfigured));
-        OnPropertyChanged(nameof(IsStorageNotConfigured));
-        OnPropertyChanged(nameof(StorageDisplayAddress));
-        OnPropertyChanged(nameof(CanPromoteSelectedFile));
-        System.Windows.Input.CommandManager.InvalidateRequerySuggested();
-        ProjectUpdated?.Invoke(Project);
-        System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+            var environmentDirectoriesExist = Environments.Any(environment =>
+                Directory.Exists(Path.Combine(storageRoot, environment.Key)));
+            var uploadedCount = 0;
+            var skippedFiles = new List<string>();
+            foreach (var environment in Environments)
+            {
+                var storage = new GoogleDriveProjectFileStorage(
+                    "users", Project.Id, environment.Key, projectName: Project.Title);
+                await storage.GetEnvironmentFolderIdAsync();
+
+                var environmentPath = Path.Combine(storageRoot, environment.Key);
+                if (!Directory.Exists(environmentPath) &&
+                    !(environment.Key == "dev" && !environmentDirectoriesExist))
+                    continue;
+
+                var sourcePath = Directory.Exists(environmentPath) ? environmentPath : storageRoot;
+                var result = await storage.ImportLocalDirectoryAsync(sourcePath, "Bạn");
+                uploadedCount += result.UploadedFileCount;
+                skippedFiles.AddRange(result.SkippedFiles);
+            }
+
+            _storageRoot = storageRoot;
+            _storageType = "GoogleDrive";
+            Project = Project with
+            {
+                SourceStorageRoot = _storageRoot,
+                SourceStorageType = _storageType
+            };
+            foreach (var environment in Environments)
+            {
+                environment.ConfigureStorage(Project.Id, _storageType, _storageRoot);
+                await environment.EnsureDriveFilesLoadedAsync();
+            }
+
+            OnPropertyChanged(nameof(IsStorageConfigured));
+            OnPropertyChanged(nameof(IsStorageNotConfigured));
+            OnPropertyChanged(nameof(StorageDisplayAddress));
+            OnPropertyChanged(nameof(CanPromoteSelectedFile));
+            System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+            ProjectUpdated?.Invoke(Project);
+            SourceSetupStatusMessage = skippedFiles.Count == 0
+                ? $"Đã tạo thư mục dự án trên Drive và tải {uploadedCount} tệp mã nguồn lên."
+                : $"Đã tải {uploadedCount} tệp lên Drive; bỏ qua {skippedFiles.Count} tệp: {string.Join("; ", skippedFiles.Take(3))}" +
+                  (skippedFiles.Count > 3 ? $" và {skippedFiles.Count - 3} tệp khác." : ".");
+        }
+        catch (Exception exception) when (
+            exception is Google.GoogleApiException or HttpRequestException or
+                IOException or InvalidOperationException or JsonException or TaskCanceledException)
+        {
+            SourceSetupStatusMessage = $"Không thể khởi tạo mã nguồn trên Google Drive: {exception.Message}";
+        }
     }
 
     private async Task ConnectGoogleDriveAsync()

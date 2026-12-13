@@ -14,6 +14,7 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
 {
     private readonly string _uploaderName;
     private readonly Guid _projectId;
+    private readonly string _projectName;
     private string _storageType;
     private string _sourcePath;
     private string _pendingFileName = string.Empty;
@@ -31,12 +32,15 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
     public StudentProjectSourceEnvironmentViewModel(
         StudentProjectSourceEnvironment environment,
         string uploaderName,
-        Guid projectId)
+        Guid projectId,
+        string projectName)
     {
         Environment = environment ?? throw new ArgumentNullException(nameof(environment));
         ArgumentException.ThrowIfNullOrWhiteSpace(uploaderName);
         _uploaderName = uploaderName;
         _projectId = projectId;
+        ArgumentException.ThrowIfNullOrWhiteSpace(projectName);
+        _projectName = projectName;
         _storageType = environment.StorageType;
         _sourcePath = environment.SourcePath;
         if (_storageType == "Local")
@@ -45,7 +49,7 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
         _selectedHistoryEntry = History.FirstOrDefault();
         SelectSourceTabCommand = new RelayCommand(SelectSourceTab);
         SelectFileCommand = new RelayCommand(_ => SelectFile());
-        ChooseSourcePathCommand = new RelayCommand(_ => ChooseSourcePath());
+        ChooseSourcePathCommand = new AsyncRelayCommand(ChooseSourcePathAsync);
         CloneSourceCommand = new AsyncRelayCommand(CloneSourceAsync);
         StageSelectedFileCommand = new RelayCommand(_ => StageSelectedFile(), _ => SelectedFile is not null);
         SaveVersionCommand = new AsyncRelayCommand(SaveVersionAsync);
@@ -151,7 +155,7 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
 
     public RelayCommand SelectSourceTabCommand { get; }
     public RelayCommand SelectFileCommand { get; }
-    public RelayCommand ChooseSourcePathCommand { get; }
+    public AsyncRelayCommand ChooseSourcePathCommand { get; }
     public AsyncRelayCommand CloneSourceCommand { get; }
     public RelayCommand StageSelectedFileCommand { get; }
     public AsyncRelayCommand SaveVersionCommand { get; }
@@ -184,7 +188,8 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
 
     private async Task EnsureDriveFilesLoadedAsync()
     {
-        var storedFiles = await new GoogleDriveProjectFileStorage("students", _projectId, Environment.Key)
+        var storedFiles = await new GoogleDriveProjectFileStorage(
+                "students", _projectId, Environment.Key, projectName: _projectName)
             .LoadVersionsAsync();
         ReplaceFileVersions(storedFiles);
         StatusMessage = $"Đã đồng bộ {LatestFiles.Count()} tệp từ Google Drive.";
@@ -245,7 +250,7 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
         }
     }
 
-    private void ChooseSourcePath()
+    private async Task ChooseSourcePathAsync()
     {
         var dialog = new OpenFolderDialog
         {
@@ -254,7 +259,39 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
         if (Directory.Exists(SourcePath))
             dialog.InitialDirectory = SourcePath;
         if (dialog.ShowDialog() == true)
-            SourcePath = dialog.FolderName;
+        {
+            var sourcePath = Path.GetFullPath(dialog.FolderName);
+            SourcePath = sourcePath;
+            try
+            {
+                await GoogleDriveStorage.Shared.ValidateConnectionAsync();
+                if (await GoogleDriveStorage.Shared.IsProjectNameInUseAsync(
+                        "students", _projectName, _projectId))
+                {
+                    StatusMessage = $"Tên dự án “{_projectName}” đã được sử dụng trên Google Drive.";
+                    return;
+                }
+
+                var storage = new GoogleDriveProjectFileStorage(
+                    "students", _projectId, Environment.Key, projectName: _projectName);
+                var result = await storage.ImportLocalDirectoryAsync(sourcePath, _uploaderName);
+                _storageType = "GoogleDrive";
+                Environment.StorageType = _storageType;
+                OnPropertyChanged(nameof(IsGoogleDriveStorage));
+                await LoadDriveVersionsAsync();
+                StatusMessage = result.SkippedFileCount == 0
+                    ? $"Đã tạo thư mục dự án trên Drive và tải {result.UploadedFileCount} tệp mã nguồn lên."
+                    : $"Đã tải {result.UploadedFileCount} tệp lên Drive; bỏ qua {result.SkippedFileCount} tệp: {string.Join("; ", result.SkippedFiles.Take(3))}" +
+                      (result.SkippedFileCount > 3 ? $" và {result.SkippedFileCount - 3} tệp khác." : ".");
+            }
+            catch (Exception exception) when (
+                exception is Google.GoogleApiException or HttpRequestException or
+                    IOException or InvalidOperationException or ArgumentException or
+                    JsonException or TaskCanceledException)
+            {
+                StatusMessage = $"Không thể khởi tạo mã nguồn trên Google Drive: {exception.Message}";
+            }
+        }
     }
 
     private async Task CloneSourceAsync()
@@ -273,7 +310,8 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
         try
         {
             var versions = _storageType == "GoogleDrive"
-                ? await new GoogleDriveProjectFileStorage("students", _projectId, Environment.Key)
+                ? await new GoogleDriveProjectFileStorage(
+                        "students", _projectId, Environment.Key, projectName: _projectName)
                     .LoadVersionsAsync()
                 : new LocalProjectFileStorage(SourcePath).LoadVersions();
             var count = await ProjectFileCloneUtility.CloneLatestFilesAsync(versions, SourcePath);
@@ -290,7 +328,8 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
 
     private async Task LoadDriveVersionsAsync()
     {
-        var storedFiles = await new GoogleDriveProjectFileStorage("students", _projectId, Environment.Key)
+        var storedFiles = await new GoogleDriveProjectFileStorage(
+                "students", _projectId, Environment.Key, projectName: _projectName)
             .LoadVersionsAsync();
         ReplaceFileVersions(storedFiles);
     }
@@ -381,7 +420,8 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
         try
         {
             var storedVersion = _storageType == "GoogleDrive"
-                ? await new GoogleDriveProjectFileStorage("students", _projectId, Environment.Key)
+                ? await new GoogleDriveProjectFileStorage(
+                        "students", _projectId, Environment.Key, projectName: _projectName)
                     .SaveVersionAsync(targetPath, _uploaderName, description, uploadedAt, PendingContent)
                 : await new LocalProjectFileStorage(SourcePath).SaveVersionAsync(
                     targetPath,

@@ -150,6 +150,36 @@
                                        TextWrapping="Wrap"
                                        Margin="0,7,0,16" />
 
+                            <Border Background="#0F1929"
+                                    BorderBrush="#293A52"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="12"
+                                    Margin="0,0,0,16">
+                                <StackPanel>
+                                    <TextBlock Text="MÃ NGUỒN DỰ ÁN"
+                                               Foreground="#60728C"
+                                               FontSize="10"
+                                               FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding SelectedProject.SourceStoragePath, TargetNullValue='Chưa chọn thư mục mã nguồn'}"
+                                               Foreground="#9AAAC2"
+                                               FontSize="10"
+                                               TextTrimming="CharacterEllipsis"
+                                               Margin="0,5,0,8" />
+                                    <Button Content="Chọn thư mục và khởi tạo trên Drive"
+                                            Style="{StaticResource NavButton}"
+                                            Padding="12,7"
+                                            HorizontalAlignment="Left"
+                                            Command="{Binding ChooseProjectSourceCommand}" />
+                                    <TextBlock Text="{Binding ProjectSourceStatusMessage}"
+                                               Foreground="#78B8FF"
+                                               FontSize="10"
+                                               TextWrapping="Wrap"
+                                               Margin="0,8,0,0"
+                                               Visibility="{Binding HasProjectSourceStatusMessage, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                </StackPanel>
+                            </Border>
+
                             <Grid Margin="0,0,0,18">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />

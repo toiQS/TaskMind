@@ -271,10 +271,10 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Visibility="{Binding IsStorageNotConfigured, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <TextBlock Text="Chọn thư mục gốc; TaskMind sẽ tách thư mục dev, test và production."
+                            <TextBlock Text="Chọn thư mục mã nguồn ban đầu; TaskMind sẽ tạo thư mục dự án/môi trường trên Drive và tải mã nguồn lên."
                                        Foreground="#9AAAC2" FontSize="9" Margin="0,0,0,6" />
                             <WrapPanel>
-                                <Button Content="Chọn thư mục trên máy"
+                                <Button Content="Chọn thư mục và khởi tạo Drive"
                                         Style="{StaticResource NavButton}" HorizontalAlignment="Left"
                                         Padding="12,7" Margin="0,0,8,0"
                                         Command="{Binding ChooseLocalStorageCommand}" />
@@ -296,7 +296,7 @@
                                          Style="{StaticResource InputBox}" FontSize="10"
                                          MinHeight="34" Padding="9,7" />
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                    <Button Content="Đổi thư mục"
+                                    <Button Content="Đổi thư mục và đồng bộ"
                                             Style="{StaticResource NavButton}" Padding="10,7"
                                             Margin="8,0,0,0" Command="{Binding ChooseLocalStorageCommand}" />
                                     <Button Content="Google Drive"

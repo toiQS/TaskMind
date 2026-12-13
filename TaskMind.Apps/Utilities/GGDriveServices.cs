@@ -28,6 +28,8 @@ namespace TaskMind.Apps.Utilities
         public string SharedRootFolderId { get; set; } = string.Empty;
         public string ApplicationName { get; set; } = "TaskMind";
 
+
+        // lấy dữ liệu được cấu hình trong môi trường
         public static GoogleDriveOptions FromEnvironment() => new()
         {
             CredentialsPath = Environment.GetEnvironmentVariable("TASKMIND_GOOGLE_DRIVE_CREDENTIALS")
@@ -74,11 +76,119 @@ namespace TaskMind.Apps.Utilities
             return GetProjectEnvironmentFolderCoreAsync(role, projectId, environmentKey, ct);
         }
 
+        public async Task<bool> IsProjectNameInUseAsync(
+            string role,
+            string projectName,
+            Guid? excludingProjectId = null,
+            CancellationToken ct = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(role);
+            ArgumentException.ThrowIfNullOrWhiteSpace(projectName);
+            EnsureConfigured();
+
+            var roleFolderId = await GetOrCreateFolderAsync(role, _options.SharedRootFolderId, ct);
+            var service = await GetServiceAsync(ct);
+            string? pageToken = null;
+            do
+            {
+                var request = service.Files.List();
+                request.Q =
+                    $"mimeType = '{FolderMime}' and '{EscapeQueryValue(roleFolderId)}' in parents and trashed = false";
+                request.Fields = "nextPageToken, files(id, description)";
+                request.PageSize = 1000;
+                request.PageToken = pageToken;
+                request.SupportsAllDrives = true;
+                request.IncludeItemsFromAllDrives = true;
+                var response = await request.ExecuteAsync(ct);
+                if (response.Files.Any(file =>
+                        (!excludingProjectId.HasValue ||
+                         file.Id != excludingProjectId.Value.ToString("N")) &&
+                        string.Equals(file.Description?.Trim(), projectName.Trim(),
+                            StringComparison.OrdinalIgnoreCase)))
+                    return true;
+
+                pageToken = response.NextPageToken;
+            } while (!string.IsNullOrEmpty(pageToken));
+
+            return false;
+        }
+
+        public async Task<string> EnsureProjectFolderAsync(
+            string role,
+            Guid projectId,
+            string projectName,
+            CancellationToken ct = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(projectName);
+            ArgumentException.ThrowIfNullOrWhiteSpace(role);
+            if (projectId == Guid.Empty)
+                throw new ArgumentException("Mã dự án không hợp lệ.", nameof(projectId));
+            var roleFolderId = await GetOrCreateRoleFolderAsync(role, ct);
+            var service = await GetServiceAsync(ct);
+
+            await _folderLock.WaitAsync(ct);
+            try
+            {
+                var projectFolderName = projectId.ToString("N");
+                var list = service.Files.List();
+                list.Q =
+                    $"mimeType = '{FolderMime}' and name = '{EscapeQueryValue(projectFolderName)}' and '{EscapeQueryValue(roleFolderId)}' in parents and trashed = false";
+                list.Fields = "files(id, description)";
+                list.PageSize = 1;
+                list.SupportsAllDrives = true;
+                list.IncludeItemsFromAllDrives = true;
+                var existing = (await list.ExecuteAsync(ct)).Files.FirstOrDefault();
+                if (existing is null)
+                {
+                    var create = service.Files.Create(new GDriveFile
+                    {
+                        Name = projectFolderName,
+                        Description = projectName.Trim(),
+                        MimeType = FolderMime,
+                        Parents = [roleFolderId]
+                    });
+                    create.SupportsAllDrives = true;
+                    return (await create.ExecuteAsync(ct)).Id;
+                }
+
+                if (!string.Equals(existing.Description, projectName.Trim(), StringComparison.Ordinal))
+                {
+                    var update = service.Files.Update(
+                        new GDriveFile { Description = projectName.Trim() },
+                        existing.Id);
+                    update.SupportsAllDrives = true;
+                    await update.ExecuteAsync(ct);
+                }
+
+                return existing.Id;
+            }
+            finally
+            {
+                _folderLock.Release();
+            }
+        }
+
+        public async Task<string> GetProjectEnvironmentFolderAsync(
+            string role,
+            Guid projectId,
+            string projectName,
+            string environmentKey,
+            CancellationToken ct = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(role);
+            ArgumentException.ThrowIfNullOrWhiteSpace(projectName);
+            ArgumentException.ThrowIfNullOrWhiteSpace(environmentKey);
+            if (projectId == Guid.Empty)
+                throw new ArgumentException("Mã dự án không hợp lệ.", nameof(projectId));
+            EnsureConfigured();
+
+            var projectFolderId = await EnsureProjectFolderAsync(role, projectId, projectName, ct);
+            return await GetOrCreateFolderAsync(environmentKey, projectFolderId, ct);
+        }
+
         public async Task ValidateConnectionAsync(CancellationToken ct = default)
         {
-            if (!_options.IsConfigured)
-                throw new InvalidOperationException(
-                    "Google Drive chưa được cấu hình. Hãy đặt TASKMIND_GOOGLE_DRIVE_CREDENTIALS và TASKMIND_GOOGLE_DRIVE_ROOT_FOLDER_ID.");
+            EnsureConfigured();
 
             var service = await GetServiceAsync(ct);
             var get = service.Files.Get(_options.SharedRootFolderId);
@@ -86,6 +196,13 @@ namespace TaskMind.Apps.Utilities
             var root = await get.ExecuteAsync(ct);
             if (root.MimeType != FolderMime)
                 throw new InvalidOperationException("ID thư mục Drive gốc phải trỏ đến một thư mục.");
+        }
+
+        private async Task<string> GetOrCreateRoleFolderAsync(string role, CancellationToken ct)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(role);
+            EnsureConfigured();
+            return await GetOrCreateFolderAsync(role, _options.SharedRootFolderId, ct);
         }
 
         private async Task<string> GetProjectEnvironmentFolderCoreAsync(
@@ -97,6 +214,13 @@ namespace TaskMind.Apps.Utilities
             var roleFolderId = await GetOrCreateFolderAsync(role, _options.SharedRootFolderId, ct);
             var projectFolderId = await GetOrCreateFolderAsync(projectId.ToString("N"), roleFolderId, ct);
             return await GetOrCreateFolderAsync(environmentKey, projectFolderId, ct);
+        }
+
+        private void EnsureConfigured()
+        {
+            if (!_options.IsConfigured)
+                throw new InvalidOperationException(
+                    "Google Drive chưa được cấu hình. Hãy đặt TASKMIND_GOOGLE_DRIVE_CREDENTIALS và TASKMIND_GOOGLE_DRIVE_ROOT_FOLDER_ID.");
         }
 
         // Khởi tạo lười: lần đầu cần dùng mới đăng nhập

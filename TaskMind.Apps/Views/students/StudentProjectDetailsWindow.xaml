@@ -218,7 +218,7 @@
                         <TextBox Text="{Binding SelectedEnvironment.SourcePath, UpdateSourceTrigger=PropertyChanged}"
                                  Style="{StaticResource InputBox}" MinHeight="36" FontSize="10"
                                  IsReadOnly="{Binding IsTeacherViewer}" />
-                        <Button Grid.Column="1" Content="Chọn thư mục"
+                        <Button Grid.Column="1" Content="Chọn thư mục và khởi tạo Drive"
                                 Command="{Binding SelectedEnvironment.ChooseSourcePathCommand}"
                                 IsEnabled="{Binding CanEditProgress}"
                                 Style="{StaticResource NavButton}" Padding="11,7" Margin="8,0,0,0" />
@@ -425,7 +425,7 @@
                                              BorderThickness="1" FontFamily="Consolas" FontSize="10"
                                              Padding="9" SelectionBrush="#31577E"
                                              IsReadOnly="{Binding DataContext.IsTeacherViewer, RelativeSource={RelativeSource AncestorType=Window}}" />
-                                    <Button Content="Lưu phiên bản local"
+                                    <Button Content="Lưu phiên bản mới"
                                             Command="{Binding SelectedEnvironment.SaveVersionCommand}"
                                             IsEnabled="{Binding DataContext.CanEditProgress, RelativeSource={RelativeSource AncestorType=Window}}"
                                             HorizontalAlignment="Left" Style="{StaticResource PrimaryButton}"
