@@ -28,19 +28,7 @@ public sealed class GoogleDriveProjectFileStorage(
                      file.Name.StartsWith(StoredFilePrefix, StringComparison.Ordinal) &&
                      file.MimeType == "application/json"))
         {
-            var bytes = await _drive.DownloadFileContentAsync(file.Id, cancellationToken);
-            var stored = JsonSerializer.Deserialize<StoredVersion>(bytes, JsonOptions)
-                         ?? throw new InvalidDataException($"Metadata phiên bản {file.Name} không hợp lệ.");
-            ValidateStoredVersion(stored);
-            versions.Add(new(
-                stored.FileName,
-                stored.TargetPath,
-                stored.Version,
-                stored.UploadedBy,
-                stored.Description,
-                stored.UploadedAt,
-                stored.Content,
-                false));
+            versions.Add(await LoadVersionsAsync(file.Id, cancellationToken));
         }
 
         var latestByPath = versions
@@ -56,6 +44,29 @@ public sealed class GoogleDriveProjectFileStorage(
             .Select(file => latestByPath[file.TargetPath] == file ? file : file with { IsHidden = true })
             .OrderByDescending(file => file.UploadedAt)
             .ToArray();
+    }
+
+    public async Task<LocalStoredProjectFileVersion> LoadVersionsAsync(
+        string fileId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileId);
+
+        var bytes = await _drive.DownloadFileContentAsync(fileId, cancellationToken);
+        var stored = JsonSerializer.Deserialize<StoredVersion>(bytes, JsonOptions)
+                     ?? throw new InvalidDataException($"Metadata phiên bản {fileId} không hợp lệ.");
+        ValidateStoredVersion(stored);
+
+        return new LocalStoredProjectFileVersion(
+            Path.GetFileName(stored.TargetPath),
+            stored.TargetPath,
+            stored.Version,
+            stored.UploadedBy,
+            stored.Description,
+            stored.UploadedAt,
+            stored.Content,
+            false,
+            fileId);
     }
 
     public async Task<LocalStoredProjectFileVersion> SaveVersionAsync(
@@ -81,7 +92,7 @@ public sealed class GoogleDriveProjectFileStorage(
             .DefaultIfEmpty(0)
             .Max() + 1;
         var version = new LocalStoredProjectFileVersion(
-            Path.GetFileName(targetPath),
+            Path.GetFileName(targetPath)+"-"+$"v{versionNumber}",
             targetPath,
             $"v{versionNumber}",
             uploadedBy,
@@ -105,13 +116,13 @@ public sealed class GoogleDriveProjectFileStorage(
 
         var folderId = await GetEnvironmentFolderIdAsync(cancellationToken);
         await using var stream = new MemoryStream(payload, writable: false);
-        await _drive.UploadAsync(
+        var fileId = await _drive.UploadAsync(
             folderId,
             $"{StoredFilePrefix}{Guid.NewGuid():N}.json",
             stream,
             "application/json",
             cancellationToken);
-        return version;
+        return version with { GoogleDriveFileId = fileId };
     }
 
     public async Task<ProjectDirectoryImportResult> ImportLocalDirectoryAsync(

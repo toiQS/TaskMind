@@ -586,7 +586,8 @@ public sealed class UserProjectEnvironmentViewModel : ViewModelBase
             file.Description,
             file.UploadedAt,
             file.Content,
-            file.IsHidden);
+            file.IsHidden,
+            file.GoogleDriveFileId);
 
     private void SaveNote()
     {

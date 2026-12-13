@@ -31,4 +31,5 @@ public sealed record UserProjectFileVersion(
     string Description,
     DateTime UploadedAt,
     string Content,
-    bool IsHidden);
+    bool IsHidden,
+    string? GoogleDriveFileId = null);

@@ -493,7 +493,8 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
             file.Description,
             file.UploadedAt,
             file.Content,
-            file.IsHidden);
+            file.IsHidden,
+            file.GoogleDriveFileId);
 
     private void SelectSourceTab(object? parameter)
     {

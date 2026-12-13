@@ -164,4 +164,5 @@ public sealed record LocalStoredProjectFileVersion(
     string Description,
     DateTime UploadedAt,
     string Content,
-    bool IsHidden);
+    bool IsHidden,
+    string? GoogleDriveFileId = null);

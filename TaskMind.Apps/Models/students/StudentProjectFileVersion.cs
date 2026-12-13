@@ -8,4 +8,5 @@ public sealed record StudentProjectFileVersion(
     string Description,
     DateTime UploadedAt,
     string Content,
-    bool IsHidden);
+    bool IsHidden,
+    string? GoogleDriveFileId = null);

@@ -522,7 +522,8 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
             file.Description,
             file.UploadedAt,
             file.Content,
-            file.IsHidden);
+            file.IsHidden,
+            file.GoogleDriveFileId);
 
     private void SaveNote()
     {
