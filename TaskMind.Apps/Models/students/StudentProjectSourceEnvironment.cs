@@ -10,6 +10,7 @@ public sealed class StudentProjectSourceEnvironment(
     public string Key { get; } = key;
     public string Title { get; } = title;
     public string SourcePath { get; set; } = sourcePath;
+    public string StorageType { get; set; } = "Local";
     public ObservableCollection<StudentProjectFileVersion> FileVersions { get; } = [];
     public ObservableCollection<StudentProjectSourceChange> Changes { get; } = [];
     public ObservableCollection<StudentProjectSourceHistoryEntry> History { get; } = [];

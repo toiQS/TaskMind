@@ -1,6 +1,7 @@
 using Microsoft.Win32;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -12,6 +13,8 @@ namespace TaskMind.Apps.ViewModels.Staffs;
 public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
 {
     private readonly string _uploaderName;
+    private readonly Guid _projectId;
+    private string? _storageType;
     private StaffProjectChange? _selectedChange;
     private StaffProjectHistoryEntry? _selectedHistoryEntry;
     private StaffProjectFileVersion? _selectedUploadedFile;
@@ -35,15 +38,17 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
         ArgumentException.ThrowIfNullOrWhiteSpace(uploaderName);
         Environment = environment;
         _uploaderName = uploaderName;
+        _projectId = projectId ?? Guid.Empty;
         Changes = new ObservableCollection<StaffProjectChange>(environment.Changes);
         History = new ObservableCollection<StaffProjectHistoryEntry>(environment.History);
         Logs = new ObservableCollection<string>(environment.Logs);
         FileVersions = [];
         PendingUploadFiles = [];
-        _isStorageConfigured = storageType == "Local";
+        _storageType = storageType;
+        _isStorageConfigured = storageType is "Local" or "GoogleDrive";
         _sourcePath = sourcePathOverride ?? ResolveSourcePath(
             environment, projectId, storageType, storageRoot);
-        if (_isStorageConfigured && !string.IsNullOrWhiteSpace(_sourcePath))
+        if (_storageType == "Local" && !string.IsNullOrWhiteSpace(_sourcePath))
             LoadStoredFiles();
         _selectedChange = Changes.FirstOrDefault();
         _selectedHistoryEntry = History.FirstOrDefault();
@@ -53,6 +58,7 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
         SelectUploadFilesCommand = new RelayCommand(_ => SelectUploadFiles());
         UploadSelectedFileCommand = new AsyncRelayCommand(UploadSelectedFileAsync);
         StageLatestFileCommand = new RelayCommand(_ => StageLatestFileForUpdate(), _ => SelectedUploadedFile is not null);
+        RefreshDriveFilesCommand = new AsyncRelayCommand(LoadDriveFilesAsync);
     }
 
     public StaffProjectEnvironment Environment { get; }
@@ -72,6 +78,7 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
     public bool HasSelectedUploadedFile => SelectedUploadedFile is not null;
     public bool HasNoSelectedFile => !HasSelectedPendingUploadFile && !HasSelectedUploadedFile;
     public bool IsStorageConfigured => _isStorageConfigured;
+    public bool IsGoogleDriveStorage => _storageType == "GoogleDrive";
 
     public string SourcePath
     {
@@ -180,6 +187,7 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
     public RelayCommand SelectUploadFilesCommand { get; }
     public AsyncRelayCommand UploadSelectedFileCommand { get; }
     public RelayCommand StageLatestFileCommand { get; }
+    public AsyncRelayCommand RefreshDriveFilesCommand { get; }
 
     public async Task<bool> SavePromotedFileAsync(StaffProjectFileVersion file, string sourceEnvironmentTitle)
     {
@@ -205,15 +213,56 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
 
     internal void ConfigureStorage(Guid projectId, string storageType, string? storageRoot)
     {
-        _isStorageConfigured = storageType == "Local";
+        _storageType = storageType;
+        _isStorageConfigured = storageType is "Local" or "GoogleDrive";
         OnPropertyChanged(nameof(IsStorageConfigured));
+        OnPropertyChanged(nameof(IsGoogleDriveStorage));
         SourcePath = ResolveSourcePath(Environment, projectId, storageType, storageRoot);
     }
 
     internal void ReloadStoredFiles()
     {
-        if (_isStorageConfigured && !string.IsNullOrWhiteSpace(SourcePath))
+        if (_storageType == "Local" && !string.IsNullOrWhiteSpace(SourcePath))
             LoadStoredFiles();
+    }
+
+    internal async Task LoadDriveFilesAsync()
+    {
+        if (_storageType != "GoogleDrive")
+            return;
+
+        try
+        {
+            await EnsureDriveFilesLoadedAsync();
+        }
+        catch (Exception exception) when (
+            exception is Google.GoogleApiException or HttpRequestException or
+                IOException or InvalidOperationException or JsonException or TaskCanceledException)
+        {
+            StatusMessage = $"Không thể tải danh sách file từ Google Drive: {exception.Message}";
+        }
+    }
+
+    internal async Task EnsureDriveFilesLoadedAsync()
+    {
+        var storedFiles = await new GoogleDriveProjectFileStorage("staffs", _projectId, Key)
+            .LoadVersionsAsync();
+        ReplaceFileVersions(storedFiles);
+        StatusMessage = $"Đã đồng bộ {LatestFiles.Count()} tệp từ Google Drive.";
+    }
+
+    internal async Task<int> CloneFromDriveAsync(
+        string destinationPath,
+        CancellationToken cancellationToken = default)
+    {
+        if (_storageType != "GoogleDrive")
+            throw new InvalidOperationException("Môi trường chưa được cấu hình với Google Drive.");
+
+        var storage = new GoogleDriveProjectFileStorage("staffs", _projectId, Key);
+        var count = await storage.CloneLatestFilesAsync(destinationPath, cancellationToken);
+        SourcePath = destinationPath;
+        StatusMessage = $"Đã clone {count} tệp mới nhất từ Google Drive vào {destinationPath}.";
+        return count;
     }
 
     private void SelectSourceTab(object? parameter)
@@ -324,7 +373,7 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
             StatusMessage = "Vui lòng chọn một tệp trong danh sách chờ tải lên.";
             return;
         }
-        if (string.IsNullOrWhiteSpace(SourcePath))
+        if (_storageType == "Local" && string.IsNullOrWhiteSpace(SourcePath))
         {
             StatusMessage = "Vui lòng chọn hoặc nhập đường dẫn mã nguồn trước khi tải tệp.";
             return;
@@ -347,6 +396,23 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
             return;
         }
 
+        if (_storageType == "GoogleDrive")
+        {
+            try
+            {
+                var storedFiles = await new GoogleDriveProjectFileStorage("staffs", _projectId, Key)
+                    .LoadVersionsAsync();
+                ReplaceFileVersions(storedFiles);
+            }
+            catch (Exception exception) when (
+                exception is Google.GoogleApiException or HttpRequestException or
+                    IOException or InvalidOperationException or JsonException or TaskCanceledException)
+            {
+                StatusMessage = $"Không thể đồng bộ phiên bản Drive trước khi tải lên: {exception.Message}";
+                return;
+            }
+        }
+
         var previousVersions = FileVersions
             .Where(file => string.Equals(file.TargetPath, targetPath, StringComparison.OrdinalIgnoreCase))
             .ToArray();
@@ -364,18 +430,23 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
         StaffProjectFileVersion version;
         try
         {
-            var storedVersion = await new LocalProjectFileStorage(SourcePath).SaveVersionAsync(
-                targetPath,
-                $"v{nextVersion}",
-                UploaderName,
-                description,
-                uploadedAt,
-                pendingFile.Content);
+            var storedVersion = _storageType == "GoogleDrive"
+                ? await new GoogleDriveProjectFileStorage("staffs", _projectId, Key)
+                    .SaveVersionAsync(targetPath, UploaderName, description, uploadedAt, pendingFile.Content)
+                : await new LocalProjectFileStorage(SourcePath).SaveVersionAsync(
+                    targetPath,
+                    $"v{nextVersion}",
+                    UploaderName,
+                    description,
+                    uploadedAt,
+                    pendingFile.Content);
             version = ToStaffFileVersion(storedVersion);
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or
-                CryptographicException or JsonException or ArgumentException)
+                CryptographicException or JsonException or ArgumentException or
+                InvalidOperationException or Google.GoogleApiException or
+                HttpRequestException or TaskCanceledException)
         {
             StatusMessage = $"Không thể lưu {fileName}: {exception.Message}";
             return;
@@ -409,7 +480,9 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
         SelectedPendingUploadFile = PendingUploadFiles.Count == 0
             ? null
             : PendingUploadFiles[Math.Min(pendingIndex, PendingUploadFiles.Count - 1)];
-        StatusMessage = $"Đã lưu {fileName} ({version.Version}) vào kho file local. Phiên bản cũ được giữ lại.";
+        StatusMessage = _storageType == "GoogleDrive"
+            ? $"Đã tải {fileName} ({version.Version}) lên Google Drive. Phiên bản cũ được giữ lại."
+            : $"Đã lưu {fileName} ({version.Version}) vào kho file local. Phiên bản cũ được giữ lại.";
     }
 
     private void LoadStoredFiles()
@@ -429,6 +502,15 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
         {
             StatusMessage = $"Không thể đọc kho file local: {exception.Message}";
         }
+    }
+
+    private void ReplaceFileVersions(IReadOnlyList<LocalStoredProjectFileVersion> storedFiles)
+    {
+        FileVersions.Clear();
+        foreach (var file in storedFiles)
+            FileVersions.Add(ToStaffFileVersion(file));
+        OnPropertyChanged(nameof(LatestFiles));
+        SelectedUploadedFile = LatestFiles.FirstOrDefault();
     }
 
     private static StaffProjectFileVersion ToStaffFileVersion(LocalStoredProjectFileVersion file) =>

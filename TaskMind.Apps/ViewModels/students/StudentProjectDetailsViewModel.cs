@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Net.Http;
 using TaskMind.Apps.Models.Students;
 using TaskMind.Apps.Utilities;
 
@@ -9,6 +10,7 @@ public sealed class StudentProjectDetailsViewModel : ViewModelBase
 {
     private string _selectedTab = "Overview";
     private StudentProjectSourceEnvironmentViewModel? _selectedEnvironment;
+    private string _sourceSetupStatusMessage = string.Empty;
 
     public StudentProjectDetailsViewModel(
         StudentProject project,
@@ -22,11 +24,13 @@ public sealed class StudentProjectDetailsViewModel : ViewModelBase
             GetSourceEnvironments(project).Select(environment =>
                 new StudentProjectSourceEnvironmentViewModel(
                     environment,
-                    uploaderName ?? StudentProjectsViewModel.PreviewStudentName)));
+                    uploaderName ?? StudentProjectsViewModel.PreviewStudentName,
+                    project.Id)));
         _selectedEnvironment = SourceEnvironments.FirstOrDefault();
         foreach (var environment in SourceEnvironments)
             environment.PropertyChanged += OnEnvironmentPropertyChanged;
         PromoteSelectedFileCommand = new AsyncRelayCommand(PromoteSelectedFileAsync, () => CanPromoteSelectedFile);
+        ConnectGoogleDriveCommand = new AsyncRelayCommand(ConnectGoogleDriveAsync);
         foreach (var milestone in Project.Milestones)
         {
             foreach (var task in milestone.Tasks)
@@ -43,9 +47,17 @@ public sealed class StudentProjectDetailsViewModel : ViewModelBase
     public bool CanEditProgress => !IsTeacherViewer;
     public bool CanPromoteSourceFiles =>
         IsTeacherViewer || Project.Role.Contains("Trưởng nhóm", StringComparison.OrdinalIgnoreCase);
+    public bool IsGoogleDriveConnected =>
+        SourceEnvironments.Count > 0 && SourceEnvironments.All(environment => environment.IsGoogleDriveStorage);
     public ObservableCollection<StudentProjectSourceEnvironmentViewModel> SourceEnvironments { get; }
     public RelayCommand SelectTabCommand { get; }
     public AsyncRelayCommand PromoteSelectedFileCommand { get; }
+    public AsyncRelayCommand ConnectGoogleDriveCommand { get; }
+    public string SourceSetupStatusMessage
+    {
+        get => _sourceSetupStatusMessage;
+        private set => SetProperty(ref _sourceSetupStatusMessage, value);
+    }
     public bool IsOverviewSelected => _selectedTab == "Overview";
     public bool IsMembersSelected => _selectedTab == "Members";
     public bool IsProgressSelected => _selectedTab == "Progress";
@@ -123,6 +135,27 @@ public sealed class StudentProjectDetailsViewModel : ViewModelBase
         else
         {
             PromotionStatusMessage = targetEnvironment.StatusMessage;
+        }
+    }
+
+    private async Task ConnectGoogleDriveAsync()
+    {
+        try
+        {
+            await GoogleDriveStorage.Shared.ValidateConnectionAsync();
+            foreach (var environment in SourceEnvironments)
+                await environment.ConfigureGoogleDriveAsync();
+
+            OnPropertyChanged(nameof(IsGoogleDriveConnected));
+            SourceSetupStatusMessage = "Đã kết nối Google Drive dùng chung cho dự án.";
+            OnPropertyChanged(nameof(CanPromoteSelectedFile));
+            System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+        }
+        catch (Exception exception) when (
+            exception is Google.GoogleApiException or HttpRequestException or
+                IOException or InvalidOperationException or TaskCanceledException)
+        {
+            SourceSetupStatusMessage = $"Không thể kết nối Google Drive: {exception.Message}";
         }
     }
 

@@ -1,0 +1,163 @@
+using System.IO;
+using System.Text;
+using System.Text.Json;
+
+namespace TaskMind.Apps.Utilities;
+
+public sealed class GoogleDriveProjectFileStorage(
+    string role,
+    Guid projectId,
+    string environmentKey,
+    GoogleDriveStorage? drive = null)
+{
+    private const string StoredFilePrefix = ".taskmind-file-";
+    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private readonly GoogleDriveStorage _drive = drive ?? GoogleDriveStorage.Shared;
+
+    public async Task<IReadOnlyList<LocalStoredProjectFileVersion>> LoadVersionsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var folderId = await GetEnvironmentFolderIdAsync(cancellationToken);
+        var files = await _drive.ListFilesAsync(folderId, cancellationToken);
+        var versions = new List<LocalStoredProjectFileVersion>();
+
+        foreach (var file in files.Where(file =>
+                     file.Name.StartsWith(StoredFilePrefix, StringComparison.Ordinal) &&
+                     file.MimeType == "application/json"))
+        {
+            var bytes = await _drive.DownloadFileContentAsync(file.Id, cancellationToken);
+            var stored = JsonSerializer.Deserialize<StoredVersion>(bytes, JsonOptions)
+                         ?? throw new InvalidDataException($"Metadata phiên bản {file.Name} không hợp lệ.");
+            ValidateStoredVersion(stored);
+            versions.Add(new(
+                stored.FileName,
+                stored.TargetPath,
+                stored.Version,
+                stored.UploadedBy,
+                stored.Description,
+                stored.UploadedAt,
+                stored.Content,
+                false));
+        }
+
+        var latestByPath = versions
+            .GroupBy(file => file.TargetPath, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                group => group.Key,
+                group => group.OrderByDescending(file => GetVersionNumber(file.Version))
+                    .ThenByDescending(file => file.UploadedAt)
+                    .First(),
+                StringComparer.OrdinalIgnoreCase);
+
+        return versions
+            .Select(file => latestByPath[file.TargetPath] == file ? file : file with { IsHidden = true })
+            .OrderByDescending(file => file.UploadedAt)
+            .ToArray();
+    }
+
+    public async Task<LocalStoredProjectFileVersion> SaveVersionAsync(
+        string targetPath,
+        string uploadedBy,
+        string description,
+        DateTime uploadedAt,
+        string content,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(uploadedBy);
+        ArgumentNullException.ThrowIfNull(description);
+        ArgumentNullException.ThrowIfNull(content);
+        targetPath = NormalizeTargetPath(targetPath);
+        if (StrictUtf8.GetByteCount(content) > LocalProjectFileStorage.MaximumContentSizeBytes)
+            throw new InvalidDataException("Nội dung file vượt quá giới hạn 1 MB.");
+
+        var previousVersions = (await LoadVersionsAsync(cancellationToken))
+            .Where(file => string.Equals(file.TargetPath, targetPath, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        var versionNumber = previousVersions
+            .Select(file => GetVersionNumber(file.Version))
+            .DefaultIfEmpty(0)
+            .Max() + 1;
+        var version = new LocalStoredProjectFileVersion(
+            Path.GetFileName(targetPath),
+            targetPath,
+            $"v{versionNumber}",
+            uploadedBy,
+            description,
+            uploadedAt,
+            content,
+            false);
+        var payload = JsonSerializer.SerializeToUtf8Bytes(
+            new StoredVersion(
+                version.FileName,
+                version.TargetPath,
+                version.Version,
+                version.UploadedBy,
+                version.Description,
+                version.UploadedAt,
+                version.Content),
+            JsonOptions);
+
+        if (payload.Length > LocalProjectFileStorage.MaximumContentSizeBytes + 16_384)
+            throw new InvalidDataException("Metadata phiên bản vượt quá giới hạn cho phép.");
+
+        var folderId = await GetEnvironmentFolderIdAsync(cancellationToken);
+        await using var stream = new MemoryStream(payload, writable: false);
+        await _drive.UploadAsync(
+            folderId,
+            $"{StoredFilePrefix}{Guid.NewGuid():N}.json",
+            stream,
+            "application/json",
+            cancellationToken);
+        return version;
+    }
+
+    public async Task<int> CloneLatestFilesAsync(
+        string destinationPath,
+        CancellationToken cancellationToken = default)
+    {
+        var versions = await LoadVersionsAsync(cancellationToken);
+        return await ProjectFileCloneUtility.CloneLatestFilesAsync(
+            versions,
+            destinationPath,
+            cancellationToken);
+    }
+
+    public async Task<string> GetEnvironmentFolderIdAsync(CancellationToken cancellationToken = default) =>
+        await _drive.GetProjectEnvironmentFolderAsync(role, projectId, environmentKey, cancellationToken);
+
+    private static string NormalizeTargetPath(string targetPath)
+    {
+        var normalized = targetPath.Trim().Replace('\\', '/');
+        if (normalized.Length == 0 ||
+            Path.IsPathRooted(normalized) ||
+            normalized.Contains(':') ||
+            normalized.Split('/').Any(segment => segment is "" or "." or ".."))
+            throw new ArgumentException("Đường dẫn file phải là đường dẫn tương đối hợp lệ.", nameof(targetPath));
+        return normalized;
+    }
+
+    private static int GetVersionNumber(string version) =>
+        int.TryParse(version.TrimStart('v', 'V'), out var number) ? number : 0;
+
+    private static void ValidateStoredVersion(StoredVersion stored)
+    {
+        if (string.IsNullOrWhiteSpace(stored.FileName) ||
+            string.IsNullOrWhiteSpace(stored.Version) ||
+            string.IsNullOrWhiteSpace(stored.UploadedBy))
+            throw new InvalidDataException("Metadata phiên bản trên Drive thiếu trường bắt buộc.");
+
+        NormalizeTargetPath(stored.TargetPath);
+        if (StrictUtf8.GetByteCount(stored.Content) > LocalProjectFileStorage.MaximumContentSizeBytes)
+            throw new InvalidDataException("Nội dung file trên Drive vượt quá giới hạn 1 MB.");
+    }
+
+    private sealed record StoredVersion(
+        string FileName,
+        string TargetPath,
+        string Version,
+        string UploadedBy,
+        string Description,
+        DateTime UploadedAt,
+        string Content);
+}

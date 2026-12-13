@@ -1,6 +1,7 @@
 using Microsoft.Win32;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Net.Http;
 using System.Text;
 using TaskMind.Apps.Models.locals;
 using TaskMind.Apps.Models.Staffs;
@@ -83,7 +84,8 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
         ConfirmDeleteMilestoneCommand = new RelayCommand(_ => ConfirmDeleteMilestone());
         CancelProgressDialogCommand = new RelayCommand(_ => CancelProgressDialog());
         ChooseLocalStorageCommand = new RelayCommand(_ => ChooseLocalStorage());
-        CloneSourceCommand = new RelayCommand(_ => CloneSource(), _ => IsStorageConfigured);
+        CloneSourceCommand = new AsyncRelayCommand(CloneSourceAsync, () => IsStorageConfigured);
+        ConnectGoogleDriveCommand = new AsyncRelayCommand(ConnectGoogleDriveAsync);
         PromoteSelectedFileCommand = new AsyncRelayCommand(PromoteSelectedFileAsync, () => CanPromoteSelectedFile);
     }
 
@@ -127,7 +129,7 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
         CanManageProgress &&
         SelectedEnvironment?.SelectedUploadedFile is not null &&
         GetNextEnvironment(SelectedEnvironment) is { IsStorageConfigured: true } target &&
-        !string.IsNullOrWhiteSpace(target.SourcePath);
+        (target.IsGoogleDriveStorage || !string.IsNullOrWhiteSpace(target.SourcePath));
     public bool HasMilestones => Milestones.Count > 0;
     public bool HasNoMilestones => !HasMilestones;
     public int MilestoneCount => Milestones.Count;
@@ -252,14 +254,14 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
     public bool IsSourceTabSelected => SelectedMainTab == "Source";
     public bool IsSourceNotCloned => !Project.IsSourceCloned;
     public bool IsStorageConfigured =>
-        _storageType == "Local";
+        _storageType is "Local" or "GoogleDrive";
     public bool IsStorageNotConfigured => !IsStorageConfigured;
     public bool IsLocalStorageConfigured => _storageType == "Local";
+    public bool IsGoogleDriveStorageConfigured => _storageType == "GoogleDrive";
     public string StorageDisplayAddress => _storageType switch
     {
-        /// load dữ liệu từ local storage, nếu chưa chọn thì hiển thị thông báo
-        
         "Local" => _storageRoot ?? string.Empty,
+        "GoogleDrive" => "Google Drive · thư mục dùng chung TaskMind",
         _ => "Chưa chọn nơi lưu trữ"
     };
     private ProjectStaffLocalModel? LoadSavedProjectStaff(StaffProject project)
@@ -401,7 +403,8 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
     public RelayCommand SelectMainTabCommand { get; }
     public RelayCommand SelectEnvironmentCommand { get; }
     public RelayCommand ChooseLocalStorageCommand { get; }
-    public RelayCommand CloneSourceCommand { get; }
+    public AsyncRelayCommand CloneSourceCommand { get; }
+    public AsyncRelayCommand ConnectGoogleDriveCommand { get; }
     public AsyncRelayCommand PromoteSelectedFileCommand { get; }
 
     public event Action<StaffProject>? ProjectUpdated;
@@ -420,6 +423,24 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
             return;
 
         ConfigureStorage("Local", dialog.FolderName.Trim());
+    }
+
+    private async Task ConnectGoogleDriveAsync()
+    {
+        try
+        {
+            await GoogleDriveStorage.Shared.ValidateConnectionAsync();
+            ConfigureStorage("GoogleDrive", null);
+            foreach (var environment in Environments)
+                await environment.EnsureDriveFilesLoadedAsync();
+            SourceSetupStatusMessage = "Đã kết nối Google Drive dùng chung cho dự án.";
+        }
+        catch (Exception exception) when (
+            exception is Google.GoogleApiException or HttpRequestException or
+                IOException or InvalidOperationException or TaskCanceledException)
+        {
+            SourceSetupStatusMessage = $"Không thể kết nối Google Drive: {exception.Message}";
+        }
     }
 
     private void ConfigureStorage(string storageType, string? storageRoot)
@@ -460,17 +481,54 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
 
     }
 
-    private void CloneSource()
+    private async Task CloneSourceAsync()
     {
         if (!IsStorageConfigured)
         {
-            SourceSetupStatusMessage = "Chọn nơi lưu mã nguồn trước khi clone.";
+            SourceSetupStatusMessage = "Chọn Local hoặc kết nối Google Drive trước khi clone.";
             return;
         }
 
-        //SourceSetupStatusMessage =
-        //    $"Chức năng clone mã nguồn sẽ được triển khai sau. Thư mục đích: {StorageDisplayAddress}";
+        if (SelectedEnvironment is not { } environment)
+        {
+            SourceSetupStatusMessage = "Chưa chọn môi trường để clone.";
+            return;
+        }
 
+        var dialog = new OpenFolderDialog
+        {
+            Title = $"Chọn thư mục clone mã nguồn · {environment.Title}",
+            InitialDirectory = Directory.Exists(environment.SourcePath) ? environment.SourcePath : null
+        };
+        if (dialog.ShowDialog() != true || string.IsNullOrWhiteSpace(dialog.FolderName))
+            return;
+
+        try
+        {
+            int count;
+            if (_storageType == "GoogleDrive")
+            {
+                count = await environment.CloneFromDriveAsync(dialog.FolderName);
+            }
+            else
+            {
+                var versions = new LocalProjectFileStorage(environment.SourcePath).LoadVersions();
+                count = await ProjectFileCloneUtility.CloneLatestFilesAsync(versions, dialog.FolderName);
+            }
+
+            Project = Project with { IsSourceCloned = true };
+            OnPropertyChanged(nameof(IsSourceNotCloned));
+            SaveProjectStorage();
+            ProjectUpdated?.Invoke(Project);
+            SourceSetupStatusMessage = $"Đã clone {count} tệp từ {StorageDisplayAddress} vào {dialog.FolderName}.";
+        }
+        catch (Exception exception) when (
+            exception is Google.GoogleApiException or HttpRequestException or IOException or
+                UnauthorizedAccessException or InvalidOperationException or ArgumentException or
+                System.Text.Json.JsonException or TaskCanceledException)
+        {
+            SourceSetupStatusMessage = $"Không thể clone mã nguồn: {exception.Message}";
+        }
     }
 
     public void RefreshMembers(IEnumerable<StaffProjectMember> members)

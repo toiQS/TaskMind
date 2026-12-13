@@ -273,9 +273,15 @@
                         <StackPanel Visibility="{Binding IsStorageNotConfigured, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <TextBlock Text="Chọn thư mục gốc; TaskMind sẽ tách thư mục dev, test và production."
                                        Foreground="#9AAAC2" FontSize="9" Margin="0,0,0,6" />
-                            <Button Content="Chọn thư mục trên máy"
-                                    Style="{StaticResource NavButton}" HorizontalAlignment="Left"
-                                    Padding="12,7" Command="{Binding ChooseLocalStorageCommand}" />
+                            <WrapPanel>
+                                <Button Content="Chọn thư mục trên máy"
+                                        Style="{StaticResource NavButton}" HorizontalAlignment="Left"
+                                        Padding="12,7" Margin="0,0,8,0"
+                                        Command="{Binding ChooseLocalStorageCommand}" />
+                                <Button Content="Kết nối Google Drive"
+                                        Style="{StaticResource PrimaryButton}"
+                                        Padding="12,7" Command="{Binding ConnectGoogleDriveCommand}" />
+                            </WrapPanel>
                         </StackPanel>
                         <StackPanel Grid.ColumnSpan="2"
                                     Visibility="{Binding IsStorageConfigured, Converter={StaticResource BooleanToVisibilityConverter}}">
@@ -293,6 +299,9 @@
                                     <Button Content="Đổi thư mục"
                                             Style="{StaticResource NavButton}" Padding="10,7"
                                             Margin="8,0,0,0" Command="{Binding ChooseLocalStorageCommand}" />
+                                    <Button Content="Google Drive"
+                                            Style="{StaticResource NavButton}" Padding="10,7"
+                                            Margin="8,0,0,0" Command="{Binding ConnectGoogleDriveCommand}" />
                                     <Button Content="Clone mã nguồn"
                                             Style="{StaticResource NavButton}" Padding="12,7"
                                             Margin="8,0,0,0" Command="{Binding CloneSourceCommand}" />
@@ -504,6 +513,11 @@
                                             Style="{StaticResource PrimaryButton}" FontSize="10"
                                             Padding="12,8" HorizontalAlignment="Left" Margin="0,8,0,0"
                                             Visibility="{Binding SelectedEnvironment.HasSelectedPendingUploadFile, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <Button Content="Đồng bộ file từ Google Drive"
+                                            Command="{Binding SelectedEnvironment.RefreshDriveFilesCommand}"
+                                            Style="{StaticResource NavButton}" FontSize="9"
+                                            Padding="10,6" HorizontalAlignment="Left" Margin="0,7,0,0"
+                                            Visibility="{Binding SelectedEnvironment.IsGoogleDriveStorage, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                     <Button Content="Cập nhật file này"
                                             Command="{Binding SelectedEnvironment.StageLatestFileCommand}"
                                             Style="{StaticResource NavButton}" FontSize="10"
