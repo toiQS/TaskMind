@@ -5,11 +5,14 @@ using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Represents a command to create a course.</summary>
 public sealed record CreateCourseCommand(Guid SchoolId, string Name, Guid TeacherId)
     : IRequest<ServiceResult<Guid>>;
 
+/// <summary>Handles course management workflows.</summary>
 public sealed partial class CourseManagementHandlers : IRequestHandler<CreateCourseCommand, ServiceResult<Guid>>
 {
+    /// <summary>Processes the request to create a course.</summary>
     public async Task<ServiceResult<Guid>> Handle(
         CreateCourseCommand command, CancellationToken ct)
     {

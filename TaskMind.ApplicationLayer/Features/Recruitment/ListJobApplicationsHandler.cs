@@ -4,6 +4,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Recruitment;
 
+/// <summary>Handles the workflow to list applications for a job posting.</summary>
 public sealed class ListJobApplicationsHandler
     : IRequestHandler<ListJobApplicationsQuery, ServiceResult<JobApplicationPageDto>>
 {
@@ -15,6 +16,7 @@ public sealed class ListJobApplicationsHandler
         _session = session;
     }
 
+    /// <summary>Processes the request to list applications for a job posting.</summary>
     public async Task<ServiceResult<JobApplicationPageDto>> Handle(ListJobApplicationsQuery query, CancellationToken ct)
     {
         if (!RecruitmentRules.TryPaging(query.Page, query.PageSize, out var skip))

@@ -5,6 +5,7 @@ using TaskMind.ApplicationLayer.Features.Assessments.Dtos;
 
 namespace TaskMind.ApplicationLayer.Features.Assessments;
 
+/// <summary>Handles grading of assessment submissions.</summary>
 public sealed class GradeSubmissionHandler :
     IRequestHandler<GradeSubmissionCommand, ServiceResult<SubmissionDto>>
 {
@@ -17,6 +18,7 @@ public sealed class GradeSubmissionHandler :
         _sessionProvider = sessionProvider;
     }
 
+    /// <summary>Checks grading authority, records the score, and returns the graded submission.</summary>
     public async Task<ServiceResult<SubmissionDto>> Handle(
         GradeSubmissionCommand command,
         CancellationToken cancellationToken)

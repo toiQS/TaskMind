@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Recruitment;
 
+/// <summary>Handles the workflow to retrieve a job posting.</summary>
 public sealed class GetJobPostingHandler : IRequestHandler<GetJobPostingQuery, ServiceResult<JobPostingDto>>
 {
     private readonly IApplicationDbContext _db;
@@ -15,6 +16,7 @@ public sealed class GetJobPostingHandler : IRequestHandler<GetJobPostingQuery, S
         _session = session;
     }
 
+    /// <summary>Processes the request to retrieve a job posting.</summary>
     public async Task<ServiceResult<JobPostingDto>> Handle(GetJobPostingQuery query, CancellationToken ct)
     {
         var posting = await _db.JobPostings.AsNoTracking()

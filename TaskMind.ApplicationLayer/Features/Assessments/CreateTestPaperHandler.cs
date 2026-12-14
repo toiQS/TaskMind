@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
 namespace TaskMind.ApplicationLayer.Features.Assessments;
 
+/// <summary>Handles creation of assessment test papers.</summary>
 public sealed class CreateTestPaperHandler :
     IRequestHandler<CreateTestPaperCommand, ServiceResult<TestPaperDto>>
 {
@@ -17,6 +18,7 @@ public sealed class CreateTestPaperHandler :
         _sessionProvider = sessionProvider;
     }
 
+    /// <summary>Validates the owner's access and creates the requested test paper.</summary>
     public async Task<ServiceResult<TestPaperDto>> Handle(
         CreateTestPaperCommand command,
         CancellationToken cancellationToken)

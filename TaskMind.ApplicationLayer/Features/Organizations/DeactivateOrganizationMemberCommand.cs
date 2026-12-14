@@ -7,10 +7,12 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Organizations;
 
+/// <summary>Represents a command to deactivate a organization member.</summary>
 public sealed record DeactivateOrganizationMemberCommand(
     Guid OrganizationId, Guid MemberId, string MemberType)
     : IRequest<ServiceResult>;
 
+/// <summary>Handles the organization member deactivation workflow.</summary>
 public sealed class DeactivateOrganizationMemberHandler :
     IRequestHandler<DeactivateOrganizationMemberCommand, ServiceResult>
 {
@@ -23,6 +25,7 @@ public sealed class DeactivateOrganizationMemberHandler :
         _session = session;
     }
 
+    /// <summary>Processes the request to deactivate a organization member.</summary>
     public async Task<ServiceResult> Handle(DeactivateOrganizationMemberCommand command, CancellationToken ct)
     {
         var actor = await OrganizationRules.GetCurrentAccount(_db, _session, ct);

@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Communication;
 
+/// <summary>Handles paged listing of chat groups.</summary>
 public sealed class ListChatGroupsHandler : IRequestHandler<ListChatGroupsQuery, ServiceResult<ChatGroupPageDto>>
 {
     private readonly IApplicationDbContext _db;
@@ -16,6 +17,7 @@ public sealed class ListChatGroupsHandler : IRequestHandler<ListChatGroupsQuery,
         _session = session;
     }
 
+    /// <summary>Returns the requested page of groups available to the active account.</summary>
     public async Task<ServiceResult<ChatGroupPageDto>> Handle(ListChatGroupsQuery query, CancellationToken ct)
     {
         if (!ChatRules.TryPaging(query.Page, query.PageSize, out var skip))

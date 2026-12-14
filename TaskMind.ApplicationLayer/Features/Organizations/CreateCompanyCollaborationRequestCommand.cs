@@ -6,13 +6,16 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Organizations;
 
+/// <summary>Represents a command to create a company collaboration request.</summary>
 public sealed record CreateCompanyCollaborationRequestCommand(
     Guid RecipientCompanyId,
     CreateCompanyCollaborationRequest Request)
     : IRequest<ServiceResult<Guid>>;
 
+/// <summary>Handles company collaboration request workflows.</summary>
 public sealed partial class CompanyCollaborationRequestHandlers : IRequestHandler<CreateCompanyCollaborationRequestCommand, ServiceResult<Guid>>
 {
+    /// <summary>Processes the request to create a company collaboration request.</summary>
     public async Task<ServiceResult<Guid>> Handle(
         CreateCompanyCollaborationRequestCommand command,
         CancellationToken ct)

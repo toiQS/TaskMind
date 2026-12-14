@@ -4,6 +4,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Handles the project workspace revocation workflow.</summary>
 public sealed class RevokeProjectWorkspaceHandler
     : IRequestHandler<RevokeProjectWorkspaceCommand, ServiceResult>
 {
@@ -15,6 +16,7 @@ public sealed class RevokeProjectWorkspaceHandler
         _session = session;
     }
 
+    /// <summary>Processes the request to revoke a project workspace.</summary>
     public async Task<ServiceResult> Handle(RevokeProjectWorkspaceCommand command, CancellationToken ct)
     {
         var actor = await ProjectRules.GetActiveAccount(_db, _session, ct);

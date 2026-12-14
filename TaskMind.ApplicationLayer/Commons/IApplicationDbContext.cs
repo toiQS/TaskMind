@@ -5,6 +5,9 @@ using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
 namespace TaskMind.ApplicationLayer.Commons
 {
+    /// <summary>
+    /// Cung cấp các tập thực thể và thao tác lưu trữ mà Application Layer cần, không phụ thuộc trực tiếp vào DbContext cụ thể.
+    /// </summary>
     public interface IApplicationDbContext
     {
         public DbSet<AuditTrail> AuditTrails { get; }
@@ -52,8 +55,13 @@ namespace TaskMind.ApplicationLayer.Commons
         public DbSet<CompanySkillReflectionRequest> CompanySkillReflectionRequests { get; }
         public DbSet<SkillHistoryEntry> SkillHistoryEntries { get; }
 
+        /// <summary>Bắt đầu giao dịch cơ sở dữ liệu bất đồng bộ.</summary>
         Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>Lấy thông tin theo dõi của một thực thể trong DbContext hiện tại.</summary>
         EntityEntry Entry(object entity);
+
+        /// <summary>Lưu các thay đổi đang chờ vào cơ sở dữ liệu.</summary>
         Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     }
 }

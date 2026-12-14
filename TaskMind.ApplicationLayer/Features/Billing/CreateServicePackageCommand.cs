@@ -7,11 +7,14 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Billing;
 
+/// <summary>Represents a command to create a service package.</summary>
 public sealed record CreateServicePackageCommand(CreateServicePackageRequest Request)
     : IRequest<ServiceResult<Guid>>;
 
+/// <summary>Handles service package workflows.</summary>
 public sealed partial class ServicePackageHandlers : IRequestHandler<CreateServicePackageCommand, ServiceResult<Guid>>
 {
+    /// <summary>Processes the request to create a service package.</summary>
     public async Task<ServiceResult<Guid>> Handle(CreateServicePackageCommand command, CancellationToken ct)
     {
         if (await OrganizationAdmin(ct) is null)

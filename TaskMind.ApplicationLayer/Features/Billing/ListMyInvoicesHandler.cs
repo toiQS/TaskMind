@@ -7,6 +7,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Billing;
 
+/// <summary>Handles the my invoices listing workflow.</summary>
 public sealed class ListMyInvoicesHandler
     : IRequestHandler<ListMyInvoicesQuery, ServiceResult<InvoicePageDto>>
 {
@@ -18,6 +19,7 @@ public sealed class ListMyInvoicesHandler
         _session = session;
     }
 
+    /// <summary>Retrieves data for the query to list my invoices.</summary>
     public async Task<ServiceResult<InvoicePageDto>> Handle(ListMyInvoicesQuery query, CancellationToken ct)
     {
         if (!ProjectRules.TryPaging(query.Page, query.PageSize, out var skip) ||

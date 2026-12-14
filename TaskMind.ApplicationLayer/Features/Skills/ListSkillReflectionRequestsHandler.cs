@@ -7,6 +7,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Skills;
 
+/// <summary>Handles the workflow to list skill reflection requests.</summary>
 public sealed class ListSkillReflectionRequestsHandler :
     IRequestHandler<ListSkillReflectionRequestsQuery, ServiceResult<PagedResultDto<SkillReflectionItemDto>>>
 {
@@ -19,6 +20,7 @@ public sealed class ListSkillReflectionRequestsHandler :
         _session = session;
     }
 
+    /// <summary>Processes the request to list skill reflection requests.</summary>
     public async Task<ServiceResult<PagedResultDto<SkillReflectionItemDto>>> Handle(
         ListSkillReflectionRequestsQuery query, CancellationToken ct)
     {

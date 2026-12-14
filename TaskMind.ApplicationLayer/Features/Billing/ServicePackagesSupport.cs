@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Billing;
 
+/// <summary>Carries service package data returned by application operations.</summary>
 public sealed record ServicePackageDto(
     Guid Id,
     string PackageCode,
@@ -16,8 +17,10 @@ public sealed record ServicePackageDto(
     IReadOnlyCollection<string> Benefits,
     bool IsActive);
 
+/// <summary>Represents a collection of service package records.</summary>
 public sealed record ServicePackageListDto(IReadOnlyCollection<ServicePackageDto> Items);
 
+/// <summary>Carries organization package assignment data returned by application operations.</summary>
 public sealed record OrganizationPackageAssignmentDto(
     Guid OrganizationId,
     string OrganizationName,
@@ -26,9 +29,11 @@ public sealed record OrganizationPackageAssignmentDto(
     string? PackageCode,
     string Status);
 
+/// <summary>Represents a collection of organization package assignment records.</summary>
 public sealed record OrganizationPackageAssignmentListDto(
     IReadOnlyCollection<OrganizationPackageAssignmentDto> Items);
 
+/// <summary>Carries the fields required to create a service package.</summary>
 public sealed record CreateServicePackageRequest(
     string PackageCode,
     string Name,
@@ -37,6 +42,7 @@ public sealed record CreateServicePackageRequest(
     string BillingCycle,
     IReadOnlyCollection<string>? Benefits);
 
+/// <summary>Carries the fields required to update a service package.</summary>
 public sealed record UpdateServicePackageRequest(
     string Name,
     string Scope,
@@ -44,8 +50,10 @@ public sealed record UpdateServicePackageRequest(
     string BillingCycle,
     IReadOnlyCollection<string>? Benefits);
 
+/// <summary>Carries the active-state choice for a service package.</summary>
 public sealed record SetServicePackageActiveRequest(bool IsActive);
 
+/// <summary>Handles service package workflows.</summary>
 public sealed partial class ServicePackageHandlers
 {
     private readonly IApplicationDbContext _db;

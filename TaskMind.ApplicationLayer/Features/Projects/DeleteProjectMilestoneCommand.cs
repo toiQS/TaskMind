@@ -3,11 +3,14 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Represents a command to delete a project milestone.</summary>
 public sealed record DeleteProjectMilestoneCommand(Guid ProjectId, Guid MilestoneId)
     : IRequest<ServiceResult>;
 
+/// <summary>Handles project progress workflows.</summary>
 public sealed partial class ProjectProgressHandlers : IRequestHandler<DeleteProjectMilestoneCommand, ServiceResult>
 {
+    /// <summary>Processes the request to delete a project milestone.</summary>
     public async Task<ServiceResult> Handle(
         DeleteProjectMilestoneCommand command,
         CancellationToken ct)

@@ -4,6 +4,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Communication;
 
+/// <summary>Handles administrator queries for chat audit logs.</summary>
 public sealed class ListAuditLogsHandler : IRequestHandler<ListAuditLogsQuery, ServiceResult<AuditLogPageDto>>
 {
     private readonly IApplicationDbContext _db;
@@ -14,6 +15,7 @@ public sealed class ListAuditLogsHandler : IRequestHandler<ListAuditLogsQuery, S
         _session = session;
     }
 
+    /// <summary>Checks administrator access and returns the matching audit-log page.</summary>
     public async Task<ServiceResult<AuditLogPageDto>> Handle(ListAuditLogsQuery query, CancellationToken ct)
     {
         if (await ChatRules.GetSystemAdmin(_db, _session, ct) is null)

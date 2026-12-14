@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
 namespace TaskMind.ApplicationLayer.Features.Billing;
 
+/// <summary>Handles the invoice status updates workflow.</summary>
 public sealed class SetInvoiceStatusHandler : IRequestHandler<SetInvoiceStatusCommand, ServiceResult>
 {
     private readonly IApplicationDbContext _db;
@@ -16,6 +17,7 @@ public sealed class SetInvoiceStatusHandler : IRequestHandler<SetInvoiceStatusCo
         _session = session;
     }
 
+    /// <summary>Processes the request to set invoice status.</summary>
     public async Task<ServiceResult> Handle(SetInvoiceStatusCommand command, CancellationToken ct)
     {
         var admin = await ProjectRules.GetSystemAdmin(_db, _session, ct);

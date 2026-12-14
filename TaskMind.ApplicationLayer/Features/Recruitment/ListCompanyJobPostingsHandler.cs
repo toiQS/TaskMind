@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Recruitment;
 
+/// <summary>Handles the workflow to list a company's job postings.</summary>
 public sealed class ListCompanyJobPostingsHandler
     : IRequestHandler<ListCompanyJobPostingsQuery, ServiceResult<JobPostingPageDto>>
 {
@@ -17,6 +18,7 @@ public sealed class ListCompanyJobPostingsHandler
         _session = session;
     }
 
+    /// <summary>Processes the request to list a company's job postings.</summary>
     public async Task<ServiceResult<JobPostingPageDto>> Handle(ListCompanyJobPostingsQuery query, CancellationToken ct)
     {
         if (!RecruitmentRules.TryPaging(query.Page, query.PageSize, out var skip))

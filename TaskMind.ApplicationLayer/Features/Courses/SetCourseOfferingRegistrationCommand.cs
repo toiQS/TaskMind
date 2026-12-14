@@ -4,6 +4,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Courses;
 
+/// <summary>Opens or closes registration for a school course offering.</summary>
 public sealed record SetCourseOfferingRegistrationCommand(
     Guid SchoolId,
     Guid OfferingId,
@@ -12,6 +13,7 @@ public sealed record SetCourseOfferingRegistrationCommand(
 
 public sealed partial class CourseOfferingHandlers : IRequestHandler<SetCourseOfferingRegistrationCommand, ServiceResult>
 {
+    /// <summary>Verifies school management access and changes the offering's registration state.</summary>
     public async Task<ServiceResult> Handle(
         SetCourseOfferingRegistrationCommand command,
         CancellationToken ct)

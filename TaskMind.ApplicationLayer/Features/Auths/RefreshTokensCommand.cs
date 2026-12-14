@@ -6,8 +6,10 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Auths;
 
+/// <summary>Request to exchange a refresh token for renewed authentication credentials.</summary>
 public sealed record RefreshTokensCommand(string RefreshToken) : IRequest<ServiceResult<LoginResultDto>>;
 
+/// <summary>Handles the workflow to exchange a refresh token for renewed authentication credentials.</summary>
 public sealed class RefreshTokensHandler : IRequestHandler<RefreshTokensCommand, ServiceResult<LoginResultDto>>
 {
     private readonly IApplicationDbContext _dbContext;
@@ -19,6 +21,7 @@ public sealed class RefreshTokensHandler : IRequestHandler<RefreshTokensCommand,
         _tokenService = tokenService;
     }
 
+    /// <summary>Processes the request to exchange a refresh token for renewed authentication credentials.</summary>
     public async Task<ServiceResult<LoginResultDto>> Handle(
         RefreshTokensCommand command,
         CancellationToken cancellationToken)

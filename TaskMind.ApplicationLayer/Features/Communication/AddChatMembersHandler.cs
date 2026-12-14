@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Communication;
 
+/// <summary>Handles membership changes for chat groups.</summary>
 public sealed class AddChatMembersHandler : IRequestHandler<AddChatMembersCommand, ServiceResult>
 {
     private readonly IApplicationDbContext _db;
@@ -15,6 +16,7 @@ public sealed class AddChatMembersHandler : IRequestHandler<AddChatMembersComman
         _session = session;
     }
 
+    /// <summary>Authorizes the caller and adds valid accounts to the requested group.</summary>
     public async Task<ServiceResult> Handle(AddChatMembersCommand command, CancellationToken ct)
     {
         var account = await ChatRules.GetActiveAccount(_db, _session, ct);

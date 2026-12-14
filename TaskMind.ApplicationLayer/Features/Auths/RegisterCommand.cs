@@ -8,11 +8,13 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Auths;
 
+/// <summary>Request to register a user account.</summary>
 public sealed record RegisterCommand(
     string Email,
     string Password,
     string CitizenId) : IRequest<ServiceResult<RegisteredAccountDto>>;
 
+/// <summary>Handles the workflow to register a user account.</summary>
 public sealed class RegisterHandler : IRequestHandler<RegisterCommand, ServiceResult<RegisteredAccountDto>>
 {
     private readonly IApplicationDbContext _dbContext;
@@ -29,6 +31,7 @@ public sealed class RegisterHandler : IRequestHandler<RegisterCommand, ServiceRe
         _emailSender = emailSender;
     }
 
+    /// <summary>Processes the request to register a user account.</summary>
     public async Task<ServiceResult<RegisteredAccountDto>> Handle(
         RegisterCommand command,
         CancellationToken cancellationToken)

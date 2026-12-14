@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Handles the project workspace registration workflow.</summary>
 public sealed class RegisterProjectWorkspaceHandler
     : IRequestHandler<RegisterProjectWorkspaceCommand, ServiceResult<ProjectWorkspaceDto>>
 {
@@ -17,6 +18,7 @@ public sealed class RegisterProjectWorkspaceHandler
         _session = session;
     }
 
+    /// <summary>Processes the request to register a project workspace.</summary>
     public async Task<ServiceResult<ProjectWorkspaceDto>> Handle(
         RegisterProjectWorkspaceCommand command, CancellationToken ct)
     {

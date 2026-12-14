@@ -7,6 +7,7 @@ namespace TaskMind.ApplicationLayer.Features.Assessments;
 
 internal static class AssessmentAccountResolver
 {
+    /// <summary>Resolves the active account and its linked user, if available.</summary>
     public static async Task<TaskMind.DomainLayer.TaskMind.Domain.Commons.Result.Result<AssessmentAccount>> ResolveAsync(
         IApplicationDbContext dbContext,
         ICurrentSessionProvider sessionProvider,

@@ -8,6 +8,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Events;
 
 namespace TaskMind.ApplicationLayer.Features.Billing;
 
+/// <summary>Handles invoice lifecycle notification workflows.</summary>
 public sealed class InvoiceLifecycleNotificationHandler :
     INotificationHandler<InvoiceIssuedEvent>,
     INotificationHandler<InvoicePaidEvent>,
@@ -22,12 +23,15 @@ public sealed class InvoiceLifecycleNotificationHandler :
         _logger = logger;
     }
 
+    /// <summary>Processes the invoice issued event event.</summary>
     public Task Handle(InvoiceIssuedEvent notification, CancellationToken cancellationToken) =>
         NotifyAsync(notification.InvoiceId, "Hoá đơn đã phát hành", cancellationToken);
 
+    /// <summary>Processes the invoice paid event event.</summary>
     public Task Handle(InvoicePaidEvent notification, CancellationToken cancellationToken) =>
         NotifyAsync(notification.InvoiceId, "Hoá đơn đã thanh toán", cancellationToken);
 
+    /// <summary>Processes the invoice overdue event event.</summary>
     public Task Handle(InvoiceOverdueEvent notification, CancellationToken cancellationToken) =>
         NotifyAsync(notification.InvoiceId, "Hoá đơn đã quá hạn", cancellationToken);
 

@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Recruitment;
 
+/// <summary>Handles the workflow to create a review for a target.</summary>
 public sealed class CreateReviewHandler : IRequestHandler<CreateReviewCommand, ServiceResult<Guid>>
 {
     private readonly IApplicationDbContext _db;
@@ -15,6 +16,7 @@ public sealed class CreateReviewHandler : IRequestHandler<CreateReviewCommand, S
         _session = session;
     }
 
+    /// <summary>Processes the request to create a review for a target.</summary>
     public async Task<ServiceResult<Guid>> Handle(CreateReviewCommand command, CancellationToken ct)
     {
         if (!Enum.TryParse<ReviewTargetType>(command.Request.TargetType, true, out var targetType) ||

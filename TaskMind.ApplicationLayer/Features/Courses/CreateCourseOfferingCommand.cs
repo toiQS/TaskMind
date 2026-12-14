@@ -5,11 +5,13 @@ using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
 namespace TaskMind.ApplicationLayer.Features.Courses;
 
+/// <summary>Creates a scheduled offering for a course at the specified school.</summary>
 public sealed record CreateCourseOfferingCommand(Guid SchoolId, CourseOfferingRequest Request)
     : IRequest<ServiceResult<Guid>>;
 
 public sealed partial class CourseOfferingHandlers : IRequestHandler<CreateCourseOfferingCommand, ServiceResult<Guid>>
 {
+    /// <summary>Verifies school authority and schedule availability before creating the offering.</summary>
     public async Task<ServiceResult<Guid>> Handle(
         CreateCourseOfferingCommand command,
         CancellationToken ct)

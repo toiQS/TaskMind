@@ -6,14 +6,17 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Organizations;
 
+/// <summary>Represents a command to decide a student nomination.</summary>
 public sealed record DecideStudentNominationCommand(
     Guid CompanyId,
     Guid NominationId,
     DecideStudentNominationRequest Request)
     : IRequest<ServiceResult>;
 
+/// <summary>Handles student nomination workflows.</summary>
 public sealed partial class StudentNominationHandlers : IRequestHandler<DecideStudentNominationCommand, ServiceResult>
 {
+    /// <summary>Processes the request to decide student nomination.</summary>
     public async Task<ServiceResult> Handle(DecideStudentNominationCommand command, CancellationToken ct)
     {
         if (!Enum.TryParse<StudentNominationStatus>(command.Request.Status, true, out var status) ||

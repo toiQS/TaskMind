@@ -3,8 +3,10 @@ using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
 namespace TaskMind.ApplicationLayer.Commons;
 
+/// <summary>Các truy vấn dùng chung để tìm tài khoản theo email trên những loại tài khoản được hỗ trợ.</summary>
 public static class AccountEmailQueries
 {
+    /// <summary>Tìm tất cả tài khoản có email khớp sau khi chuẩn hóa khoảng trắng và chữ hoa/thường.</summary>
     public static async Task<List<Account>> FindByEmailAsync(
         IApplicationDbContext dbContext,
         string email,
@@ -37,6 +39,7 @@ public static class AccountEmailQueries
         return accounts;
     }
 
+    /// <summary>Kiểm tra email đã được sử dụng bởi bất kỳ loại tài khoản nào hay chưa.</summary>
     public static async Task<bool> ExistsAsync(
         IApplicationDbContext dbContext,
         string email,

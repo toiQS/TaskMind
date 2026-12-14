@@ -6,9 +6,11 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Organizations;
 
+/// <summary>Represents a command to transfer a student between schools.</summary>
 public sealed record TransferStudentCommand(Guid SourceSchoolId, Guid StudentId, Guid TargetSchoolId)
     : IRequest<ServiceResult>;
 
+/// <summary>Handles the student transfer workflow.</summary>
 public sealed class TransferStudentHandler :
     IRequestHandler<TransferStudentCommand, ServiceResult>
 {
@@ -21,6 +23,7 @@ public sealed class TransferStudentHandler :
         _session = session;
     }
 
+    /// <summary>Processes the request to transfer a student between schools.</summary>
     public async Task<ServiceResult> Handle(TransferStudentCommand command, CancellationToken ct)
     {
         var actor = await OrganizationRules.GetCurrentAccount(_db, _session, ct);

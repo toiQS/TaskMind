@@ -5,8 +5,10 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Carries school project team member data returned by application operations.</summary>
 public sealed record SchoolProjectTeamMemberDto(Guid StudentId, string Name, bool IsLeader);
 
+/// <summary>Carries school project team data returned by application operations.</summary>
 public sealed record SchoolProjectTeamDto(
     Guid Id,
     Guid LeaderStudentId,
@@ -17,6 +19,7 @@ public sealed record SchoolProjectTeamDto(
     string ReviewNote,
     IReadOnlyCollection<SchoolProjectTeamMemberDto> Members);
 
+/// <summary>Carries school project topic data returned by application operations.</summary>
 public sealed record SchoolProjectTopicDto(
     Guid Id,
     Guid CourseId,
@@ -28,8 +31,10 @@ public sealed record SchoolProjectTopicDto(
     bool IsOpen,
     IReadOnlyCollection<SchoolProjectTeamDto> Teams);
 
+/// <summary>Represents a collection of school project topic records.</summary>
 public sealed record SchoolProjectTopicListDto(IReadOnlyCollection<SchoolProjectTopicDto> Items);
 
+/// <summary>Carries the fields required to create a school project topic.</summary>
 public sealed record CreateSchoolProjectTopicRequest(
     Guid CourseId,
     string Title,
@@ -37,12 +42,16 @@ public sealed record CreateSchoolProjectTopicRequest(
     int MaxTeamSize,
     DateOnly DueDate);
 
+/// <summary>Carries the fields required to submit school project team.</summary>
 public sealed record SubmitSchoolProjectTeamRequest(IReadOnlyCollection<Guid> MemberStudentIds);
 
+/// <summary>Carries the fields required to review a school project team.</summary>
 public sealed record ReviewSchoolProjectTeamRequest(string Status, string? Note);
 
+/// <summary>Carries the fields required to set school project topic open.</summary>
 public sealed record SetSchoolProjectTopicOpenRequest(bool IsOpen);
 
+/// <summary>Handles school project topic workflows.</summary>
 public sealed partial class SchoolProjectTopicHandlers
 {
     private readonly IApplicationDbContext _db;

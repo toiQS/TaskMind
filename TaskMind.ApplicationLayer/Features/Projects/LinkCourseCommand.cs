@@ -4,10 +4,13 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Represents a command to link a course to a project.</summary>
 public sealed record LinkCourseCommand(Guid ProjectId, Guid CourseId) : IRequest<ServiceResult>;
 
+/// <summary>Handles course management workflows.</summary>
 public sealed partial class CourseManagementHandlers : IRequestHandler<LinkCourseCommand, ServiceResult>
 {
+    /// <summary>Processes the request to link a course to a project.</summary>
     public async Task<ServiceResult> Handle(LinkCourseCommand command, CancellationToken ct)
     {
         var project = await _db.Projects.Include(item => item.Courses)

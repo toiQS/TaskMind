@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Communication;
 
+/// <summary>Handles sending messages to chat groups.</summary>
 public sealed class SendChatMessageHandler : IRequestHandler<SendChatMessageCommand, ServiceResult<Guid>>
 {
     private readonly IApplicationDbContext _db;
@@ -16,6 +17,7 @@ public sealed class SendChatMessageHandler : IRequestHandler<SendChatMessageComm
         _session = session;
     }
 
+    /// <summary>Checks group membership and persists the new message.</summary>
     public async Task<ServiceResult<Guid>> Handle(SendChatMessageCommand command, CancellationToken ct)
     {
         var account = await ChatRules.GetActiveAccount(_db, _session, ct);

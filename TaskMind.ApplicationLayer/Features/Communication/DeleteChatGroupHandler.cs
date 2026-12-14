@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Communication;
 
+/// <summary>Handles deletion of chat groups.</summary>
 public sealed class DeleteChatGroupHandler : IRequestHandler<DeleteChatGroupCommand, ServiceResult>
 {
     private readonly IApplicationDbContext _db;
@@ -16,6 +17,7 @@ public sealed class DeleteChatGroupHandler : IRequestHandler<DeleteChatGroupComm
         _session = session;
     }
 
+    /// <summary>Checks the caller's authority and removes the requested group.</summary>
     public async Task<ServiceResult> Handle(DeleteChatGroupCommand command, CancellationToken ct)
     {
         var admin = await ChatRules.GetSystemAdmin(_db, _session, ct);

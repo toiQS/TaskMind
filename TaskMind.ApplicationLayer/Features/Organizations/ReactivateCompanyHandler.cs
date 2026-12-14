@@ -3,6 +3,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Organizations;
 
+/// <summary>Handles the company reactivation workflow.</summary>
 public sealed class ReactivateCompanyHandler : IRequestHandler<ReactivateCompanyCommand, ServiceResult>
 {
     private readonly IApplicationDbContext _db;
@@ -13,6 +14,7 @@ public sealed class ReactivateCompanyHandler : IRequestHandler<ReactivateCompany
         _session = session;
     }
 
+    /// <summary>Processes the request to reactivate a company.</summary>
     public Task<ServiceResult> Handle(ReactivateCompanyCommand command, CancellationToken ct) =>
         OrganizationRules.ChangeStatus(_db, _session, command.CompanyId, false, true, ct);
 }

@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Organizations;
 
+/// <summary>Handles the school registration requests listing workflow.</summary>
 public sealed class ListSchoolRegistrationRequestsHandler
     : IRequestHandler<ListSchoolRegistrationRequestsQuery, ServiceResult<OrganizationRegistrationPageDto>>
 {
@@ -17,6 +18,7 @@ public sealed class ListSchoolRegistrationRequestsHandler
         _session = session;
     }
 
+    /// <summary>Retrieves data for the query to list school registration requests.</summary>
     public async Task<ServiceResult<OrganizationRegistrationPageDto>> Handle(
         ListSchoolRegistrationRequestsQuery query, CancellationToken ct)
     {

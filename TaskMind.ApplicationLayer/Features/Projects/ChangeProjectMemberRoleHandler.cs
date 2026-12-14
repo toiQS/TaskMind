@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Handles project member role changes.</summary>
 public sealed class ChangeProjectMemberRoleHandler
     : IRequestHandler<ChangeProjectMemberRoleCommand, ServiceResult>
 {
@@ -17,6 +18,7 @@ public sealed class ChangeProjectMemberRoleHandler
         _session = session;
     }
 
+    /// <summary>Processes the request to change a project member role.</summary>
     public async Task<ServiceResult> Handle(ChangeProjectMemberRoleCommand command, CancellationToken ct)
     {
         if (!ProjectRules.TryEnum(command.Role, out ProjectRole? role) || !role.HasValue ||

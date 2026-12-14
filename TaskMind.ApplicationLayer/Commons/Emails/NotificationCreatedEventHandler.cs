@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Events;
 
 namespace TaskMind.ApplicationLayer.Commons.Emails;
 
+/// <summary>Chuyển thông báo mới tạo thành sự kiện gửi email cho người nhận.</summary>
 public sealed class NotificationCreatedEventHandler : INotificationHandler<NotificationCreatedEvent>
 {
     private readonly IApplicationDbContext _dbContext;
@@ -21,6 +22,7 @@ public sealed class NotificationCreatedEventHandler : INotificationHandler<Notif
         _logger = logger;
     }
 
+    /// <summary>Đọc thông báo và địa chỉ email người nhận, sau đó phát sự kiện gửi email.</summary>
     public async Task Handle(NotificationCreatedEvent notificationEvent, CancellationToken cancellationToken)
     {
         var notification = await _dbContext.Notifications

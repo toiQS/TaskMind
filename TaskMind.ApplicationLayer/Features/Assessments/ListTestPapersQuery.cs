@@ -6,12 +6,14 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Assessments;
 
+/// <summary>Requests a paged list of test papers, optionally filtered by owner.</summary>
 public sealed record ListTestPapersQuery(
     TestOwnerType OwnerType,
     Guid OwnerId,
     int Page = 1,
     int PageSize = 20) : IRequest<ServiceResult<PagedAssessmentDto<TestPaperDto>>>;
 
+/// <summary>Handles paged test-paper listing.</summary>
 public sealed class ListTestPapersHandler :
     IRequestHandler<ListTestPapersQuery, ServiceResult<PagedAssessmentDto<TestPaperDto>>>
 {
@@ -22,6 +24,7 @@ public sealed class ListTestPapersHandler :
         _dbContext = dbContext;
     }
 
+    /// <summary>Returns the requested page of test papers matching the query.</summary>
     public async Task<ServiceResult<PagedAssessmentDto<TestPaperDto>>> Handle(
         ListTestPapersQuery query,
         CancellationToken cancellationToken)

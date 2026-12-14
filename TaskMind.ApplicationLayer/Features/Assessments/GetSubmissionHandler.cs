@@ -5,6 +5,7 @@ using TaskMind.ApplicationLayer.Features.Assessments.Dtos;
 
 namespace TaskMind.ApplicationLayer.Features.Assessments;
 
+/// <summary>Handles retrieval of an individual assessment submission.</summary>
 public sealed class GetSubmissionHandler : IRequestHandler<GetSubmissionQuery, ServiceResult<SubmissionDto>>
 {
     private readonly IApplicationDbContext _dbContext;
@@ -16,6 +17,7 @@ public sealed class GetSubmissionHandler : IRequestHandler<GetSubmissionQuery, S
         _sessionProvider = sessionProvider;
     }
 
+    /// <summary>Returns the submission when it is visible to the requesting account.</summary>
     public async Task<ServiceResult<SubmissionDto>> Handle(
         GetSubmissionQuery query,
         CancellationToken cancellationToken)

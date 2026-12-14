@@ -7,6 +7,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Auths;
 
+/// <summary>Handles the workflow to list the signed-in user's skill level-up requests.</summary>
 public sealed class ListMySkillLevelUpRequestsHandler :
     IRequestHandler<ListMySkillLevelUpRequestsQuery, ServiceResult<PersonalSkillLevelUpRequestsDto>>
 {
@@ -21,6 +22,7 @@ public sealed class ListMySkillLevelUpRequestsHandler :
         _sessionProvider = sessionProvider;
     }
 
+    /// <summary>Processes the request to list the signed-in user's skill level-up requests.</summary>
     public async Task<ServiceResult<PersonalSkillLevelUpRequestsDto>> Handle(
         ListMySkillLevelUpRequestsQuery query,
         CancellationToken cancellationToken)

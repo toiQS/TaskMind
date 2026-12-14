@@ -6,11 +6,13 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Auths;
 
+/// <summary>Request to complete login by selecting an available role.</summary>
 public sealed record SelectLoginRoleCommand(string SelectionToken, string Role)
     : IRequest<ServiceResult<LoginResultDto>>;
 
 public sealed partial class LoginHandler : IRequestHandler<SelectLoginRoleCommand, ServiceResult<LoginResultDto>>
 {
+    /// <summary>Processes the request to authenticate credentials or complete role selection.</summary>
     public async Task<ServiceResult<LoginResultDto>> Handle(
         SelectLoginRoleCommand command, CancellationToken cancellationToken)
     {

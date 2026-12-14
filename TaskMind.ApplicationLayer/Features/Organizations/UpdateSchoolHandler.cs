@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Organizations;
 
+/// <summary>Handles the school updates workflow.</summary>
 public sealed class UpdateSchoolHandler : IRequestHandler<UpdateSchoolCommand, ServiceResult>
 {
     private readonly IApplicationDbContext _db;
@@ -16,6 +17,7 @@ public sealed class UpdateSchoolHandler : IRequestHandler<UpdateSchoolCommand, S
         _session = session;
     }
 
+    /// <summary>Processes the request to update a school.</summary>
     public async Task<ServiceResult> Handle(UpdateSchoolCommand command, CancellationToken ct)
     {
         var account = await OrganizationRules.GetCurrentAccount(_db, _session, ct);

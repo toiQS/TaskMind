@@ -5,11 +5,14 @@ using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
 namespace TaskMind.ApplicationLayer.Features.Organizations;
 
+/// <summary>Represents a query to list school student nominations.</summary>
 public sealed record ListSchoolStudentNominationsQuery(Guid SchoolId)
     : IRequest<ServiceResult<StudentNominationListDto>>;
 
+/// <summary>Handles student nomination workflows.</summary>
 public sealed partial class StudentNominationHandlers : IRequestHandler<ListSchoolStudentNominationsQuery, ServiceResult<StudentNominationListDto>>
 {
+    /// <summary>Retrieves data for the query to list school student nominations.</summary>
     public async Task<ServiceResult<StudentNominationListDto>> Handle(
         ListSchoolStudentNominationsQuery query,
         CancellationToken ct)

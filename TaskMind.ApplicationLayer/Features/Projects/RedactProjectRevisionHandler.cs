@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Handles the project revision redaction workflow.</summary>
 public sealed class RedactProjectRevisionHandler
     : IRequestHandler<RedactProjectRevisionCommand, ServiceResult>
 {
@@ -16,6 +17,7 @@ public sealed class RedactProjectRevisionHandler
         _session = session;
     }
 
+    /// <summary>Processes the request to redact a project revision.</summary>
     public async Task<ServiceResult> Handle(RedactProjectRevisionCommand command, CancellationToken ct)
     {
         var admin = await ProjectRules.GetSystemAdmin(_db, _session, ct);

@@ -4,11 +4,13 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Auths;
 
+/// <summary>Request to set a new password using a reset token.</summary>
 public sealed record ConfirmPasswordResetCommand(
     string Email,
     string Token,
     string NewPassword) : IRequest<ServiceResult>;
 
+/// <summary>Handles the workflow to set a new password using a reset token.</summary>
 public sealed class ConfirmPasswordResetHandler : IRequestHandler<ConfirmPasswordResetCommand, ServiceResult>
 {
     private readonly IApplicationDbContext _dbContext;
@@ -22,6 +24,7 @@ public sealed class ConfirmPasswordResetHandler : IRequestHandler<ConfirmPasswor
         _tokenService = tokenService;
     }
 
+    /// <summary>Processes the request to set a new password using a reset token.</summary>
     public async Task<ServiceResult> Handle(
         ConfirmPasswordResetCommand command,
         CancellationToken cancellationToken)

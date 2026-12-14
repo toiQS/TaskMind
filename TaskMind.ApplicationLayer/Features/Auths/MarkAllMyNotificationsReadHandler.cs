@@ -4,6 +4,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Auths;
 
+/// <summary>Handles the workflow to mark the signed-in user's notifications as read.</summary>
 public sealed class MarkAllMyNotificationsReadHandler :
     IRequestHandler<MarkAllMyNotificationsReadCommand, ServiceResult>
 {
@@ -18,6 +19,7 @@ public sealed class MarkAllMyNotificationsReadHandler :
         _sessionProvider = sessionProvider;
     }
 
+    /// <summary>Processes the request to mark the signed-in user's notifications as read.</summary>
     public async Task<ServiceResult> Handle(
         MarkAllMyNotificationsReadCommand command,
         CancellationToken cancellationToken)

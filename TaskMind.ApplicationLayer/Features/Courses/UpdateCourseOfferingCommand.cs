@@ -4,6 +4,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Courses;
 
+/// <summary>Updates the schedule, location, and capacity of a course offering.</summary>
 public sealed record UpdateCourseOfferingCommand(
     Guid SchoolId,
     Guid OfferingId,
@@ -12,6 +13,7 @@ public sealed record UpdateCourseOfferingCommand(
 
 public sealed partial class CourseOfferingHandlers : IRequestHandler<UpdateCourseOfferingCommand, ServiceResult>
 {
+    /// <summary>Checks management access and schedule conflicts before saving the changes.</summary>
     public async Task<ServiceResult> Handle(UpdateCourseOfferingCommand command, CancellationToken ct)
     {
         var offering = await _db.CourseOfferings

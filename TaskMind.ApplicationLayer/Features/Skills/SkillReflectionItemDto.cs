@@ -1,5 +1,6 @@
 namespace TaskMind.ApplicationLayer.Features.Skills;
 
+/// <summary>A reflection request with its evidence, review, and verification state.</summary>
 public sealed record SkillReflectionItemDto(
     Guid Id,
     Guid CompanyId,

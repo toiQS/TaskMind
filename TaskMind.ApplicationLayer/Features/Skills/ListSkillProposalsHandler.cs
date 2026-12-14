@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Skills;
 
+/// <summary>Handles the workflow to list proposed skills for review.</summary>
 public sealed class ListSkillProposalsHandler :
     IRequestHandler<ListSkillProposalsQuery, ServiceResult<PagedResultDto<SkillProposalItemDto>>>
 {
@@ -18,6 +19,7 @@ public sealed class ListSkillProposalsHandler :
         _session = session;
     }
 
+    /// <summary>Processes the request to list proposed skills for review.</summary>
     public async Task<ServiceResult<PagedResultDto<SkillProposalItemDto>>> Handle(
         ListSkillProposalsQuery query, CancellationToken ct)
     {

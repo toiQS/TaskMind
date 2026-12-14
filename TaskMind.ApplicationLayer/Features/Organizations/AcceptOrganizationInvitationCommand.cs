@@ -8,9 +8,11 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Organizations;
 
+/// <summary>Represents a command to accept an organization invitation.</summary>
 public sealed record AcceptOrganizationInvitationCommand(string Token)
     : IRequest<ServiceResult<Guid>>;
 
+/// <summary>Handles the organization invitation acceptance workflow.</summary>
 public sealed class AcceptOrganizationInvitationHandler :
     IRequestHandler<AcceptOrganizationInvitationCommand, ServiceResult<Guid>>
 {
@@ -23,6 +25,7 @@ public sealed class AcceptOrganizationInvitationHandler :
         _session = session;
     }
 
+    /// <summary>Processes the request to accept a organization invitation.</summary>
     public async Task<ServiceResult<Guid>> Handle(AcceptOrganizationInvitationCommand command, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(command.Token) || command.Token.Length != 64 ||

@@ -5,9 +5,11 @@ using TaskMind.ApplicationLayer.Features.Skills.Dtos;
 
 namespace TaskMind.ApplicationLayer.Features.Skills;
 
+/// <summary>Criteria for retrieving the signed-in user's skill history.</summary>
 public sealed record GetMySkillHistoryQuery(int Page = 1, int PageSize = 20)
     : IRequest<ServiceResult<PagedResultDto<SkillHistoryItemDto>>>;
 
+/// <summary>Handles the workflow to retrieve the signed-in user's skill history.</summary>
 public sealed class GetMySkillHistoryHandler :
     IRequestHandler<GetMySkillHistoryQuery, ServiceResult<PagedResultDto<SkillHistoryItemDto>>>
 {
@@ -20,6 +22,7 @@ public sealed class GetMySkillHistoryHandler :
         _sessionProvider = sessionProvider;
     }
 
+    /// <summary>Processes the request to retrieve the signed-in user's skill history.</summary>
     public async Task<ServiceResult<PagedResultDto<SkillHistoryItemDto>>> Handle(
         GetMySkillHistoryQuery query,
         CancellationToken cancellationToken)

@@ -3,8 +3,10 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Billing;
 
+/// <summary>Represents a query that retrieves the admin project dashboard.</summary>
 public sealed record GetAdminProjectDashboardQuery : IRequest<ServiceResult<AdminProjectDashboardDto>>;
 
+/// <summary>Handles the admin project dashboard retrieval workflow.</summary>
 public sealed class GetAdminProjectDashboardHandler
     : IRequestHandler<GetAdminProjectDashboardQuery, ServiceResult<AdminProjectDashboardDto>>
 {
@@ -17,6 +19,7 @@ public sealed class GetAdminProjectDashboardHandler
         _session = session;
     }
 
+    /// <summary>Retrieves data for the query to retrieve admin project dashboard.</summary>
     public async Task<ServiceResult<AdminProjectDashboardDto>> Handle(
         GetAdminProjectDashboardQuery query, CancellationToken ct)
     {

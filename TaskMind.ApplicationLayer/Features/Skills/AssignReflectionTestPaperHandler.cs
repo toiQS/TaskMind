@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Skills;
 
+/// <summary>Handles the workflow to assign a test paper to a skill reflection request.</summary>
 public sealed class AssignReflectionTestPaperHandler :
     IRequestHandler<AssignReflectionTestPaperCommand, ServiceResult>
 {
@@ -17,6 +18,7 @@ public sealed class AssignReflectionTestPaperHandler :
         _session = session;
     }
 
+    /// <summary>Processes the request to assign a test paper to a skill reflection request.</summary>
     public async Task<ServiceResult> Handle(AssignReflectionTestPaperCommand command, CancellationToken ct)
     {
         var actor = await SkillWorkflowRules.GetActiveAccount(_db, _session, ct);

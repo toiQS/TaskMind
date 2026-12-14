@@ -22,6 +22,7 @@ namespace TaskMind.ApplicationLayer.Commons.Emails
             _logger = logger;
         }
 
+        /// <summary>Dựng email HTML theo mẫu chung và gửi qua dịch vụ email đã cấu hình.</summary>
         public async Task Handle(SendEmailEvent notification, CancellationToken cancellationToken)
         {
             var bodyHtml = $"<p>{WebUtility.HtmlEncode(notification.Body).Replace("\n", "<br/>")}</p>";

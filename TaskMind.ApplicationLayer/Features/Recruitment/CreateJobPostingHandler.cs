@@ -4,6 +4,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
 namespace TaskMind.ApplicationLayer.Features.Recruitment;
 
+/// <summary>Handles the workflow to create a company job posting.</summary>
 public sealed class CreateJobPostingHandler
     : IRequestHandler<CreateJobPostingCommand, ServiceResult<Guid>>
 {
@@ -15,6 +16,7 @@ public sealed class CreateJobPostingHandler
         _session = session;
     }
 
+    /// <summary>Processes the request to create a company job posting.</summary>
     public async Task<ServiceResult<Guid>> Handle(CreateJobPostingCommand command, CancellationToken ct)
     {
         var company = await RecruitmentRules.GetOwnedCompany(_db, _session, command.CompanyId, ct);

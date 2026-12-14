@@ -7,6 +7,7 @@ namespace TaskMind.ApplicationLayer.Features.Assessments;
 
 internal static class AssessmentAuthorization
 {
+    /// <summary>Checks whether the account may manage the active company or school owner.</summary>
     public static async Task<bool> CanManageOwnerAsync(
         IApplicationDbContext dbContext,
         AssessmentAccount assessmentAccount,
@@ -30,6 +31,7 @@ internal static class AssessmentAuthorization
         };
     }
 
+    /// <summary>Checks that the company or school owner exists and is active.</summary>
     public static async Task<bool> IsOwnerActiveAsync(
         IApplicationDbContext dbContext,
         TestOwnerType ownerType,

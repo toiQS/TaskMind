@@ -4,6 +4,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Recruitment;
 
+/// <summary>Handles the workflow to update a job posting.</summary>
 public sealed class UpdateJobPostingHandler : IRequestHandler<UpdateJobPostingCommand, ServiceResult>
 {
     private readonly IApplicationDbContext _db;
@@ -14,6 +15,7 @@ public sealed class UpdateJobPostingHandler : IRequestHandler<UpdateJobPostingCo
         _session = session;
     }
 
+    /// <summary>Processes the request to update a job posting.</summary>
     public async Task<ServiceResult> Handle(UpdateJobPostingCommand command, CancellationToken ct)
     {
         var posting = await _db.JobPostings.Include(item => item.RequiredSkills)

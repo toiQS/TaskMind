@@ -6,11 +6,15 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Auths;
 
+/// <summary>Email, password, and citizen identifier required to create a system administrator.</summary>
 public sealed record CreateSystemAdminRequest(string Email, string Password, string CitizenId);
+/// <summary>The account identifier, email, and role of a system administrator.</summary>
 public sealed record SystemAdminDto(Guid AccountId, string Email, string Role);
+/// <summary>Request to create a system administrator account.</summary>
 public sealed record CreateSystemAdminCommand(CreateSystemAdminRequest Request)
     : IRequest<ServiceResult<SystemAdminDto>>;
 
+/// <summary>Handles the workflow to create a system administrator account.</summary>
 public sealed class CreateSystemAdminHandler
     : IRequestHandler<CreateSystemAdminCommand, ServiceResult<SystemAdminDto>>
 {
@@ -23,6 +27,7 @@ public sealed class CreateSystemAdminHandler
         _session = session;
     }
 
+    /// <summary>Processes the request to create a system administrator account.</summary>
     public async Task<ServiceResult<SystemAdminDto>> Handle(
         CreateSystemAdminCommand command, CancellationToken ct)
     {

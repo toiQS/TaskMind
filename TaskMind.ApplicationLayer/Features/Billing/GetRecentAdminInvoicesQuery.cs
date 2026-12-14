@@ -4,8 +4,10 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Billing;
 
+/// <summary>Represents a query that retrieves recent admin invoices.</summary>
 public sealed record GetRecentAdminInvoicesQuery(int Count) : IRequest<ServiceResult<InvoicePageDto>>;
 
+/// <summary>Handles the recent admin invoices retrieval workflow.</summary>
 public sealed class GetRecentAdminInvoicesHandler
     : IRequestHandler<GetRecentAdminInvoicesQuery, ServiceResult<InvoicePageDto>>
 {
@@ -18,6 +20,7 @@ public sealed class GetRecentAdminInvoicesHandler
         _session = session;
     }
 
+    /// <summary>Retrieves data for the query to retrieve recent admin invoices.</summary>
     public async Task<ServiceResult<InvoicePageDto>> Handle(
         GetRecentAdminInvoicesQuery query, CancellationToken ct)
     {

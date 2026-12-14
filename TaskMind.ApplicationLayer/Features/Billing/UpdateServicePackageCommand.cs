@@ -6,11 +6,14 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Billing;
 
+/// <summary>Represents a command to update a service package.</summary>
 public sealed record UpdateServicePackageCommand(Guid PackageId, UpdateServicePackageRequest Request)
     : IRequest<ServiceResult>;
 
+/// <summary>Handles service package workflows.</summary>
 public sealed partial class ServicePackageHandlers : IRequestHandler<UpdateServicePackageCommand, ServiceResult>
 {
+    /// <summary>Processes the request to update a service package.</summary>
     public async Task<ServiceResult> Handle(UpdateServicePackageCommand command, CancellationToken ct)
     {
         if (await OrganizationAdmin(ct) is null) return ServiceResult.Forbidden();

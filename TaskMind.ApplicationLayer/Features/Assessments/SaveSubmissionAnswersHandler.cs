@@ -4,6 +4,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Assessments;
 
+/// <summary>Handles saving answers on an assessment submission.</summary>
 public sealed class SaveSubmissionAnswersHandler :
     IRequestHandler<SaveSubmissionAnswersCommand, ServiceResult>
 {
@@ -16,6 +17,7 @@ public sealed class SaveSubmissionAnswersHandler :
         _sessionProvider = sessionProvider;
     }
 
+    /// <summary>Validates submission ownership and records the supplied answer selections.</summary>
     public async Task<ServiceResult> Handle(SaveSubmissionAnswersCommand command, CancellationToken cancellationToken)
     {
         var actor = await AssessmentAccountResolver.ResolveAsync(

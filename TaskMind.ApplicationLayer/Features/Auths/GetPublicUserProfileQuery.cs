@@ -6,9 +6,11 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Auths;
 
+/// <summary>Criteria for retrieving a user's public profile.</summary>
 public sealed record GetPublicUserProfileQuery(Guid UserId)
     : IRequest<ServiceResult<PublicUserProfileDto>>;
 
+/// <summary>Handles the workflow to retrieve a user's public profile.</summary>
 public sealed class GetPublicUserProfileHandler :
     IRequestHandler<GetPublicUserProfileQuery, ServiceResult<PublicUserProfileDto>>
 {
@@ -19,6 +21,7 @@ public sealed class GetPublicUserProfileHandler :
         _dbContext = dbContext;
     }
 
+    /// <summary>Processes the request to retrieve a user's public profile.</summary>
     public async Task<ServiceResult<PublicUserProfileDto>> Handle(
         GetPublicUserProfileQuery query,
         CancellationToken cancellationToken)

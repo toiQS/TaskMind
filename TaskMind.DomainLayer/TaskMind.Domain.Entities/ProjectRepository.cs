@@ -76,6 +76,8 @@ public sealed class ProjectRepository : AggregateRoot
 
 }
 
+// note error: why have the environment version. the environemt is just a type folder to save files and sub-folders. the version is not need for it
+// datetime: 2024-06-20
 public sealed class ProjectEnvironment
 {
     public Guid Id { get; private set; } = Guid.NewGuid();

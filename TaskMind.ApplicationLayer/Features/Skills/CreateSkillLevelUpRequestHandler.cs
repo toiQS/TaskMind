@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Skills;
 
+/// <summary>Handles the workflow to create a skill level-up request.</summary>
 public sealed class CreateSkillLevelUpRequestHandler :
     IRequestHandler<CreateSkillLevelUpRequestCommand, ServiceResult<Guid>>
 {
@@ -17,6 +18,7 @@ public sealed class CreateSkillLevelUpRequestHandler :
         _session = session;
     }
 
+    /// <summary>Processes the request to create a skill level-up request.</summary>
     public async Task<ServiceResult<Guid>> Handle(CreateSkillLevelUpRequestCommand command, CancellationToken ct)
     {
         if (!Enum.TryParse<SkillLevelUpMethod>(command.Request.RequestType?.Trim(), true, out var type) ||

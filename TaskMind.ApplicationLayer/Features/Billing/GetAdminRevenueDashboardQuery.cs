@@ -5,9 +5,11 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Billing;
 
+/// <summary>Represents a query that retrieves the admin revenue dashboard.</summary>
 public sealed record GetAdminRevenueDashboardQuery(DateOnly? From, DateOnly? To, string? GroupBy)
     : IRequest<ServiceResult<RevenueDashboardDto>>;
 
+/// <summary>Handles the admin revenue dashboard retrieval workflow.</summary>
 public sealed class GetAdminRevenueDashboardHandler
     : IRequestHandler<GetAdminRevenueDashboardQuery, ServiceResult<RevenueDashboardDto>>
 {
@@ -20,6 +22,7 @@ public sealed class GetAdminRevenueDashboardHandler
         _session = session;
     }
 
+    /// <summary>Retrieves data for the query to retrieve admin revenue dashboard.</summary>
     public async Task<ServiceResult<RevenueDashboardDto>> Handle(
         GetAdminRevenueDashboardQuery query, CancellationToken ct)
     {

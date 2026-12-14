@@ -6,11 +6,14 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Represents a command to set whether a school project topic is open.</summary>
 public sealed record SetSchoolProjectTopicOpenCommand(Guid TopicId, bool IsOpen)
     : IRequest<ServiceResult>;
 
+/// <summary>Handles school project topic workflows.</summary>
 public sealed partial class SchoolProjectTopicHandlers : IRequestHandler<SetSchoolProjectTopicOpenCommand, ServiceResult>
 {
+    /// <summary>Processes the request to set school project topic open.</summary>
     public async Task<ServiceResult> Handle(SetSchoolProjectTopicOpenCommand command, CancellationToken ct)
     {
         var topic = await _db.SchoolProjectTopics.SingleOrDefaultAsync(

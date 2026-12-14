@@ -7,6 +7,7 @@ namespace TaskMind.ApplicationLayer.Features.Communication;
 
 internal static class ChatRules
 {
+    /// <summary>Returns the current account only when it is verified and active.</summary>
     public static async Task<Account?> GetActiveAccount(
         IApplicationDbContext db, ICurrentSessionProvider session, CancellationToken ct)
     {
@@ -16,6 +17,7 @@ internal static class ChatRules
         return account is { IsVerified: true, Status: EntityStatus.Active } ? account : null;
     }
 
+    /// <summary>Returns the current account as a system administrator when applicable.</summary>
     public static async Task<Admin?> GetSystemAdmin(
         IApplicationDbContext db, ICurrentSessionProvider session, CancellationToken ct)
     {
@@ -23,6 +25,7 @@ internal static class ChatRules
         return account as Admin;
     }
 
+    /// <summary>Checks that every supplied account identifier belongs to an active account.</summary>
     public static async Task<bool> AreActiveAccounts(
         IApplicationDbContext db, IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
@@ -31,6 +34,7 @@ internal static class ChatRules
             ids.Contains(account.Id) && account.IsVerified && account.Status == EntityStatus.Active, ct) == ids.Count;
     }
 
+    /// <summary>Checks that all accounts are active members of the same communication scope.</summary>
     public static async Task<bool> AreCompatibleMembers(
         IApplicationDbContext db, IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
@@ -95,6 +99,7 @@ internal static class ChatRules
         return scopes.All(item => item == scopes[0]);
     }
 
+    /// <summary>Validates paging limits and computes the row offset.</summary>
     public static bool TryPaging(int page, int pageSize, out int skip)
     {
         skip = 0;

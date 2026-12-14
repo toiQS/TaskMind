@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Communication;
 
+/// <summary>Handles audited administrator access to chat history.</summary>
 public sealed class AdminChatAccessHandler
     : IRequestHandler<AdminChatAccessCommand, ServiceResult<AdminChatAccessDto>>
 {
@@ -18,6 +19,7 @@ public sealed class AdminChatAccessHandler
         _session = session;
     }
 
+    /// <summary>Authorizes and records the access reason before returning the requested history.</summary>
     public async Task<ServiceResult<AdminChatAccessDto>> Handle(
         AdminChatAccessCommand command, CancellationToken ct)
     {

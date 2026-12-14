@@ -6,9 +6,11 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Skills;
 
+/// <summary>Request to create a skill from the administrator's proposal.</summary>
 public sealed record CreateSkillByAdminCommand(SkillProposalRequest Request)
     : IRequest<ServiceResult<Guid>>;
 
+/// <summary>Handles the workflow to create a skill from the administrator's proposal.</summary>
 public sealed class CreateSkillByAdminHandler
     : IRequestHandler<CreateSkillByAdminCommand, ServiceResult<Guid>>
 {
@@ -21,6 +23,7 @@ public sealed class CreateSkillByAdminHandler
         _session = session;
     }
 
+    /// <summary>Processes the request to create a skill from the administrator's proposal.</summary>
     public async Task<ServiceResult<Guid>> Handle(
         CreateSkillByAdminCommand command, CancellationToken ct)
     {

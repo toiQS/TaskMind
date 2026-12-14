@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Carries course data returned by application operations.</summary>
 public sealed record CourseDto(
     Guid Id,
     string Name,
@@ -15,18 +16,23 @@ public sealed record CourseDto(
     DateTime CreatedAtUtc,
     DateTime UpdatedAtUtc);
 
+/// <summary>Represents a paginated result containing course records.</summary>
 public sealed record CoursePageDto(
     IReadOnlyCollection<CourseDto> Items,
     int Page,
     int PageSize,
     int TotalCount);
 
+/// <summary>Carries the course name used when creating a course.</summary>
 public sealed record CourseRequest(string Name);
 
+/// <summary>Carries the fields required to assign a teacher to a course.</summary>
 public sealed record AssignCourseTeacherRequest(Guid TeacherId);
 
+/// <summary>Carries the student identifier used for course enrollment.</summary>
 public sealed record CourseStudentRequest(Guid StudentId);
 
+/// <summary>Handles course management workflows.</summary>
 public sealed partial class CourseManagementHandlers
 {
     private readonly IApplicationDbContext _db;

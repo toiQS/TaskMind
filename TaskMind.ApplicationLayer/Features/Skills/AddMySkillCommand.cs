@@ -8,9 +8,11 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Skills;
 
+/// <summary>Request to add a skill at the selected level to the signed-in user's profile.</summary>
 public sealed record AddMySkillCommand(Guid SkillId, string Level)
     : IRequest<ServiceResult<UserSkillDto>>;
 
+/// <summary>Handles the workflow to add a skill at the selected level to the signed-in user's profile.</summary>
 public sealed class AddMySkillHandler : IRequestHandler<AddMySkillCommand, ServiceResult<UserSkillDto>>
 {
     private readonly IApplicationDbContext _dbContext;
@@ -22,6 +24,7 @@ public sealed class AddMySkillHandler : IRequestHandler<AddMySkillCommand, Servi
         _sessionProvider = sessionProvider;
     }
 
+    /// <summary>Processes the request to add a skill at the selected level to the signed-in user's profile.</summary>
     public async Task<ServiceResult<UserSkillDto>> Handle(
         AddMySkillCommand command,
         CancellationToken cancellationToken)

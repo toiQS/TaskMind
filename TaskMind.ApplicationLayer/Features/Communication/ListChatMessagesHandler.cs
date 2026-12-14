@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Communication;
 
+/// <summary>Handles retrieval of paged chat history.</summary>
 public sealed class ListChatMessagesHandler : IRequestHandler<ListChatMessagesQuery, ServiceResult<ChatMessagesPageDto>>
 {
     private readonly IApplicationDbContext _db;
@@ -15,6 +16,7 @@ public sealed class ListChatMessagesHandler : IRequestHandler<ListChatMessagesQu
         _session = session;
     }
 
+    /// <summary>Checks group access and returns messages before the requested timestamp.</summary>
     public async Task<ServiceResult<ChatMessagesPageDto>> Handle(ListChatMessagesQuery query, CancellationToken ct)
     {
         if (query.PageSize is < 1 or > 100)

@@ -5,6 +5,7 @@ using TaskMind.ApplicationLayer.Features.Assessments.Dtos;
 
 namespace TaskMind.ApplicationLayer.Features.Assessments;
 
+/// <summary>Handles final submission of assessment attempts.</summary>
 public sealed class SubmitSubmissionHandler :
     IRequestHandler<SubmitSubmissionCommand, ServiceResult<SubmissionDto>>
 {
@@ -17,6 +18,7 @@ public sealed class SubmitSubmissionHandler :
         _sessionProvider = sessionProvider;
     }
 
+    /// <summary>Marks the owned submission as submitted and returns its updated details.</summary>
     public async Task<ServiceResult<SubmissionDto>> Handle(
         SubmitSubmissionCommand command,
         CancellationToken cancellationToken)

@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Recruitment;
 
+/// <summary>Handles the workflow to publish a job posting.</summary>
 public sealed class PublishJobPostingHandler : IRequestHandler<PublishJobPostingCommand, ServiceResult>
 {
     private readonly IApplicationDbContext _db;
@@ -15,6 +16,7 @@ public sealed class PublishJobPostingHandler : IRequestHandler<PublishJobPosting
         _session = session;
     }
 
+    /// <summary>Processes the request to publish a job posting.</summary>
     public async Task<ServiceResult> Handle(PublishJobPostingCommand command, CancellationToken ct)
     {
         var posting = await _db.JobPostings.SingleOrDefaultAsync(item => item.Id == command.JobPostingId, ct);

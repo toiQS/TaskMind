@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Handles the project repository creation workflow.</summary>
 public sealed class CreateProjectRepositoryHandler
     : IRequestHandler<CreateProjectRepositoryCommand, ServiceResult<Guid>>
 {
@@ -17,6 +18,7 @@ public sealed class CreateProjectRepositoryHandler
         _session = session;
     }
 
+    /// <summary>Processes the request to create a project repository.</summary>
     public async Task<ServiceResult<Guid>> Handle(CreateProjectRepositoryCommand command, CancellationToken ct)
     {
         if (!ProjectRules.TryEnum(command.Request.StorageProvider, out ProjectStorageProvider? provider) ||

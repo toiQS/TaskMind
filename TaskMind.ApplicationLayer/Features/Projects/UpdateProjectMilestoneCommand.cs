@@ -3,14 +3,17 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Represents a command to update a project milestone.</summary>
 public sealed record UpdateProjectMilestoneCommand(
     Guid ProjectId,
     Guid MilestoneId,
     UpdateProjectMilestoneRequest Request)
     : IRequest<ServiceResult>;
 
+/// <summary>Handles project progress workflows.</summary>
 public sealed partial class ProjectProgressHandlers : IRequestHandler<UpdateProjectMilestoneCommand, ServiceResult>
 {
+    /// <summary>Processes the request to update a project milestone.</summary>
     public async Task<ServiceResult> Handle(
         UpdateProjectMilestoneCommand command,
         CancellationToken ct)

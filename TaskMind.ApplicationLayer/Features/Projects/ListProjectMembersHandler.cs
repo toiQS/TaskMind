@@ -4,6 +4,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Handles the project members listing workflow.</summary>
 public sealed class ListProjectMembersHandler
     : IRequestHandler<ListProjectMembersQuery, ServiceResult<ProjectMemberPageDto>>
 {
@@ -15,6 +16,7 @@ public sealed class ListProjectMembersHandler
         _session = session;
     }
 
+    /// <summary>Retrieves data for the query to list project members.</summary>
     public async Task<ServiceResult<ProjectMemberPageDto>> Handle(ListProjectMembersQuery query, CancellationToken ct)
     {
         if (!ProjectRules.TryPaging(query.Page, query.PageSize, out var skip))

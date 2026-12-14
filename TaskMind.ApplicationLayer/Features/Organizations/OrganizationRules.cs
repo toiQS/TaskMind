@@ -9,6 +9,7 @@ namespace TaskMind.ApplicationLayer.Features.Organizations;
 
 internal static class OrganizationRules
 {
+    /// <summary>Retrieves current account.</summary>
     public static async Task<Account?> GetCurrentAccount(
         IApplicationDbContext db, ICurrentSessionProvider session, CancellationToken ct)
     {
@@ -17,6 +18,7 @@ internal static class OrganizationRules
         return await db.Accounts.SingleOrDefaultAsync(item => item.Id == id.Value, ct);
     }
 
+    /// <summary>Retrieves current user.</summary>
     public static async Task<User?> GetCurrentUser(
         IApplicationDbContext db, ICurrentSessionProvider session, CancellationToken ct)
     {
@@ -24,6 +26,7 @@ internal static class OrganizationRules
         return account is User { IsVerified: true } user && user.Status == EntityStatus.Active ? user : null;
     }
 
+    /// <summary>Retrieves system admin.</summary>
     public static async Task<Admin?> GetSystemAdmin(
         IApplicationDbContext db, ICurrentSessionProvider session, CancellationToken ct)
     {
@@ -31,21 +34,25 @@ internal static class OrganizationRules
         return account is Admin { IsVerified: true } admin && admin.Status == EntityStatus.Active ? admin : null;
     }
 
+    /// <summary>Performs the is system admin operation.</summary>
     public static async Task<bool> IsSystemAdmin(
         IApplicationDbContext db, ICurrentSessionProvider session, CancellationToken ct) =>
         await GetSystemAdmin(db, session, ct) is not null;
 
+    /// <summary>Performs the is valid email operation.</summary>
     public static bool IsValidEmail(string? email) =>
         !string.IsNullOrWhiteSpace(email) &&
         System.Net.Mail.MailAddress.TryCreate(email, out var parsed) &&
         string.Equals(parsed.Address, email, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Performs the is address valid operation.</summary>
     public static bool IsAddressValid(OrganizationAddressDto? address) =>
         address is not null &&
         !string.IsNullOrWhiteSpace(address.Street) &&
         !string.IsNullOrWhiteSpace(address.City) &&
         !string.IsNullOrWhiteSpace(address.Country);
 
+    /// <summary>Performs the is unique violation operation.</summary>
     public static bool IsUniqueViolation(DbUpdateException exception, params string[] constraints) =>
         exception.InnerException is PostgresException
         {
@@ -53,9 +60,11 @@ internal static class OrganizationRules
             ConstraintName: not null
         } postgresException && constraints.Contains(postgresException.ConstraintName, StringComparer.Ordinal);
 
+    /// <summary>Performs the to address operation.</summary>
     public static Address ToAddress(OrganizationAddressDto? address) =>
         address is null ? new Address() : new Address(address.Street ?? "", address.City ?? "", address.Country ?? "");
 
+    /// <summary>Attempts to paging.</summary>
     public static bool TryPaging(int page, int pageSize, out int skip)
     {
         skip = 0;
@@ -66,6 +75,7 @@ internal static class OrganizationRules
         return true;
     }
 
+    /// <summary>Attempts to status.</summary>
     public static bool TryStatus(string? value, out string? status)
     {
         status = null;
@@ -81,6 +91,7 @@ internal static class OrganizationRules
         return true;
     }
 
+    /// <summary>Performs the add organization record operation.</summary>
     public static ServiceResult AddOrganizationRecord(
         IApplicationDbContext db,
         Guid actorId,
@@ -106,6 +117,7 @@ internal static class OrganizationRules
         return ServiceResult.Success();
     }
 
+    /// <summary>Performs the change status operation.</summary>
     public static async Task<ServiceResult> ChangeStatus(
         IApplicationDbContext db,
         ICurrentSessionProvider session,
@@ -156,6 +168,7 @@ internal static class OrganizationRules
         return ServiceResult.Success($"Đã {status} {entityType.ToLowerInvariant()}.");
     }
 
+    /// <summary>Performs the change membership operation.</summary>
     public static async Task<ServiceResult> ChangeMembership(
         IApplicationDbContext db,
         ICurrentSessionProvider session,

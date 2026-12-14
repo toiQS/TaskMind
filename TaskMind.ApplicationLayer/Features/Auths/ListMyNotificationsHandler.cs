@@ -5,6 +5,7 @@ using TaskMind.ApplicationLayer.Features.Auths.Dtos;
 
 namespace TaskMind.ApplicationLayer.Features.Auths;
 
+/// <summary>Handles the workflow to list the signed-in user's notifications.</summary>
 public sealed class ListMyNotificationsHandler :
     IRequestHandler<ListMyNotificationsQuery, ServiceResult<PersonalNotificationsDto>>
 {
@@ -17,6 +18,7 @@ public sealed class ListMyNotificationsHandler :
         _sessionProvider = sessionProvider;
     }
 
+    /// <summary>Processes the request to list the signed-in user's notifications.</summary>
     public async Task<ServiceResult<PersonalNotificationsDto>> Handle(
         ListMyNotificationsQuery query,
         CancellationToken cancellationToken)

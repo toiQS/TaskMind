@@ -4,10 +4,13 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Represents a command to remove a student from a course.</summary>
 public sealed record RemoveCourseStudentCommand(Guid CourseId, Guid StudentId) : IRequest<ServiceResult>;
 
+/// <summary>Handles course management workflows.</summary>
 public sealed partial class CourseManagementHandlers : IRequestHandler<RemoveCourseStudentCommand, ServiceResult>
 {
+    /// <summary>Processes the request to remove a student from a course.</summary>
     public async Task<ServiceResult> Handle(
         RemoveCourseStudentCommand command, CancellationToken ct)
     {

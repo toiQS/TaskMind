@@ -5,11 +5,14 @@ using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
 namespace TaskMind.ApplicationLayer.Features.Auths;
 
+/// <summary>Request to authenticate credentials or complete role selection.</summary>
 public sealed record LoginCommand(string Email, string Password)
     : IRequest<ServiceResult<LoginStepDto>>;
 
+/// <summary>Handles the workflow to authenticate credentials or complete role selection.</summary>
 public sealed partial class LoginHandler : IRequestHandler<LoginCommand, ServiceResult<LoginStepDto>>
 {
+    /// <summary>Processes the request to authenticate credentials or complete role selection.</summary>
     public async Task<ServiceResult<LoginStepDto>> Handle(
         LoginCommand command, CancellationToken cancellationToken)
     {

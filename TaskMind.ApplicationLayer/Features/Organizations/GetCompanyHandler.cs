@@ -5,11 +5,13 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Organizations;
 
+/// <summary>Handles the company retrieval workflow.</summary>
 public sealed class GetCompanyHandler : IRequestHandler<GetCompanyQuery, ServiceResult<PublicOrganizationDto>>
 {
     private readonly IApplicationDbContext _db;
     public GetCompanyHandler(IApplicationDbContext db) => _db = db;
 
+    /// <summary>Retrieves data for the query to retrieve company.</summary>
     public async Task<ServiceResult<PublicOrganizationDto>> Handle(GetCompanyQuery query, CancellationToken ct)
     {
         var item = await _db.Companies.AsNoTracking().Where(company =>

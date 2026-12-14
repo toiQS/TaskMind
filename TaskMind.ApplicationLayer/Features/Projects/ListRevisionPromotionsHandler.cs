@@ -4,6 +4,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Handles the revision promotions listing workflow.</summary>
 public sealed class ListRevisionPromotionsHandler
     : IRequestHandler<ListRevisionPromotionsQuery, ServiceResult<RevisionPromotionPageDto>>
 {
@@ -15,6 +16,7 @@ public sealed class ListRevisionPromotionsHandler
         _session = session;
     }
 
+    /// <summary>Retrieves data for the query to list revision promotions.</summary>
     public async Task<ServiceResult<RevisionPromotionPageDto>> Handle(
         ListRevisionPromotionsQuery query, CancellationToken ct)
     {

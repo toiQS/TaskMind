@@ -5,6 +5,7 @@ using TaskMind.ApplicationLayer.Features.Assessments.Dtos;
 
 namespace TaskMind.ApplicationLayer.Features.Assessments;
 
+/// <summary>Handles certificate verification requests.</summary>
 public sealed class VerifyCertificateHandler :
     IRequestHandler<VerifyCertificateQuery, ServiceResult<CertificateVerificationDto>>
 {
@@ -15,6 +16,7 @@ public sealed class VerifyCertificateHandler :
         _dbContext = dbContext;
     }
 
+    /// <summary>Looks up the certificate code and returns its verification details.</summary>
     public async Task<ServiceResult<CertificateVerificationDto>> Handle(
         VerifyCertificateQuery query,
         CancellationToken cancellationToken)

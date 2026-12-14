@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Assessments;
 
+/// <summary>Creates a test paper for its specified owner.</summary>
 public sealed record CreateTestPaperCommand(
     TestOwnerType OwnerType,
     Guid OwnerId,

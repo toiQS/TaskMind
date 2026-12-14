@@ -4,6 +4,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Skills;
 
+/// <summary>Handles the workflow to retrieve a skill reflection request.</summary>
 public sealed class GetSkillReflectionRequestHandler :
     IRequestHandler<GetSkillReflectionRequestQuery, ServiceResult<SkillReflectionItemDto>>
 {
@@ -16,6 +17,7 @@ public sealed class GetSkillReflectionRequestHandler :
         _session = session;
     }
 
+    /// <summary>Processes the request to retrieve a skill reflection request.</summary>
     public async Task<ServiceResult<SkillReflectionItemDto>> Handle(GetSkillReflectionRequestQuery query, CancellationToken ct)
     {
         var request = await _db.CompanySkillReflectionRequests.AsNoTracking()

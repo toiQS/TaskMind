@@ -3,11 +3,14 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Represents a query that retrieves project progress.</summary>
 public sealed record GetProjectProgressQuery(Guid ProjectId)
     : IRequest<ServiceResult<ProjectProgressDto>>;
 
+/// <summary>Handles project progress workflows.</summary>
 public sealed partial class ProjectProgressHandlers : IRequestHandler<GetProjectProgressQuery, ServiceResult<ProjectProgressDto>>
 {
+    /// <summary>Retrieves data for the query to retrieve project progress.</summary>
     public async Task<ServiceResult<ProjectProgressDto>> Handle(
         GetProjectProgressQuery query,
         CancellationToken ct)

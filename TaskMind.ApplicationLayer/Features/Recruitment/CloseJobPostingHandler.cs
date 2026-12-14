@@ -4,6 +4,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Recruitment;
 
+/// <summary>Handles the workflow to close a job posting to applications.</summary>
 public sealed class CloseJobPostingHandler : IRequestHandler<CloseJobPostingCommand, ServiceResult>
 {
     private readonly IApplicationDbContext _db;
@@ -14,6 +15,7 @@ public sealed class CloseJobPostingHandler : IRequestHandler<CloseJobPostingComm
         _session = session;
     }
 
+    /// <summary>Processes the request to close a job posting to applications.</summary>
     public async Task<ServiceResult> Handle(CloseJobPostingCommand command, CancellationToken ct)
     {
         var posting = await _db.JobPostings.SingleOrDefaultAsync(item => item.Id == command.JobPostingId, ct);

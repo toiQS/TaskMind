@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Handles the project revision push workflow.</summary>
 public sealed class PushProjectRevisionHandler
     : IRequestHandler<PushProjectRevisionCommand, ServiceResult<Guid>>
 {
@@ -17,6 +18,7 @@ public sealed class PushProjectRevisionHandler
         _session = session;
     }
 
+    /// <summary>Processes the request to push project revision.</summary>
     public async Task<ServiceResult<Guid>> Handle(PushProjectRevisionCommand command, CancellationToken ct)
     {
         var actor = await ProjectRules.GetActiveAccount(_db, _session, ct);

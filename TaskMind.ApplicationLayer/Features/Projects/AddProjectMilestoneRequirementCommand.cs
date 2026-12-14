@@ -4,14 +4,17 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Represents a command to add a project milestone requirement.</summary>
 public sealed record AddProjectMilestoneRequirementCommand(
     Guid ProjectId,
     Guid MilestoneId,
     AddProjectMilestoneRequirementRequest Request)
     : IRequest<ServiceResult<Guid>>;
 
+/// <summary>Handles project progress workflows.</summary>
 public sealed partial class ProjectProgressHandlers : IRequestHandler<AddProjectMilestoneRequirementCommand, ServiceResult<Guid>>
 {
+    /// <summary>Processes the request to add a project milestone requirement.</summary>
     public async Task<ServiceResult<Guid>> Handle(
         AddProjectMilestoneRequirementCommand command,
         CancellationToken ct)

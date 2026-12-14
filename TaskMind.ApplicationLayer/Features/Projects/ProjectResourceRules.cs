@@ -7,6 +7,7 @@ namespace TaskMind.ApplicationLayer.Features.Projects;
 
 internal static class ProjectResourceRules
 {
+    /// <summary>Determines whether access repository is permitted.</summary>
     public static async Task<bool> CanAccessRepository(
         IApplicationDbContext db, Account? account, Project project, CancellationToken ct)
     {
@@ -17,12 +18,14 @@ internal static class ProjectResourceRules
             item.AccountId == account.Id && item.LeftAt == null, ct);
     }
 
+    /// <summary>Retrieves active member.</summary>
     public static Task<ProjectMember?> GetActiveMember(
         IApplicationDbContext db, Guid projectId, Guid accountId, CancellationToken ct) =>
         db.ProjectMembers.SingleOrDefaultAsync(item =>
             EF.Property<Guid>(item, "ProjectId") == projectId &&
             item.AccountId == accountId && item.LeftAt == null, ct);
 
+    /// <summary>Performs the revoke member workspaces async operation.</summary>
     public static async Task RevokeMemberWorkspacesAsync(
         IApplicationDbContext db, Guid projectId, Guid accountId, CancellationToken ct)
     {
@@ -36,6 +39,7 @@ internal static class ProjectResourceRules
         foreach (var workspace in workspaces) workspace.Revoke();
     }
 
+    /// <summary>Performs the revoke project workspaces async operation.</summary>
     public static async Task RevokeProjectWorkspacesAsync(
         IApplicationDbContext db, Guid projectId, CancellationToken ct)
     {
@@ -48,6 +52,7 @@ internal static class ProjectResourceRules
         foreach (var workspace in workspaces) workspace.Revoke();
     }
 
+    /// <summary>Performs the revoke account workspaces async operation.</summary>
     public static async Task RevokeAccountWorkspacesAsync(
         IApplicationDbContext db, Guid accountId, CancellationToken ct)
     {

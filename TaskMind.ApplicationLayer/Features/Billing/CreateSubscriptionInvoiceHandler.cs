@@ -8,6 +8,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Billing;
 
+/// <summary>Handles the subscription invoice creation workflow.</summary>
 public sealed class CreateSubscriptionInvoiceHandler
     : IRequestHandler<CreateSubscriptionInvoiceCommand, ServiceResult<InvoiceDto>>
 {
@@ -20,6 +21,7 @@ public sealed class CreateSubscriptionInvoiceHandler
         _session = session;
     }
 
+    /// <summary>Processes the request to create a subscription invoice.</summary>
     public async Task<ServiceResult<InvoiceDto>> Handle(
         CreateSubscriptionInvoiceCommand command, CancellationToken ct)
     {

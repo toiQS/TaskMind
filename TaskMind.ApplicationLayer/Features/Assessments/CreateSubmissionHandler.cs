@@ -7,6 +7,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Assessments;
 
+/// <summary>Handles creation of a learner's submission attempt.</summary>
 public sealed class CreateSubmissionHandler :
     IRequestHandler<CreateSubmissionCommand, ServiceResult<SubmissionDto>>
 {
@@ -19,6 +20,7 @@ public sealed class CreateSubmissionHandler :
         _sessionProvider = sessionProvider;
     }
 
+    /// <summary>Creates a submission for the active account's linked user and returns its details.</summary>
     public async Task<ServiceResult<SubmissionDto>> Handle(
         CreateSubmissionCommand command,
         CancellationToken cancellationToken)

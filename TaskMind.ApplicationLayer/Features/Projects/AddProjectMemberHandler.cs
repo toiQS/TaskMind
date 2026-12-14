@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Handles the project member addition workflow.</summary>
 public sealed class AddProjectMemberHandler : IRequestHandler<AddProjectMemberCommand, ServiceResult>
 {
     private readonly IApplicationDbContext _db;
@@ -16,6 +17,7 @@ public sealed class AddProjectMemberHandler : IRequestHandler<AddProjectMemberCo
         _session = session;
     }
 
+    /// <summary>Processes the request to add a project member.</summary>
     public async Task<ServiceResult> Handle(AddProjectMemberCommand command, CancellationToken ct)
     {
         if (!ProjectRules.TryEnum(command.Role, out ProjectRole? role) || !role.HasValue ||

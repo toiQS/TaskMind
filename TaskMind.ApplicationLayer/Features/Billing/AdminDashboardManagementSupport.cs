@@ -5,11 +5,14 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Billing;
 
+/// <summary>Carries project status count data returned by application operations.</summary>
 public sealed record ProjectStatusCountDto(string Status, int Count);
 
+/// <summary>Carries revenue bucket data returned by application operations.</summary>
 public sealed record RevenueBucketDto(
     string? Period, string? SourceType, string Currency, decimal Amount, int InvoiceCount);
 
+/// <summary>Carries admin dashboard data returned by application operations.</summary>
 public sealed record AdminDashboardDto(
     int ApprovedCompanies,
     int PendingCompanies,
@@ -23,18 +26,22 @@ public sealed record AdminDashboardDto(
     int ActiveExchangeContracts,
     IReadOnlyCollection<InvoiceDto> RecentInvoices);
 
+/// <summary>Carries revenue dashboard data returned by application operations.</summary>
 public sealed record RevenueDashboardDto(
     DateOnly From,
     DateOnly To,
     string GroupBy,
     IReadOnlyCollection<RevenueBucketDto> Items);
 
+/// <summary>Carries admin account dashboard data returned by application operations.</summary>
 public sealed record AdminAccountDashboardDto(int Users, int Staff, int Students, int Teachers);
 
+/// <summary>Carries admin project dashboard data returned by application operations.</summary>
 public sealed record AdminProjectDashboardDto(IReadOnlyCollection<ProjectStatusCountDto> Items);
 
 internal static class AdminDashboardRules
 {
+    /// <summary>Retrieves the admin account used by the dashboard workflow.</summary>
     public static async Task<Admin?> GetAdmin(
         IApplicationDbContext db, ICurrentSessionProvider session, CancellationToken ct)
     {
@@ -45,6 +52,7 @@ internal static class AdminDashboardRules
         return admin is { IsVerified: true, Status: EntityStatus.Active } ? admin : null;
     }
 
+    /// <summary>Returns project counts grouped by project status.</summary>
     public static async Task<IReadOnlyCollection<ProjectStatusCountDto>> GetProjectCounts(
         IApplicationDbContext db, CancellationToken ct)
     {
@@ -58,6 +66,7 @@ internal static class AdminDashboardRules
             .ToArray();
     }
 
+    /// <summary>Retrieves recent invoices for the admin dashboard.</summary>
     public static async Task<IReadOnlyCollection<InvoiceDto>> GetRecentInvoices(
         IApplicationDbContext db, int count, CancellationToken ct)
     {

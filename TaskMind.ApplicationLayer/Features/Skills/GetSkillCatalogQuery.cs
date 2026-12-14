@@ -6,12 +6,14 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Skills;
 
+/// <summary>Criteria for retrieving the approved skill catalog.</summary>
 public sealed record GetSkillCatalogQuery(
     string? Keyword = null,
     string? Category = null,
     int Page = 1,
     int PageSize = 20) : IRequest<ServiceResult<PagedResultDto<SkillCatalogItemDto>>>;
 
+/// <summary>Handles the workflow to browse the approved skill catalog.</summary>
 public sealed class GetSkillCatalogHandler :
     IRequestHandler<GetSkillCatalogQuery, ServiceResult<PagedResultDto<SkillCatalogItemDto>>>
 {
@@ -22,6 +24,7 @@ public sealed class GetSkillCatalogHandler :
         _dbContext = dbContext;
     }
 
+    /// <summary>Processes the request to browse the approved skill catalog.</summary>
     public async Task<ServiceResult<PagedResultDto<SkillCatalogItemDto>>> Handle(
         GetSkillCatalogQuery query,
         CancellationToken cancellationToken)

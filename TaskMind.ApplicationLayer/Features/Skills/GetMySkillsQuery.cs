@@ -5,8 +5,10 @@ using TaskMind.ApplicationLayer.Features.Skills.Dtos;
 
 namespace TaskMind.ApplicationLayer.Features.Skills;
 
+/// <summary>Criteria for retrieving the signed-in user's skills.</summary>
 public sealed record GetMySkillsQuery : IRequest<ServiceResult<UserSkillsDto>>;
 
+/// <summary>Handles the workflow to retrieve the signed-in user's skills.</summary>
 public sealed class GetMySkillsHandler :
     IRequestHandler<GetMySkillsQuery, ServiceResult<UserSkillsDto>>
 {
@@ -19,6 +21,7 @@ public sealed class GetMySkillsHandler :
         _sessionProvider = sessionProvider;
     }
 
+    /// <summary>Processes the request to retrieve the signed-in user's skills.</summary>
     public async Task<ServiceResult<UserSkillsDto>> Handle(
         GetMySkillsQuery query,
         CancellationToken cancellationToken)

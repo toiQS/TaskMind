@@ -5,6 +5,7 @@ using TaskMind.ApplicationLayer.Features.Assessments.Dtos;
 
 namespace TaskMind.ApplicationLayer.Features.Assessments;
 
+/// <summary>Handles updates to test-paper metadata.</summary>
 public sealed class UpdateTestPaperHandler :
     IRequestHandler<UpdateTestPaperCommand, ServiceResult<TestPaperDto>>
 {
@@ -17,6 +18,7 @@ public sealed class UpdateTestPaperHandler :
         _sessionProvider = sessionProvider;
     }
 
+    /// <summary>Checks ownership, updates the test paper, and returns its refreshed details.</summary>
     public async Task<ServiceResult<TestPaperDto>> Handle(
         UpdateTestPaperCommand command,
         CancellationToken cancellationToken)

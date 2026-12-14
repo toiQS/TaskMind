@@ -4,8 +4,10 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Auths;
 
+/// <summary>Request to confirm an account email address using its token.</summary>
 public sealed record ConfirmEmailVerificationCommand(string Email, string Token) : IRequest<ServiceResult>;
 
+/// <summary>Handles the workflow to confirm an account email address using its token.</summary>
 public sealed class ConfirmEmailVerificationHandler :
     IRequestHandler<ConfirmEmailVerificationCommand, ServiceResult>
 {
@@ -20,6 +22,7 @@ public sealed class ConfirmEmailVerificationHandler :
         _tokenService = tokenService;
     }
 
+    /// <summary>Processes the request to confirm an account email address using its token.</summary>
     public async Task<ServiceResult> Handle(
         ConfirmEmailVerificationCommand command,
         CancellationToken cancellationToken)

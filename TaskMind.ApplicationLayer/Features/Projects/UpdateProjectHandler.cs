@@ -4,6 +4,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Handles the project updates workflow.</summary>
 public sealed class UpdateProjectHandler : IRequestHandler<UpdateProjectCommand, ServiceResult>
 {
     private readonly IApplicationDbContext _db;
@@ -14,6 +15,7 @@ public sealed class UpdateProjectHandler : IRequestHandler<UpdateProjectCommand,
         _session = session;
     }
 
+    /// <summary>Processes the request to update a project.</summary>
     public async Task<ServiceResult> Handle(UpdateProjectCommand command, CancellationToken ct)
     {
         var project = await _db.Projects.SingleOrDefaultAsync(item => item.Id == command.ProjectId, ct);

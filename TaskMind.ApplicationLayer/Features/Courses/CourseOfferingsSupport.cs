@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Courses;
 
+/// <summary>Describes a scheduled course offering, including enrollment and registration state.</summary>
 public sealed record CourseOfferingDto(
     Guid Id,
     Guid CourseId,
@@ -20,8 +21,10 @@ public sealed record CourseOfferingDto(
     int EnrolledCount,
     bool IsRegistrationOpen);
 
+/// <summary>Contains course offerings available at a school.</summary>
 public sealed record CourseOfferingListDto(IReadOnlyCollection<CourseOfferingDto> Items);
 
+/// <summary>Supplies the course, instructor, schedule, location, and capacity for a new offering.</summary>
 public sealed record CourseOfferingRequest(
     Guid CourseId,
     Guid TeacherId,
@@ -31,6 +34,7 @@ public sealed record CourseOfferingRequest(
     string Location,
     int Capacity);
 
+/// <summary>Supplies the schedule, location, and capacity changes for an offering.</summary>
 public sealed record UpdateCourseOfferingRequest(
     string ScheduleDays,
     string StartTime,
@@ -38,8 +42,10 @@ public sealed record UpdateCourseOfferingRequest(
     string Location,
     int Capacity);
 
+/// <summary>Specifies whether registration for a course offering should be open.</summary>
 public sealed record SetCourseOfferingRegistrationRequest(bool IsOpen);
 
+/// <summary>Handles management and enrollment operations for school course offerings.</summary>
 public sealed partial class CourseOfferingHandlers
 {
     private readonly IApplicationDbContext _db;

@@ -5,6 +5,7 @@ using TaskMind.ApplicationLayer.Features.Projects;
 
 namespace TaskMind.ApplicationLayer.Features.Billing;
 
+/// <summary>Handles the exchange contracts listing workflow.</summary>
 public sealed class ListExchangeContractsHandler
     : IRequestHandler<ListExchangeContractsQuery, ServiceResult<ExchangeContractPageDto>>
 {
@@ -16,6 +17,7 @@ public sealed class ListExchangeContractsHandler
         _session = session;
     }
 
+    /// <summary>Retrieves data for the query to list exchange contracts.</summary>
     public async Task<ServiceResult<ExchangeContractPageDto>> Handle(
         ListExchangeContractsQuery query, CancellationToken ct)
     {

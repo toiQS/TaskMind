@@ -4,11 +4,14 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Billing;
 
+/// <summary>Represents a query to list organization package assignments.</summary>
 public sealed record ListOrganizationPackageAssignmentsQuery
     : IRequest<ServiceResult<OrganizationPackageAssignmentListDto>>;
 
+/// <summary>Handles service package workflows.</summary>
 public sealed partial class ServicePackageHandlers : IRequestHandler<ListOrganizationPackageAssignmentsQuery, ServiceResult<OrganizationPackageAssignmentListDto>>
 {
+    /// <summary>Retrieves data for the query to list organization package assignments.</summary>
     public async Task<ServiceResult<OrganizationPackageAssignmentListDto>> Handle(
         ListOrganizationPackageAssignmentsQuery query,
         CancellationToken ct)

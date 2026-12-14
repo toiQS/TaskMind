@@ -5,6 +5,7 @@ using TaskMind.ApplicationLayer.Features.Auths.Dtos;
 
 namespace TaskMind.ApplicationLayer.Features.Auths;
 
+/// <summary>Handles the workflow to list the signed-in user's assessment submissions.</summary>
 public sealed class ListMySubmissionsHandler :
     IRequestHandler<ListMySubmissionsQuery, ServiceResult<PersonalSubmissionsDto>>
 {
@@ -17,6 +18,7 @@ public sealed class ListMySubmissionsHandler :
         _sessionProvider = sessionProvider;
     }
 
+    /// <summary>Processes the request to list the signed-in user's assessment submissions.</summary>
     public async Task<ServiceResult<PersonalSubmissionsDto>> Handle(
         ListMySubmissionsQuery query,
         CancellationToken cancellationToken)

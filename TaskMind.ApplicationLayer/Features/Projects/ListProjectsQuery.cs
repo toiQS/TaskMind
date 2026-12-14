@@ -3,6 +3,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Represents a query to list projects.</summary>
 public sealed record ListProjectsQuery(
     string? Source,
     string? Status,

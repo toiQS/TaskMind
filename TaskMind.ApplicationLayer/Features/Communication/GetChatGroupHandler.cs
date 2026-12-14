@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Communication;
 
+/// <summary>Handles retrieval of individual chat groups.</summary>
 public sealed class GetChatGroupHandler : IRequestHandler<GetChatGroupQuery, ServiceResult<ChatGroupDto>>
 {
     private readonly IApplicationDbContext _db;
@@ -15,6 +16,7 @@ public sealed class GetChatGroupHandler : IRequestHandler<GetChatGroupQuery, Ser
         _session = session;
     }
 
+    /// <summary>Returns the requested group when it is visible to the caller.</summary>
     public async Task<ServiceResult<ChatGroupDto>> Handle(GetChatGroupQuery query, CancellationToken ct)
     {
         var account = await ChatRules.GetActiveAccount(_db, _session, ct);

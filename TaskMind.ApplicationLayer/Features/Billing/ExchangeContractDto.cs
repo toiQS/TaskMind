@@ -1,5 +1,6 @@
 namespace TaskMind.ApplicationLayer.Features.Billing;
 
+/// <summary>Carries exchange contract data returned by application operations.</summary>
 public sealed record ExchangeContractDto(
     Guid Id,
     Guid ProjectId,

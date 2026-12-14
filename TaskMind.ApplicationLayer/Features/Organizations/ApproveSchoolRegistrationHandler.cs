@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Organizations;
 
+/// <summary>Handles the school registration approval workflow.</summary>
 public sealed class ApproveSchoolRegistrationHandler
     : IRequestHandler<ApproveSchoolRegistrationCommand, ServiceResult>
 {
@@ -18,6 +19,7 @@ public sealed class ApproveSchoolRegistrationHandler
         _session = session;
     }
 
+    /// <summary>Processes the request to approve a school registration.</summary>
     public async Task<ServiceResult> Handle(ApproveSchoolRegistrationCommand command, CancellationToken ct)
     {
         var actor = await OrganizationRules.GetSystemAdmin(_db, _session, ct);

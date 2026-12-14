@@ -7,6 +7,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Recruitment;
 
+/// <summary>Handles the workflow to invite the successful applicant.</summary>
 public sealed class InviteSuccessfulApplicantHandler
     : IRequestHandler<InviteSuccessfulApplicantCommand, ServiceResult<Guid>>
 {
@@ -22,6 +23,7 @@ public sealed class InviteSuccessfulApplicantHandler
         _sender = sender;
     }
 
+    /// <summary>Processes the request to invite the successful applicant.</summary>
     public async Task<ServiceResult<Guid>> Handle(
         InviteSuccessfulApplicantCommand command, CancellationToken ct)
     {

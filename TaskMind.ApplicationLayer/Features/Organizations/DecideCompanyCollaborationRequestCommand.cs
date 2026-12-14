@@ -6,14 +6,17 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Organizations;
 
+/// <summary>Represents a command to decide a company collaboration request.</summary>
 public sealed record DecideCompanyCollaborationRequestCommand(
     Guid CompanyId,
     Guid RequestId,
     DecideCompanyCollaborationRequest Request)
     : IRequest<ServiceResult>;
 
+/// <summary>Handles company collaboration request workflows.</summary>
 public sealed partial class CompanyCollaborationRequestHandlers : IRequestHandler<DecideCompanyCollaborationRequestCommand, ServiceResult>
 {
+    /// <summary>Processes the request to decide company collaboration request.</summary>
     public async Task<ServiceResult> Handle(
         DecideCompanyCollaborationRequestCommand command,
         CancellationToken ct)

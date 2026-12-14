@@ -8,6 +8,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Events;
 
 namespace TaskMind.ApplicationLayer.Features.Assessments;
 
+/// <summary>Handles post-grading actions for a completed assessment submission.</summary>
 public sealed class SubmissionGradedEventHandler : INotificationHandler<SubmissionGradedEvent>
 {
     private readonly IApplicationDbContext _dbContext;
@@ -21,6 +22,7 @@ public sealed class SubmissionGradedEventHandler : INotificationHandler<Submissi
         _logger = logger;
     }
 
+    /// <summary>Issues eligible certificates, applies skill-review outcomes, and notifies the learner.</summary>
     public async Task Handle(SubmissionGradedEvent notification, CancellationToken cancellationToken)
     {
         var submission = await _dbContext.Submissions.SingleOrDefaultAsync(

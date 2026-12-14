@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Recruitment;
 
+/// <summary>Handles the workflow to apply to a job posting.</summary>
 public sealed class ApplyToJobHandler : IRequestHandler<ApplyToJobCommand, ServiceResult<Guid>>
 {
     private readonly IApplicationDbContext _db;
@@ -16,6 +17,7 @@ public sealed class ApplyToJobHandler : IRequestHandler<ApplyToJobCommand, Servi
         _session = session;
     }
 
+    /// <summary>Processes the request to apply to a job posting.</summary>
     public async Task<ServiceResult<Guid>> Handle(ApplyToJobCommand command, CancellationToken ct)
     {
         var user = await RecruitmentRules.GetCurrentUser(_db, _session, ct);

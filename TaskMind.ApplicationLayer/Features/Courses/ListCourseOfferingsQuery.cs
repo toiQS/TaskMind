@@ -5,11 +5,13 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Courses;
 
+/// <summary>Requests all course offerings for a school.</summary>
 public sealed record ListCourseOfferingsQuery(Guid SchoolId)
     : IRequest<ServiceResult<CourseOfferingListDto>>;
 
 public sealed partial class CourseOfferingHandlers : IRequestHandler<ListCourseOfferingsQuery, ServiceResult<CourseOfferingListDto>>
 {
+    /// <summary>Returns the school's offerings ordered by scheduled day and start time.</summary>
     public async Task<ServiceResult<CourseOfferingListDto>> Handle(
         ListCourseOfferingsQuery query,
         CancellationToken ct)

@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Handles project status workflows.</summary>
 public sealed class ProjectStatusHandler : IRequestHandler<ProjectStatusCommand, ServiceResult>
 {
     private readonly IApplicationDbContext _db;
@@ -16,6 +17,7 @@ public sealed class ProjectStatusHandler : IRequestHandler<ProjectStatusCommand,
         _session = session;
     }
 
+    /// <summary>Processes the request to change a project status.</summary>
     public async Task<ServiceResult> Handle(ProjectStatusCommand command, CancellationToken ct)
     {
         var project = await _db.Projects.Include(item => item.Members)

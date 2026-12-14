@@ -6,14 +6,17 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Organizations;
 
+/// <summary>Represents a command to forward a student nomination.</summary>
 public sealed record ForwardStudentNominationCommand(
     Guid SchoolId,
     Guid NominationId,
     Guid CompanyId)
     : IRequest<ServiceResult>;
 
+/// <summary>Handles student nomination workflows.</summary>
 public sealed partial class StudentNominationHandlers : IRequestHandler<ForwardStudentNominationCommand, ServiceResult>
 {
+    /// <summary>Processes the request to forward student nomination.</summary>
     public async Task<ServiceResult> Handle(ForwardStudentNominationCommand command, CancellationToken ct)
     {
         var actor = await CurrentAccount(ct);

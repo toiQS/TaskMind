@@ -5,6 +5,7 @@ namespace TaskMind.ApplicationLayer.Features.Assessments;
 
 internal static class AssessmentMappings
 {
+    /// <summary>Maps a test paper and its questions to the assessment response shape.</summary>
     public static TestPaperDto ToDto(TestPaper paper) => new()
     {
         Id = paper.Id,
@@ -15,6 +16,7 @@ internal static class AssessmentMappings
         Questions = paper.Questions.Select(ToDto).ToArray()
     };
 
+    /// <summary>Maps a test question's prompt, choices, and score value to a response DTO.</summary>
     public static TestQuestionDto ToDto(TestQuestion question) => new()
     {
         Id = question.Id,
@@ -23,6 +25,7 @@ internal static class AssessmentMappings
         Points = question.Points
     };
 
+    /// <summary>Maps a submission and its paper title to the learner-facing response shape.</summary>
     public static SubmissionDto ToDto(Submission submission, string title) => new()
     {
         Id = submission.Id,

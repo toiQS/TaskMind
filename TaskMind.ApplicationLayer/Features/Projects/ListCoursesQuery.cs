@@ -4,11 +4,14 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Represents a query to list courses.</summary>
 public sealed record ListCoursesQuery(Guid SchoolId, int Page, int PageSize)
     : IRequest<ServiceResult<CoursePageDto>>;
 
+/// <summary>Handles course management workflows.</summary>
 public sealed partial class CourseManagementHandlers : IRequestHandler<ListCoursesQuery, ServiceResult<CoursePageDto>>
 {
+    /// <summary>Retrieves data for the query to list courses.</summary>
     public async Task<ServiceResult<CoursePageDto>> Handle(
         ListCoursesQuery query, CancellationToken ct)
     {

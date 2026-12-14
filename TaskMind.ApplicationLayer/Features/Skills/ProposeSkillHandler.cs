@@ -7,6 +7,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Skills;
 
+/// <summary>Handles the workflow to submit a skill proposal for review.</summary>
 public sealed class ProposeSkillHandler :
     IRequestHandler<ProposeSkillCommand, ServiceResult<Guid>>
 {
@@ -19,6 +20,7 @@ public sealed class ProposeSkillHandler :
         _session = session;
     }
 
+    /// <summary>Processes the request to submit a skill proposal for review.</summary>
     public async Task<ServiceResult<Guid>> Handle(ProposeSkillCommand command, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(command.Request.Name))

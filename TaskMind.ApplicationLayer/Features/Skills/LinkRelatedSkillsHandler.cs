@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Skills;
 
+/// <summary>Handles the workflow to associate related skills with a skill.</summary>
 public sealed class LinkRelatedSkillsHandler :
     IRequestHandler<LinkRelatedSkillsCommand, ServiceResult>
 {
@@ -17,6 +18,7 @@ public sealed class LinkRelatedSkillsHandler :
         _session = session;
     }
 
+    /// <summary>Processes the request to associate related skills with a skill.</summary>
     public async Task<ServiceResult> Handle(LinkRelatedSkillsCommand command, CancellationToken ct)
     {
         if (await SkillWorkflowRules.GetSystemAdmin(_db, _session, ct) is null)

@@ -5,8 +5,10 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Auths;
 
+/// <summary>Request to request email verification for an account.</summary>
 public sealed record RequestEmailVerificationCommand(string Email) : IRequest<ServiceResult>;
 
+/// <summary>Handles the workflow to request email verification for an account.</summary>
 public sealed class RequestEmailVerificationHandler : IRequestHandler<RequestEmailVerificationCommand, ServiceResult>
 {
     private const string GenericResponse =
@@ -28,6 +30,7 @@ public sealed class RequestEmailVerificationHandler : IRequestHandler<RequestEma
         _logger = logger;
     }
 
+    /// <summary>Processes the request to request email verification for an account.</summary>
     public async Task<ServiceResult> Handle(
         RequestEmailVerificationCommand command,
         CancellationToken cancellationToken)

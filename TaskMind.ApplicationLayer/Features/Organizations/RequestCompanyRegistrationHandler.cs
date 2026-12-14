@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
 namespace TaskMind.ApplicationLayer.Features.Organizations;
 
+/// <summary>Handles company registration submissions.</summary>
 public sealed class RequestCompanyRegistrationHandler
     : IRequestHandler<RequestCompanyRegistrationCommand, ServiceResult<Guid>>
 {
@@ -17,6 +18,7 @@ public sealed class RequestCompanyRegistrationHandler
         _session = session;
     }
 
+    /// <summary>Processes the request to submit a request for a company registration.</summary>
     public async Task<ServiceResult<Guid>> Handle(RequestCompanyRegistrationCommand command, CancellationToken ct)
     {
         var user = await OrganizationRules.GetCurrentUser(_db, _session, ct);

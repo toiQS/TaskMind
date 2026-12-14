@@ -6,8 +6,10 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Assessments;
 
+/// <summary>Requests a test paper and its questions by identifier.</summary>
 public sealed record GetTestPaperQuery(Guid TestPaperId) : IRequest<ServiceResult<TestPaperDto>>;
 
+/// <summary>Handles retrieval of a test paper.</summary>
 public sealed class GetTestPaperHandler : IRequestHandler<GetTestPaperQuery, ServiceResult<TestPaperDto>>
 {
     private readonly IApplicationDbContext _dbContext;
@@ -17,6 +19,7 @@ public sealed class GetTestPaperHandler : IRequestHandler<GetTestPaperQuery, Ser
         _dbContext = dbContext;
     }
 
+    /// <summary>Loads the requested test paper and maps it to its response DTO.</summary>
     public async Task<ServiceResult<TestPaperDto>> Handle(
         GetTestPaperQuery query,
         CancellationToken cancellationToken)

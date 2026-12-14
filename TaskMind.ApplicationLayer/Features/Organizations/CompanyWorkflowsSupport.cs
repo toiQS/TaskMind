@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Organizations;
 
+/// <summary>Carries the fields required to create a student nomination.</summary>
 public sealed record CreateStudentNominationRequest(
     Guid StudentId,
     Guid? TeacherId,
@@ -15,10 +16,13 @@ public sealed record CreateStudentNominationRequest(
     string Achievement,
     bool StudentConsentConfirmed);
 
+/// <summary>Carries the fields required to forward student nomination.</summary>
 public sealed record ForwardStudentNominationRequest(Guid CompanyId);
 
+/// <summary>Carries the fields required to decide student nomination.</summary>
 public sealed record DecideStudentNominationRequest(string Status, string? Reason);
 
+/// <summary>Carries student nomination data returned by application operations.</summary>
 public sealed record StudentNominationDto(
     Guid Id,
     Guid SchoolId,
@@ -38,16 +42,20 @@ public sealed record StudentNominationDto(
     bool StudentConsentConfirmed,
     DateTimeOffset CreatedAtUtc);
 
+/// <summary>Represents a collection of student nomination records.</summary>
 public sealed record StudentNominationListDto(IReadOnlyCollection<StudentNominationDto> Items);
 
+/// <summary>Carries the fields required to create a company collaboration.</summary>
 public sealed record CreateCompanyCollaborationRequest(
     Guid? ProjectId,
     string Type,
     string Title,
     string Description);
 
+/// <summary>Carries the fields required to decide company collaboration.</summary>
 public sealed record DecideCompanyCollaborationRequest(string Status, string? Reason = null);
 
+/// <summary>Carries company collaboration request data returned by application operations.</summary>
 public sealed record CompanyCollaborationRequestDto(
     Guid Id,
     Guid SenderCompanyId,
@@ -61,9 +69,11 @@ public sealed record CompanyCollaborationRequestDto(
     string DecisionReason,
     DateTimeOffset CreatedAtUtc);
 
+/// <summary>Represents a collection of company collaboration request records.</summary>
 public sealed record CompanyCollaborationRequestListDto(
     IReadOnlyCollection<CompanyCollaborationRequestDto> Items);
 
+/// <summary>Handles student nomination workflows.</summary>
 public sealed partial class StudentNominationHandlers
 {
     private readonly IApplicationDbContext _db;
@@ -144,6 +154,7 @@ public sealed partial class StudentNominationHandlers
         };
 }
 
+/// <summary>Handles company collaboration request workflows.</summary>
 public sealed partial class CompanyCollaborationRequestHandlers
 {
     private readonly IApplicationDbContext _db;

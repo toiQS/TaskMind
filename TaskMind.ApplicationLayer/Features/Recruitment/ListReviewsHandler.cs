@@ -5,11 +5,13 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Recruitment;
 
+/// <summary>Handles the workflow to list reviews for a target.</summary>
 public sealed class ListReviewsHandler : IRequestHandler<ListReviewsQuery, ServiceResult<ReviewPageDto>>
 {
     private readonly IApplicationDbContext _db;
     public ListReviewsHandler(IApplicationDbContext db) => _db = db;
 
+    /// <summary>Processes the request to list reviews for a target.</summary>
     public async Task<ServiceResult<ReviewPageDto>> Handle(ListReviewsQuery query, CancellationToken ct)
     {
         if (!RecruitmentRules.TryPaging(query.Page, query.PageSize, out var skip))

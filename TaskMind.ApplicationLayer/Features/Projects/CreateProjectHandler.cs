@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Handles the project creation workflow.</summary>
 public sealed class CreateProjectHandler : IRequestHandler<CreateProjectCommand, ServiceResult<Guid>>
 {
     private readonly IApplicationDbContext _db;
@@ -15,6 +16,7 @@ public sealed class CreateProjectHandler : IRequestHandler<CreateProjectCommand,
         _session = session;
     }
 
+    /// <summary>Processes the request to create a project.</summary>
     public async Task<ServiceResult<Guid>> Handle(CreateProjectCommand command, CancellationToken ct)
     {
         if (!ProjectRules.TryEnum(command.Request.SourceType, out ProjectSourceType? source) || !source.HasValue)

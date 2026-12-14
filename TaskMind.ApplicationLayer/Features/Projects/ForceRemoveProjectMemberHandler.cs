@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Handles forced removal of project members.</summary>
 public sealed class ForceRemoveProjectMemberHandler
     : IRequestHandler<ForceRemoveProjectMemberCommand, ServiceResult>
 {
@@ -17,6 +18,7 @@ public sealed class ForceRemoveProjectMemberHandler
         _session = session;
     }
 
+    /// <summary>Processes the request to force remove project member.</summary>
     public async Task<ServiceResult> Handle(ForceRemoveProjectMemberCommand command, CancellationToken ct)
     {
         var admin = await ProjectRules.GetSystemAdmin(_db, _session, ct);

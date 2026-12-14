@@ -6,11 +6,13 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Courses;
 
+/// <summary>Registers the active student in a course offering.</summary>
 public sealed record RegisterCourseOfferingCommand(Guid OfferingId)
     : IRequest<ServiceResult>;
 
 public sealed partial class CourseOfferingHandlers : IRequestHandler<RegisterCourseOfferingCommand, ServiceResult>
 {
+    /// <summary>Checks student and school eligibility, then enrolls the active student.</summary>
     public async Task<ServiceResult> Handle(RegisterCourseOfferingCommand command, CancellationToken ct)
     {
         var offering = await _db.CourseOfferings.Include(item => item.Enrollments)

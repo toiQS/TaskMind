@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Handles project departure requests.</summary>
 public sealed class LeaveProjectHandler : IRequestHandler<LeaveProjectCommand, ServiceResult>
 {
     private readonly IApplicationDbContext _db;
@@ -15,6 +16,7 @@ public sealed class LeaveProjectHandler : IRequestHandler<LeaveProjectCommand, S
         _session = session;
     }
 
+    /// <summary>Processes the request to leave project.</summary>
     public async Task<ServiceResult> Handle(LeaveProjectCommand command, CancellationToken ct)
     {
         var actor = await ProjectRules.GetActiveAccount(_db, _session, ct);

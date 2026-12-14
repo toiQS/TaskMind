@@ -6,9 +6,11 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Organizations;
 
+/// <summary>Represents a query to list company staff.</summary>
 public sealed record ListCompanyStaffQuery(Guid CompanyId, string? Status, int Page, int PageSize)
     : IRequest<ServiceResult<OrganizationMembersPageDto>>;
 
+/// <summary>Handles the company staff listing workflow.</summary>
 public sealed class ListCompanyStaffHandler :
     IRequestHandler<ListCompanyStaffQuery, ServiceResult<OrganizationMembersPageDto>>
 {
@@ -21,6 +23,7 @@ public sealed class ListCompanyStaffHandler :
         _session = session;
     }
 
+    /// <summary>Retrieves data for the query to list company staff.</summary>
     public async Task<ServiceResult<OrganizationMembersPageDto>> Handle(
         ListCompanyStaffQuery query, CancellationToken ct)
     {

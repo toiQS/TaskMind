@@ -7,6 +7,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Skills;
 
+/// <summary>Handles the workflow to create a company skill reflection request.</summary>
 public sealed class CreateSkillReflectionRequestHandler :
     IRequestHandler<CreateSkillReflectionRequestCommand, ServiceResult<Guid>>
 {
@@ -19,6 +20,7 @@ public sealed class CreateSkillReflectionRequestHandler :
         _session = session;
     }
 
+    /// <summary>Processes the request to create a company skill reflection request.</summary>
     public async Task<ServiceResult<Guid>> Handle(CreateSkillReflectionRequestCommand command, CancellationToken ct)
     {
         if (!Enum.TryParse<SkillReflectionType>(command.Request.Type?.Trim(), true, out var type) ||

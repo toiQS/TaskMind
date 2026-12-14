@@ -5,8 +5,10 @@ using TaskMind.ApplicationLayer.Features.Auths.Dtos;
 
 namespace TaskMind.ApplicationLayer.Features.Auths;
 
+/// <summary>Criteria for retrieving the current account profile.</summary>
 public sealed record GetCurrentAccountQuery(Guid AccountId) : IRequest<ServiceResult<CurrentAccountDto>>;
 
+/// <summary>Handles the workflow to retrieve the current account profile.</summary>
 public sealed class GetCurrentAccountHandler :
     IRequestHandler<GetCurrentAccountQuery, ServiceResult<CurrentAccountDto>>
 {
@@ -17,6 +19,7 @@ public sealed class GetCurrentAccountHandler :
         _dbContext = dbContext;
     }
 
+    /// <summary>Processes the request to retrieve the current account profile.</summary>
     public async Task<ServiceResult<CurrentAccountDto>> Handle(
         GetCurrentAccountQuery query,
         CancellationToken cancellationToken)

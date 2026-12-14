@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Auths;
 
+/// <summary>Handles the workflow to list the signed-in user's job applications.</summary>
 public sealed class ListMyJobApplicationsHandler :
     IRequestHandler<ListMyJobApplicationsQuery, ServiceResult<PersonalJobApplicationsDto>>
 {
@@ -18,6 +19,7 @@ public sealed class ListMyJobApplicationsHandler :
         _sessionProvider = sessionProvider;
     }
 
+    /// <summary>Processes the request to list the signed-in user's job applications.</summary>
     public async Task<ServiceResult<PersonalJobApplicationsDto>> Handle(
         ListMyJobApplicationsQuery query,
         CancellationToken cancellationToken)

@@ -8,12 +8,14 @@ using TaskMind.DomainLayer.TaskMind.Domain.Events;
 
 namespace TaskMind.ApplicationLayer.Features.Billing;
 
+/// <summary>Handles exchange contract completed event workflows.</summary>
 public sealed class ExchangeContractCompletedEventHandler
     : INotificationHandler<ExchangeContractCompletedEvent>
 {
     private readonly IApplicationDbContext _db;
     public ExchangeContractCompletedEventHandler(IApplicationDbContext db) => _db = db;
 
+    /// <summary>Processes the exchange contract completed event event.</summary>
     public async Task Handle(ExchangeContractCompletedEvent notification, CancellationToken cancellationToken)
     {
         if (notification.ServiceFeeAmount == 0) return;

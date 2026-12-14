@@ -5,11 +5,14 @@ using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
 namespace TaskMind.ApplicationLayer.Features.Organizations;
 
+/// <summary>Represents a query to list company collaboration requests.</summary>
 public sealed record ListCompanyCollaborationRequestsQuery(Guid CompanyId)
     : IRequest<ServiceResult<CompanyCollaborationRequestListDto>>;
 
+/// <summary>Handles company collaboration request workflows.</summary>
 public sealed partial class CompanyCollaborationRequestHandlers : IRequestHandler<ListCompanyCollaborationRequestsQuery, ServiceResult<CompanyCollaborationRequestListDto>>
 {
+    /// <summary>Retrieves data for the query to list company collaboration requests.</summary>
     public async Task<ServiceResult<CompanyCollaborationRequestListDto>> Handle(
         ListCompanyCollaborationRequestsQuery query,
         CancellationToken ct)

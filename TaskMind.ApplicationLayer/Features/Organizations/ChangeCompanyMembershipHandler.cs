@@ -3,6 +3,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Organizations;
 
+/// <summary>Handles company membership changes.</summary>
 public sealed class ChangeCompanyMembershipHandler : IRequestHandler<ChangeCompanyMembershipCommand, ServiceResult>
 {
     private readonly IApplicationDbContext _db;
@@ -13,6 +14,7 @@ public sealed class ChangeCompanyMembershipHandler : IRequestHandler<ChangeCompa
         _session = session;
     }
 
+    /// <summary>Processes the request to change company membership.</summary>
     public Task<ServiceResult> Handle(ChangeCompanyMembershipCommand command, CancellationToken ct) =>
         OrganizationRules.ChangeMembership(_db, _session, command.CompanyId, command.Package, true, ct);
 }

@@ -5,11 +5,13 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Auths;
 
+/// <summary>Request to request password-reset instructions for an account.</summary>
 public sealed record RequestPasswordResetCommand(
     string Email,
     AccountRole? Role = null,
     Guid? AccountId = null) : IRequest<ServiceResult>;
 
+/// <summary>Handles the workflow to request password-reset instructions for an account.</summary>
 public sealed class RequestPasswordResetHandler : IRequestHandler<RequestPasswordResetCommand, ServiceResult>
 {
     private const string GenericResponse =
@@ -31,6 +33,7 @@ public sealed class RequestPasswordResetHandler : IRequestHandler<RequestPasswor
         _logger = logger;
     }
 
+    /// <summary>Processes the request to request password-reset instructions for an account.</summary>
     public async Task<ServiceResult> Handle(
         RequestPasswordResetCommand command,
         CancellationToken cancellationToken)

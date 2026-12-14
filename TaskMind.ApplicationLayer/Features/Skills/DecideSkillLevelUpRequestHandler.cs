@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Skills;
 
+/// <summary>Handles the workflow to approve or reject a skill level-up request.</summary>
 public sealed class DecideSkillLevelUpRequestHandler :
     IRequestHandler<DecideSkillLevelUpRequestCommand, ServiceResult>
 {
@@ -18,6 +19,7 @@ public sealed class DecideSkillLevelUpRequestHandler :
         _session = session;
     }
 
+    /// <summary>Processes the request to approve or reject a skill level-up request.</summary>
     public async Task<ServiceResult> Handle(DecideSkillLevelUpRequestCommand command, CancellationToken ct)
     {
         var actor = await SkillWorkflowRules.GetActiveAccount(_db, _session, ct);

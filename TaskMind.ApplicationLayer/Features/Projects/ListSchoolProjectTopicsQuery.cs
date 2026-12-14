@@ -6,11 +6,14 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Represents a query to list school project topics.</summary>
 public sealed record ListSchoolProjectTopicsQuery(Guid SchoolId)
     : IRequest<ServiceResult<SchoolProjectTopicListDto>>;
 
+/// <summary>Handles school project topic workflows.</summary>
 public sealed partial class SchoolProjectTopicHandlers : IRequestHandler<ListSchoolProjectTopicsQuery, ServiceResult<SchoolProjectTopicListDto>>
 {
+    /// <summary>Retrieves data for the query to list school project topics.</summary>
     public async Task<ServiceResult<SchoolProjectTopicListDto>> Handle(
         ListSchoolProjectTopicsQuery query,
         CancellationToken ct)

@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Handles the project revision promotion workflow.</summary>
 public sealed class PromoteProjectRevisionHandler
     : IRequestHandler<PromoteProjectRevisionCommand, ServiceResult>
 {
@@ -17,6 +18,7 @@ public sealed class PromoteProjectRevisionHandler
         _session = session;
     }
 
+    /// <summary>Processes the request to promote a project revision.</summary>
     public async Task<ServiceResult> Handle(PromoteProjectRevisionCommand command, CancellationToken ct)
     {
         if (!ProjectRules.TryEnum(command.Request.Environment, out ProjectEnvironmentType? target) ||

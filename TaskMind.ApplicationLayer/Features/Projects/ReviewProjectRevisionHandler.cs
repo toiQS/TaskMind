@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Handles the project revision review workflow.</summary>
 public sealed class ReviewProjectRevisionHandler
     : IRequestHandler<ReviewProjectRevisionCommand, ServiceResult>
 {
@@ -16,6 +17,7 @@ public sealed class ReviewProjectRevisionHandler
         _session = session;
     }
 
+    /// <summary>Processes the request to review a project revision.</summary>
     public async Task<ServiceResult> Handle(ReviewProjectRevisionCommand command, CancellationToken ct)
     {
         if (!ProjectRules.TryEnum(command.Request.Result, out RevisionReviewResult? reviewResult) ||

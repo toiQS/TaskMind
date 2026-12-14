@@ -4,6 +4,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Skills;
 
+/// <summary>Handles the workflow to approve or reject a proposed skill.</summary>
 public sealed class DecideSkillProposalHandler :
     IRequestHandler<DecideSkillProposalCommand, ServiceResult>
 {
@@ -16,6 +17,7 @@ public sealed class DecideSkillProposalHandler :
         _session = session;
     }
 
+    /// <summary>Processes the request to approve or reject a proposed skill.</summary>
     public async Task<ServiceResult> Handle(DecideSkillProposalCommand command, CancellationToken ct)
     {
         if (await SkillWorkflowRules.GetSystemAdmin(_db, _session, ct) is null)

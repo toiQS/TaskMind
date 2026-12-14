@@ -4,6 +4,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
 namespace TaskMind.ApplicationLayer.Features.Communication;
 
+/// <summary>Handles creation of member chat groups.</summary>
 public sealed class CreateChatGroupHandler : IRequestHandler<CreateChatGroupCommand, ServiceResult<Guid>>
 {
     private readonly IApplicationDbContext _db;
@@ -14,6 +15,7 @@ public sealed class CreateChatGroupHandler : IRequestHandler<CreateChatGroupComm
         _session = session;
     }
 
+    /// <summary>Validates group membership and creates the group for the active account.</summary>
     public async Task<ServiceResult<Guid>> Handle(CreateChatGroupCommand command, CancellationToken ct)
     {
         var account = await ChatRules.GetActiveAccount(_db, _session, ct);

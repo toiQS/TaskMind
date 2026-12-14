@@ -3,6 +3,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Represents a command to mark a project milestone requirement complete or incomplete.</summary>
 public sealed record SetProjectMilestoneRequirementCompletionCommand(
     Guid ProjectId,
     Guid MilestoneId,
@@ -10,8 +11,10 @@ public sealed record SetProjectMilestoneRequirementCompletionCommand(
     bool IsCompleted)
     : IRequest<ServiceResult>;
 
+/// <summary>Handles project progress workflows.</summary>
 public sealed partial class ProjectProgressHandlers : IRequestHandler<SetProjectMilestoneRequirementCompletionCommand, ServiceResult>
 {
+    /// <summary>Processes the request to set project milestone requirement completion.</summary>
     public async Task<ServiceResult> Handle(
         SetProjectMilestoneRequirementCompletionCommand command,
         CancellationToken ct)

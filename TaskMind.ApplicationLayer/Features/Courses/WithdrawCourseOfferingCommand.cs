@@ -5,11 +5,13 @@ using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
 namespace TaskMind.ApplicationLayer.Features.Courses;
 
+/// <summary>Withdraws the active student from a course offering.</summary>
 public sealed record WithdrawCourseOfferingCommand(Guid OfferingId)
     : IRequest<ServiceResult>;
 
 public sealed partial class CourseOfferingHandlers : IRequestHandler<WithdrawCourseOfferingCommand, ServiceResult>
 {
+    /// <summary>Removes the active student's enrollment in the specified offering.</summary>
     public async Task<ServiceResult> Handle(WithdrawCourseOfferingCommand command, CancellationToken ct)
     {
         var offering = await _db.CourseOfferings.Include(item => item.Enrollments)

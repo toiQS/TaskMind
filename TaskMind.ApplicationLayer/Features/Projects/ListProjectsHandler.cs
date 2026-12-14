@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Handles the projects listing workflow.</summary>
 public sealed class ListProjectsHandler : IRequestHandler<ListProjectsQuery, ServiceResult<ProjectPageDto>>
 {
     private readonly IApplicationDbContext _db;
@@ -16,6 +17,7 @@ public sealed class ListProjectsHandler : IRequestHandler<ListProjectsQuery, Ser
         _session = session;
     }
 
+    /// <summary>Retrieves data for the query to list projects.</summary>
     public async Task<ServiceResult<ProjectPageDto>> Handle(ListProjectsQuery query, CancellationToken ct)
     {
         if (!ProjectRules.TryPaging(query.Page, query.PageSize, out var skip))

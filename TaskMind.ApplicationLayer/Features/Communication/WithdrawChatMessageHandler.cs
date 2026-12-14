@@ -5,6 +5,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Communication;
 
+/// <summary>Handles withdrawal of individual chat messages.</summary>
 public sealed class WithdrawChatMessageHandler : IRequestHandler<WithdrawChatMessageCommand, ServiceResult>
 {
     private readonly IApplicationDbContext _db;
@@ -15,6 +16,7 @@ public sealed class WithdrawChatMessageHandler : IRequestHandler<WithdrawChatMes
         _session = session;
     }
 
+    /// <summary>Checks withdrawal permissions and marks the requested message as withdrawn.</summary>
     public async Task<ServiceResult> Handle(WithdrawChatMessageCommand command, CancellationToken ct)
     {
         var account = await ChatRules.GetActiveAccount(_db, _session, ct);

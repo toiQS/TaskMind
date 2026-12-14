@@ -4,8 +4,10 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Billing;
 
+/// <summary>Represents a query that retrieves the admin account dashboard.</summary>
 public sealed record GetAdminAccountDashboardQuery : IRequest<ServiceResult<AdminAccountDashboardDto>>;
 
+/// <summary>Handles the admin account dashboard retrieval workflow.</summary>
 public sealed class GetAdminAccountDashboardHandler
     : IRequestHandler<GetAdminAccountDashboardQuery, ServiceResult<AdminAccountDashboardDto>>
 {
@@ -18,6 +20,7 @@ public sealed class GetAdminAccountDashboardHandler
         _session = session;
     }
 
+    /// <summary>Retrieves data for the query to retrieve admin account dashboard.</summary>
     public async Task<ServiceResult<AdminAccountDashboardDto>> Handle(
         GetAdminAccountDashboardQuery query, CancellationToken ct)
     {

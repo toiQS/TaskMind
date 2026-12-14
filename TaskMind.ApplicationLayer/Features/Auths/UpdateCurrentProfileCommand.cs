@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Auths;
 
+/// <summary>Request to update the signed-in user's profile.</summary>
 public sealed record UpdateCurrentProfileCommand(
     string? FirstName,
     string? LastName,
@@ -21,6 +22,7 @@ public sealed record UpdateCurrentProfileCommand(
     bool? IsPublic = null,
     IReadOnlyCollection<ProfileEducationRequest>? Education = null) : IRequest<ServiceResult>;
 
+/// <summary>Education history details supplied when updating a profile.</summary>
 public sealed record ProfileEducationRequest(
     string Institution,
     string? Degree,
@@ -28,6 +30,7 @@ public sealed record ProfileEducationRequest(
     DateOnly? StartDate,
     DateOnly? EndDate);
 
+/// <summary>Handles the workflow to update the signed-in user's profile.</summary>
 public sealed class UpdateCurrentProfileHandler : IRequestHandler<UpdateCurrentProfileCommand, ServiceResult>
 {
     private readonly IApplicationDbContext _dbContext;
@@ -41,6 +44,7 @@ public sealed class UpdateCurrentProfileHandler : IRequestHandler<UpdateCurrentP
         _sessionProvider = sessionProvider;
     }
 
+    /// <summary>Processes the request to update the signed-in user's profile.</summary>
     public async Task<ServiceResult> Handle(
         UpdateCurrentProfileCommand command,
         CancellationToken cancellationToken)

@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Handles the project workspace pull workflow.</summary>
 public sealed class PullProjectWorkspaceHandler
     : IRequestHandler<PullProjectWorkspaceCommand, ServiceResult<ProjectWorkspaceSnapshotDto>>
 {
@@ -17,6 +18,7 @@ public sealed class PullProjectWorkspaceHandler
         _session = session;
     }
 
+    /// <summary>Processes the request to pull project workspace.</summary>
     public async Task<ServiceResult<ProjectWorkspaceSnapshotDto>> Handle(
         PullProjectWorkspaceCommand command, CancellationToken ct)
     {

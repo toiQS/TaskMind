@@ -4,6 +4,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Handles the project retrieval workflow.</summary>
 public sealed class GetProjectHandler : IRequestHandler<GetProjectQuery, ServiceResult<ProjectDto>>
 {
     private readonly IApplicationDbContext _db;
@@ -14,6 +15,7 @@ public sealed class GetProjectHandler : IRequestHandler<GetProjectQuery, Service
         _session = session;
     }
 
+    /// <summary>Retrieves data for the query to retrieve project.</summary>
     public async Task<ServiceResult<ProjectDto>> Handle(GetProjectQuery query, CancellationToken ct)
     {
         var project = await _db.Projects.AsNoTracking().Include(item => item.Members)

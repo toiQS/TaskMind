@@ -4,10 +4,13 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Represents a command to enroll a student in a course.</summary>
 public sealed record AddCourseStudentCommand(Guid CourseId, Guid StudentId) : IRequest<ServiceResult>;
 
+/// <summary>Handles course management workflows.</summary>
 public sealed partial class CourseManagementHandlers : IRequestHandler<AddCourseStudentCommand, ServiceResult>
 {
+    /// <summary>Processes the request to enroll a student in a course.</summary>
     public async Task<ServiceResult> Handle(
         AddCourseStudentCommand command, CancellationToken ct)
     {

@@ -4,9 +4,11 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Skills;
 
+/// <summary>Request to link an assessment submission to a skill level-up request.</summary>
 public sealed record LinkSkillAssessmentSubmissionCommand(Guid RequestId, Guid SubmissionId)
     : IRequest<ServiceResult>;
 
+/// <summary>Handles the workflow to link an assessment submission to a skill level-up request.</summary>
 public sealed class LinkSkillAssessmentSubmissionHandler :
     IRequestHandler<LinkSkillAssessmentSubmissionCommand, ServiceResult>
 {
@@ -21,6 +23,7 @@ public sealed class LinkSkillAssessmentSubmissionHandler :
         _sessionProvider = sessionProvider;
     }
 
+    /// <summary>Processes the request to link an assessment submission to a skill level-up request.</summary>
     public async Task<ServiceResult> Handle(
         LinkSkillAssessmentSubmissionCommand command,
         CancellationToken cancellationToken)

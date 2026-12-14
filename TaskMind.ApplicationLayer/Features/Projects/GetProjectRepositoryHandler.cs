@@ -4,6 +4,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Handles the project repository retrieval workflow.</summary>
 public sealed class GetProjectRepositoryHandler
     : IRequestHandler<GetProjectRepositoryQuery, ServiceResult<ProjectRepositoryDto>>
 {
@@ -15,6 +16,7 @@ public sealed class GetProjectRepositoryHandler
         _session = session;
     }
 
+    /// <summary>Retrieves data for the query to retrieve project repository.</summary>
     public async Task<ServiceResult<ProjectRepositoryDto>> Handle(GetProjectRepositoryQuery query, CancellationToken ct)
     {
         var project = await _db.Projects.SingleOrDefaultAsync(item => item.Id == query.ProjectId, ct);

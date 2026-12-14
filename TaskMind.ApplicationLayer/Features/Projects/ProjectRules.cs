@@ -7,6 +7,7 @@ namespace TaskMind.ApplicationLayer.Features.Projects;
 
 internal static class ProjectRules
 {
+    /// <summary>Maps the source entity to its application response model.</summary>
     public static ProjectDto ToDto(Project project) => new(
         project.Id,
         project.Title,
@@ -18,6 +19,7 @@ internal static class ProjectRules
         project.Members.Count(member => member.IsActive),
         project.CreateAt);
 
+    /// <summary>Retrieves active account.</summary>
     public static async Task<Account?> GetActiveAccount(
         IApplicationDbContext db, ICurrentSessionProvider session, CancellationToken ct)
     {
@@ -27,6 +29,7 @@ internal static class ProjectRules
         return account is { IsVerified: true, Status: EntityStatus.Active } ? account : null;
     }
 
+    /// <summary>Retrieves system admin.</summary>
     public static async Task<Admin?> GetSystemAdmin(
         IApplicationDbContext db, ICurrentSessionProvider session, CancellationToken ct) =>
         await GetActiveAccount(db, session, ct) is Admin admin ? admin : null;
@@ -43,6 +46,7 @@ internal static class ProjectRules
         return true;
     }
 
+    /// <summary>Attempts to paging.</summary>
     public static bool TryPaging(int page, int pageSize, out int skip)
     {
         skip = 0;
@@ -53,6 +57,7 @@ internal static class ProjectRules
         return true;
     }
 
+    /// <summary>Attempts to member status.</summary>
     public static bool TryMemberStatus(string? value, out string? status)
     {
         status = null;
@@ -64,6 +69,7 @@ internal static class ProjectRules
         return true;
     }
 
+    /// <summary>Determines whether create is permitted.</summary>
     public static async Task<bool> CanCreate(
         IApplicationDbContext db,
         Account account,
@@ -85,6 +91,7 @@ internal static class ProjectRules
                    school.Id == ownerId && school.IsVerified && school.Status == EntityStatus.Active, ct);
     }
 
+    /// <summary>Performs the is organization admin operation.</summary>
     public static async Task<bool> IsOrganizationAdmin(
         IApplicationDbContext db,
         Account? account,
@@ -108,6 +115,7 @@ internal static class ProjectRules
         return false;
     }
 
+    /// <summary>Determines whether manage is permitted.</summary>
     public static async Task<bool> CanManage(
         IApplicationDbContext db,
         Account? account,
@@ -124,6 +132,7 @@ internal static class ProjectRules
         return member;
     }
 
+    /// <summary>Determines whether manage progress is permitted.</summary>
     public static async Task<bool> CanManageProgress(
         IApplicationDbContext db,
         Account? account,
@@ -141,6 +150,7 @@ internal static class ProjectRules
             ct);
     }
 
+    /// <summary>Performs the is active project member operation.</summary>
     public static Task<bool> IsActiveProjectMember(
         IApplicationDbContext db,
         Account? account,
@@ -154,6 +164,7 @@ internal static class ProjectRules
             item.LeftAt == null, ct);
     }
 
+    /// <summary>Performs the is project owner operation.</summary>
     public static Task<bool> IsProjectOwner(
         IApplicationDbContext db, Account? account, Guid projectId, CancellationToken ct)
     {
@@ -165,6 +176,7 @@ internal static class ProjectRules
             item.Role == ProjectRole.Owner, ct);
     }
 
+    /// <summary>Determines whether view is permitted.</summary>
     public static async Task<bool> CanView(
         IApplicationDbContext db,
         Account? account,
@@ -193,6 +205,7 @@ internal static class ProjectRules
         };
     }
 
+    /// <summary>Performs the is eligible member operation.</summary>
     public static async Task<bool> IsEligibleMember(
         IApplicationDbContext db,
         Account account,
@@ -208,6 +221,7 @@ internal static class ProjectRules
             _ => false
         };
 
+    /// <summary>Performs the status message operation.</summary>
     public static string StatusMessage(Project project, ProjectStatus status, string? reason) =>
         $"Trạng thái dự án đã thay đổi thành {status}." +
         (string.IsNullOrWhiteSpace(reason) ? string.Empty : $" Lý do: {reason.Trim()}");

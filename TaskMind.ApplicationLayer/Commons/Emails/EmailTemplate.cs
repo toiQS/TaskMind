@@ -4,10 +4,13 @@ namespace TaskMind.ApplicationLayer.Commons.Emails
     /// <summary>Nội dung khai báo cho một email, sẽ được EmailTemplate bọc vào layout chung (mục 4.17).</summary>
     public class EmailContent
     {
+        /// <summary>Tiêu đề hiển thị trong nội dung email.</summary>
         public string Title { get; init; } = string.Empty;
         /// <summary>Nội dung chính, đã là HTML (đoạn văn, danh sách...). Handler gọi chịu trách nhiệm HtmlEncode nếu cần.</summary>
         public string BodyHtml { get; init; } = string.Empty;
+        /// <summary>URL tùy chọn được gắn vào nút hành động.</summary>
         public string? ActionUrl { get; init; }
+        /// <summary>Nhãn hiển thị trên nút hành động.</summary>
         public string? ActionText { get; init; }
     }
 
@@ -18,6 +21,7 @@ namespace TaskMind.ApplicationLayer.Commons.Emails
     /// </summary>
     public static class EmailTemplate
     {
+        /// <summary>Tạo email HTML theo bố cục thống nhất từ nội dung được cung cấp.</summary>
         public static string Build(EmailContent content)
         {
             var buttonHtml = string.IsNullOrWhiteSpace(content.ActionUrl) || string.IsNullOrWhiteSpace(content.ActionText)

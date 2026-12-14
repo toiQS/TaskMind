@@ -9,10 +9,12 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Organizations;
 
+/// <summary>Represents a command to invite an organization member.</summary>
 public sealed record InviteOrganizationMemberCommand(
     Guid OrganizationId, string Email, OrganizationMemberType MemberType)
     : IRequest<ServiceResult<Guid>>;
 
+/// <summary>Handles the organization member invitation workflow.</summary>
 public sealed class InviteOrganizationMemberHandler :
     IRequestHandler<InviteOrganizationMemberCommand, ServiceResult<Guid>>
 {
@@ -28,6 +30,7 @@ public sealed class InviteOrganizationMemberHandler :
         _emailSender = emailSender;
     }
 
+    /// <summary>Processes the request to invite a organization member.</summary>
     public async Task<ServiceResult<Guid>> Handle(
         InviteOrganizationMemberCommand command, CancellationToken ct)
     {

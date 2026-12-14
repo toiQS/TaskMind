@@ -5,6 +5,7 @@ using TaskMind.ApplicationLayer.Features.Auths.Dtos;
 
 namespace TaskMind.ApplicationLayer.Features.Auths;
 
+/// <summary>Handles the workflow to list the signed-in user's certificates.</summary>
 public sealed class ListMyCertificatesHandler :
     IRequestHandler<ListMyCertificatesQuery, ServiceResult<PersonalCertificatesDto>>
 {
@@ -17,6 +18,7 @@ public sealed class ListMyCertificatesHandler :
         _sessionProvider = sessionProvider;
     }
 
+    /// <summary>Processes the request to list the signed-in user's certificates.</summary>
     public async Task<ServiceResult<PersonalCertificatesDto>> Handle(
         ListMyCertificatesQuery query,
         CancellationToken cancellationToken)

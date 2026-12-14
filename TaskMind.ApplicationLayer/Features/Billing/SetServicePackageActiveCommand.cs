@@ -4,11 +4,14 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Billing;
 
+/// <summary>Represents a command to change whether a service package is active.</summary>
 public sealed record SetServicePackageActiveCommand(Guid PackageId, bool IsActive)
     : IRequest<ServiceResult>;
 
+/// <summary>Handles service package workflows.</summary>
 public sealed partial class ServicePackageHandlers : IRequestHandler<SetServicePackageActiveCommand, ServiceResult>
 {
+    /// <summary>Processes the request to set service package active.</summary>
     public async Task<ServiceResult> Handle(SetServicePackageActiveCommand command, CancellationToken ct)
     {
         if (await OrganizationAdmin(ct) is null) return ServiceResult.Forbidden();

@@ -2,6 +2,7 @@ namespace TaskMind.ApplicationLayer.Features.Assessments;
 
 internal static class AssessmentQueryRules
 {
+    /// <summary>Validates assessment paging values and computes the result offset.</summary>
     public static bool TryGetPaging(int page, int pageSize, out int skip, out string error)
     {
         skip = 0;

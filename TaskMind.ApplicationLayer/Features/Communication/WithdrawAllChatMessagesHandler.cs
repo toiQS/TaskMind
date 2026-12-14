@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Communication;
 
+/// <summary>Handles group-wide withdrawal of chat messages.</summary>
 public sealed class WithdrawAllChatMessagesHandler
     : IRequestHandler<WithdrawAllChatMessagesCommand, ServiceResult>
 {
@@ -17,6 +18,7 @@ public sealed class WithdrawAllChatMessagesHandler
         _session = session;
     }
 
+    /// <summary>Allows a system administrator to withdraw all group messages and record the action.</summary>
     public async Task<ServiceResult> Handle(WithdrawAllChatMessagesCommand command, CancellationToken ct)
     {
         var admin = await ChatRules.GetSystemAdmin(_db, _session, ct);

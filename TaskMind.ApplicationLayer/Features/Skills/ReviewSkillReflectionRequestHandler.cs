@@ -4,6 +4,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Skills;
 
+/// <summary>Handles the workflow to accept or reject a skill reflection request.</summary>
 public sealed class ReviewSkillReflectionRequestHandler :
     IRequestHandler<ReviewSkillReflectionRequestCommand, ServiceResult>
 {
@@ -16,6 +17,7 @@ public sealed class ReviewSkillReflectionRequestHandler :
         _session = session;
     }
 
+    /// <summary>Processes the request to accept or reject a skill reflection request.</summary>
     public async Task<ServiceResult> Handle(ReviewSkillReflectionRequestCommand command, CancellationToken ct)
     {
         var admin = await SkillWorkflowRules.GetSystemAdmin(_db, _session, ct);

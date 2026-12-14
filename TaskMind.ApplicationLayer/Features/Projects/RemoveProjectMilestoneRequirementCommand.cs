@@ -3,14 +3,17 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Represents a command to remove a project milestone requirement.</summary>
 public sealed record RemoveProjectMilestoneRequirementCommand(
     Guid ProjectId,
     Guid MilestoneId,
     Guid RequirementId)
     : IRequest<ServiceResult>;
 
+/// <summary>Handles project progress workflows.</summary>
 public sealed partial class ProjectProgressHandlers : IRequestHandler<RemoveProjectMilestoneRequirementCommand, ServiceResult>
 {
+    /// <summary>Processes the request to remove a project milestone requirement.</summary>
     public async Task<ServiceResult> Handle(
         RemoveProjectMilestoneRequirementCommand command,
         CancellationToken ct)

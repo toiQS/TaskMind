@@ -7,6 +7,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Billing;
 
+/// <summary>Handles exchange contract action workflows.</summary>
 public sealed class ExchangeContractActionHandler
     : IRequestHandler<ExchangeContractActionCommand, ServiceResult>
 {
@@ -18,6 +19,7 @@ public sealed class ExchangeContractActionHandler
         _session = session;
     }
 
+    /// <summary>Processes the request to apply an action to an exchange contract.</summary>
     public async Task<ServiceResult> Handle(ExchangeContractActionCommand command, CancellationToken ct)
     {
         var actor = await ProjectRules.GetActiveAccount(_db, _session, ct);

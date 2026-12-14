@@ -5,6 +5,7 @@ using TaskMind.ApplicationLayer.Features.Projects;
 
 namespace TaskMind.ApplicationLayer.Features.Billing;
 
+/// <summary>Handles the exchange contract retrieval workflow.</summary>
 public sealed class GetExchangeContractHandler
     : IRequestHandler<GetExchangeContractQuery, ServiceResult<ExchangeContractDto>>
 {
@@ -16,6 +17,7 @@ public sealed class GetExchangeContractHandler
         _session = session;
     }
 
+    /// <summary>Retrieves data for the query to retrieve exchange contract.</summary>
     public async Task<ServiceResult<ExchangeContractDto>> Handle(GetExchangeContractQuery query, CancellationToken ct)
     {
         var actor = await ProjectRules.GetActiveAccount(_db, _session, ct);

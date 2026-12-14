@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Recruitment;
 
+/// <summary>Handles the workflow to remove a review.</summary>
 public sealed class RemoveReviewHandler : IRequestHandler<RemoveReviewCommand, ServiceResult>
 {
     private readonly IApplicationDbContext _db;
@@ -16,6 +17,7 @@ public sealed class RemoveReviewHandler : IRequestHandler<RemoveReviewCommand, S
         _session = session;
     }
 
+    /// <summary>Processes the request to remove a review.</summary>
     public async Task<ServiceResult> Handle(RemoveReviewCommand command, CancellationToken ct)
     {
         var admin = await RecruitmentRules.GetSystemAdmin(_db, _session, ct);

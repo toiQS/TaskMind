@@ -3,6 +3,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Organizations;
 
+/// <summary>Handles the company suspension workflow.</summary>
 public sealed class SuspendCompanyHandler : IRequestHandler<SuspendCompanyCommand, ServiceResult>
 {
     private readonly IApplicationDbContext _db;
@@ -13,6 +14,7 @@ public sealed class SuspendCompanyHandler : IRequestHandler<SuspendCompanyComman
         _session = session;
     }
 
+    /// <summary>Processes the request to suspend a company.</summary>
     public Task<ServiceResult> Handle(SuspendCompanyCommand command, CancellationToken ct) =>
         OrganizationRules.ChangeStatus(_db, _session, command.CompanyId, true, true, ct);
 }

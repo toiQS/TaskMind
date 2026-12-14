@@ -6,11 +6,14 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Represents a command to create a school project topic.</summary>
 public sealed record CreateSchoolProjectTopicCommand(Guid SchoolId, CreateSchoolProjectTopicRequest Request)
     : IRequest<ServiceResult<Guid>>;
 
+/// <summary>Handles school project topic workflows.</summary>
 public sealed partial class SchoolProjectTopicHandlers : IRequestHandler<CreateSchoolProjectTopicCommand, ServiceResult<Guid>>
 {
+    /// <summary>Processes the request to create a school project topic.</summary>
     public async Task<ServiceResult<Guid>> Handle(
         CreateSchoolProjectTopicCommand command,
         CancellationToken ct)

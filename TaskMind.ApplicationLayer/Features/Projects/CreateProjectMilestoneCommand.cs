@@ -5,13 +5,16 @@ using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Represents a command to create a project milestone.</summary>
 public sealed record CreateProjectMilestoneCommand(
     Guid ProjectId,
     CreateProjectMilestoneRequest Request)
     : IRequest<ServiceResult<Guid>>;
 
+/// <summary>Handles project progress workflows.</summary>
 public sealed partial class ProjectProgressHandlers : IRequestHandler<CreateProjectMilestoneCommand, ServiceResult<Guid>>
 {
+    /// <summary>Processes the request to create a project milestone.</summary>
     public async Task<ServiceResult<Guid>> Handle(
         CreateProjectMilestoneCommand command,
         CancellationToken ct)

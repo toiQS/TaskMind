@@ -8,6 +8,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Billing;
 
+/// <summary>Handles the exchange contract creation workflow.</summary>
 public sealed class CreateExchangeContractHandler
     : IRequestHandler<CreateExchangeContractCommand, ServiceResult<Guid>>
 {
@@ -19,6 +20,7 @@ public sealed class CreateExchangeContractHandler
         _session = session;
     }
 
+    /// <summary>Processes the request to create a exchange contract.</summary>
     public async Task<ServiceResult<Guid>> Handle(CreateExchangeContractCommand command, CancellationToken ct)
     {
         if (!ProjectRules.TryEnum(command.Request.PaymentType, out PaymentType? paymentType) ||

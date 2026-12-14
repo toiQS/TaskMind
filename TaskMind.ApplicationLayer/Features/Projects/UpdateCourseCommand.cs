@@ -4,10 +4,13 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Represents a command to update a course.</summary>
 public sealed record UpdateCourseCommand(Guid CourseId, string Name) : IRequest<ServiceResult>;
 
+/// <summary>Handles course management workflows.</summary>
 public sealed partial class CourseManagementHandlers : IRequestHandler<UpdateCourseCommand, ServiceResult>
 {
+    /// <summary>Processes the request to update a course.</summary>
     public async Task<ServiceResult> Handle(
         UpdateCourseCommand command, CancellationToken ct)
     {

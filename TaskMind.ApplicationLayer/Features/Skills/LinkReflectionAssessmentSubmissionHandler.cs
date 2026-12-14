@@ -4,6 +4,7 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Skills;
 
+/// <summary>Handles the workflow to link an assessment submission to a skill reflection request.</summary>
 public sealed class LinkReflectionAssessmentSubmissionHandler :
     IRequestHandler<LinkReflectionAssessmentSubmissionCommand, ServiceResult>
 {
@@ -16,6 +17,7 @@ public sealed class LinkReflectionAssessmentSubmissionHandler :
         _session = session;
     }
 
+    /// <summary>Processes the request to link an assessment submission to a skill reflection request.</summary>
     public async Task<ServiceResult> Handle(LinkReflectionAssessmentSubmissionCommand command, CancellationToken ct)
     {
         var account = await SkillAccountResolver.ResolveAsync(_db, _session, ct);

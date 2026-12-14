@@ -5,6 +5,7 @@ using TaskMind.ApplicationLayer.Features.Assessments.Dtos;
 
 namespace TaskMind.ApplicationLayer.Features.Assessments;
 
+/// <summary>Handles adding a question to an assessment test paper.</summary>
 public sealed class AddTestQuestionHandler :
     IRequestHandler<AddTestQuestionCommand, ServiceResult<TestQuestionDto>>
 {
@@ -17,6 +18,7 @@ public sealed class AddTestQuestionHandler :
         _sessionProvider = sessionProvider;
     }
 
+    /// <summary>Validates ownership and adds the question to the requested test paper.</summary>
     public async Task<ServiceResult<TestQuestionDto>> Handle(
         AddTestQuestionCommand command, CancellationToken cancellationToken)
     {

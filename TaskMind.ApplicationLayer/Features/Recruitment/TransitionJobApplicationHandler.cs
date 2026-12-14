@@ -6,6 +6,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Recruitment;
 
+/// <summary>Handles the workflow to change a job application's workflow status.</summary>
 public sealed class TransitionJobApplicationHandler
     : IRequestHandler<TransitionJobApplicationCommand, ServiceResult>
 {
@@ -17,6 +18,7 @@ public sealed class TransitionJobApplicationHandler
         _session = session;
     }
 
+    /// <summary>Processes the request to change a job application's workflow status.</summary>
     public async Task<ServiceResult> Handle(TransitionJobApplicationCommand command, CancellationToken ct)
     {
         if (!Enum.TryParse<ApplicationStatus>(command.Status, true, out var status) ||

@@ -4,10 +4,13 @@ using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
+/// <summary>Represents a command to unlink a course from a project.</summary>
 public sealed record UnlinkCourseCommand(Guid ProjectId, Guid CourseId) : IRequest<ServiceResult>;
 
+/// <summary>Handles course management workflows.</summary>
 public sealed partial class CourseManagementHandlers : IRequestHandler<UnlinkCourseCommand, ServiceResult>
 {
+    /// <summary>Processes the request to unlink a course from a project.</summary>
     public async Task<ServiceResult> Handle(UnlinkCourseCommand command, CancellationToken ct)
     {
         var project = await _db.Projects.Include(item => item.Courses)
