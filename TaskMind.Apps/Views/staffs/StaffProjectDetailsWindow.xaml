@@ -414,14 +414,14 @@
                                         </ListBox.ItemTemplate>
                                     </ListBox>
                                     <Grid Grid.Row="2" Margin="4,7,4,6">
-                                        <TextBlock Text="Tệp mới nhất đã tải lên" Foreground="#D6E0EE"
+                                        <TextBlock Text="Lịch sử phiên bản" Foreground="#D6E0EE"
                                                    FontSize="10" FontWeight="SemiBold"
                                                    VerticalAlignment="Center" />
-                                        <TextBlock Text="{Binding SelectedEnvironment.LatestFiles.Count}"
+                                        <TextBlock Text="{Binding SelectedEnvironment.FileVersions.Count}"
                                                    Foreground="#60728C" FontSize="9"
                                                    HorizontalAlignment="Right" VerticalAlignment="Center" />
                                     </Grid>
-                                    <ListBox Grid.Row="3" ItemsSource="{Binding SelectedEnvironment.LatestFiles}"
+                                    <ListBox Grid.Row="3" ItemsSource="{Binding SelectedEnvironment.FileVersions}"
                                              SelectedItem="{Binding SelectedEnvironment.SelectedUploadedFile, Mode=TwoWay}"
                                              Background="Transparent" BorderThickness="0">
                                         <ListBox.ItemContainerStyle>
@@ -433,9 +433,16 @@
                                                     <Grid>
                                                         <TextBlock Text="{Binding FileName}" Foreground="#D6E0EE"
                                                                    FontSize="9" TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Text="{Binding Version}" Foreground="#78B8FF"
-                                                                   FontSize="8" HorizontalAlignment="Right" />
+                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                            <TextBlock Text="{Binding Version}" Foreground="#78B8FF"
+                                                                       FontSize="8" Margin="0,0,6,0" />
+                                                            <TextBlock Text="{Binding VersionStatus}" Foreground="#8293AB"
+                                                                       FontSize="8" />
+                                                        </StackPanel>
                                                     </Grid>
+                                                    <TextBlock Text="{Binding TargetPath}" Foreground="#8293AB"
+                                                               FontSize="8" Margin="0,4,0,0"
+                                                               TextTrimming="CharacterEllipsis" />
                                                     <TextBlock Text="{Binding UploadedBy}" Foreground="#8293AB"
                                                                FontSize="8" Margin="0,4,0,0" />
                                                 </StackPanel>
@@ -588,6 +595,10 @@
                                             <Button Content="Cập nhật file này"
                                                     Style="{StaticResource PrimaryButton}" FontSize="9" Padding="12,8"
                                                     Command="{Binding SelectedEnvironment.StageLatestFileCommand}" />
+                                            <Button Content="Khôi phục phiên bản này"
+                                                    Style="{StaticResource NavButton}" FontSize="9" Padding="12,8"
+                                                    Margin="0,6,0,0"
+                                                    Command="{Binding SelectedEnvironment.RestoreSelectedVersionCommand}" />
                                             <Button Content="Đẩy lên môi trường kế tiếp"
                                                     Style="{StaticResource NavButton}" FontSize="9" Padding="12,8"
                                                     Margin="0,6,0,0"

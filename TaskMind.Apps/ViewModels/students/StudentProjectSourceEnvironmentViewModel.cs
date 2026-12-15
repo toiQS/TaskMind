@@ -53,6 +53,9 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
         CloneSourceCommand = new AsyncRelayCommand(CloneSourceAsync);
         StageSelectedFileCommand = new RelayCommand(_ => StageSelectedFile(), _ => SelectedFile is not null);
         SaveVersionCommand = new AsyncRelayCommand(SaveVersionAsync);
+        RestoreSelectedVersionCommand = new AsyncRelayCommand(
+            RestoreSelectedVersionAsync,
+            () => CanRestoreSelectedVersion);
         RefreshDriveFilesCommand = new AsyncRelayCommand(LoadDriveFilesAsync);
         SelectedFile = LatestFiles.FirstOrDefault();
     }
@@ -74,6 +77,7 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
     public bool IsSourcePathConfigured => !string.IsNullOrWhiteSpace(SourcePath);
     public bool IsGoogleDriveStorage => _storageType == "GoogleDrive";
     public bool HasCloneStatusMessage => !string.IsNullOrWhiteSpace(CloneStatusMessage);
+    public bool CanRestoreSelectedVersion => SelectedFile?.IsHidden == true;
 
     public string SourcePath
     {
@@ -159,6 +163,7 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
     public AsyncRelayCommand CloneSourceCommand { get; }
     public RelayCommand StageSelectedFileCommand { get; }
     public AsyncRelayCommand SaveVersionCommand { get; }
+    public AsyncRelayCommand RestoreSelectedVersionCommand { get; }
     public AsyncRelayCommand RefreshDriveFilesCommand { get; }
 
     internal async Task ConfigureGoogleDriveAsync()
@@ -356,7 +361,32 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
         StatusMessage = $"Đã tạo bản nháp cập nhật cho {selectedFile.FileName}.";
     }
 
-    private async Task SaveVersionAsync()
+    private Task SaveVersionAsync() => SaveVersionCoreAsync(null, null);
+
+    private async Task RestoreSelectedVersionAsync()
+    {
+        if (SelectedFile is not { IsHidden: true } source)
+        {
+            StatusMessage = "Chọn một phiên bản cũ để khôi phục.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(source.StorageObjectId))
+        {
+            StatusMessage = "Không xác định được mã phiên bản cần khôi phục.";
+            return;
+        }
+
+        PendingFileName = source.FileName;
+        TargetPath = source.TargetPath;
+        PendingContent = source.Content;
+        Description = $"Khôi phục từ phiên bản {source.Version}";
+        SelectSourceTab("Files");
+        await SaveVersionCoreAsync(source.Version, source.StorageObjectId);
+    }
+
+    private async Task SaveVersionCoreAsync(
+        string? restoringFromVersion,
+        string? restoreStorageObjectId)
     {
         _lastSaveSucceeded = false;
         if (_storageType == "Local" && string.IsNullOrWhiteSpace(SourcePath))
@@ -413,23 +443,40 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
 
         var uploadedAt = DateTime.Now;
         var fileName = Path.GetFileName(targetPath);
-        var description = string.IsNullOrWhiteSpace(Description)
-            ? $"Tải lên {fileName}"
-            : Description.Trim();
+        var description = restoringFromVersion is null
+            ? string.IsNullOrWhiteSpace(Description)
+                ? $"Tải lên {fileName}"
+                : Description.Trim()
+            : $"Khôi phục từ phiên bản {restoringFromVersion}";
         StudentProjectFileVersion version;
         try
         {
-            var storedVersion = _storageType == "GoogleDrive"
-                ? await new GoogleDriveProjectFileStorage(
-                        "students", _projectId, Environment.Key, projectName: _projectName)
-                    .SaveVersionAsync(targetPath, _uploaderName, description, uploadedAt, PendingContent)
-                : await new LocalProjectFileStorage(SourcePath).SaveVersionAsync(
-                    targetPath,
-                    $"v{nextVersion}",
-                    _uploaderName,
-                    description,
-                    uploadedAt,
-                    PendingContent);
+            LocalStoredProjectFileVersion storedVersion;
+            if (_storageType == "GoogleDrive")
+            {
+                var storage = new GoogleDriveProjectFileStorage(
+                    "students", _projectId, Environment.Key, projectName: _projectName);
+                storedVersion = restoringFromVersion is null
+                    ? await storage.SaveVersionAsync(
+                        targetPath, _uploaderName, description, uploadedAt, PendingContent)
+                    : await storage.RestoreVersionAsync(
+                        restoreStorageObjectId ?? throw new InvalidOperationException(
+                            "Không xác định được mã phiên bản cần khôi phục."),
+                        _uploaderName,
+                        uploadedAt);
+            }
+            else
+            {
+                var storage = new LocalProjectFileStorage(SourcePath);
+                storedVersion = restoringFromVersion is null
+                    ? await storage.SaveVersionAsync(
+                        targetPath, $"v{nextVersion}", _uploaderName, description, uploadedAt, PendingContent)
+                    : await storage.RestoreVersionAsync(
+                        restoreStorageObjectId ?? throw new InvalidOperationException(
+                            "Không xác định được mã phiên bản cần khôi phục."),
+                        _uploaderName,
+                        uploadedAt);
+            }
             version = ToStudentFileVersion(storedVersion);
         }
         catch (Exception exception) when (
@@ -456,9 +503,12 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
         TargetPath = string.Empty;
         PendingContent = string.Empty;
         Description = string.Empty;
-        StatusMessage = _storageType == "GoogleDrive"
-            ? $"Đã tải {fileName} ({version.Version}) lên Google Drive. Phiên bản cũ được giữ lại."
-            : $"Đã lưu {fileName} ({version.Version}) vào kho file local. Phiên bản cũ được giữ lại.";
+        var destination = _storageType == "GoogleDrive" ? "Google Drive" : "kho file local";
+        StatusMessage = restoringFromVersion is null
+            ? _storageType == "GoogleDrive"
+                ? $"Đã tải {fileName} ({version.Version}) lên {destination}. Phiên bản cũ được giữ lại."
+                : $"Đã lưu {fileName} ({version.Version}) vào {destination}. Phiên bản cũ được giữ lại."
+            : $"Đã khôi phục {fileName} từ {restoringFromVersion} thành {version.Version} trong {destination}.";
         _lastSaveSucceeded = true;
     }
 
@@ -494,7 +544,8 @@ public sealed class StudentProjectSourceEnvironmentViewModel : ViewModelBase
             file.UploadedAt,
             file.Content,
             file.IsHidden,
-            file.GoogleDriveFileId);
+            file.GoogleDriveFileId,
+            file.StorageObjectId);
 
     private void SelectSourceTab(object? parameter)
     {

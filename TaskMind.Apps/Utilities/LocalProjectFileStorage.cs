@@ -40,7 +40,8 @@ public sealed class LocalProjectFileStorage
                     item.Description,
                     item.UploadedAt,
                     content,
-                    item.IsHidden);
+                    item.IsHidden,
+                    StorageObjectId: item.StorageObjectId);
             })
             .ToArray();
     }
@@ -119,7 +120,45 @@ public sealed class LocalProjectFileStorage
             description,
             uploadedAt,
             content,
-            false);
+            false,
+            StorageObjectId: storageObjectId);
+    }
+
+    public async Task<LocalStoredProjectFileVersion> RestoreVersionAsync(
+        string storageObjectId,
+        string uploadedBy,
+        DateTime uploadedAt,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(storageObjectId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(uploadedBy);
+
+        var metadata = _metadataStorage.Load() ?? [];
+        var source = metadata.SingleOrDefault(item => item.StorageObjectId == storageObjectId);
+        if (source is null || !source.IsHidden)
+            throw new InvalidOperationException("Không tìm thấy phiên bản cũ cần khôi phục.");
+
+        var sourcePath = GetContentPath(source.StorageObjectId);
+        var content = StrictUtf8.GetString(
+            await File.ReadAllBytesAsync(sourcePath, cancellationToken));
+
+        var nextVersion = metadata
+            .Where(item => string.Equals(
+                item.TargetPath,
+                source.TargetPath,
+                StringComparison.OrdinalIgnoreCase))
+            .Select(item => GetVersionNumber(item.Version))
+            .DefaultIfEmpty(0)
+            .Max() + 1;
+
+        return await SaveVersionAsync(
+            source.TargetPath,
+            $"v{nextVersion}",
+            uploadedBy,
+            $"Khôi phục từ phiên bản {source.Version}",
+            uploadedAt,
+            content,
+            cancellationToken);
     }
 
     private string GetContentPath(string storageObjectId)
@@ -129,6 +168,9 @@ public sealed class LocalProjectFileStorage
 
         return Path.Combine(_dataDirectory, $"{storageObjectId}.dat");
     }
+
+    private static int GetVersionNumber(string version) =>
+        int.TryParse(version.TrimStart('v', 'V'), out var number) ? number : 0;
 
     private static string NormalizeTargetPath(string targetPath)
     {
@@ -165,4 +207,5 @@ public sealed record LocalStoredProjectFileVersion(
     DateTime UploadedAt,
     string Content,
     bool IsHidden,
-    string? GoogleDriveFileId = null);
+    string? GoogleDriveFileId = null,
+    string? StorageObjectId = null);

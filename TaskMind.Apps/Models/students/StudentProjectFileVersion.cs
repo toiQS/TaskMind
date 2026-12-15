@@ -9,4 +9,8 @@ public sealed record StudentProjectFileVersion(
     DateTime UploadedAt,
     string Content,
     bool IsHidden,
-    string? GoogleDriveFileId = null);
+    string? GoogleDriveFileId = null,
+    string? StorageObjectId = null)
+{
+    public string VersionStatus => IsHidden ? "Lịch sử" : "Hiện tại";
+}

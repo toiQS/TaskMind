@@ -66,6 +66,7 @@ public sealed class GoogleDriveProjectFileStorage(
             stored.UploadedAt,
             stored.Content,
             false,
+            fileId,
             fileId);
     }
 
@@ -122,7 +123,31 @@ public sealed class GoogleDriveProjectFileStorage(
             stream,
             "application/json",
             cancellationToken);
-        return version with { GoogleDriveFileId = fileId };
+        return version with { GoogleDriveFileId = fileId, StorageObjectId = fileId };
+    }
+
+    public async Task<LocalStoredProjectFileVersion> RestoreVersionAsync(
+        string storageObjectId,
+        string uploadedBy,
+        DateTime uploadedAt,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(storageObjectId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(uploadedBy);
+
+        var source = (await LoadVersionsAsync(cancellationToken))
+            .SingleOrDefault(item =>
+                item.StorageObjectId == storageObjectId && item.IsHidden);
+        if (source is null)
+            throw new InvalidOperationException("Không tìm thấy phiên bản cũ cần khôi phục.");
+
+        return await SaveVersionAsync(
+            source.TargetPath,
+            uploadedBy,
+            $"Khôi phục từ phiên bản {source.Version}",
+            uploadedAt,
+            source.Content,
+            cancellationToken);
     }
 
     public async Task<ProjectDirectoryImportResult> ImportLocalDirectoryAsync(

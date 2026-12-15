@@ -317,7 +317,7 @@
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
-                                <ListBox Grid.Row="1" ItemsSource="{Binding SelectedEnvironment.LatestFiles}"
+                                <ListBox Grid.Row="1" ItemsSource="{Binding SelectedEnvironment.FileVersions}"
                                          SelectedItem="{Binding SelectedEnvironment.SelectedFile}"
                                          Background="Transparent" BorderThickness="0" Margin="6"
                                          Visibility="{Binding SelectedEnvironment.IsFilesSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
@@ -328,6 +328,11 @@
                                                            FontSize="9" TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Text="{Binding Version}" Foreground="#78B8FF"
                                                            FontSize="8" Margin="0,3,0,0" />
+                                                <TextBlock Text="{Binding VersionStatus}" Foreground="#8293AB"
+                                                           FontSize="8" Margin="0,2,0,0" />
+                                                <TextBlock Text="{Binding TargetPath}" Foreground="#8293AB"
+                                                           FontSize="8" Margin="0,2,0,0"
+                                                           TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
@@ -402,6 +407,10 @@
                                                 Command="{Binding SelectedEnvironment.StageSelectedFileCommand}"
                                                 IsEnabled="{Binding DataContext.CanEditProgress, RelativeSource={RelativeSource AncestorType=Window}}"
                                                 Style="{StaticResource NavButton}" Padding="10,7" />
+                                        <Button Content="Khôi phục phiên bản này"
+                                                Command="{Binding SelectedEnvironment.RestoreSelectedVersionCommand}"
+                                                IsEnabled="{Binding DataContext.CanEditProgress, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                Style="{StaticResource NavButton}" Padding="10,7" Margin="8,0,0,0" />
                                         <Button Content="Đồng bộ Drive"
                                                 Command="{Binding SelectedEnvironment.RefreshDriveFilesCommand}"
                                                 IsEnabled="{Binding IsGoogleDriveConnected}"

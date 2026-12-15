@@ -58,6 +58,9 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
         SelectUploadFilesCommand = new RelayCommand(_ => SelectUploadFiles());
         UploadSelectedFileCommand = new AsyncRelayCommand(UploadSelectedFileAsync);
         StageLatestFileCommand = new RelayCommand(_ => StageLatestFileForUpdate(), _ => SelectedUploadedFile is not null);
+        RestoreSelectedVersionCommand = new AsyncRelayCommand(
+            RestoreSelectedVersionAsync,
+            () => CanRestoreSelectedVersion);
         RefreshDriveFilesCommand = new AsyncRelayCommand(LoadDriveFilesAsync);
     }
 
@@ -76,6 +79,7 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
             .ToArray();
     public bool HasSelectedPendingUploadFile => SelectedPendingUploadFile is not null;
     public bool HasSelectedUploadedFile => SelectedUploadedFile is not null;
+    public bool CanRestoreSelectedVersion => IsStorageConfigured && SelectedUploadedFile?.IsHidden == true;
     public bool HasNoSelectedFile => !HasSelectedPendingUploadFile && !HasSelectedUploadedFile;
     public bool IsStorageConfigured => _isStorageConfigured;
     public bool IsGoogleDriveStorage => _storageType == "GoogleDrive";
@@ -187,6 +191,7 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
     public RelayCommand SelectUploadFilesCommand { get; }
     public AsyncRelayCommand UploadSelectedFileCommand { get; }
     public RelayCommand StageLatestFileCommand { get; }
+    public AsyncRelayCommand RestoreSelectedVersionCommand { get; }
     public AsyncRelayCommand RefreshDriveFilesCommand { get; }
 
     public async Task<bool> SavePromotedFileAsync(StaffProjectFileVersion file, string sourceEnvironmentTitle)
@@ -361,7 +366,35 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
         StatusMessage = $"Đã tạo bản nháp mới từ {latestFile.FileName}; chỉnh sửa nội dung rồi tải lên để tạo phiên bản tiếp theo.";
     }
 
-    private async Task UploadSelectedFileAsync()
+    private Task UploadSelectedFileAsync() => UploadPendingFileAsync(null);
+
+    private async Task RestoreSelectedVersionAsync()
+    {
+        if (SelectedUploadedFile is not { IsHidden: true } source)
+        {
+            StatusMessage = "Chọn một phiên bản cũ để khôi phục.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(source.StorageObjectId))
+        {
+            StatusMessage = "Không xác định được mã phiên bản cần khôi phục.";
+            return;
+        }
+
+        var pendingFile = new StaffPendingUploadFileViewModel(
+            source.TargetPath,
+            source.FileName,
+            source.Content,
+            $"Khôi phục từ phiên bản {source.Version}",
+            source.TargetPath);
+        PendingUploadFiles.Add(pendingFile);
+        SelectedPendingUploadFile = pendingFile;
+        await UploadPendingFileAsync(source.Version, source.StorageObjectId);
+    }
+
+    private async Task UploadPendingFileAsync(
+        string? restoringFromVersion,
+        string? restoreStorageObjectId = null)
     {
         if (!IsStorageConfigured)
         {
@@ -424,22 +457,39 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
 
         var fileName = Path.GetFileName(targetPath);
         var uploadedAt = DateTime.Now;
-        var description = string.IsNullOrWhiteSpace(pendingFile.Description)
-            ? $"Tải lên {fileName}"
-            : pendingFile.Description.Trim();
+        var description = restoringFromVersion is null
+            ? string.IsNullOrWhiteSpace(pendingFile.Description)
+                ? $"Tải lên {fileName}"
+                : pendingFile.Description.Trim()
+            : $"Khôi phục từ phiên bản {restoringFromVersion}";
         StaffProjectFileVersion version;
         try
         {
-            var storedVersion = _storageType == "GoogleDrive"
-                ? await new GoogleDriveProjectFileStorage("staffs", _projectId, Key)
-                    .SaveVersionAsync(targetPath, UploaderName, description, uploadedAt, pendingFile.Content)
-                : await new LocalProjectFileStorage(SourcePath).SaveVersionAsync(
-                    targetPath,
-                    $"v{nextVersion}",
-                    UploaderName,
-                    description,
-                    uploadedAt,
-                    pendingFile.Content);
+            LocalStoredProjectFileVersion storedVersion;
+            if (_storageType == "GoogleDrive")
+            {
+                var storage = new GoogleDriveProjectFileStorage("staffs", _projectId, Key);
+                storedVersion = restoringFromVersion is null
+                    ? await storage.SaveVersionAsync(
+                        targetPath, UploaderName, description, uploadedAt, pendingFile.Content)
+                    : await storage.RestoreVersionAsync(
+                        restoreStorageObjectId ?? throw new InvalidOperationException(
+                            "Không xác định được mã phiên bản cần khôi phục."),
+                        UploaderName,
+                        uploadedAt);
+            }
+            else
+            {
+                var storage = new LocalProjectFileStorage(SourcePath);
+                storedVersion = restoringFromVersion is null
+                    ? await storage.SaveVersionAsync(
+                        targetPath, $"v{nextVersion}", UploaderName, description, uploadedAt, pendingFile.Content)
+                    : await storage.RestoreVersionAsync(
+                        restoreStorageObjectId ?? throw new InvalidOperationException(
+                            "Không xác định được mã phiên bản cần khôi phục."),
+                        UploaderName,
+                        uploadedAt);
+            }
             version = ToStaffFileVersion(storedVersion);
         }
         catch (Exception exception) when (
@@ -471,18 +521,24 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
             diffLines));
         SelectedChange = Changes[0];
 
-        var uploadNote = $"{UploaderName} tải lên {fileName} · {version.Version} · {description}";
+        var uploadNote = restoringFromVersion is null
+            ? $"{UploaderName} tải lên {fileName} · {version.Version} · {description}"
+            : $"{UploaderName} khôi phục {fileName} từ {restoringFromVersion} thành {version.Version}";
         History.Insert(0, new(UploaderName, uploadNote, $"{uploadedAt:HH:mm} hôm nay", 1));
-        Logs.Insert(0, $"[{uploadedAt:HH:mm:ss}] [UPLOAD] {targetPath} | {version.Version} | {UploaderName} | {description}");
+        var action = restoringFromVersion is null ? "UPLOAD" : "RESTORE";
+        Logs.Insert(0, $"[{uploadedAt:HH:mm:ss}] [{action}] {targetPath} | {version.Version} | {UploaderName} | {description}");
 
         var pendingIndex = PendingUploadFiles.IndexOf(pendingFile);
         PendingUploadFiles.RemoveAt(pendingIndex);
         SelectedPendingUploadFile = PendingUploadFiles.Count == 0
             ? null
             : PendingUploadFiles[Math.Min(pendingIndex, PendingUploadFiles.Count - 1)];
-        StatusMessage = _storageType == "GoogleDrive"
-            ? $"Đã tải {fileName} ({version.Version}) lên Google Drive. Phiên bản cũ được giữ lại."
-            : $"Đã lưu {fileName} ({version.Version}) vào kho file local. Phiên bản cũ được giữ lại.";
+        var destination = _storageType == "GoogleDrive" ? "Google Drive" : "kho file local";
+        StatusMessage = restoringFromVersion is null
+            ? _storageType == "GoogleDrive"
+                ? $"Đã tải {fileName} ({version.Version}) lên {destination}. Phiên bản cũ được giữ lại."
+                : $"Đã lưu {fileName} ({version.Version}) vào {destination}. Phiên bản cũ được giữ lại."
+            : $"Đã khôi phục {fileName} từ {restoringFromVersion} thành {version.Version} trong {destination}.";
     }
 
     private void LoadStoredFiles()
@@ -523,7 +579,8 @@ public sealed class StaffProjectEnvironmentViewModel : ViewModelBase
             file.UploadedAt,
             file.Content,
             file.IsHidden,
-            file.GoogleDriveFileId);
+            file.GoogleDriveFileId,
+            file.StorageObjectId);
 
     private void SaveNote()
     {

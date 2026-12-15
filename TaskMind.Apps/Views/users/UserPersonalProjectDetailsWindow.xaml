@@ -406,10 +406,10 @@
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </ListBox>
-                                    <TextBlock Grid.Row="2" Text="Tệp mới nhất đã lưu"
+                                    <TextBlock Grid.Row="2" Text="Lịch sử phiên bản"
                                                Foreground="#D6E0EE" FontSize="10"
                                                FontWeight="SemiBold" Margin="4,7" />
-                                    <ListBox Grid.Row="3" ItemsSource="{Binding SelectedEnvironment.LatestFiles}"
+                                    <ListBox Grid.Row="3" ItemsSource="{Binding SelectedEnvironment.FileVersions}"
                                              SelectedItem="{Binding SelectedEnvironment.SelectedUploadedFile, Mode=TwoWay}"
                                              Background="Transparent" BorderThickness="0">
                                         <ListBox.ItemTemplate>
@@ -417,8 +417,15 @@
                                                 <StackPanel Margin="7">
                                                     <TextBlock Text="{Binding FileName}" Foreground="#D6E0EE"
                                                                FontSize="9" />
-                                                    <TextBlock Text="{Binding Version}" Foreground="#78B8FF"
-                                                               FontSize="8" Margin="0,3,0,0" />
+                                                    <Grid Margin="0,3,0,0">
+                                                        <TextBlock Text="{Binding Version}" Foreground="#78B8FF"
+                                                                   FontSize="8" />
+                                                        <TextBlock Text="{Binding VersionStatus}" Foreground="#8293AB"
+                                                                   FontSize="8" HorizontalAlignment="Right" />
+                                                    </Grid>
+                                                    <TextBlock Text="{Binding TargetPath}" Foreground="#8293AB"
+                                                               FontSize="8" Margin="0,3,0,0"
+                                                               TextTrimming="CharacterEllipsis" />
                                                 </StackPanel>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
@@ -520,6 +527,11 @@
                                             Visibility="{Binding SelectedEnvironment.IsGoogleDriveStorage, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                     <Button Content="Cập nhật file này"
                                             Command="{Binding SelectedEnvironment.StageLatestFileCommand}"
+                                            Style="{StaticResource NavButton}" FontSize="10"
+                                            Padding="12,8" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                            Visibility="{Binding SelectedEnvironment.HasSelectedUploadedFile, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <Button Content="Khôi phục phiên bản này"
+                                            Command="{Binding SelectedEnvironment.RestoreSelectedVersionCommand}"
                                             Style="{StaticResource NavButton}" FontSize="10"
                                             Padding="12,8" HorizontalAlignment="Left" Margin="0,8,0,0"
                                             Visibility="{Binding SelectedEnvironment.HasSelectedUploadedFile, Converter={StaticResource BooleanToVisibilityConverter}}" />
