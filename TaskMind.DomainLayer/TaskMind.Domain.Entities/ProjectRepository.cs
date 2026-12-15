@@ -386,95 +386,117 @@ public sealed class LocalProjectWorkspace : AggregateRoot
 public class StorageFile
 {
     public Guid Id { get; private set; }
-    public string LocalFileId { get; private set; }
-    public string FileId { get; private set; } // mã file lưu ở nơi khác
-    public string Path { get; private set; }  // đường dẫn lưu root dự án
-
-    public string OldFileId { set; private get; } // phòng ngừa file bị thay thế làm mất chuỗi version
-    public string Version { get; private set; }
+    public string LocalFileId { get; private set; } = string.Empty;
+    public string FileId { get; private set; } = string.Empty;
+    public string Path { get; private set; } = string.Empty;
+    public string? OldFileId { get; private set; }
+    public string Version { get; private set; } = string.Empty;
     public Guid RepositoryId { get; private set; }
     public bool IsHidden { get; private set; }
-
+    public DateTimeOffset CreatedAtUtc { get; private set; } = DateTimeOffset.UtcNow;
 
     private StorageFile()
     {
-
     }
-    private StorageFile(string localFileId, string fileId, string path, string oldFileId, string version, Guid repositoryId)
+
+    private StorageFile(
+        string localFileId, string fileId, string path, string? oldFileId, string version, Guid repositoryId)
     {
         Id = Guid.NewGuid();
-        LocalFileId = localFileId;
-        FileId = fileId;
-        Path = path;
-        OldFileId = oldFileId;
-        Version = version;
+        LocalFileId = localFileId.Trim();
+        FileId = fileId.Trim();
+        Path = path.Trim();
+        OldFileId = string.IsNullOrWhiteSpace(oldFileId) ? null : oldFileId.Trim();
+        Version = version.Trim();
         RepositoryId = repositoryId;
         IsHidden = false;
+        CreatedAtUtc = DateTimeOffset.UtcNow;
     }
 
-    public bool ChangeStatus()
+    private void Hide()
     {
-        return IsHidden = !IsHidden;
+        IsHidden = true;
     }
 
-    public static Result<List<StorageFile>> UpdateFile(List<StorageFile> storageFiles, string localFileId, string fileId, string path, string oldFileId, string version, Guid repositoryId)
+    public static Result<StorageFile> CreateNextVersion(
+        IEnumerable<StorageFile> existingVersions,
+        string localFileId,
+        string fileId,
+        string path,
+        string version,
+        Guid repositoryId)
     {
-
-        if (string.IsNullOrEmpty(localFileId) )
-            return Result<List<StorageFile>>.Failure("Không bỏ trống dữ liệu " + nameof(localFileId));
-
-        if ( string.IsNullOrEmpty(fileId))
-            return Result<List<StorageFile>>.Failure("Không bỏ trống dữ liệu " + nameof(fileId));
-        if (string.IsNullOrEmpty(path))
-            return Result<List<StorageFile>>.Failure("Không bỏ trống dữ liệu " + nameof(path));
-        if ( string.IsNullOrEmpty(version) )
-            return Result<List<StorageFile>>.Failure("Không bỏ trống dữ liệu " + nameof(version));
+        if (existingVersions is null)
+            return Result<StorageFile>.Failure("Danh sách phiên bản không hợp lệ.");
+        if (!IsValidValue(localFileId, 200))
+            return Result<StorageFile>.Failure("LocalFileId không hợp lệ.");
+        if (!IsValidValue(fileId, 2048))
+            return Result<StorageFile>.Failure("FileId không hợp lệ.");
+        if (!IsValidValue(path, 2048))
+            return Result<StorageFile>.Failure("Path không hợp lệ.");
+        if (!IsValidValue(version, 100))
+            return Result<StorageFile>.Failure("Version không hợp lệ.");
         if (repositoryId == Guid.Empty)
-            return Result<List<StorageFile>>.Failure("Không bỏ trống dữ liệu " + nameof(repositoryId));
-        /// kiểm tra file có các phiên bản trước không
-        /// nếu có, kiểm tra tình trạng các phiên bản trước
-        /// chuyển tất cả ishidden = true
-        /// trả về dữ liệu
-        /// 
-        var datas = new List<StorageFile>();
-        var check = storageFiles.Where(x => x.LocalFileId == localFileId || x.OldFileId == localFileId).ToList();
-        if(check.Count > 0)
-        {
-            var findFile = check.Where(x => x.IsHidden == false);
-            if (findFile.ToList().Count > 1) return Result<List<StorageFile>>.Failure("Có nhiều hơn một dữ liệu");
-            else
-            {
-                var file = findFile.FirstOrDefault();
-                if (file == null) return Result<List<StorageFile>>.Failure("Không tìm thấy file");
-                file.ChangeStatus();
+            return Result<StorageFile>.Failure("RepositoryId không hợp lệ.");
 
-                datas.Add(file);
+        var versions = existingVersions
+            .Where(item => item.RepositoryId == repositoryId &&
+                           string.Equals(item.LocalFileId, localFileId.Trim(), StringComparison.Ordinal))
+            .ToArray();
+        var currentVersions = versions.Where(item => !item.IsHidden).ToArray();
+        if (currentVersions.Length > 1)
+            return Result<StorageFile>.Failure("File có nhiều hơn một phiên bản hiện hành.");
+        if (versions.Any(item => string.Equals(
+                item.Version, version.Trim(), StringComparison.OrdinalIgnoreCase)))
+            return Result<StorageFile>.Failure("Phiên bản này đã tồn tại.");
+        if (versions.Any(item => string.Equals(item.FileId, fileId.Trim(), StringComparison.Ordinal)))
+            return Result<StorageFile>.Failure("FileId này đã được lưu trong lịch sử file.");
 
-                var newFile = new StorageFile(localFileId, fileId, path, oldFileId, version, repositoryId);
-
-                datas.Add(newFile);
-
-                return Result<List<StorageFile>>.Success(datas);
-            }
-        }
-        else
-        {
-            var newFile = new StorageFile(localFileId, fileId, path, oldFileId, version, repositoryId);
-
-            datas.Add(newFile);
-
-            return Result<List<StorageFile>>.Success(datas);
-        }
+        var current = currentVersions.SingleOrDefault();
+        current?.Hide();
+        return Result<StorageFile>.Success(new StorageFile(
+            localFileId, fileId, path, current?.FileId, version, repositoryId));
     }
 
-    //public static Result<StorageFile> BackupFile()
-    //{
-    //    /// kiểm tra file có các phiên bản trước không
-    //    /// nếu có, kiểm tra tình trạng các phiên bản trước
-    //    /// chuyển tất cả ishidden = true
-    //    /// chuyễn dữ liệu của backup ishidden = false
-    //    /// trả về dữ liệu
-    //}
+    public static Result<List<StorageFile>> UpdateFile(
+        List<StorageFile> storageFiles,
+        string localFileId,
+        string fileId,
+        string path,
+        string oldFileId,
+        string version,
+        Guid repositoryId)
+    {
+        if (storageFiles is null)
+            return Result<List<StorageFile>>.Failure("Danh sách phiên bản không hợp lệ.");
+        var current = storageFiles
+            .Where(item => item.RepositoryId == repositoryId &&
+                           string.Equals(item.LocalFileId, localFileId?.Trim(), StringComparison.Ordinal) &&
+                           !item.IsHidden)
+            .ToArray();
+        if (current.Length > 1)
+            return Result<List<StorageFile>>.Failure("File có nhiều hơn một phiên bản hiện hành.");
+        var currentFile = current.SingleOrDefault();
+        if (!string.IsNullOrWhiteSpace(oldFileId) &&
+            !string.Equals(oldFileId.Trim(), currentFile?.FileId, StringComparison.Ordinal))
+        {
+            return Result<List<StorageFile>>.Failure("OldFileId không khớp với phiên bản hiện hành.");
+        }
+
+        var result = CreateNextVersion(
+            storageFiles, localFileId, fileId, path, version, repositoryId);
+        if (!result.IsSuccess || result.Data is null)
+            return Result<List<StorageFile>>.Failure(result.Message);
+
+        var updatedFiles = currentFile is null ? new List<StorageFile>() : new List<StorageFile> { currentFile };
+        updatedFiles.Add(result.Data);
+        return Result<List<StorageFile>>.Success(updatedFiles);
+    }
+
+    private static bool IsValidValue(string? value, int maxLength) =>
+        !string.IsNullOrWhiteSpace(value) &&
+        value.Length <= maxLength &&
+        !value.Any(char.IsControl);
 
 }
 

@@ -36,6 +36,7 @@ internal sealed class ApplicationLayerTestDbContext : DbContext, IApplicationDbC
     public DbSet<ProjectRevision> ProjectRevisions => Set<ProjectRevision>();
     public DbSet<LocalProjectWorkspace> LocalProjectWorkspaces => Set<LocalProjectWorkspace>();
     public DbSet<RevisionPromotion> RevisionPromotions => Set<RevisionPromotion>();
+    public DbSet<StorageFile> StorageFiles => Set<StorageFile>();
     public DbSet<School> Schools => Set<School>();
     public DbSet<Skill> Skills => Set<Skill>();
     public DbSet<SkillLevelUpRequest> SkillLevelUpRequests => Set<SkillLevelUpRequest>();

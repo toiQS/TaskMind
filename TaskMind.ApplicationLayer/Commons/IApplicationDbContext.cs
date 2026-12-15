@@ -50,6 +50,7 @@ namespace TaskMind.ApplicationLayer.Commons
         public DbSet<Certificate> Certificates { get; }
         public DbSet<TestPaper> TestPapers { get; }
         public DbSet<Submission> Submissions { get; }
+        public DbSet<StorageFile> StorageFiles { get; }
 
         // [MỚI] cần cho mục 4.3.2 / 4.3.3
         public DbSet<CompanySkillReflectionRequest> CompanySkillReflectionRequests { get; }

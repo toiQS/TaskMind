@@ -1722,6 +1722,59 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     b.ToTable("SkillProfiles");
                 });
 
+            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.StorageFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FileId")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<bool>("IsHidden")
+                        .IsConcurrencyToken()
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("LocalFileId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("OldFileId")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<Guid>("RepositoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RepositoryId", "LocalFileId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_StorageFiles_CurrentVersion")
+                        .HasFilter("\"IsHidden\" = FALSE");
+
+                    b.HasIndex("RepositoryId", "LocalFileId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("StorageFiles", (string)null);
+                });
+
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.StudentNomination", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3148,6 +3201,15 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         });
 
                     b.Navigation("Records");
+                });
+
+            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.StorageFile", b =>
+                {
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectRepository", null)
+                        .WithMany()
+                        .HasForeignKey("RepositoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.StudentNomination", b =>

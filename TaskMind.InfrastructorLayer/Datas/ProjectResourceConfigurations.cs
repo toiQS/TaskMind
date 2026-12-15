@@ -86,6 +86,28 @@ public sealed class ProjectRepositoryConfiguration : IEntityTypeConfiguration<Pr
     }
 }
 
+public sealed class StorageFileConfiguration : IEntityTypeConfiguration<StorageFile>
+{
+    public void Configure(EntityTypeBuilder<StorageFile> builder)
+    {
+        builder.ToTable("StorageFiles");
+        builder.Property(item => item.LocalFileId).HasMaxLength(200).IsRequired();
+        builder.Property(item => item.FileId).HasMaxLength(2048).IsRequired();
+        builder.Property(item => item.Path).HasMaxLength(2048).IsRequired();
+        builder.Property(item => item.OldFileId).HasMaxLength(2048);
+        builder.Property(item => item.Version).HasMaxLength(100).IsRequired();
+        builder.Property(item => item.IsHidden).IsConcurrencyToken();
+        builder.HasOne<ProjectRepository>().WithMany().HasForeignKey(item => item.RepositoryId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(item => new { item.RepositoryId, item.LocalFileId, item.Version })
+            .IsUnique();
+        builder.HasIndex(item => new { item.RepositoryId, item.LocalFileId })
+            .IsUnique()
+            .HasFilter("\"IsHidden\" = FALSE")
+            .HasDatabaseName("IX_StorageFiles_CurrentVersion");
+    }
+}
+
 public sealed class ProjectRevisionConfiguration : IEntityTypeConfiguration<ProjectRevision>
 {
     public void Configure(EntityTypeBuilder<ProjectRevision> builder)
