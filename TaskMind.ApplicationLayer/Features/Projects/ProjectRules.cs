@@ -46,6 +46,20 @@ internal static class ProjectRules
         return true;
     }
 
+    /// <summary>Maps the environment keys used by TaskMind.Apps to repository environments.</summary>
+    public static bool TryProjectEnvironment(
+        string? value, out ProjectEnvironmentType? environment)
+    {
+        environment = value?.Trim().ToLowerInvariant() switch
+        {
+            "dev" or "development" => ProjectEnvironmentType.Dev,
+            "test" or "testing" => ProjectEnvironmentType.Test,
+            "prod" or "product" or "production" => ProjectEnvironmentType.Product,
+            _ => null
+        };
+        return environment.HasValue;
+    }
+
     /// <summary>Attempts to paging.</summary>
     public static bool TryPaging(int page, int pageSize, out int skip)
     {

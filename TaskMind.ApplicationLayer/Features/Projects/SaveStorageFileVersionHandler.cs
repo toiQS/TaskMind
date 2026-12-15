@@ -22,6 +22,13 @@ public sealed class SaveStorageFileVersionHandler
     public async Task<ServiceResult<StorageFileVersionDto>> Handle(
         SaveStorageFileVersionCommand command, CancellationToken ct)
     {
+        if (!ProjectRules.TryProjectEnvironment(command.Environment, out var environment) ||
+            environment is null)
+            return ServiceResult<StorageFileVersionDto>.Failure("Môi trường dự án không hợp lệ.");
+        var normalizedPath = StorageFile.NormalizeTargetPath(command.Request.Path);
+        if (!normalizedPath.IsSuccess || normalizedPath.Data is null)
+            return ServiceResult<StorageFileVersionDto>.Failure(normalizedPath.Message);
+
         var actor = await ProjectRules.GetActiveAccount(_db, _session, ct);
         if (actor is null) return ServiceResult<StorageFileVersionDto>.Forbidden();
         var project = await _db.Projects.SingleOrDefaultAsync(item => item.Id == command.ProjectId, ct);
@@ -38,16 +45,20 @@ public sealed class SaveStorageFileVersionHandler
         if (repository is null)
             return ServiceResult<StorageFileVersionDto>.NotFound("Dự án chưa có kho tài nguyên.");
 
-        var localFileId = command.LocalFileId.Trim();
+        var localFileId = StorageFile.GetLocalFileId(normalizedPath.Data);
         var versions = await _db.StorageFiles.Where(item =>
-                item.RepositoryId == repository.Id && item.LocalFileId == localFileId)
+                item.RepositoryId == repository.Id &&
+                item.Environment == environment.Value &&
+                item.LocalFileId == localFileId)
             .ToListAsync(ct);
         var created = StorageFile.CreateNextVersion(
             versions,
-            localFileId,
-            command.Request.FileId,
-            command.Request.Path,
+            command.Request.StorageObjectRef,
+            normalizedPath.Data,
             command.Request.Version,
+            command.Request.Description,
+            environment.Value,
+            actor.Id,
             repository.Id);
         if (!created.IsSuccess || created.Data is null)
             return ServiceResult<StorageFileVersionDto>.Failure(created.Message);
@@ -64,6 +75,10 @@ public sealed class SaveStorageFileVersionHandler
         }
 
         return ServiceResult<StorageFileVersionDto>.Success(
-            StorageFileVersionDto.FromEntity(created.Data), "Đã lưu phiên bản file.");
+            StorageFileVersionDto.FromEntity(
+                created.Data,
+                actor.Name,
+                repository.StorageProvider == ProjectStorageProvider.GoogleDrive),
+            "Đã lưu phiên bản file.");
     }
 }

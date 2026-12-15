@@ -2,24 +2,36 @@ using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
-/// <summary>Describes a stored file version.</summary>
+/// <summary>Matches the file metadata displayed by TaskMind.Apps; content is fetched from the storage provider.</summary>
 public sealed record StorageFileVersionDto(
-    Guid Id,
-    string LocalFileId,
-    string FileId,
-    string Path,
-    string? OldFileId,
+    string FileName,
+    string TargetPath,
     string Version,
-    bool IsCurrent,
-    DateTimeOffset CreatedAtUtc)
+    string? UploadedBy,
+    string Description,
+    DateTime UploadedAt,
+    string? Content,
+    bool IsHidden,
+    string? GoogleDriveFileId,
+    string? StorageObjectId)
 {
-    public static StorageFileVersionDto FromEntity(StorageFile file) => new(
-        file.Id,
-        file.LocalFileId,
-        file.FileId,
+    public static StorageFileVersionDto FromEntity(
+        StorageFile file, string? uploadedBy, bool isGoogleDriveStorage) => new(
+        System.IO.Path.GetFileName(file.Path),
         file.Path,
-        file.OldFileId,
         file.Version,
-        !file.IsHidden,
-        file.CreatedAtUtc);
+        uploadedBy,
+        file.Description,
+        file.CreatedAtUtc.UtcDateTime,
+        null,
+        file.IsHidden,
+        isGoogleDriveStorage ? file.StorageObjectRef : null,
+        file.StorageObjectRef);
 }
+
+/// <summary>A page of file metadata for one project environment.</summary>
+public sealed record StorageFileVersionPageDto(
+    IReadOnlyCollection<StorageFileVersionDto> Items,
+    int Page,
+    int PageSize,
+    int TotalCount);

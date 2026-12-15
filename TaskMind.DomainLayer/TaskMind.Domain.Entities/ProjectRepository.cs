@@ -387,61 +387,89 @@ public class StorageFile
 {
     public Guid Id { get; private set; }
     public string LocalFileId { get; private set; } = string.Empty;
-    public string FileId { get; private set; } = string.Empty;
+    public string StorageObjectRef { get; private set; } = string.Empty;
     public string Path { get; private set; } = string.Empty;
     public string? OldFileId { get; private set; }
     public string Version { get; private set; } = string.Empty;
+    public string Description { get; private set; } = string.Empty;
+    public ProjectEnvironmentType Environment { get; private set; }
+    public Guid? UploadedByAccountId { get; private set; }
     public Guid RepositoryId { get; private set; }
     public bool IsHidden { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; private set; } = DateTimeOffset.UtcNow;
 
-    private StorageFile()
-    {
-    }
+    private StorageFile() { }
 
     private StorageFile(
-        string localFileId, string fileId, string path, string? oldFileId, string version, Guid repositoryId)
+        string localFileId,
+        string storageObjectRef,
+        string path,
+        string? oldFileId,
+        string version,
+        string description,
+        ProjectEnvironmentType environment,
+        Guid uploaderAccountId,
+        Guid repositoryId)
     {
         Id = Guid.NewGuid();
-        LocalFileId = localFileId.Trim();
-        FileId = fileId.Trim();
+        LocalFileId = localFileId;
+        StorageObjectRef = storageObjectRef.Trim();
         Path = path.Trim();
         OldFileId = string.IsNullOrWhiteSpace(oldFileId) ? null : oldFileId.Trim();
         Version = version.Trim();
+        Description = description.Trim();
+        Environment = environment;
+        UploadedByAccountId = uploaderAccountId;
         RepositoryId = repositoryId;
         IsHidden = false;
         CreatedAtUtc = DateTimeOffset.UtcNow;
     }
 
-    private void Hide()
+    public static Result<string> NormalizeTargetPath(string? path)
     {
-        IsHidden = true;
+        if (string.IsNullOrWhiteSpace(path) || path.Length > 2048 || path.Any(char.IsControl))
+            return Result<string>.Failure("Đường dẫn file không hợp lệ.");
+
+        var normalized = path.Trim().Replace('\\', '/');
+        if (normalized.StartsWith('/') || normalized.Contains(':') ||
+            normalized.Split('/').Any(segment => segment is "" or "." or ".."))
+            return Result<string>.Failure("Đường dẫn file phải là đường dẫn tương đối hợp lệ.");
+
+        return Result<string>.Success(normalized);
     }
+
+    public static string GetLocalFileId(string normalizedPath) =>
+        normalizedPath.ToUpperInvariant();
 
     public static Result<StorageFile> CreateNextVersion(
         IEnumerable<StorageFile> existingVersions,
-        string localFileId,
-        string fileId,
+        string storageObjectRef,
         string path,
         string version,
+        string description,
+        ProjectEnvironmentType environment,
+        Guid uploaderAccountId,
         Guid repositoryId)
     {
         if (existingVersions is null)
             return Result<StorageFile>.Failure("Danh sách phiên bản không hợp lệ.");
-        if (!IsValidValue(localFileId, 200))
-            return Result<StorageFile>.Failure("LocalFileId không hợp lệ.");
-        if (!IsValidValue(fileId, 2048))
-            return Result<StorageFile>.Failure("FileId không hợp lệ.");
-        if (!IsValidValue(path, 2048))
-            return Result<StorageFile>.Failure("Path không hợp lệ.");
+        var normalizedPath = NormalizeTargetPath(path);
+        if (!normalizedPath.IsSuccess || normalizedPath.Data is null)
+            return Result<StorageFile>.Failure(normalizedPath.Message);
+        if (!IsValidValue(storageObjectRef, 2048))
+            return Result<StorageFile>.Failure("StorageObjectRef không hợp lệ.");
         if (!IsValidValue(version, 100))
             return Result<StorageFile>.Failure("Version không hợp lệ.");
-        if (repositoryId == Guid.Empty)
-            return Result<StorageFile>.Failure("RepositoryId không hợp lệ.");
+        if (description is null || description.Length > 2000 || description.Contains('\0'))
+            return Result<StorageFile>.Failure("Description tối đa 2.000 ký tự.");
+        if (!Enum.IsDefined(environment) || uploaderAccountId == Guid.Empty || repositoryId == Guid.Empty)
+            return Result<StorageFile>.Failure("Môi trường, người tải lên hoặc kho tài nguyên không hợp lệ.");
 
+        var localFileId = GetLocalFileId(normalizedPath.Data);
         var versions = existingVersions
             .Where(item => item.RepositoryId == repositoryId &&
-                           string.Equals(item.LocalFileId, localFileId.Trim(), StringComparison.Ordinal))
+                           item.Environment == environment &&
+                           string.Equals(item.LocalFileId, localFileId, StringComparison.Ordinal))
             .ToArray();
         var currentVersions = versions.Where(item => !item.IsHidden).ToArray();
         if (currentVersions.Length > 1)
@@ -449,48 +477,23 @@ public class StorageFile
         if (versions.Any(item => string.Equals(
                 item.Version, version.Trim(), StringComparison.OrdinalIgnoreCase)))
             return Result<StorageFile>.Failure("Phiên bản này đã tồn tại.");
-        if (versions.Any(item => string.Equals(item.FileId, fileId.Trim(), StringComparison.Ordinal)))
-            return Result<StorageFile>.Failure("FileId này đã được lưu trong lịch sử file.");
+        if (versions.Any(item => string.Equals(
+                item.StorageObjectRef, storageObjectRef.Trim(), StringComparison.Ordinal)))
+            return Result<StorageFile>.Failure("StorageObjectRef này đã được lưu trong lịch sử file.");
 
         var current = currentVersions.SingleOrDefault();
-        current?.Hide();
+        if (current is not null)
+            current.IsHidden = true;
         return Result<StorageFile>.Success(new StorageFile(
-            localFileId, fileId, path, current?.FileId, version, repositoryId));
-    }
-
-    public static Result<List<StorageFile>> UpdateFile(
-        List<StorageFile> storageFiles,
-        string localFileId,
-        string fileId,
-        string path,
-        string oldFileId,
-        string version,
-        Guid repositoryId)
-    {
-        if (storageFiles is null)
-            return Result<List<StorageFile>>.Failure("Danh sách phiên bản không hợp lệ.");
-        var current = storageFiles
-            .Where(item => item.RepositoryId == repositoryId &&
-                           string.Equals(item.LocalFileId, localFileId?.Trim(), StringComparison.Ordinal) &&
-                           !item.IsHidden)
-            .ToArray();
-        if (current.Length > 1)
-            return Result<List<StorageFile>>.Failure("File có nhiều hơn một phiên bản hiện hành.");
-        var currentFile = current.SingleOrDefault();
-        if (!string.IsNullOrWhiteSpace(oldFileId) &&
-            !string.Equals(oldFileId.Trim(), currentFile?.FileId, StringComparison.Ordinal))
-        {
-            return Result<List<StorageFile>>.Failure("OldFileId không khớp với phiên bản hiện hành.");
-        }
-
-        var result = CreateNextVersion(
-            storageFiles, localFileId, fileId, path, version, repositoryId);
-        if (!result.IsSuccess || result.Data is null)
-            return Result<List<StorageFile>>.Failure(result.Message);
-
-        var updatedFiles = currentFile is null ? new List<StorageFile>() : new List<StorageFile> { currentFile };
-        updatedFiles.Add(result.Data);
-        return Result<List<StorageFile>>.Success(updatedFiles);
+            localFileId,
+            storageObjectRef,
+            normalizedPath.Data,
+            current?.StorageObjectRef,
+            version,
+            description,
+            environment,
+            uploaderAccountId,
+            repositoryId));
     }
 
     private static bool IsValidValue(string? value, int maxLength) =>

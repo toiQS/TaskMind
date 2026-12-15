@@ -103,20 +103,21 @@ public sealed class ProjectsAndCoursesController : ScaffoldControllerBase
     public async Task<IActionResult> GetProjectRepository(Guid projectId, CancellationToken cancellationToken) =>
         ToActionResult(await _sender.Send(new GetProjectRepositoryQuery(projectId), cancellationToken));
 
-    [HttpPost("projects/{projectId:guid}/repository/files/{localFileId}/versions")]
+    [HttpPost("projects/{projectId:guid}/repository/environments/{environment}/files/versions")]
     [EndpointSummary("Save Project File Version")]
     public async Task<IActionResult> SaveStorageFileVersion(
-        Guid projectId, string localFileId, [FromBody] SaveStorageFileVersionRequest request,
+        Guid projectId, string environment, [FromBody] SaveStorageFileVersionRequest request,
         CancellationToken cancellationToken) =>
         ToActionResult(await _sender.Send(
-            new SaveStorageFileVersionCommand(projectId, localFileId, request), cancellationToken));
+            new SaveStorageFileVersionCommand(projectId, environment, request), cancellationToken));
 
-    [HttpGet("projects/{projectId:guid}/repository/files/{localFileId}/versions")]
+    [HttpGet("projects/{projectId:guid}/repository/environments/{environment}/files/versions")]
     [EndpointSummary("List Project File Versions")]
     public async Task<IActionResult> ListStorageFileVersions(
-        Guid projectId, string localFileId, CancellationToken cancellationToken) =>
+        Guid projectId, string environment, [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 100, CancellationToken cancellationToken = default) =>
         ToActionResult(await _sender.Send(
-            new ListStorageFileVersionsQuery(projectId, localFileId), cancellationToken));
+            new ListStorageFileVersionsQuery(projectId, environment, page, pageSize), cancellationToken));
 
     [HttpGet("projects/{projectId:guid}/repository/revisions")]
     [EndpointSummary("List Project Revisions")]

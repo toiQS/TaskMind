@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using TaskMind.DomainLayer.TaskMind.Domain.Entities;
+using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.InfrastructorLayer.Datas;
 
@@ -91,17 +92,24 @@ public sealed class StorageFileConfiguration : IEntityTypeConfiguration<StorageF
     public void Configure(EntityTypeBuilder<StorageFile> builder)
     {
         builder.ToTable("StorageFiles");
-        builder.Property(item => item.LocalFileId).HasMaxLength(200).IsRequired();
-        builder.Property(item => item.FileId).HasMaxLength(2048).IsRequired();
+        builder.Property(item => item.LocalFileId).HasMaxLength(2048).IsRequired();
+        builder.Property(item => item.StorageObjectRef).HasMaxLength(2048).IsRequired();
         builder.Property(item => item.Path).HasMaxLength(2048).IsRequired();
         builder.Property(item => item.OldFileId).HasMaxLength(2048);
         builder.Property(item => item.Version).HasMaxLength(100).IsRequired();
+        builder.Property(item => item.Description).HasMaxLength(2000).HasDefaultValue(string.Empty);
+        builder.Property(item => item.Environment).HasDefaultValue(ProjectEnvironmentType.Dev);
         builder.Property(item => item.IsHidden).IsConcurrencyToken();
         builder.HasOne<ProjectRepository>().WithMany().HasForeignKey(item => item.RepositoryId)
             .OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(item => new { item.RepositoryId, item.LocalFileId, item.Version })
+        builder.HasOne<Account>().WithMany().HasForeignKey(item => item.UploadedByAccountId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(item => new
+            {
+                item.RepositoryId, item.Environment, item.LocalFileId, item.Version
+            })
             .IsUnique();
-        builder.HasIndex(item => new { item.RepositoryId, item.LocalFileId })
+        builder.HasIndex(item => new { item.RepositoryId, item.Environment, item.LocalFileId })
             .IsUnique()
             .HasFilter("\"IsHidden\" = FALSE")
             .HasDatabaseName("IX_StorageFiles_CurrentVersion");

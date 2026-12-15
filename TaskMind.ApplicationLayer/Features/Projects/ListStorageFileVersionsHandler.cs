@@ -1,12 +1,13 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using TaskMind.ApplicationLayer.Commons;
+using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.ApplicationLayer.Features.Projects;
 
 /// <summary>Handles retrieving a file's version history.</summary>
 public sealed class ListStorageFileVersionsHandler
-    : IRequestHandler<ListStorageFileVersionsQuery, ServiceResult<IReadOnlyCollection<StorageFileVersionDto>>>
+    : IRequestHandler<ListStorageFileVersionsQuery, ServiceResult<StorageFileVersionPageDto>>
 {
     private readonly IApplicationDbContext _db;
     private readonly ICurrentSessionProvider _session;
@@ -17,41 +18,52 @@ public sealed class ListStorageFileVersionsHandler
         _session = session;
     }
 
-    public async Task<ServiceResult<IReadOnlyCollection<StorageFileVersionDto>>> Handle(
+    public async Task<ServiceResult<StorageFileVersionPageDto>> Handle(
         ListStorageFileVersionsQuery query, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(query.LocalFileId) ||
-            query.LocalFileId.Length > 200 ||
-            query.LocalFileId.Any(char.IsControl))
-            return ServiceResult<IReadOnlyCollection<StorageFileVersionDto>>.Failure(
-                "LocalFileId không hợp lệ.");
+        if (!ProjectRules.TryPaging(query.Page, query.PageSize, out var skip))
+            return ServiceResult<StorageFileVersionPageDto>.Failure("Page hoặc PageSize không hợp lệ.");
+        if (!ProjectRules.TryProjectEnvironment(query.Environment, out var environment) ||
+            environment is null)
+            return ServiceResult<StorageFileVersionPageDto>.Failure("Môi trường dự án không hợp lệ.");
 
         var project = await _db.Projects.SingleOrDefaultAsync(item => item.Id == query.ProjectId, ct);
         if (project is null)
-            return ServiceResult<IReadOnlyCollection<StorageFileVersionDto>>.NotFound("Không tìm thấy dự án.");
+            return ServiceResult<StorageFileVersionPageDto>.NotFound("Không tìm thấy dự án.");
         var actor = await ProjectRules.GetActiveAccount(_db, _session, ct);
         if (!await ProjectResourceRules.CanAccessRepository(_db, actor, project, ct))
-            return ServiceResult<IReadOnlyCollection<StorageFileVersionDto>>.Forbidden();
+            return ServiceResult<StorageFileVersionPageDto>.Forbidden();
 
-        var repositoryId = await _db.ProjectRepositories
-            .Where(item => item.ProjectId == project.Id)
-            .Select(item => (Guid?)item.Id)
-            .SingleOrDefaultAsync(ct);
-        if (!repositoryId.HasValue)
-            return ServiceResult<IReadOnlyCollection<StorageFileVersionDto>>.NotFound(
+        var repository = await _db.ProjectRepositories.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.ProjectId == project.Id, ct);
+        if (repository is null)
+            return ServiceResult<StorageFileVersionPageDto>.NotFound(
                 "Dự án chưa có kho tài nguyên.");
 
-        var files = await _db.StorageFiles.AsNoTracking()
-            .Where(item => item.RepositoryId == repositoryId.Value &&
-                           item.LocalFileId == query.LocalFileId.Trim())
+        var filesQuery = _db.StorageFiles.AsNoTracking()
+            .Where(item => item.RepositoryId == repository.Id &&
+                           item.Environment == environment.Value)
             .OrderByDescending(item => item.CreatedAtUtc)
-            .ThenByDescending(item => item.Id)
-            .ToArrayAsync(ct);
-        if (files.Length == 0)
-            return ServiceResult<IReadOnlyCollection<StorageFileVersionDto>>.NotFound(
-                "Không tìm thấy lịch sử phiên bản file.");
+            .ThenByDescending(item => item.Id);
+        var totalCount = await filesQuery.CountAsync(ct);
+        var files = await filesQuery.Skip(skip).Take(query.PageSize).ToArrayAsync(ct);
+        var uploaderIds = files
+            .Where(item => item.UploadedByAccountId.HasValue)
+            .Select(item => item.UploadedByAccountId!.Value)
+            .Distinct()
+            .ToArray();
+        var uploaders = await _db.Accounts.AsNoTracking()
+            .Where(item => uploaderIds.Contains(item.Id))
+            .ToDictionaryAsync(item => item.Id, item => item.Name, ct);
 
-        var versions = files.Select(StorageFileVersionDto.FromEntity).ToArray();
-        return ServiceResult<IReadOnlyCollection<StorageFileVersionDto>>.Success(versions);
+        var versions = files.Select(item => StorageFileVersionDto.FromEntity(
+            item,
+            item.UploadedByAccountId.HasValue &&
+            uploaders.TryGetValue(item.UploadedByAccountId.Value, out var uploader)
+                ? uploader
+                : null,
+            repository.StorageProvider == ProjectStorageProvider.GoogleDrive)).ToArray();
+        return ServiceResult<StorageFileVersionPageDto>.Success(new StorageFileVersionPageDto(
+            versions, query.Page, query.PageSize, totalCount));
     }
 }
