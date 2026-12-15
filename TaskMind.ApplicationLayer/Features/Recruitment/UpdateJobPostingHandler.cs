@@ -21,7 +21,7 @@ public sealed class UpdateJobPostingHandler : IRequestHandler<UpdateJobPostingCo
         var posting = await _db.JobPostings.Include(item => item.RequiredSkills)
             .SingleOrDefaultAsync(item => item.Id == command.JobPostingId, ct);
         if (posting is null) return ServiceResult.NotFound("Không tìm thấy tin tuyển dụng.");
-        if (await RecruitmentRules.GetOwnedCompany(_db, _session, posting.CompanyId, ct) is null)
+        if (await RecruitmentRules.GetRecruitingCompany(_db, _session, posting.CompanyId, ct) is null)
             return ServiceResult.Forbidden("Chỉ quản trị viên của công ty sở hữu tin mới có thể cập nhật.");
         if (!await RecruitmentRules.SkillIdsExist(_db, command.Request.RequiredSkillIds, ct))
             return ServiceResult.Failure("Một hoặc nhiều kỹ năng không tồn tại hoặc chưa được duyệt.");

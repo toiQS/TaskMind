@@ -34,9 +34,14 @@
                                Foreground="#EAF1FA" FontSize="16" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding AccessNotice}" Foreground="#9AAAC2"
                                FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" />
-                    <TextBlock Text="{Binding CurrentUser.PositionTitle, StringFormat=Chức danh hiện tại: {0}}"
-                               Foreground="#60728C" FontSize="10" Margin="0,12,0,0" />
                 </StackPanel>
+            </Border>
+
+            <Border Grid.Row="1" Background="#111A2A" BorderBrush="#293A52"
+                    BorderThickness="1" CornerRadius="12" Padding="22"
+                    Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TextBlock Text="{Binding AccessNotice}" Foreground="#9AAAC2"
+                           FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
             </Border>
 
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
@@ -60,7 +65,7 @@
 
                     <Border Background="#101F34" BorderBrush="#21436B" BorderThickness="1"
                             CornerRadius="8" Padding="10,8" Margin="0,0,0,12">
-                        <TextBlock Text="Quyền quản trị được cấp theo cấp bậc Quản lý trở lên. Quyết định hiện chỉ lưu trong bản xem trước."
+                        <TextBlock Text="Quyền được Admin công ty cấp riêng cho từng nhân sự. Hồ sơ và quyết định được lưu qua API."
                                    Foreground="#78B8FF" FontSize="10" TextWrapping="Wrap" />
                     </Border>
 
@@ -127,16 +132,10 @@
                                         <StackPanel>
                                             <TextBlock Text="THÔNG TIN ỨNG VIÊN" Foreground="#8293AB"
                                                        FontSize="9" FontWeight="SemiBold" />
-                                            <TextBlock Text="{Binding SelectedCandidateApplication.Email}"
+                                            <TextBlock Text="{Binding SelectedCandidateApplication.Position, StringFormat=Vị trí ứng tuyển: {0}}"
                                                        Foreground="#D6E0EE" FontSize="11" Margin="0,10,0,0" />
                                             <TextBlock Text="{Binding SelectedCandidateApplication.AppliedAt, StringFormat=Ngày nộp: {0}}"
                                                        Foreground="#8293AB" FontSize="10" Margin="0,6,0,0" />
-                                            <TextBlock Text="{Binding SelectedCandidateApplication.Experience}"
-                                                       Foreground="#D6E0EE" FontSize="11" TextWrapping="Wrap"
-                                                       Margin="0,14,0,0" />
-                                            <TextBlock Text="{Binding SelectedCandidateApplication.Skills, StringFormat=Kỹ năng: {0}}"
-                                                       Foreground="#9AAAC2" FontSize="10" TextWrapping="Wrap"
-                                                       Margin="0,9,0,0" />
                                         </StackPanel>
                                     </Border>
 

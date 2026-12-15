@@ -28,15 +28,21 @@ public sealed class InviteSuccessfulApplicantHandler
         InviteSuccessfulApplicantCommand command, CancellationToken ct)
     {
         var currentAccount = await RecruitmentRules.GetCurrentAccount(_db, _session, ct);
-        if (currentAccount is not AdminCompany companyAdmin ||
-            await RecruitmentRules.GetOwnedCompany(_db, _session, companyAdmin.CompanyId, ct) is null)
+        var companyId = currentAccount switch
+        {
+            AdminCompany adminCompany => adminCompany.CompanyId,
+            Staff staff => staff.CompanyId,
+            _ => Guid.Empty
+        };
+        if (companyId == Guid.Empty ||
+            await RecruitmentRules.GetRecruitingCompany(_db, _session, companyId, ct) is null)
             return ServiceResult<Guid>.Forbidden(
-                "Chỉ Admin của công ty mới có thể mời ứng viên.");
+                "Chỉ nhân sự được cấp quyền tuyển dụng mới có thể mời ứng viên.");
 
         var application = await _db.JobApplications.AsNoTracking()
             .Where(item => item.Id == command.ApplicationId &&
                 _db.JobPostings.Any(posting =>
-                    posting.Id == item.JobPostingId && posting.CompanyId == companyAdmin.CompanyId))
+                    posting.Id == item.JobPostingId && posting.CompanyId == companyId))
             .SingleOrDefaultAsync(ct);
         if (application is null)
             return ServiceResult<Guid>.NotFound(

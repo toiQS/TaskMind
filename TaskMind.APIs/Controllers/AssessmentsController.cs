@@ -16,6 +16,26 @@ public sealed class AssessmentsController : ScaffoldControllerBase
         _sender = sender;
     }
 
+    [HttpGet("test-papers/available")]
+    [EndpointSummary("List Available Test Papers")]
+    public async Task<IActionResult> ListAvailableTestPapers(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        ToActionResult(await _sender.Send(
+            new ListAvailableTestPapersQuery(page, pageSize),
+            cancellationToken));
+
+    [HttpGet("me/test-papers")]
+    [EndpointSummary("List My Managed Test Papers")]
+    public async Task<IActionResult> ListManagedTestPapers(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        ToActionResult(await _sender.Send(
+            new ListManagedTestPapersQuery(page, pageSize),
+            cancellationToken));
+
     [HttpGet("companies/{companyId:guid}/test-papers")]
     [EndpointSummary("List Company Test Papers")]
     public async Task<IActionResult> ListCompanyTestPapers(

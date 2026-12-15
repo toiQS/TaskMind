@@ -52,11 +52,15 @@ public sealed class ListMyJobApplicationsHandler :
                 from application in applications
                 join posting in _dbContext.JobPostings.AsNoTracking()
                     on application.JobPostingId equals posting.Id
+                join company in _dbContext.Companies.AsNoTracking()
+                    on posting.CompanyId equals company.Id
                 orderby application.AppliedAtUtc descending, application.Id
                 select new PersonalJobApplicationDto
                 {
                     Id = application.Id,
                     JobPostingId = posting.Id,
+                    CompanyId = company.Id,
+                    CompanyName = company.CompanyName,
                     JobTitle = posting.Title,
                     Status = application.ApplicationStatus.ToString(),
                     AppliedAtUtc = application.AppliedAtUtc

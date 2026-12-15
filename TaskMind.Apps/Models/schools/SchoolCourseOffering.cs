@@ -15,9 +15,13 @@ public sealed class SchoolCourseOffering : TaskMind.Apps.Utilities.ViewModelBase
         string endTime,
         string location,
         int capacity,
-        bool isRegistrationOpen)
+        bool isRegistrationOpen,
+        Guid courseId = default,
+        Guid teacherId = default)
     {
         Id = id;
+        CourseId = courseId;
+        TeacherId = teacherId;
         SubjectName = subjectName;
         TeacherName = teacherName;
         ScheduleDays = scheduleDays;
@@ -29,6 +33,8 @@ public sealed class SchoolCourseOffering : TaskMind.Apps.Utilities.ViewModelBase
     }
 
     public Guid Id { get; }
+    public Guid CourseId { get; }
+    public Guid TeacherId { get; }
     public string SubjectName { get; }
     public string TeacherName { get; }
     public string ScheduleDays { get; }

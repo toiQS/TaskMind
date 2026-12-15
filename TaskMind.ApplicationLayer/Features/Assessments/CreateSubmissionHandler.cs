@@ -46,7 +46,7 @@ public sealed class CreateSubmissionHandler :
         if (!createResult.IsSuccess || createResult.Data is null)
             return ServiceResult<SubmissionDto>.Failure(createResult.Message);
 
-        var response = AssessmentMappings.ToDto(createResult.Data, paper.Title);
+        var response = AssessmentMappings.ToDto(createResult.Data, paper);
         _dbContext.Submissions.Add(createResult.Data);
         await _dbContext.SaveChangesAsync(cancellationToken);
         return ServiceResult<SubmissionDto>.Success(response);

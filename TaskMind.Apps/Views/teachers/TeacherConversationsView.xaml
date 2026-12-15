@@ -34,6 +34,7 @@
                     <Border BorderBrush="#1F3048" BorderThickness="0,0,1,0" Padding="10">
                         <ListBox ItemsSource="{Binding Conversations}"
                                  SelectedItem="{Binding SelectedConversation, Mode=TwoWay}"
+                                 SelectionChanged="OnConversationSelectionChanged"
                                  Background="Transparent" BorderThickness="0"
                                  ScrollViewer.VerticalScrollBarVisibility="Auto">
                             <ListBox.ItemContainerStyle>

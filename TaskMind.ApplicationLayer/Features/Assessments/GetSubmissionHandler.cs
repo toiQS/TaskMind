@@ -27,13 +27,17 @@ public sealed class GetSubmissionHandler : IRequestHandler<GetSubmissionQuery, S
         if (!accountResult.IsSuccess || accountResult.Data is null)
             return ServiceResult<SubmissionDto>.Forbidden(accountResult.Message);
 
-        var submission = await _dbContext.Submissions.AsNoTracking().SingleOrDefaultAsync(
+        var submission = await _dbContext.Submissions.AsNoTracking()
+            .Include(item => item.Answers)
+            .SingleOrDefaultAsync(
             item => item.Id == query.SubmissionId,
             cancellationToken);
         if (submission is null)
             return ServiceResult<SubmissionDto>.NotFound("Không tìm thấy bài nộp.");
 
-        var paper = await _dbContext.TestPapers.AsNoTracking().SingleOrDefaultAsync(
+        var paper = await _dbContext.TestPapers.AsNoTracking()
+            .Include(item => item.Questions)
+            .SingleOrDefaultAsync(
             item => item.Id == submission.TestPaperId,
             cancellationToken);
         if (paper is null)
@@ -45,6 +49,6 @@ public sealed class GetSubmissionHandler : IRequestHandler<GetSubmissionQuery, S
             return ServiceResult<SubmissionDto>.Forbidden("Bạn không có quyền xem bài nộp này.");
 
         return ServiceResult<SubmissionDto>.Success(
-            AssessmentMappings.ToDto(submission, paper.Title));
+            AssessmentMappings.ToDto(submission, paper, paper.Questions.ToArray()));
     }
 }

@@ -47,10 +47,16 @@ public sealed class InviteOrganizationMemberHandler :
         var isAuthorized = command.MemberType switch
         {
             OrganizationMemberType.Staff =>
-                actor is AdminCompany companyAdmin &&
-                companyAdmin.CompanyId == command.OrganizationId &&
-                await _db.Companies.AnyAsync(item => item.Id == command.OrganizationId &&
-                    item.IsVerified && item.Status == EntityStatus.Active, ct),
+                (actor is AdminCompany companyAdmin &&
+                 companyAdmin.CompanyId == command.OrganizationId &&
+                 await _db.Companies.AnyAsync(item => item.Id == command.OrganizationId &&
+                     item.IsVerified && item.Status == EntityStatus.Active, ct)) ||
+                (actor is Staff recruiter &&
+                 recruiter.CompanyId == command.OrganizationId &&
+                 recruiter.IsActive &&
+                 recruiter.CanManageRecruitment &&
+                 await _db.Companies.AnyAsync(item => item.Id == command.OrganizationId &&
+                     item.IsVerified && item.Status == EntityStatus.Active, ct)),
             OrganizationMemberType.Teacher or OrganizationMemberType.Student =>
                 actor is AdminSchool schoolAdmin &&
                 schoolAdmin.SchoolId == command.OrganizationId &&

@@ -21,7 +21,7 @@ public sealed class PublishJobPostingHandler : IRequestHandler<PublishJobPosting
     {
         var posting = await _db.JobPostings.SingleOrDefaultAsync(item => item.Id == command.JobPostingId, ct);
         if (posting is null) return ServiceResult.NotFound("Không tìm thấy tin tuyển dụng.");
-        if (await RecruitmentRules.GetOwnedCompany(_db, _session, posting.CompanyId, ct) is null)
+        if (await RecruitmentRules.GetRecruitingCompany(_db, _session, posting.CompanyId, ct) is null)
             return ServiceResult.Forbidden("Chỉ quản trị viên của công ty sở hữu tin mới có thể đăng tin.");
         var companyActive = await _db.Companies.AnyAsync(company =>
             company.Id == posting.CompanyId && company.IsVerified && company.Status == EntityStatus.Active, ct);

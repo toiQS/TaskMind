@@ -2,16 +2,18 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
-using System.IO;
 using System.Windows.Input;
 using TaskMind.Apps.Models.Schools;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Schools;
 
 public sealed class SchoolScheduleViewModel : ViewModelBase
 {
-    private static readonly ObservableCollection<SchoolCourseOffering> _offerings = CreateOfferings();
+    private readonly Guid _schoolId;
+    private readonly ISchoolCourseApiService _api;
+    private readonly ObservableCollection<SchoolCourseOffering> _offerings = [];
     private readonly HashSet<SchoolCourseOffering> _observedOfferings = [];
     private SchoolManagementRecord? _selectedSubject;
     private SchoolSubjectTeacher? _selectedTeacher;
@@ -29,29 +31,32 @@ public sealed class SchoolScheduleViewModel : ViewModelBase
     private string _capacity = "30";
     private string _statusMessage = string.Empty;
     private NotifyCollectionChangedEventHandler? _teacherCollectionChangedHandler;
+    private bool _isLoaded;
 
-    public SchoolScheduleViewModel()
+    public SchoolScheduleViewModel(Guid schoolId, ISchoolCourseApiService? api = null)
     {
-        Subjects = SchoolSubjectsViewModel.SubjectRecords;
+        if (schoolId == Guid.Empty)
+            throw new ArgumentException("Mã cơ sở đào tạo không hợp lệ.", nameof(schoolId));
+        _schoolId = schoolId;
+        _api = api ?? SchoolCourseApiService.Shared;
+        Subjects = [];
         AvailableTeachers = [];
         FilteredOfferings = [];
         SubjectFilters = [];
         TeacherFilters = [];
         DayFilters = [];
         RegistrationFilters = ["Tất cả trạng thái", "Đang mở đăng ký", "Chưa mở đăng ký"];
-        AddOfferingCommand = new RelayCommand(_ => AddOffering());
+        AddOfferingCommand = new AsyncRelayCommand(AddOfferingAsync);
         OpenCreatePopupCommand = new RelayCommand(_ => OpenCreatePopup());
         CloseCreatePopupCommand = new RelayCommand(_ => CloseCreatePopup());
-        ImportExcelCommand = new RelayCommand(_ => ImportExcel());
-        ToggleRegistrationCommand = new RelayCommand(
-            _ => ToggleRegistration(),
-            _ => SelectedOffering is not null);
+        ToggleRegistrationCommand = new AsyncRelayCommand(
+            ToggleRegistrationAsync,
+            () => SelectedOffering is not null);
         SelectedSubject = Subjects.FirstOrDefault();
         Offerings.CollectionChanged += OnOfferingsChanged;
         UpdateFilterOptions();
         ObserveOfferings();
         RefreshFilteredOfferings();
-        SelectedOffering = FilteredOfferings.FirstOrDefault();
     }
 
     public ObservableCollection<SchoolManagementRecord> Subjects { get; }
@@ -62,12 +67,13 @@ public sealed class SchoolScheduleViewModel : ViewModelBase
     public ObservableCollection<string> TeacherFilters { get; }
     public ObservableCollection<string> DayFilters { get; }
     public ObservableCollection<string> RegistrationFilters { get; }
-    public RelayCommand AddOfferingCommand { get; }
+    public AsyncRelayCommand AddOfferingCommand { get; }
     public RelayCommand OpenCreatePopupCommand { get; }
     public RelayCommand CloseCreatePopupCommand { get; }
-    public RelayCommand ImportExcelCommand { get; }
-    public RelayCommand ToggleRegistrationCommand { get; }
-    public string DataNotice => "Dữ liệu minh họa, chỉ lưu trong bản xem trước và chưa kết nối API.";
+    public AsyncRelayCommand ToggleRegistrationCommand { get; }
+    public string DataNotice => _isLoaded
+        ? "DỮ LIỆU MÔN HỌC VÀ LỊCH TỪ TASKMIND API"
+        : "ĐANG TẢI MÔN HỌC VÀ LỊCH TỪ TASKMIND API";
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
     public bool HasOfferings => Offerings.Count > 0;
     public bool HasFilteredOfferings => FilteredOfferings.Count > 0;
@@ -78,9 +84,6 @@ public sealed class SchoolScheduleViewModel : ViewModelBase
         get => _isCreatePopupOpen;
         private set => SetProperty(ref _isCreatePopupOpen, value);
     }
-    public string ImportColumns =>
-        "Excel (.xlsx): Tên môn học, Giảng viên, Thứ học, Giờ bắt đầu, Giờ kết thúc, Phòng học; " +
-        "Sĩ số tối đa và Mở đăng ký là tùy chọn. Thời gian dùng HH:mm, theo giờ Việt Nam (GMT+7).";
 
     public string SearchText
     {
@@ -213,6 +216,74 @@ public sealed class SchoolScheduleViewModel : ViewModelBase
         }
     }
 
+    public async Task InitializeAsync()
+    {
+        if (_isLoaded)
+            return;
+
+        try
+        {
+            var coursesTask = _api.ListCoursesAsync(_schoolId);
+            var teachersTask = _api.ListTeachersAsync(_schoolId);
+            var offeringsTask = _api.ListOfferingsAsync(_schoolId);
+            await Task.WhenAll(coursesTask, teachersTask, offeringsTask);
+
+            var teachers = teachersTask.Result.ToDictionary(item => item.AccountId);
+            Subjects.Clear();
+            foreach (var course in coursesTask.Result)
+            {
+                var assignedTeacher = teachers.TryGetValue(course.TeacherId, out var teacher)
+                    ? new SchoolSubjectTeacher(
+                        teacher.AccountId,
+                        string.IsNullOrWhiteSpace(teacher.NickName)
+                            ? $"{teacher.FirstName} {teacher.LastName}".Trim()
+                            : teacher.NickName,
+                        "Giảng viên")
+                    : null;
+                Subjects.Add(new SchoolManagementRecord(
+                    course.Id,
+                    course.Name,
+                    $"{course.StudentIds.Count} học viên",
+                    subjectTeachers: assignedTeacher is null ? [] : [assignedTeacher]));
+            }
+
+            _offerings.Clear();
+            foreach (var offering in offeringsTask.Result)
+            {
+                var teacherName = teachers.TryGetValue(offering.TeacherId, out var assignedTeacher)
+                    ? string.IsNullOrWhiteSpace(assignedTeacher.NickName)
+                        ? $"{assignedTeacher.FirstName} {assignedTeacher.LastName}".Trim()
+                        : assignedTeacher.NickName
+                    : "Giảng viên không còn hoạt động";
+                _offerings.Add(new SchoolCourseOffering(
+                    offering.Id,
+                    offering.CourseName,
+                    teacherName,
+                    FormatScheduleDays(offering.ScheduleDays),
+                    offering.StartTime,
+                    offering.EndTime,
+                    offering.Location,
+                    offering.Capacity,
+                    offering.IsRegistrationOpen,
+                    offering.CourseId,
+                    offering.TeacherId));
+            }
+
+            SelectedSubject = Subjects.FirstOrDefault();
+            _isLoaded = true;
+            UpdateFilterOptions();
+            RefreshFilteredOfferings();
+            SelectedOffering = FilteredOfferings.FirstOrDefault();
+            StatusMessage = $"Đã tải {Subjects.Count} môn học và {Offerings.Count} lịch.";
+        }
+        catch (TaskMindApiException exception)
+        {
+            _isLoaded = true;
+            StatusMessage = $"Không thể tải dữ liệu lịch học: {exception.Message}";
+        }
+        OnPropertyChanged(nameof(DataNotice));
+    }
+
     private void RefreshAvailableTeachers()
     {
         AvailableTeachers.Clear();
@@ -335,7 +406,7 @@ public sealed class SchoolScheduleViewModel : ViewModelBase
     private static IEnumerable<string> GetDays(string scheduleDays) =>
         scheduleDays.Split([',', ';', '|'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 
-    private void AddOffering()
+    private async Task AddOfferingAsync()
     {
         if (!TryBuildOffering(
                 SelectedSubject,
@@ -365,12 +436,48 @@ public sealed class SchoolScheduleViewModel : ViewModelBase
             return;
         }
 
-        Offerings.Add(offering!);
-        SelectedOffering = offering;
-        OnPropertyChanged(nameof(HasOfferings));
-        StatusMessage = $"Đã thêm lịch môn “{offering!.SubjectName}” vào bản xem trước.";
-        IsCreatePopupOpen = false;
-        ClearOfferingForm();
+        if (SelectedSubject is null ||
+            SelectedTeacher is null ||
+            !TryConvertScheduleDays(ScheduleDays, out var apiDays))
+        {
+            StatusMessage = "Thứ học phải chọn từ Thứ 2 đến Chủ nhật.";
+            return;
+        }
+
+        try
+        {
+            var id = await _api.CreateOfferingAsync(
+                _schoolId,
+                SelectedSubject.Id,
+                SelectedTeacher.Id,
+                apiDays,
+                offering!.StartTime,
+                offering.EndTime,
+                offering.Location,
+                offering.Capacity);
+            var savedOffering = new SchoolCourseOffering(
+                id,
+                offering.SubjectName,
+                offering.TeacherName,
+                offering.ScheduleDays,
+                offering.StartTime,
+                offering.EndTime,
+                offering.Location,
+                offering.Capacity,
+                false,
+                SelectedSubject.Id,
+                SelectedTeacher.Id);
+            Offerings.Add(savedOffering);
+            SelectedOffering = savedOffering;
+            OnPropertyChanged(nameof(HasOfferings));
+            StatusMessage = $"Đã tạo lịch môn “{savedOffering.SubjectName}” qua API.";
+            IsCreatePopupOpen = false;
+            ClearOfferingForm();
+        }
+        catch (TaskMindApiException exception)
+        {
+            StatusMessage = $"Không thể tạo lịch học: {exception.Message}";
+        }
     }
 
     private void OpenCreatePopup()
@@ -395,102 +502,24 @@ public sealed class SchoolScheduleViewModel : ViewModelBase
         Capacity = "30";
     }
 
-    private void ToggleRegistration()
+    private async Task ToggleRegistrationAsync()
     {
         var offering = SelectedOffering;
         if (offering is null)
             return;
 
-        offering.IsRegistrationOpen = !offering.IsRegistrationOpen;
-        StatusMessage = offering.IsRegistrationOpen
-            ? $"Đã mở đăng ký môn “{offering.SubjectName}” cho học viên trong bản xem trước."
-            : $"Đã đóng đăng ký môn “{offering.SubjectName}” trong bản xem trước.";
-    }
-
-    private void ImportExcel()
-    {
-        var dialog = new Microsoft.Win32.OpenFileDialog
-        {
-            Title = "Chọn tệp Excel lịch môn học",
-            Filter = "Excel Workbook (*.xlsx)|*.xlsx",
-            CheckFileExists = true,
-            Multiselect = false
-        };
-        if (dialog.ShowDialog() != true)
-            return;
-
+        var isOpen = !offering.IsRegistrationOpen;
         try
         {
-            var importedRows = SchoolExcelImportService.ReadSchedules(dialog.FileName);
-            var stagedOfferings = new List<SchoolCourseOffering>();
-            var duplicateCount = 0;
-
-            foreach (var row in importedRows)
-            {
-                var subject = Subjects.FirstOrDefault(record =>
-                    string.Equals(record.Name, row.SubjectName, StringComparison.OrdinalIgnoreCase));
-                if (subject is null)
-                    throw new InvalidDataException($"Không tìm thấy bộ môn “{row.SubjectName}” trong danh mục.");
-
-                var teacher = subject.SubjectTeachers.FirstOrDefault(item =>
-                    string.Equals(item.Name, row.TeacherName, StringComparison.OrdinalIgnoreCase));
-                if (teacher is null)
-                {
-                    throw new InvalidDataException(
-                        $"Giảng viên “{row.TeacherName}” không thuộc bộ môn “{subject.Name}”.");
-                }
-
-                if (!TryBuildOffering(
-                        subject,
-                        teacher.Name,
-                        row.ScheduleDays,
-                        row.StartTime,
-                        row.EndTime,
-                        row.Location,
-                        row.Capacity.ToString(CultureInfo.InvariantCulture),
-                        row.IsRegistrationOpen,
-                        out var offering,
-                        out var error))
-                {
-                    throw new InvalidDataException($"Lịch “{subject.Name}”: {error}");
-                }
-
-                if (IsDuplicate(offering!, stagedOfferings) || IsDuplicate(offering!, Offerings))
-                {
-                    duplicateCount++;
-                    continue;
-                }
-
-                if (FindScheduleConflict(offering!, Offerings.Concat(stagedOfferings)) is { } conflict)
-                    throw new InvalidDataException(conflict);
-
-                stagedOfferings.Add(offering!);
-            }
-
-            foreach (var offering in stagedOfferings)
-                Offerings.Add(offering);
-
-            if (stagedOfferings.Count > 0)
-            {
-                SelectedOffering = stagedOfferings[0];
-                OnPropertyChanged(nameof(HasOfferings));
-            }
-
-            StatusMessage = stagedOfferings.Count == 0 && duplicateCount == 0
-                ? "Tệp Excel không có lịch hợp lệ để nhập."
-                : duplicateCount == 0
-                    ? $"Đã nhập {stagedOfferings.Count} lịch môn học vào bản xem trước."
-                    : $"Đã nhập {stagedOfferings.Count} lịch; bỏ qua {duplicateCount} lịch bị trùng.";
+            await _api.SetRegistrationAsync(_schoolId, offering.Id, isOpen);
+            offering.IsRegistrationOpen = isOpen;
+            StatusMessage = isOpen
+                ? $"Đã mở đăng ký môn “{offering.SubjectName}”."
+                : $"Đã đóng đăng ký môn “{offering.SubjectName}”.";
         }
-        catch (InvalidDataException exception)
+        catch (TaskMindApiException exception)
         {
-            StatusMessage = $"Không thể nhập lịch: {exception.Message}";
-        }
-        catch (Exception exception) when (
-            exception is IOException or UnauthorizedAccessException or InvalidOperationException
-                or OverflowException or System.Xml.XmlException)
-        {
-            StatusMessage = $"Không thể nhập lịch: {exception.Message}";
+            StatusMessage = $"Không thể thay đổi trạng thái đăng ký: {exception.Message}";
         }
     }
 
@@ -611,37 +640,44 @@ public sealed class SchoolScheduleViewModel : ViewModelBase
         return firstDays.Intersect(secondDays, StringComparer.OrdinalIgnoreCase).Any();
     }
 
-    private static ObservableCollection<SchoolCourseOffering> CreateOfferings()
+    private static bool TryConvertScheduleDays(string text, out string value)
     {
-        var subjects = SchoolSubjectsViewModel.SubjectRecords;
-        return
-        [
-            CreateSampleOffering(subjects[0], 0, "Thứ 2, Thứ 4", "08:00", "09:30", "Phòng A101", 30, true),
-            CreateSampleOffering(subjects[1], 0, "Thứ 3", "13:30", "15:00", "Phòng B203", 24, false),
-            CreateSampleOffering(subjects[2], 0, "Thứ 6", "09:00", "10:30", "Phòng C102", 28, false)
-        ];
+        var days = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Thứ 2"] = "Monday",
+            ["Thứ 3"] = "Tuesday",
+            ["Thứ 4"] = "Wednesday",
+            ["Thứ 5"] = "Thursday",
+            ["Thứ 6"] = "Friday",
+            ["Thứ 7"] = "Saturday",
+            ["Chủ nhật"] = "Sunday"
+        };
+        var parts = text.Split([',', ';', '|'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0 || parts.Any(part => !days.ContainsKey(part)))
+        {
+            value = string.Empty;
+            return false;
+        }
+
+        value = string.Join(", ", parts.Select(part => days[part]).Distinct(StringComparer.Ordinal));
+        return true;
     }
 
-    private static SchoolCourseOffering CreateSampleOffering(
-        SchoolManagementRecord subject,
-        int teacherIndex,
-        string days,
-        string start,
-        string end,
-        string location,
-        int capacity,
-        bool isRegistrationOpen)
+    private static string FormatScheduleDays(string value)
     {
-        var teacher = subject.SubjectTeachers[teacherIndex];
-        return new SchoolCourseOffering(
-            Guid.NewGuid(),
-            subject.Name,
-            teacher.Name,
-            days,
-            start,
-            end,
-            location,
-            capacity,
-            isRegistrationOpen);
+        var dayNames = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Monday"] = "Thứ 2",
+            ["Tuesday"] = "Thứ 3",
+            ["Wednesday"] = "Thứ 4",
+            ["Thursday"] = "Thứ 5",
+            ["Friday"] = "Thứ 6",
+            ["Saturday"] = "Thứ 7",
+            ["Sunday"] = "Chủ nhật"
+        };
+        var parts = value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0 || parts.Any(part => !dayNames.ContainsKey(part)))
+            throw new TaskMindApiException($"API trả về ngày học không hợp lệ: {value}.");
+        return string.Join(", ", parts.Select(part => dayNames[part]));
     }
 }

@@ -2045,6 +2045,9 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 {
                     b.HasBaseType("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account");
 
+                    b.Property<bool>("CanManageRecruitment")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid");
 

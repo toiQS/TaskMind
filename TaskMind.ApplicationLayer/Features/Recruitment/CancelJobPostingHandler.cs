@@ -30,7 +30,7 @@ public sealed class CancelJobPostingHandler : IRequestHandler<CancelJobPostingCo
         }
         else
         {
-            if (await RecruitmentRules.GetOwnedCompany(_db, _session, posting.CompanyId, ct) is null)
+            if (await RecruitmentRules.GetRecruitingCompany(_db, _session, posting.CompanyId, ct) is null)
                 return ServiceResult.Forbidden("Chỉ quản trị viên của công ty sở hữu tin mới có thể huỷ tin.");
             actor = await RecruitmentRules.GetCurrentAccount(_db, _session, ct);
         }

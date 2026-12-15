@@ -167,6 +167,22 @@ public sealed class OrganizationsController : ScaffoldControllerBase
         ToActionResult(await _mediator.Send(
             new ListCompanyStaffQuery(companyId, status, page, pageSize), cancellationToken));
 
+    [HttpPatch("companies/{companyId:guid}/staff/{staffId:guid}/recruitment-permission")]
+    [EndpointSummary("Set Staff Recruitment Permission")]
+    public async Task<IActionResult> SetStaffRecruitmentPermission(
+        Guid companyId,
+        Guid staffId,
+        [FromBody] SetStaffRecruitmentPermissionRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _mediator.Send(
+            new SetStaffRecruitmentPermissionCommand(
+                companyId, staffId, request.CanManageRecruitment), cancellationToken));
+
+    [HttpGet("me/recruitment-access")]
+    [EndpointSummary("Get My Recruitment Access")]
+    public async Task<IActionResult> GetRecruitmentAccess(CancellationToken cancellationToken) =>
+        ToActionResult(await _mediator.Send(new GetRecruitmentAccessQuery(), cancellationToken));
+
     [HttpGet("schools/{schoolId:guid}/teachers")]
     [EndpointSummary("List School Teachers")]
     public async Task<IActionResult> ListTeachers(
@@ -195,6 +211,25 @@ public sealed class OrganizationsController : ScaffoldControllerBase
         Guid schoolId, CancellationToken cancellationToken) =>
         ToActionResult(await _mediator.Send(
             new ListSchoolStudentNominationsQuery(schoolId), cancellationToken));
+
+    [HttpGet("schools/{schoolId:guid}/nomination-companies")]
+    [EndpointSummary("List Companies Available for Student Nominations")]
+    public async Task<IActionResult> ListNominationCompanies(
+        Guid schoolId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 100,
+        CancellationToken cancellationToken = default) =>
+        ToActionResult(await _mediator.Send(
+            new ListNominationCompaniesQuery(schoolId, page, pageSize), cancellationToken));
+
+    [HttpGet("schools/{schoolId:guid}/teachers/{teacherId:guid}/student-nomination-candidates")]
+    [EndpointSummary("List Teacher's Eligible Student Nomination Candidates")]
+    public async Task<IActionResult> ListTeacherNominationCandidates(
+        Guid schoolId,
+        Guid teacherId,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await _mediator.Send(
+            new ListTeacherNominationCandidatesQuery(schoolId, teacherId), cancellationToken));
 
     [HttpPost("schools/{schoolId:guid}/student-nominations")]
     [EndpointSummary("Create Student Nomination")]
@@ -298,5 +333,7 @@ public sealed class OrganizationsController : ScaffoldControllerBase
         ToActionResult(await _mediator.Send(
             new TransferStudentCommand(schoolId, studentId, request.TargetSchoolId), cancellationToken));
 }
+
+public sealed record SetStaffRecruitmentPermissionRequest(bool CanManageRecruitment);
 
 public sealed record OrganizationInvitationRequest(string Email);

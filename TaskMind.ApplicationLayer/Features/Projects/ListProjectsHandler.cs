@@ -27,9 +27,21 @@ public sealed class ListProjectsHandler : IRequestHandler<ListProjectsQuery, Ser
             return ServiceResult<ProjectPageDto>.Failure("Nguồn hoặc trạng thái dự án không hợp lệ.");
 
         var current = await ProjectRules.GetActiveAccount(_db, _session, ct);
+
         var projects = _db.Projects.AsNoTracking().Include(item => item.Members).AsQueryable();
         if (source.HasValue) projects = projects.Where(item => item.SourceType == source.Value);
         if (status.HasValue) projects = projects.Where(item => item.ProjectStatus == status.Value);
+        if (query.OnlyOwnedByCurrentUser)
+        {
+            if (current is null)
+                return ServiceResult<ProjectPageDto>.Unauthorized("Cần đăng nhập để xem dự án cá nhân.");
+
+            var accountId = current.Id;
+            projects = projects.Where(item => item.Members.Any(member =>
+                member.AccountId == accountId &&
+                member.LeftAt == null &&
+                member.Role == ProjectRole.Owner));
+        }
         if (!string.IsNullOrWhiteSpace(query.Keyword))
         {
             var keyword = query.Keyword.Trim().ToUpperInvariant();

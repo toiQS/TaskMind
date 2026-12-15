@@ -44,6 +44,28 @@ internal static class RecruitmentRules
             company.Id == companyId && company.IsVerified && company.Status == EntityStatus.Active, ct);
     }
 
+    public static async Task<Company?> GetRecruitingCompany(
+        IApplicationDbContext db, ICurrentSessionProvider session, Guid companyId, CancellationToken ct)
+    {
+        var account = await GetCurrentAccount(db, session, ct);
+        var hasAccess = account switch
+        {
+            AdminCompany admin => admin.IsVerified &&
+                                 admin.Status == EntityStatus.Active &&
+                                 admin.CompanyId == companyId,
+            Staff staff => staff.IsVerified &&
+                           staff.Status == EntityStatus.Active &&
+                           staff.IsActive &&
+                           staff.CanManageRecruitment &&
+                           staff.CompanyId == companyId,
+            _ => false
+        };
+        if (!hasAccess) return null;
+
+        return await db.Companies.SingleOrDefaultAsync(company =>
+            company.Id == companyId && company.IsVerified && company.Status == EntityStatus.Active, ct);
+    }
+
     public static async Task<bool> IsCompanyAdmin(
         IApplicationDbContext db, ICurrentSessionProvider session, Guid companyId, CancellationToken ct) =>
         await GetOwnedCompany(db, session, companyId, ct) is not null;

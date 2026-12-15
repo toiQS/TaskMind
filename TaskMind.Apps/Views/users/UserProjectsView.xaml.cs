@@ -13,7 +13,12 @@ public partial class UserProjectsView : UserControl
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
-        Loaded += (_, _) => SetProjectDetailsSubscription(DataContext as UserProjectsViewModel);
+        Loaded += (_, _) =>
+        {
+            SetProjectDetailsSubscription(DataContext as UserProjectsViewModel);
+            if (DataContext is UserProjectsViewModel viewModel)
+                viewModel.LoadProjectsCommand.Execute(null);
+        };
         Unloaded += (_, _) => SetProjectDetailsSubscription(null);
     }
 
@@ -32,7 +37,7 @@ public partial class UserProjectsView : UserControl
             _subscribedViewModel.ProjectDetailsRequested += OpenProjectDetails;
     }
 
-    private void OpenProjectDetails(UserPersonalProject project)
+    private async void OpenProjectDetails(UserPersonalProject project)
     {
         if (_subscribedViewModel is not { } viewModel)
             return;
@@ -43,6 +48,7 @@ public partial class UserProjectsView : UserControl
             var storedProject = viewModel.GetProjectDetails(project.Id);
             detailsViewModel = new UserPersonalProjectDetailsViewModel(storedProject);
             detailsViewModel.ProjectUpdated += viewModel.UpdateProjectDetails;
+            await detailsViewModel.InitializeAsync();
             var window = new UserPersonalProjectDetailsWindow
             {
                 DataContext = detailsViewModel,

@@ -55,6 +55,7 @@
                             Padding="12">
                         <ListBox ItemsSource="{Binding Conversations}"
                                  SelectedItem="{Binding SelectedConversation, Mode=TwoWay}"
+                                 SelectionChanged="OnConversationSelectionChanged"
                                  Background="Transparent"
                                  BorderThickness="0"
                                  ScrollViewer.VerticalScrollBarVisibility="Auto">

@@ -1,29 +1,30 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
-using System.IO;
+using System.Net.Http;
 using TaskMind.Apps.Models.Conversations;
 using TaskMind.Apps.Models.Staffs;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Staffs;
 
 public sealed class StaffConversationsViewModel : ViewModelBase
 {
-    private static readonly Guid CurrentStaffId = ConversationStore.StaffYenId;
-    private readonly ObservableCollection<Conversation> _companyConversations;
+    private readonly MessagingApiService _messaging = new();
+    private readonly HashSet<Guid> _sentMessageIds = [];
     private readonly ConversationMessageViewCollection _selectedMessages;
     private Conversation? _selectedConversation;
     private string _messageText = string.Empty;
     private bool _isMembersPanelOpen;
+    private string _statusMessage = "Đang tải hội thoại từ máy chủ…";
+    private bool _isLoadingConversations;
+    private Task? _initializationTask;
 
     public StaffConversationsViewModel()
     {
-        _companyConversations = ConversationStore.CompanyConversations;
         Conversations = [];
-        _selectedMessages = new ConversationMessageViewCollection(CurrentStaffId);
-        _companyConversations.CollectionChanged += OnCompanyConversationsChanged;
-        RefreshConversations();
-        SendMessageCommand = new RelayCommand(_ => SendMessage());
+        _selectedMessages = new ConversationMessageViewCollection(Guid.Empty);
+        SendMessageCommand = new AsyncRelayCommand(SendMessageAsync, () => HasMessageText && SelectedConversation is not null);
         ToggleMembersPanelCommand = new RelayCommand(_ => IsMembersPanelOpen = !IsMembersPanelOpen);
     }
 
@@ -68,34 +69,87 @@ public sealed class StaffConversationsViewModel : ViewModelBase
     public bool HasMessages => SelectedConversation?.Messages.Count > 0;
     public bool HasNoMessages => !HasMessages;
     public bool HasMessageText => !string.IsNullOrWhiteSpace(MessageText);
-    public int SelectedMemberCount => SelectedConversation?.Members.Count ?? 0;
-    public RelayCommand SendMessageCommand { get; }
-    public RelayCommand ToggleMembersPanelCommand { get; }
-    public string DataNotice => "HỘI THOẠI DÙNG CHUNG VỚI DOANH NGHIỆP · BẢN XEM TRƯỚC";
-
-    private void OnCompanyConversationsChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
-        RefreshConversations();
-
-    private void RefreshConversations()
+    public string StatusMessage
     {
-        var relevant = _companyConversations
-            .Where(conversation => conversation.Members.Any(member => member.Id == CurrentStaffId))
-            .ToArray();
-
-        for (var index = 0; index < relevant.Length; index++)
+        get => _statusMessage;
+        private set
         {
-            var currentIndex = Conversations.IndexOf(relevant[index]);
-            if (currentIndex < 0)
-                Conversations.Insert(index, relevant[index]);
-            else if (currentIndex != index)
-                Conversations.Move(currentIndex, index);
+            if (SetProperty(ref _statusMessage, value))
+                OnPropertyChanged(nameof(DataNotice));
         }
+    }
+    public int SelectedMemberCount => SelectedConversation?.Members.Count ?? 0;
+    public AsyncRelayCommand SendMessageCommand { get; }
+    public RelayCommand ToggleMembersPanelCommand { get; }
+    public string DataNotice => string.IsNullOrWhiteSpace(StatusMessage)
+        ? "HỘI THOẠI ĐƯỢC ĐỒNG BỘ TỪ MÁY CHỦ"
+        : StatusMessage;
 
-        while (Conversations.Count > relevant.Length)
-            Conversations.RemoveAt(Conversations.Count - 1);
+    public Task InitializeAsync() =>
+        _initializationTask ??= LoadConversationsAsync();
 
-        if (SelectedConversation is null || !Conversations.Contains(SelectedConversation))
+    public Task LoadSelectedConversationAsync() =>
+        !_isLoadingConversations && SelectedConversation is { } selected
+            ? LoadMessagesAsync(selected)
+            : Task.CompletedTask;
+
+    private async Task LoadConversationsAsync()
+    {
+        _isLoadingConversations = true;
+        try
+        {
+            var groups = await _messaging.ListChatGroupsAsync();
+            Conversations.Clear();
+            foreach (var group in groups)
+            {
+                var conversation = new Conversation(
+                    group.Id,
+                    MessagingApiService.GroupLabel(group.Id),
+                    $"{group.MemberAccountIds.Count} thành viên · {group.CreatedAtUtc.ToLocalTime():dd/MM/yyyy}",
+                    Array.Empty<ConversationMessage>(),
+                    group.MemberAccountIds.Select(id =>
+                        new ConversationMember(id, MessagingApiService.AccountLabel(id), "Tài khoản")));
+                Conversations.Add(conversation);
+            }
+            StatusMessage = groups.Count == 0 ? "Máy chủ chưa có hội thoại." : string.Empty;
             SelectedConversation = Conversations.FirstOrDefault();
+            if (SelectedConversation is { } selected)
+                await LoadMessagesAsync(selected);
+        }
+        catch (Exception exception) when (IsExpectedMessagingException(exception))
+        {
+            StatusMessage = $"Không tải được hội thoại: {exception.Message}";
+        }
+        finally
+        {
+            _isLoadingConversations = false;
+        }
+    }
+
+    private async Task LoadMessagesAsync(Conversation conversation)
+    {
+        try
+        {
+            var group = await _messaging.GetChatGroupAsync(conversation.Id);
+            conversation.Members.Clear();
+            foreach (var id in group.MemberAccountIds)
+                conversation.Members.Add(new ConversationMember(id, MessagingApiService.AccountLabel(id), "Tài khoản"));
+            var messages = await _messaging.ListChatMessagesAsync(conversation.Id);
+            conversation.Messages.Clear();
+            foreach (var message in messages)
+            {
+                conversation.AddMessage(new ConversationMessage(
+                    _sentMessageIds.Contains(message.Id) ? Guid.Empty : message.SenderAccountId,
+                    MessagingApiService.AccountLabel(message.SenderAccountId),
+                    message.Content ?? "[Tin nhắn đã được thu hồi]",
+                    MessagingApiService.TimeLabel(message.SentAtUtc)));
+            }
+            StatusMessage = string.Empty;
+        }
+        catch (Exception exception) when (IsExpectedMessagingException(exception))
+        {
+            StatusMessage = $"Không tải được tin nhắn: {exception.Message}";
+        }
     }
 
     private void OnSelectedMessagesChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -104,18 +158,29 @@ public sealed class StaffConversationsViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasNoMessages));
     }
 
-    private void SendMessage()
+    private async Task SendMessageAsync()
     {
-        if (SelectedConversation is not { } conversation)
+        if (SelectedConversation is not { } conversation || string.IsNullOrWhiteSpace(MessageText))
             return;
 
         var content = MessageText.Trim();
-        if (content.Length == 0)
-            return;
-
-        conversation.AddMessage(new ConversationMessage(
-            CurrentStaffId, "Nguyễn Hoàng Yến", content, DateTime.Now.ToString("HH:mm")));
-        MessageText = string.Empty;
+        try
+        {
+            var messageId = await _messaging.SendMessageAsync(conversation.Id, content);
+            _sentMessageIds.Add(messageId);
+            MessageText = string.Empty;
+            await LoadMessagesAsync(conversation);
+            if (string.IsNullOrWhiteSpace(StatusMessage))
+                StatusMessage = "Tin nhắn đã được gửi.";
+        }
+        catch (Exception exception) when (IsExpectedMessagingException(exception))
+        {
+            StatusMessage = $"Không gửi được tin nhắn: {exception.Message}";
+        }
     }
+
+    private static bool IsExpectedMessagingException(Exception exception) =>
+        exception is TaskMindApiException or HttpRequestException or TaskCanceledException or
+            TimeoutException or InvalidOperationException;
 }
 

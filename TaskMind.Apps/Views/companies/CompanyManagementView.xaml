@@ -334,7 +334,7 @@
                                    FontSize="18"
                                    FontWeight="Bold" />
                         <StackPanel Visibility="{Binding IsRecruitmentManagement, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <TextBlock Text="Tin mới sẽ được lưu ở trạng thái nháp trong bản xem trước."
+                        <TextBlock Text="Tin được tạo trên máy chủ. API hiện chỉ lưu tiêu đề; mô tả, vị trí, lương và kỹ năng bắt buộc chưa được hỗ trợ ở biểu mẫu này."
                                    Foreground="#8293AB"
                                    FontSize="11"
                                    TextWrapping="Wrap"
@@ -345,78 +345,6 @@
                                  Foreground="#EAF1FA"
                                  BorderBrush="#293A52"
                                  Padding="10"
-                                 Margin="0,5,0,12" />
-                        <TextBlock Text="Hình thức phỏng vấn" Foreground="#B8C7DB" FontSize="11" />
-                        <ComboBox ItemsSource="{Binding RecruitmentFormats}"
-                                  SelectedItem="{Binding NewRecordFormat, Mode=TwoWay}"
-                                  Background="#0B1220"
-                                  Foreground="#EAF1FA"
-                                  BorderBrush="#293A52"
-                                  Padding="8"
-                                  Margin="0,5,0,12" />
-                        <StackPanel Visibility="{Binding IsRecruitmentLocationVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <TextBlock Text="Địa điểm phỏng vấn" Foreground="#B8C7DB" FontSize="11" />
-                            <TextBox Text="{Binding NewRecordLocation, UpdateSourceTrigger=PropertyChanged}"
-                                     Background="#0B1220"
-                                     Foreground="#EAF1FA"
-                                     BorderBrush="#293A52"
-                                     Padding="10"
-                                     Margin="0,5,0,12" />
-                        </StackPanel>
-                        <TextBlock Text="Hình thức lương" Foreground="#B8C7DB" FontSize="11" />
-                        <ComboBox ItemsSource="{Binding RecruitmentSalaryTypes}"
-                                  SelectedItem="{Binding NewSalaryType, Mode=TwoWay}"
-                                  Style="{StaticResource RoleComboBox}"
-                                  Margin="0,5,0,12" />
-                        <StackPanel Visibility="{Binding IsFixedSalary, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <TextBlock Text="Mức lương cố định (VNĐ/tháng, có thể nhập dấu phân cách hàng nghìn)" Foreground="#B8C7DB" FontSize="11" />
-                            <TextBox Text="{Binding NewSalaryAmount, UpdateSourceTrigger=PropertyChanged}"
-                                     Background="#0B1220"
-                                     Foreground="#EAF1FA"
-                                     BorderBrush="#293A52"
-                                     Padding="10"
-                                     Margin="0,5,0,12" />
-                        </StackPanel>
-                        <StackPanel Visibility="{Binding IsSalaryRange, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <TextBlock Text="Khoảng lương (VNĐ/tháng, mức cao hơn ở ô bên phải)" Foreground="#B8C7DB" FontSize="11" />
-                            <Grid Margin="0,5,0,12">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="10" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="Từ" Foreground="#8293AB" FontSize="10" Margin="0,0,0,4" />
-                                <TextBlock Grid.Column="2" Text="Đến" Foreground="#8293AB" FontSize="10" Margin="0,0,0,4" />
-                                <TextBox Text="{Binding NewSalaryMinimum, UpdateSourceTrigger=PropertyChanged}"
-                                         Grid.Row="1"
-                                         Background="#0B1220"
-                                         Foreground="#EAF1FA"
-                                         BorderBrush="#293A52"
-                                         Padding="10"
-                                         ToolTip="Mức thấp nhất" />
-                                <TextBox Grid.Column="2"
-                                         Grid.Row="1"
-                                         Text="{Binding NewSalaryMaximum, UpdateSourceTrigger=PropertyChanged}"
-                                         Background="#0B1220"
-                                         Foreground="#EAF1FA"
-                                         BorderBrush="#293A52"
-                                         Padding="10"
-                                         ToolTip="Mức cao nhất" />
-                            </Grid>
-                        </StackPanel>
-                        <TextBlock Text="Mô tả" Foreground="#B8C7DB" FontSize="11" />
-                        <TextBox Text="{Binding NewRecordDescription, UpdateSourceTrigger=PropertyChanged}"
-                                 Background="#0B1220"
-                                 Foreground="#EAF1FA"
-                                 BorderBrush="#293A52"
-                                 Padding="10"
-                                 Height="72"
-                                 TextWrapping="Wrap"
-                                 AcceptsReturn="True"
                                  Margin="0,5,0,8" />
                         <TextBlock Text="{Binding DialogMessage}"
                                    Foreground="#FF9B9B"

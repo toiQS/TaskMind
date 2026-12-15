@@ -26,11 +26,8 @@ public sealed class ListCompanyJobPostingsHandler
         if (!RecruitmentRules.TryPostingStatus(query.Status, out var status))
             return ServiceResult<JobPostingPageDto>.Failure("Trạng thái tin tuyển dụng không hợp lệ.");
 
-        var account = await RecruitmentRules.GetCurrentAccount(_db, _session, ct);
-        var isOwner = account is AdminCompany admin &&
-                      admin.CompanyId == query.CompanyId &&
-                      admin.IsVerified &&
-                      admin.Status == EntityStatus.Active;
+        var canManageRecruitment =
+            await RecruitmentRules.GetRecruitingCompany(_db, _session, query.CompanyId, ct) is not null;
         var companyName = await _db.Companies.AsNoTracking()
             .Where(company =>
                 company.Id == query.CompanyId &&
@@ -40,13 +37,13 @@ public sealed class ListCompanyJobPostingsHandler
             .SingleOrDefaultAsync(ct);
         if (companyName is null)
             return ServiceResult<JobPostingPageDto>.NotFound("Không tìm thấy công ty đang hoạt động.");
-        if (!isOwner && status.HasValue && status.Value != JobPostingStatus.Open)
-            return ServiceResult<JobPostingPageDto>.Forbidden("Chỉ quản trị viên công ty mới có thể xem tin không công khai.");
+        if (!canManageRecruitment && status.HasValue && status.Value != JobPostingStatus.Open)
+            return ServiceResult<JobPostingPageDto>.Forbidden("Chỉ quản trị viên tuyển dụng mới có thể xem tin không công khai.");
 
         var postings = _db.JobPostings.AsNoTracking()
             .Include(item => item.RequiredSkills)
             .Where(item => item.CompanyId == query.CompanyId);
-        if (isOwner)
+        if (canManageRecruitment)
         {
             if (status.HasValue) postings = postings.Where(item => item.PostingStatus == status.Value);
         }

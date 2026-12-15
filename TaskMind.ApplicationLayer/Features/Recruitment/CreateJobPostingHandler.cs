@@ -19,7 +19,7 @@ public sealed class CreateJobPostingHandler
     /// <summary>Processes the request to create a company job posting.</summary>
     public async Task<ServiceResult<Guid>> Handle(CreateJobPostingCommand command, CancellationToken ct)
     {
-        var company = await RecruitmentRules.GetOwnedCompany(_db, _session, command.CompanyId, ct);
+        var company = await RecruitmentRules.GetRecruitingCompany(_db, _session, command.CompanyId, ct);
         if (company is null)
             return ServiceResult<Guid>.Forbidden("Chỉ quản trị viên đang hoạt động của công ty mới có thể tạo tin tuyển dụng.");
         if (!await RecruitmentRules.SkillIdsExist(_db, command.Request.RequiredSkillIds, ct))

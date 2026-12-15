@@ -51,7 +51,7 @@ public sealed class GradeSubmissionHandler :
         if (!gradeResult.IsSuccess)
             return ServiceResult<SubmissionDto>.Failure(gradeResult.Message);
 
-        var response = AssessmentMappings.ToDto(submission, paper.Title);
+        var response = AssessmentMappings.ToDto(submission, paper);
         try
         {
             await _dbContext.SaveChangesAsync(cancellationToken);

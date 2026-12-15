@@ -124,6 +124,15 @@ public sealed partial class LoginHandler
         Email = account.Profile.Email,
         FullName = AuthRules.FullName(account),
         Role = account.Role.ToString(),
+        OrganizationId = account switch
+        {
+            AdminCompany admin => admin.CompanyId,
+            Staff staff => staff.CompanyId,
+            AdminSchool admin => admin.SchoolId,
+            Teacher teacher => teacher.SchoolId,
+            Student student => student.SchoolId,
+            _ => null
+        },
         AccessToken = tokens.AccessToken,
         AccessTokenExpiresAtUtc = tokens.AccessTokenExpiresAtUtc,
         RefreshToken = tokens.RefreshToken,

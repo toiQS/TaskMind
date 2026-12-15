@@ -31,6 +31,18 @@ public sealed class SubmissionDto
     public DateTime? SubmittedAtUtc { get; init; }
     public bool IsPassed { get; init; }
     public bool IsGraded { get; init; }
+    public IReadOnlyCollection<SubmissionAnswerDto> Answers { get; init; } =
+        Array.Empty<SubmissionAnswerDto>();
+}
+
+/// <summary>Shows a learner's selected option without exposing the answer key.</summary>
+public sealed class SubmissionAnswerDto
+{
+    public Guid QuestionId { get; init; }
+    public string Prompt { get; init; } = string.Empty;
+    public IReadOnlyCollection<string> Options { get; init; } = Array.Empty<string>();
+    public int SelectedOptionIndex { get; init; }
+    public string SelectedOption { get; init; } = string.Empty;
 }
 
 /// <summary>Provides the identifying and grading details used in submission lists.</summary>

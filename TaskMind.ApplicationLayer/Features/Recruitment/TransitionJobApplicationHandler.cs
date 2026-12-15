@@ -30,8 +30,8 @@ public sealed class TransitionJobApplicationHandler
         var posting = await _db.JobPostings.AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == application.JobPostingId, ct);
         if (posting is null) return ServiceResult.NotFound("Không tìm thấy tin tuyển dụng.");
-        if (await RecruitmentRules.GetOwnedCompany(_db, _session, posting.CompanyId, ct) is null)
-            return ServiceResult.Forbidden("Chỉ quản trị viên công ty sở hữu tin mới có thể xử lý hồ sơ.");
+        if (await RecruitmentRules.GetRecruitingCompany(_db, _session, posting.CompanyId, ct) is null)
+            return ServiceResult.Forbidden("Chỉ nhân sự được cấp quyền tuyển dụng mới có thể xử lý hồ sơ.");
         var changed = application.UpdateStatus(status);
         if (!changed.IsSuccess) return ServiceResult.Failure(changed.Message);
         var notification = Notification.Create(

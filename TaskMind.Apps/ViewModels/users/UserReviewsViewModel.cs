@@ -1,9 +1,11 @@
+using System.Net.Http;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows.Data;
 using System.Windows.Input;
 using TaskMind.Apps.Models.Users;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Users;
@@ -14,31 +16,17 @@ public sealed class UserReviewsViewModel : ViewModelBase
     private UserColleague? _selectedColleague;
     private string _reviewComment = string.Empty;
     private int _reviewScore = 5;
+    private readonly UserApiService _api = UserApiService.Shared;
+    private readonly Dictionary<UserColleague, Guid> _companyIds = [];
+    private Guid _accountId;
+    private bool _isCreating;
 
     public UserReviewsViewModel()
     {
-        SentReviews =
-        [
-            new("Trần Quốc Bảo", "Thành viên nhóm", "GreenTech", "Junior Developer",
-                "Chủ động hỗ trợ kỹ thuật và hoàn thành nhiệm vụ đúng hạn.", 5, true),
-            new("Võ Ngọc Mai", "Thành viên nhóm", "TaskMind Studio", "UI/UX Designer",
-                "Có tư duy giao diện tốt và phối hợp rõ ràng.", 4, true)
-        ];
-        ReceivedReviews =
-        [
-            new("Cô Minh", "Giảng viên", "Trường Công nghệ TaskMind", "Giảng viên hướng dẫn",
-                "Có nền tảng tốt và chủ động tìm hiểu thêm.", 5, false),
-            new("Phạm Quốc Bảo", "Quản lý dự án", "GreenTech", "Project Lead",
-                "Xử lý dữ liệu cẩn thận và phối hợp hiệu quả.", 5, false)
-        ];
-        Colleagues =
-        [
-            new("Trần Quốc Bảo", "Thành viên nhóm", "GreenTech", "Junior Developer"),
-            new("Võ Ngọc Mai", "Thành viên nhóm", "TaskMind Studio", "UI/UX Designer"),
-            new("Phạm Quốc Bảo", "Quản lý dự án", "GreenTech", "Project Lead")
-        ];
-        _selectedColleague = Colleagues[0];
-        CreateReviewCommand = new RelayCommand(_ => CreateReview(), _ => CanCreateReview);
+        SentReviews = [];
+        ReceivedReviews = [];
+        Colleagues = [];
+        CreateReviewCommand = new AsyncRelayCommand(CreateReviewAsync, () => CanCreateReview);
         SelectTabCommand = new RelayCommand(tab =>
         {
             if (tab is string value)
@@ -48,13 +36,14 @@ public sealed class UserReviewsViewModel : ViewModelBase
                 OnPropertyChanged(nameof(IsReceivedSelected));
             }
         });
+        _ = LoadAsync();
     }
 
     public ObservableCollection<UserReview> SentReviews { get; }
     public ObservableCollection<UserReview> ReceivedReviews { get; }
     public ObservableCollection<UserColleague> Colleagues { get; }
     public RelayCommand SelectTabCommand { get; }
-    public RelayCommand CreateReviewCommand { get; }
+    public AsyncRelayCommand CreateReviewCommand { get; }
     public bool IsSentSelected => _reviewTab == "Sent";
     public bool IsReceivedSelected => _reviewTab == "Received";
     private string _createStatus = string.Empty;
@@ -94,25 +83,115 @@ public sealed class UserReviewsViewModel : ViewModelBase
 
     private bool CanCreateReview =>
         SelectedColleague is not null &&
+        _companyIds.ContainsKey(SelectedColleague) &&
         !string.IsNullOrWhiteSpace(ReviewComment) &&
-        ReviewScore is >= 1 and <= 5;
+        ReviewScore is >= 1 and <= 5 &&
+        !_isCreating;
 
-    private void CreateReview()
+    private async Task LoadAsync()
     {
-        if (!CanCreateReview || SelectedColleague is not { } colleague)
+        CreateStatus = "Đang tải đánh giá và doanh nghiệp bạn có thể đánh giá...";
+        try
+        {
+            var profile = await _api.GetMyProfileAsync();
+            _accountId = profile.AccountId;
+            var received = await _api.GetUserReviewsAsync(_accountId);
+            ReceivedReviews.Clear();
+            foreach (var review in received)
+            {
+                ReceivedReviews.Add(new(
+                    review.ReviewerName,
+                    "Người đánh giá",
+                    string.Empty,
+                    string.Empty,
+                    review.Comment,
+                    review.Rating,
+                    false));
+            }
+
+            var applications = await _api.GetMyJobApplicationsAsync();
+            var eligibleCompanies = applications
+                .Where(application => string.Equals(application.Status, "Accepted", StringComparison.OrdinalIgnoreCase))
+                .GroupBy(application => application.CompanyId)
+                .Select(group => group.First())
+                .ToArray();
+
+            Colleagues.Clear();
+            _companyIds.Clear();
+            SentReviews.Clear();
+            foreach (var application in eligibleCompanies)
+            {
+                var colleague = new UserColleague(
+                    application.CompanyName,
+                    "Nhà tuyển dụng",
+                    application.CompanyName,
+                    application.JobTitle);
+                Colleagues.Add(colleague);
+                _companyIds[colleague] = application.CompanyId;
+                var reviews = await _api.GetCompanyReviewsAsync(application.CompanyId);
+                foreach (var review in reviews.Where(item => item.ReviewerAccountId == _accountId))
+                {
+                    SentReviews.Add(new(
+                        application.CompanyName,
+                        "Đánh giá công ty",
+                        application.CompanyName,
+                        application.JobTitle,
+                        review.Comment,
+                        review.Rating,
+                        true));
+                }
+            }
+
+            SelectedColleague = Colleagues.FirstOrDefault();
+            CreateStatus = Colleagues.Count == 0
+                ? "Bạn có thể đánh giá công ty sau khi hồ sơ ứng tuyển được chấp nhận."
+                : string.Empty;
+        }
+        catch (TaskMindApiException exception)
+        {
+            CreateStatus = $"Không thể tải đánh giá: {exception.Message}";
+        }
+        catch (HttpRequestException exception)
+        {
+            CreateStatus = $"Không thể kết nối để tải đánh giá: {exception.Message}";
+        }
+    }
+
+    private async Task CreateReviewAsync()
+    {
+        if (!CanCreateReview || SelectedColleague is not { } colleague ||
+            !_companyIds.TryGetValue(colleague, out var companyId))
             return;
 
-        SentReviews.Add(new UserReview(
-            colleague.Name,
-            colleague.Role,
-            colleague.Company,
-            colleague.Position,
-            ReviewComment.Trim(),
-            ReviewScore,
-            true));
-        ReviewComment = string.Empty;
-        CreateStatus = $"Đã tạo đánh giá cho {colleague.Name}.";
+        _isCreating = true;
         CommandManager.InvalidateRequerySuggested();
+        try
+        {
+            await _api.CreateReviewAsync("Company", companyId, ReviewScore, ReviewComment.Trim());
+            SentReviews.Add(new UserReview(
+                colleague.Name,
+                "Đánh giá công ty",
+                colleague.Company,
+                colleague.Position,
+                ReviewComment.Trim(),
+                ReviewScore,
+                true));
+            ReviewComment = string.Empty;
+            CreateStatus = $"Đã gửi đánh giá cho {colleague.Name}.";
+        }
+        catch (TaskMindApiException exception)
+        {
+            CreateStatus = $"Không thể gửi đánh giá: {exception.Message}";
+        }
+        catch (HttpRequestException exception)
+        {
+            CreateStatus = $"Không thể kết nối để gửi đánh giá: {exception.Message}";
+        }
+        finally
+        {
+            _isCreating = false;
+            CommandManager.InvalidateRequerySuggested();
+        }
     }
 }
 

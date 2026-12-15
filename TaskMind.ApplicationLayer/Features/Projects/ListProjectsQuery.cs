@@ -9,4 +9,5 @@ public sealed record ListProjectsQuery(
     string? Status,
     string? Keyword,
     int Page,
-    int PageSize) : IRequest<ServiceResult<ProjectPageDto>>;
+    int PageSize,
+    bool OnlyOwnedByCurrentUser = false) : IRequest<ServiceResult<ProjectPageDto>>;

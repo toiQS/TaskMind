@@ -45,8 +45,7 @@ public sealed class SubmitSubmissionHandler :
         if (!result.IsSuccess)
             return ServiceResult<SubmissionDto>.Failure(result.Message);
 
-        var title = paper.Title;
-        var response = AssessmentMappings.ToDto(submission, title);
+        var response = AssessmentMappings.ToDto(submission, paper, paper.Questions.ToArray());
         try
         {
             await _dbContext.SaveChangesAsync(cancellationToken);

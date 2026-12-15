@@ -26,15 +26,34 @@ internal static class AssessmentMappings
     };
 
     /// <summary>Maps a submission and its paper title to the learner-facing response shape.</summary>
-    public static SubmissionDto ToDto(Submission submission, string title) => new()
+    public static SubmissionDto ToDto(
+        Submission submission,
+        TestPaper paper,
+        IReadOnlyCollection<TestQuestion>? questions = null) => new()
     {
         Id = submission.Id,
-        TestPaperId = submission.TestPaperId,
-        TestPaperTitle = title,
+        TestPaperId = paper.Id,
+        TestPaperTitle = paper.Title,
         UserId = submission.UserId,
         Score = submission.Score,
         SubmittedAtUtc = submission.SubmittedAtUtc,
         IsPassed = submission.Score >= 5m,
-        IsGraded = submission.IsGraded
+        IsGraded = submission.IsGraded,
+        Answers = submission.Answers.Select(answer =>
+        {
+            var question = questions?.FirstOrDefault(item => item.Id == answer.QuestionId);
+            var options = question?.Options.ToArray() ?? Array.Empty<string>();
+            return new SubmissionAnswerDto
+            {
+                QuestionId = answer.QuestionId,
+                Prompt = question?.Prompt ?? string.Empty,
+                Options = options,
+                SelectedOptionIndex = answer.SelectedOptionIndex,
+                SelectedOption = answer.SelectedOptionIndex >= 0 &&
+                                 answer.SelectedOptionIndex < options.Length
+                    ? options[answer.SelectedOptionIndex]
+                    : string.Empty
+            };
+        }).ToArray()
     };
 }

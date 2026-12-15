@@ -16,8 +16,17 @@ public sealed class ProjectsAndCoursesController : ScaffoldControllerBase
     [HttpGet("projects")]
     [EndpointSummary("List Projects")]
     [AllowAnonymous]
-    public async Task<IActionResult> ListProjects([FromQuery] string? source, [FromQuery] string? status, [FromQuery] string? keyword, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default) =>
-        ToActionResult(await _sender.Send(new ListProjectsQuery(source, status, keyword, page, pageSize), cancellationToken));
+    public async Task<IActionResult> ListProjects(
+        [FromQuery] string? source,
+        [FromQuery] string? status,
+        [FromQuery] string? keyword,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] bool onlyOwnedByCurrentUser = false,
+        CancellationToken cancellationToken = default) =>
+        ToActionResult(await _sender.Send(
+            new ListProjectsQuery(source, status, keyword, page, pageSize, onlyOwnedByCurrentUser),
+            cancellationToken));
 
     [HttpPost("projects")]
     [EndpointSummary("Create Project")]

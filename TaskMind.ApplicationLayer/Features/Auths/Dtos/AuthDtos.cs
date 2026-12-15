@@ -11,6 +11,8 @@ public sealed class LoginResultDto
     public string FullName { get; init; } = string.Empty;
     /// <summary>Role used for this authenticated session.</summary>
     public string Role { get; init; } = string.Empty;
+    /// <summary>Organization associated with the authenticated role, when applicable.</summary>
+    public Guid? OrganizationId { get; init; }
     /// <summary>Bearer token used to authenticate API requests.</summary>
     public string AccessToken { get; init; } = string.Empty;
     /// <summary>UTC expiration time of the access token.</summary>

@@ -1,7 +1,10 @@
+using System.IO;
+using System.Net.Http;
 using System.Windows.Input;
 using TaskMind.Apps.Models.Auths;
 using TaskMind.Apps.Models.Companies;
 using TaskMind.Apps.Models.locals;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 using TaskMind.Apps.ViewModels.Admins;
 using TaskMind.Apps.ViewModels.Auths;
@@ -30,8 +33,7 @@ namespace TaskMind.Apps.ViewModels
 
             var loginViewModel = CreateLoginViewModel();
             loginViewModel.NavigationRequested += NavigateAuth;
-            loginViewModel.LoginSucceeded += (_, _) =>
-                ShowRoleSelection();
+            loginViewModel.LoginSucceeded += HandleLoginSucceeded;
 
             _currentView = loginViewModel;
             GoBackCommand = new RelayCommand(_ => GoBack(), _ => CanGoBack);
@@ -75,49 +77,89 @@ namespace TaskMind.Apps.ViewModels
             CommandManager.InvalidateRequerySuggested();
         }
 
-        private RoleDashboardViewModel CreateDashboard(string role)
+        private RoleDashboardViewModel CreateDashboard(TaskMindApiClient.LoginResultResponse authentication)
         {
-            RoleDashboardViewModel dashboard = role switch
+            RoleDashboardViewModel dashboard = authentication.Role switch
             {
                 "Admin" => new AdminDashboardViewModel(),
-                "AdminCompany" => new CompanyDashboardViewModel(),
-                "AdminSchool" => new SchoolDashboardViewModel(),
-                "Staff" => new StaffDashboardViewModel(),
-                "Teacher" => new TeacherDashboardViewModel(),
+                "AdminCompany" => new CompanyDashboardViewModel(
+                    authentication.AccountId,
+                    RequireOrganizationId(authentication)),
+                "AdminSchool" => new SchoolDashboardViewModel(
+                    authentication.AccountId,
+                    RequireOrganizationId(authentication)),
+                "Staff" => new StaffDashboardViewModel(RequireOrganizationId(authentication)),
+                "Teacher" => new TeacherDashboardViewModel(
+                    authentication.AccountId,
+                    RequireOrganizationId(authentication)),
                 "Student" => new StudentDashboardViewModel(),
                 "User" => new UserDashboardViewModel(),
-                _ => throw new ArgumentOutOfRangeException(nameof(role), role, "Vai trò không được hỗ trợ.")
+                _ => throw new ArgumentOutOfRangeException(
+                    nameof(authentication), authentication.Role, "Vai trò không được hỗ trợ.")
             };
 
-            dashboard.SwitchRoleRequested += () => ShowRoleSelection(resetHistory: true);
-            dashboard.LogoutRequested += Logout;
+            dashboard.SwitchRoleRequested += LogoutAsync;
+            dashboard.LogoutRequested += LogoutAsync;
             return dashboard;
         }
 
-        private void ShowRoleSelection(bool resetHistory = false)
+        private void HandleLoginSucceeded(TaskMindApiClient.LoginStepResponse login)
         {
             CompanyStudentNominationStore.ResetPreviewSession();
-            var roleSelectionViewModel = new RoleSelectionViewModel();
-            roleSelectionViewModel.RoleSelected += role =>
-                NavigateTo(CreateDashboard(role.Value));
-
-            if (resetHistory)
+            if (login.RequiresRoleSelection)
+            {
+                var selectionToken = login.SelectionToken ??
+                    throw new InvalidOperationException("API yêu cầu chọn vai trò nhưng không trả về selection token.");
+                var roleSelectionViewModel = new RoleSelectionViewModel(
+                    login.AvailableRoles,
+                    role => TaskMindApiClient.Shared.SelectRoleAsync(selectionToken, role),
+                    _authModel.RememberMe);
+                roleSelectionViewModel.AuthenticationSelected += (authentication, _) =>
+                    ResetTo(CreateDashboard(authentication));
                 ResetTo(roleSelectionViewModel);
+            }
             else
-                NavigateTo(roleSelectionViewModel);
+            {
+                var authentication = login.Authentication ??
+                    throw new InvalidOperationException("API đăng nhập thành công nhưng thiếu thông tin phiên.");
+                ResetTo(CreateDashboard(authentication));
+            }
         }
 
-        private void Logout()
+        private static Guid RequireOrganizationId(TaskMindApiClient.LoginResultResponse authentication) =>
+            authentication.OrganizationId is { } organizationId && organizationId != Guid.Empty
+                ? organizationId
+                : throw new InvalidOperationException(
+                    $"API đăng nhập không trả về OrganizationId cho vai trò {authentication.Role}.");
+
+        private async Task LogoutAsync()
         {
-            CompanyStudentNominationStore.ResetPreviewSession();
-            ResetTo(CreateLoginViewModel());
+            string? logoutError = null;
+            try
+            {
+                await TaskMindApiClient.Shared.LogoutAsync();
+            }
+            catch (Exception exception) when (
+                exception is TaskMindApiException or HttpRequestException or TaskCanceledException or
+                    InvalidOperationException or IOException or System.Security.Cryptography.CryptographicException)
+            {
+                logoutError = $"Đã xóa phiên đăng nhập trên ứng dụng nhưng không thể xác nhận đăng xuất trên máy chủ: {exception.Message}";
+            }
+            finally
+            {
+                CompanyStudentNominationStore.ResetPreviewSession();
+                var loginViewModel = CreateLoginViewModel();
+                ResetTo(loginViewModel);
+                if (logoutError is not null)
+                    loginViewModel.ShowStatus(logoutError);
+            }
         }
 
         private LoginViewModel CreateLoginViewModel()
         {
             var loginViewModel = new LoginViewModel(_authModel);
             loginViewModel.NavigationRequested += NavigateAuth;
-            loginViewModel.LoginSucceeded += (_, _) => ShowRoleSelection();
+            loginViewModel.LoginSucceeded += HandleLoginSucceeded;
             return loginViewModel;
         }
 

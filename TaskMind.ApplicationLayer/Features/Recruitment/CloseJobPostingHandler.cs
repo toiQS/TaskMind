@@ -20,7 +20,7 @@ public sealed class CloseJobPostingHandler : IRequestHandler<CloseJobPostingComm
     {
         var posting = await _db.JobPostings.SingleOrDefaultAsync(item => item.Id == command.JobPostingId, ct);
         if (posting is null) return ServiceResult.NotFound("Không tìm thấy tin tuyển dụng.");
-        if (await RecruitmentRules.GetOwnedCompany(_db, _session, posting.CompanyId, ct) is null)
+        if (await RecruitmentRules.GetRecruitingCompany(_db, _session, posting.CompanyId, ct) is null)
             return ServiceResult.Forbidden("Chỉ quản trị viên của công ty sở hữu tin mới có thể đóng tin.");
         var closed = posting.Close();
         if (!closed.IsSuccess) return ServiceResult.Failure(closed.Message);

@@ -16,6 +16,16 @@ public sealed class RecruitmentAndReviewsController : ScaffoldControllerBase
         _sender = sender;
     }
 
+    [HttpGet("job-postings")]
+    [EndpointSummary("List Open Job Postings")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ListOpenJobPostings(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        ToActionResult(await _sender.Send(
+            new ListOpenJobPostingsQuery(page, pageSize), cancellationToken));
+
     [HttpGet("companies/{companyId:guid}/job-postings")]
     [EndpointSummary("List Company Job Postings")]
     [AllowAnonymous]
@@ -76,6 +86,17 @@ public sealed class RecruitmentAndReviewsController : ScaffoldControllerBase
     [EndpointSummary("List Job Applications")]
     public async Task<IActionResult> ListJobApplications(Guid jobPostingId, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default) =>
         ToActionResult(await _sender.Send(new ListJobApplicationsQuery(jobPostingId, status, page, pageSize), cancellationToken));
+
+    [HttpGet("companies/{companyId:guid}/job-applications")]
+    [EndpointSummary("List Company Job Applications")]
+    public async Task<IActionResult> ListCompanyJobApplications(
+        Guid companyId,
+        [FromQuery] string? status,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        ToActionResult(await _sender.Send(
+            new ListCompanyJobApplicationsQuery(companyId, status, page, pageSize), cancellationToken));
 
     [HttpPost("job-applications/{applicationId:guid}/status-transitions")]
     [EndpointSummary("Transition Job Application")]

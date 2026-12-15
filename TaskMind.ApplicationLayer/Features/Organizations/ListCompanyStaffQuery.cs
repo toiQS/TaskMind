@@ -54,7 +54,8 @@ public sealed class ListCompanyStaffHandler :
             .Skip(skip).Take(query.PageSize)
             .Select(item => new OrganizationMemberDto(
                 item.Id, item.LinkedUserId, item.Profile.FirstName, item.Profile.LastName,
-                item.Profile.NickName, item.IsActive, item.CreatedAtUtc, item.LeftAtUtc))
+                item.Profile.NickName, item.IsActive, item.CreatedAtUtc, item.LeftAtUtc,
+                item.CanManageRecruitment))
             .ToArrayAsync(ct);
         return ServiceResult<OrganizationMembersPageDto>.Success(
             new OrganizationMembersPageDto(rows, query.Page, query.PageSize, total));

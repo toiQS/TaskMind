@@ -80,6 +80,10 @@ public sealed class PersonalJobApplicationDto
     public Guid Id { get; init; }
     /// <summary>Identifier of the job posting applied to.</summary>
     public Guid JobPostingId { get; init; }
+    /// <summary>Identifier of the company that owns the job posting.</summary>
+    public Guid CompanyId { get; init; }
+    /// <summary>Name of the company that owns the job posting.</summary>
+    public string CompanyName { get; init; } = string.Empty;
     /// <summary>Title of the job posting applied to.</summary>
     public string JobTitle { get; init; } = string.Empty;
     /// <summary>Current workflow status of the application.</summary>

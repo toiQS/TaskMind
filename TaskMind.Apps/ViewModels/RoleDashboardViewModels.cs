@@ -20,8 +20,16 @@ public abstract class RoleDashboardViewModel : ViewModelBase
         Metrics = new ObservableCollection<DashboardMetric>(metrics);
         Activities = new ObservableCollection<DashboardActivity>(activities);
         Shortcuts = new ObservableCollection<DashboardShortcut>(shortcuts);
-        SwitchRoleCommand = new RelayCommand(_ => SwitchRoleRequested?.Invoke());
-        LogoutCommand = new RelayCommand(_ => LogoutRequested?.Invoke());
+        SwitchRoleCommand = new AsyncRelayCommand(async () =>
+        {
+            if (SwitchRoleRequested is not null)
+                await SwitchRoleRequested();
+        });
+        LogoutCommand = new AsyncRelayCommand(async () =>
+        {
+            if (LogoutRequested is not null)
+                await LogoutRequested();
+        });
     }
 
     public string RoleName { get; }
@@ -31,10 +39,10 @@ public abstract class RoleDashboardViewModel : ViewModelBase
     public ObservableCollection<DashboardMetric> Metrics { get; }
     public ObservableCollection<DashboardActivity> Activities { get; }
     public ObservableCollection<DashboardShortcut> Shortcuts { get; }
-    public RelayCommand SwitchRoleCommand { get; }
-    public RelayCommand LogoutCommand { get; }
+    public AsyncRelayCommand SwitchRoleCommand { get; }
+    public AsyncRelayCommand LogoutCommand { get; }
 
-    public event Action? SwitchRoleRequested;
-    public event Action? LogoutRequested;
+    public event Func<Task>? SwitchRoleRequested;
+    public event Func<Task>? LogoutRequested;
 }
 

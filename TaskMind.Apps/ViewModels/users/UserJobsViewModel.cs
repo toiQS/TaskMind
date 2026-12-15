@@ -1,9 +1,11 @@
+using System.Net.Http;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows.Data;
 using System.Windows.Input;
 using TaskMind.Apps.Models.Users;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Users;
@@ -17,39 +19,33 @@ public sealed class UserJobsViewModel : ViewModelBase
     private string _experienceLevel = "Tất cả kinh nghiệm";
     private UserJob? _selectedJob;
     private ICollectionView _jobsView = null!;
+    private readonly UserApiService _api = UserApiService.Shared;
+    private readonly Dictionary<UserJob, Guid> _jobIds = [];
+    private readonly HashSet<Guid> _appliedJobIds = [];
+    private string _loadStatus = "Đang tải tin tuyển dụng...";
+    private bool _isApplying;
 
     public UserJobsViewModel()
     {
-        Jobs =
-        [
-            new("Junior .NET Developer", "GreenTech", "TP. Hồ Chí Minh", "Toàn thời gian", "Công nghệ thông tin", "1–2 năm",
-                "Phát triển API, ứng dụng nội bộ và tích hợp hệ thống.", "C# .NET; SQL; 1 năm kinh nghiệm",
-                "hr.greentech@taskmind.vn", "12/12/2026"),
-            new("Thực tập sinh UI/UX", "TaskMind Studio", "Từ xa", "Thực tập", "Thiết kế", "Chưa yêu cầu",
-                "Thiết kế wireframe, prototype và kiểm tra trải nghiệm người dùng.", "Figma; tư duy giao diện",
-                "hr@taskmindstudio.vn", "18/12/2026"),
-            new("Data Analyst Intern", "Công ty Dữ liệu Việt", "Hà Nội", "Thực tập", "Phân tích dữ liệu", "Dưới 1 năm",
-                "Làm sạch dữ liệu và xây dựng báo cáo phân tích.", "SQL; Excel; thống kê cơ bản",
-                "career@datalab.vn", "22/12/2026")
-        ];
-        _selectedJob = Jobs.FirstOrDefault();
+        Jobs = [];
         _jobsView = CollectionViewSource.GetDefaultView(Jobs);
         _jobsView.Filter = FilterJobs;
-        ApplyCommand = new RelayCommand(_ => ApplyStatus = $"Đã ghi nhận ứng tuyển tại {_selectedJob?.Company}.",
-            _ => _selectedJob is not null);
+        ApplyCommand = new AsyncRelayCommand(ApplyAsync, CanApply);
         OpenConversationCommand = new RelayCommand(_ =>
-            ConversationStatus = $"Đã mở kênh liên hệ với {_selectedJob?.Company}.",
+            ConversationStatus = "TaskMind API hiện chưa cung cấp luồng liên hệ nhà tuyển dụng.",
             _ => _selectedJob is not null);
         JobSelectedCommand = new RelayCommand(job =>
         {
             if (job is UserJob selected)
                 SelectedJob = selected;
         });
+        _ = LoadAsync();
     }
 
     public ObservableCollection<UserJob> Jobs { get; }
+    public ObservableCollection<UserApiService.MyJobApplicationResponse> MyApplications { get; } = [];
     public ICollectionView JobsView => _jobsView;
-    public RelayCommand ApplyCommand { get; }
+    public AsyncRelayCommand ApplyCommand { get; }
     public RelayCommand OpenConversationCommand { get; }
     public RelayCommand JobSelectedCommand { get; }
     public IReadOnlyList<string> JobTypes { get; } =
@@ -121,11 +117,103 @@ public sealed class UserJobsViewModel : ViewModelBase
         get => _applyStatus;
         set => SetProperty(ref _applyStatus, value);
     }
+    public string LoadStatus
+    {
+        get => _loadStatus;
+        private set => SetProperty(ref _loadStatus, value);
+    }
     private string _conversationStatus = string.Empty;
     public string ConversationStatus
     {
         get => _conversationStatus;
         set => SetProperty(ref _conversationStatus, value);
+    }
+
+    private async Task LoadAsync()
+    {
+        LoadStatus = "Đang tải tin tuyển dụng và hồ sơ ứng tuyển...";
+        try
+        {
+            var postings = await _api.GetOpenJobPostingsAsync();
+            var applications = await _api.GetMyJobApplicationsAsync();
+            MyApplications.Clear();
+            _appliedJobIds.Clear();
+            foreach (var application in applications)
+            {
+                MyApplications.Add(application);
+                _appliedJobIds.Add(application.JobPostingId);
+            }
+
+            Jobs.Clear();
+            _jobIds.Clear();
+            foreach (var posting in postings)
+            {
+                var requiredSkills = posting.RequiredSkillIds.Count == 0
+                    ? "Không có kỹ năng bắt buộc được nêu."
+                    : $"Mã kỹ năng bắt buộc: {string.Join(", ", posting.RequiredSkillIds)}";
+                var job = new UserJob(
+                    posting.Title,
+                    posting.CompanyName,
+                    "Chưa cung cấp",
+                    "Chưa cung cấp",
+                    "Chưa cung cấp",
+                    "Chưa cung cấp",
+                    $"Tin đang mở · đăng ngày {posting.CreatedAtUtc.ToLocalTime():dd/MM/yyyy}.",
+                    requiredSkills,
+                    string.Empty,
+                    posting.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy"));
+                Jobs.Add(job);
+                _jobIds[job] = posting.Id;
+            }
+            SelectedJob = Jobs.FirstOrDefault();
+            LoadStatus = $"Đã tải {Jobs.Count} tin tuyển dụng và {MyApplications.Count} hồ sơ ứng tuyển.";
+        }
+        catch (TaskMindApiException exception)
+        {
+            LoadStatus = $"Không thể tải việc làm: {exception.Message}";
+        }
+        catch (HttpRequestException exception)
+        {
+            LoadStatus = $"Không thể kết nối để tải việc làm: {exception.Message}";
+        }
+    }
+
+    private bool CanApply() =>
+        SelectedJob is not null &&
+        _jobIds.ContainsKey(SelectedJob) &&
+        !_appliedJobIds.Contains(_jobIds[SelectedJob]) &&
+        !_isApplying;
+
+    private async Task ApplyAsync()
+    {
+        if (!CanApply() || SelectedJob is not { } job || !_jobIds.TryGetValue(job, out var jobId))
+            return;
+
+        _isApplying = true;
+        CommandManager.InvalidateRequerySuggested();
+        try
+        {
+            await _api.ApplyToJobAsync(jobId);
+            _appliedJobIds.Add(jobId);
+            var applications = await _api.GetMyJobApplicationsAsync();
+            MyApplications.Clear();
+            foreach (var application in applications)
+                MyApplications.Add(application);
+            ApplyStatus = $"Đã gửi hồ sơ ứng tuyển tại {job.Company}.";
+        }
+        catch (TaskMindApiException exception)
+        {
+            ApplyStatus = $"Không thể ứng tuyển: {exception.Message}";
+        }
+        catch (HttpRequestException exception)
+        {
+            ApplyStatus = $"Không thể kết nối để ứng tuyển: {exception.Message}";
+        }
+        finally
+        {
+            _isApplying = false;
+            CommandManager.InvalidateRequerySuggested();
+        }
     }
 
     private bool FilterJobs(object item)

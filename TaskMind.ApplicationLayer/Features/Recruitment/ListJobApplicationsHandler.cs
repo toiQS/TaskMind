@@ -26,8 +26,8 @@ public sealed class ListJobApplicationsHandler
         var posting = await _db.JobPostings.AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == query.JobPostingId, ct);
         if (posting is null) return ServiceResult<JobApplicationPageDto>.NotFound("Không tìm thấy tin tuyển dụng.");
-        if (await RecruitmentRules.GetOwnedCompany(_db, _session, posting.CompanyId, ct) is null)
-            return ServiceResult<JobApplicationPageDto>.Forbidden("Chỉ quản trị viên công ty sở hữu tin mới có thể xem hồ sơ.");
+        if (await RecruitmentRules.GetRecruitingCompany(_db, _session, posting.CompanyId, ct) is null)
+            return ServiceResult<JobApplicationPageDto>.Forbidden("Chỉ nhân sự được cấp quyền tuyển dụng mới có thể xem hồ sơ.");
 
         var applications = _db.JobApplications.AsNoTracking()
             .Where(item => item.JobPostingId == posting.Id);
