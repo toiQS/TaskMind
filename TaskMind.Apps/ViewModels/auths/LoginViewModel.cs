@@ -1,5 +1,7 @@
 using System.IO;
 using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text.Json;
 using TaskMind.Apps.Models.Auths;
 using TaskMind.Apps.Models.locals;
 using TaskMind.Apps.Services;
@@ -10,13 +12,25 @@ namespace TaskMind.Apps.ViewModels.Auths;
 public sealed class LoginViewModel : AuthViewModel
 {
     private readonly AuthModel _model;
-    private readonly LocalStorage<SettingLocalModel> _settingStorage = new("settings.json");
-    private readonly LocalStorage<AuthLocalModel> _legacyAuthStorage = new("auth.json");
+    private readonly LocalStorage<SettingLocalModel> _settingStorage;
+    private readonly LocalStorage<AuthLocalModel> _savedAccountStorage;
 
-    public LoginViewModel(AuthModel model) : base(model)
+    public LoginViewModel(AuthModel model)
+        : this(
+            model,
+            new LocalStorage<SettingLocalModel>("settings.json"),
+            new LocalStorage<AuthLocalModel>("auth.json"))
+    {
+    }
+
+    public LoginViewModel(
+        AuthModel model,
+        LocalStorage<SettingLocalModel> settingStorage,
+        LocalStorage<AuthLocalModel> savedAccountStorage) : base(model)
     {
         _model = model;
-        _legacyAuthStorage.Clear();
+        _settingStorage = settingStorage ?? throw new ArgumentNullException(nameof(settingStorage));
+        _savedAccountStorage = savedAccountStorage ?? throw new ArgumentNullException(nameof(savedAccountStorage));
 
         LoginCommand = new AsyncRelayCommand(LoginAsync);
         ForgotPasswordCommand = new RelayCommand(_ => NavigateTo(AuthPage.PasswordResetRequest));
@@ -34,6 +48,19 @@ public sealed class LoginViewModel : AuthViewModel
 
     private async Task LoginAsync()
     {
+        try
+        {
+            _settingStorage.Save(new SettingLocalModel { RememberMe = RememberMe });
+            if (!RememberMe)
+                _savedAccountStorage.Clear();
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or CryptographicException)
+        {
+            StatusMessage = $"Không thể lưu tùy chọn ghi nhớ đăng nhập: {exception.Message}";
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(Email) && string.IsNullOrWhiteSpace(Password) && RememberMe)
         {
             try
@@ -74,17 +101,36 @@ public sealed class LoginViewModel : AuthViewModel
                 return;
             }
 
+            string? credentialSaveWarning = null;
+            if (RememberMe)
+            {
+                try
+                {
+                    _savedAccountStorage.Save(new AuthLocalModel
+                    {
+                        Email = Email.Trim(),
+                        Password = Password
+                    });
+                }
+                catch (Exception exception) when (
+                    exception is IOException or UnauthorizedAccessException or CryptographicException or JsonException)
+                {
+                    credentialSaveWarning =
+                        $"Đăng nhập thành công nhưng không thể lưu thông tin đăng nhập: {exception.Message}";
+                }
+            }
+
             if (result.Authentication is not null)
                 TaskMindApiClient.Shared.SetSession(result.Authentication, _model.RememberMe);
 
-            _settingStorage.Save(new SettingLocalModel { RememberMe = _model.RememberMe });
             Password = string.Empty;
-            StatusMessage = string.Empty;
+            StatusMessage = credentialSaveWarning ?? string.Empty;
             LoginSucceeded?.Invoke(result);
         }
         catch (Exception exception) when (
             exception is TaskMindApiException or HttpRequestException or TaskCanceledException or
-                InvalidOperationException or IOException or System.Security.Cryptography.CryptographicException)
+                InvalidOperationException or IOException or UnauthorizedAccessException or
+                CryptographicException or JsonException)
         {
             StatusMessage = $"Đăng nhập thất bại: {exception.Message}";
         }
@@ -92,8 +138,34 @@ public sealed class LoginViewModel : AuthViewModel
 
     private void LoadSavedAccount()
     {
-        var settings = _settingStorage.Load();
-        RememberMe = settings?.RememberMe == true;
+        try
+        {
+            var settings = _settingStorage.Load();
+            RememberMe = settings?.RememberMe == true;
+            if (!RememberMe)
+            {
+                _savedAccountStorage.Clear();
+                return;
+            }
+
+            var savedAccount = _savedAccountStorage.Load();
+            if (savedAccount is null)
+                return;
+            if (string.IsNullOrWhiteSpace(savedAccount.Email) ||
+                string.IsNullOrWhiteSpace(savedAccount.Password))
+            {
+                StatusMessage = "Thông tin đăng nhập đã lưu không đầy đủ; vui lòng nhập lại.";
+                return;
+            }
+
+            Email = savedAccount.Email;
+            Password = savedAccount.Password;
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or CryptographicException or JsonException)
+        {
+            StatusMessage = $"Không thể khôi phục thông tin đăng nhập đã lưu: {exception.Message}";
+        }
     }
 
 }

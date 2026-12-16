@@ -23,14 +23,14 @@ public sealed class CompanyRecruitmentViewModelTests
         await viewModel.InitializeAsync();
 
         Assert.AreEqual("Đang mở", viewModel.Records[0].Status);
-        Assert.AreEqual(postingId, viewModel.SelectedRecord.Id);
+        Assert.AreEqual(postingId, viewModel.SelectedRecord!.Id);
         Assert.IsTrue(viewModel.DataNotice.Contains("DỮ LIỆU TỪ API", StringComparison.Ordinal));
 
         viewModel.RequestActionCommand.Execute(viewModel.AvailableActions.Single(action => action.Key == "Close"));
         viewModel.ConfirmActionCommand.Execute(null);
 
         Assert.AreEqual(postingId, api.ClosedPostingId);
-        Assert.AreEqual("Đã đóng", viewModel.SelectedRecord.Status);
+        Assert.AreEqual("Đã đóng", viewModel.SelectedRecord!.Status);
 
         viewModel.CreateNewCommand.Execute(null);
         viewModel.NewRecordTitle = "Designer";
@@ -38,8 +38,8 @@ public sealed class CompanyRecruitmentViewModelTests
 
         Assert.AreEqual(companyId, api.CreatedCompanyId);
         Assert.AreEqual("Designer", api.CreatedTitle);
-        Assert.AreEqual(createdId, viewModel.SelectedRecord.Id);
-        Assert.AreEqual("Bản nháp", viewModel.SelectedRecord.Status);
+        Assert.AreEqual(createdId, viewModel.SelectedRecord!.Id);
+        Assert.AreEqual("Bản nháp", viewModel.SelectedRecord!.Status);
     }
 
     [TestMethod]
@@ -55,7 +55,7 @@ public sealed class CompanyRecruitmentViewModelTests
         viewModel.RequestActionCommand.Execute(viewModel.AvailableActions.Single(action => action.Key == "Close"));
         viewModel.ConfirmActionCommand.Execute(null);
 
-        Assert.AreEqual("Đang mở", viewModel.SelectedRecord.Status);
+        Assert.AreEqual("Đang mở", viewModel.SelectedRecord!.Status);
         Assert.IsTrue(viewModel.IsActionDialogOpen);
         Assert.IsTrue(viewModel.DialogMessage.Contains("Forbidden", StringComparison.Ordinal));
     }
@@ -75,6 +75,20 @@ public sealed class CompanyRecruitmentViewModelTests
 
         Assert.HasCount(1, viewModel.Records);
         Assert.AreEqual(createdId, viewModel.Records[0].Id);
+    }
+
+    [TestMethod]
+    public void Management_AllowsSelectionToBeClearedWhileRecordsAreReloaded()
+    {
+        var viewModel = new CompanyRecruitmentViewModel(
+            Guid.NewGuid(),
+            new FakeRecruitmentApi([]));
+
+        viewModel.SelectedRecord = null;
+
+        Assert.IsNull(viewModel.SelectedRecord);
+        Assert.IsEmpty(viewModel.AvailableActions);
+        Assert.IsFalse(viewModel.HasElectronicContract);
     }
 
     private sealed class FakeRecruitmentApi(

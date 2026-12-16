@@ -61,7 +61,7 @@ public sealed class StaffRecruitmentViewModelTests
         viewModel.ConfirmActionCommand.Execute(null);
 
         Assert.IsTrue(api.LastPermissionValue);
-        Assert.IsTrue(viewModel.SelectedRecord.Details.Any(detail =>
+        Assert.IsTrue(viewModel.SelectedRecord!.Details.Any(detail =>
             detail.Label == "Quyền tuyển dụng" && detail.Value == "Đã cấp"));
     }
 

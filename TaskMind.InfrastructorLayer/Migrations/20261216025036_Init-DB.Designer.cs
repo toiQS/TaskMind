@@ -12,8 +12,8 @@ using TaskMind.InfrastructorLayer.Datas;
 namespace TaskMind.InfrastructorLayer.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261215024032_AddStorageFileVersions")]
-    partial class AddStorageFileVersions
+    [Migration("20261216025036_Init-DB")]
+    partial class InitDB
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1734,10 +1734,17 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("FileId")
+                    b.Property<string>("Description")
                         .IsRequired()
-                        .HasMaxLength(2048)
-                        .HasColumnType("character varying(2048)");
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasDefaultValue("");
+
+                    b.Property<int>("Environment")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
 
                     b.Property<bool>("IsHidden")
                         .IsConcurrencyToken()
@@ -1745,8 +1752,8 @@ namespace TaskMind.InfrastructorLayer.Migrations
 
                     b.Property<string>("LocalFileId")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
 
                     b.Property<string>("OldFileId")
                         .HasMaxLength(2048)
@@ -1760,6 +1767,14 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     b.Property<Guid>("RepositoryId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("StorageObjectRef")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<Guid?>("UploadedByAccountId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Version")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1767,12 +1782,14 @@ namespace TaskMind.InfrastructorLayer.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("RepositoryId", "LocalFileId")
+                    b.HasIndex("UploadedByAccountId");
+
+                    b.HasIndex("RepositoryId", "Environment", "LocalFileId")
                         .IsUnique()
                         .HasDatabaseName("IX_StorageFiles_CurrentVersion")
                         .HasFilter("\"IsHidden\" = FALSE");
 
-                    b.HasIndex("RepositoryId", "LocalFileId", "Version")
+                    b.HasIndex("RepositoryId", "Environment", "LocalFileId", "Version")
                         .IsUnique();
 
                     b.ToTable("StorageFiles", (string)null);
@@ -2030,6 +2047,9 @@ namespace TaskMind.InfrastructorLayer.Migrations
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.Staff", b =>
                 {
                     b.HasBaseType("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account");
+
+                    b.Property<bool>("CanManageRecruitment")
+                        .HasColumnType("boolean");
 
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid");
@@ -3213,6 +3233,11 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         .HasForeignKey("RepositoryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedByAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.StudentNomination", b =>

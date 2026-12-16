@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+﻿using System;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -337,6 +338,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     Staff_LinkedUserId = table.Column<Guid>(type: "uuid", nullable: true),
                     Staff_CompanyId = table.Column<Guid>(type: "uuid", nullable: true),
                     IsActive = table.Column<bool>(type: "boolean", nullable: true),
+                    CanManageRecruitment = table.Column<bool>(type: "boolean", nullable: true),
                     LeftAtUtc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     Profile_FirstName3 = table.Column<string>(type: "text", nullable: true),
                     Profile_LastName3 = table.Column<string>(type: "text", nullable: true),
@@ -864,6 +866,40 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         principalTable: "Accounts",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "StorageFiles",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    LocalFileId = table.Column<string>(type: "character varying(2048)", maxLength: 2048, nullable: false),
+                    StorageObjectRef = table.Column<string>(type: "character varying(2048)", maxLength: 2048, nullable: false),
+                    Path = table.Column<string>(type: "character varying(2048)", maxLength: 2048, nullable: false),
+                    OldFileId = table.Column<string>(type: "character varying(2048)", maxLength: 2048, nullable: true),
+                    Version = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    Description = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: false, defaultValue: ""),
+                    Environment = table.Column<int>(type: "integer", nullable: false, defaultValue: 0),
+                    UploadedByAccountId = table.Column<Guid>(type: "uuid", nullable: true),
+                    RepositoryId = table.Column<Guid>(type: "uuid", nullable: false),
+                    IsHidden = table.Column<bool>(type: "boolean", nullable: false),
+                    CreatedAtUtc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_StorageFiles", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_StorageFiles_Accounts_UploadedByAccountId",
+                        column: x => x.UploadedByAccountId,
+                        principalTable: "Accounts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_StorageFiles_ProjectRepositories_RepositoryId",
+                        column: x => x.RepositoryId,
+                        principalTable: "ProjectRepositories",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -2373,6 +2409,24 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_StorageFiles_CurrentVersion",
+                table: "StorageFiles",
+                columns: new[] { "RepositoryId", "Environment", "LocalFileId" },
+                unique: true,
+                filter: "\"IsHidden\" = FALSE");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_StorageFiles_RepositoryId_Environment_LocalFileId_Version",
+                table: "StorageFiles",
+                columns: new[] { "RepositoryId", "Environment", "LocalFileId", "Version" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_StorageFiles_UploadedByAccountId",
+                table: "StorageFiles",
+                column: "UploadedByAccountId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_StudentNominations_CreatedByAccountId",
                 table: "StudentNominations",
                 column: "CreatedByAccountId");
@@ -2587,6 +2641,9 @@ namespace TaskMind.InfrastructorLayer.Migrations
 
             migrationBuilder.DropTable(
                 name: "SkillLevelUpRequests");
+
+            migrationBuilder.DropTable(
+                name: "StorageFiles");
 
             migrationBuilder.DropTable(
                 name: "StudentNominations");
