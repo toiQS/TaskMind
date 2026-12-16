@@ -3,9 +3,12 @@ namespace TaskMind.Apps.Models.Staffs;
 public sealed record StaffRecruitmentCandidateApplication(
     Guid Id,
     string CandidateName,
+    string Email,
     string Position,
     string AppliedAt,
     string Status,
+    string Experience,
+    string Skills,
     bool IsInvited = false)
 {
     public string StatusLabel => Status switch

@@ -12,16 +12,10 @@ public sealed class TeacherDashboardViewModel : RoleDashboardViewModel
     public const string PreviewTeacherName = "Cô Minh";
 
     private readonly Dictionary<string, ViewModelBase> _sectionCache = new(StringComparer.Ordinal);
-    private readonly Guid _teacherId;
-    private readonly Guid _schoolId;
     private TeacherSectionMenuItem _selectedSection = null!;
     private ViewModelBase _currentSection = null!;
 
-    public TeacherDashboardViewModel() : this(Guid.Empty, Guid.Empty)
-    {
-    }
-
-    public TeacherDashboardViewModel(Guid teacherId, Guid schoolId) : base(
+    public TeacherDashboardViewModel() : base(
         "Giáo viên",
         "Quản lý lớp học, lịch giảng dạy, bài đánh giá và trao đổi với học viên.",
         Array.Empty<string>(),
@@ -29,8 +23,6 @@ public sealed class TeacherDashboardViewModel : RoleDashboardViewModel
         Array.Empty<DashboardActivity>(),
         Array.Empty<DashboardShortcut>())
     {
-        _teacherId = teacherId;
-        _schoolId = schoolId;
         Sections =
         [
             new("Overview", "Tổng quan", "T"),
@@ -76,7 +68,7 @@ public sealed class TeacherDashboardViewModel : RoleDashboardViewModel
             "Overview" => new TeacherOverviewViewModel(),
             "Classes" => new TeacherClassesViewModel(),
             "Students" => new TeacherStudentsViewModel(),
-            "Nominations" => new TeacherNominationsViewModel(_teacherId, _schoolId),
+            "Nominations" => new TeacherNominationsViewModel(),
             "Schedule" => new TeacherScheduleViewModel(),
             "Assessments" => new TeacherAssessmentManagementViewModel(),
             "Conversations" => new TeacherConversationsViewModel(),

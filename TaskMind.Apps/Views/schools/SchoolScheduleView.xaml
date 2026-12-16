@@ -39,6 +39,9 @@
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
                                 VerticalAlignment="Center">
+                        <Button Content="Nhập lịch từ Excel" Style="{StaticResource QuietButton}"
+                                BorderBrush="#293A52" BorderThickness="1" Padding="12,7"
+                                Command="{Binding ImportExcelCommand}" Margin="0,0,8,0" />
                         <Button Content="＋  Tạo lịch môn học" Style="{StaticResource PrimaryButton}"
                                 Padding="14,7" Command="{Binding OpenCreatePopupCommand}" />
                     </StackPanel>
@@ -160,6 +163,8 @@
                 <TextBlock Text="{Binding StatusMessage}" Foreground="#A8D8B9" FontSize="11"
                            TextWrapping="Wrap" Visibility="{Binding HasStatusMessage,
                            Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <TextBlock Text="{Binding ImportColumns}" Foreground="#8293AB" FontSize="10"
+                           TextWrapping="Wrap" Margin="0,4,0,0" />
                 <TextBlock Text="{Binding DataNotice}" Foreground="#60728C" FontSize="9"
                            Margin="0,4,0,0" />
             </StackPanel>

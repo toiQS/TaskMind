@@ -11,18 +11,12 @@ public sealed class StaffDashboardViewModel : RoleDashboardViewModel
 {
     private readonly Dictionary<string, ViewModelBase> _sectionCache = new(StringComparer.Ordinal);
     private readonly StaffUserContext _currentUser;
-    private readonly Guid _companyId;
     private StaffSectionMenuItem _selectedSection;
     private ViewModelBase _currentSection;
     private CompanyProjectsViewModel? _companyProjectsForSkillAssessments;
     private CompanyProject[] _skillAssessmentProjects = [];
 
-    public StaffDashboardViewModel(StaffPositionLevel positionLevel = StaffPositionLevel.Staff)
-        : this(Guid.Empty, positionLevel)
-    {
-    }
-
-    public StaffDashboardViewModel(Guid companyId, StaffPositionLevel positionLevel = StaffPositionLevel.Staff) : base(
+    public StaffDashboardViewModel(StaffPositionLevel positionLevel = StaffPositionLevel.Staff) : base(
         "Nhân viên",
         "Theo dõi dự án, cơ hội nghề nghiệp, hội thoại và hồ sơ cá nhân.",
         Array.Empty<string>(),
@@ -33,7 +27,6 @@ public sealed class StaffDashboardViewModel : RoleDashboardViewModel
         if (!Enum.IsDefined(positionLevel))
             throw new ArgumentOutOfRangeException(nameof(positionLevel), positionLevel, "Cấp bậc nhân sự không được hỗ trợ.");
 
-        _companyId = companyId;
         _currentUser = new(
             "Nguyễn Hoàng Yến",
             "yen.nguyen@example.com",
@@ -104,9 +97,7 @@ public sealed class StaffDashboardViewModel : RoleDashboardViewModel
                     _skillAssessmentProjects),
             "SkillAssessments" =>
                 throw new UnauthorizedAccessException("Chỉ nhân sự đứng đầu dự án mới có quyền đánh giá kỹ năng."),
-            "Recruitment" => new StaffRecruitmentViewModel(
-                _currentUser,
-                expectedCompanyId: _companyId == Guid.Empty ? null : _companyId),
+            "Recruitment" => new StaffRecruitmentViewModel(_currentUser),
             "Conversations" => new StaffConversationsViewModel(),
             "Profile" => new StaffProfileViewModel(_currentUser),
             _ => throw new ArgumentOutOfRangeException(nameof(key), key, "Danh mục nhân viên không được hỗ trợ.")

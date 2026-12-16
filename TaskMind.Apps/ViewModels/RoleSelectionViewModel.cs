@@ -1,44 +1,27 @@
-using System.IO;
 using System.Collections.ObjectModel;
-using System.Net.Http;
-using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels;
 
 public sealed class RoleSelectionViewModel : ViewModelBase
 {
-    private static readonly IReadOnlyDictionary<string, RoleOption> AvailableRoleOptions =
-        new Dictionary<string, RoleOption>(StringComparer.Ordinal)
-        {
-            ["Admin"] = new("Admin", "Quản trị hệ thống", "Quản lý và cấu hình toàn bộ hệ thống.", "A"),
-            ["AdminCompany"] = new("AdminCompany", "Quản trị doanh nghiệp", "Quản lý tổ chức và hoạt động doanh nghiệp.", "D"),
-            ["AdminSchool"] = new("AdminSchool", "Quản trị trường học", "Quản lý trường học và cộng đồng học tập.", "T"),
-            ["Staff"] = new("Staff", "Nhân viên", "Tham gia công việc và hoạt động của tổ chức.", "N"),
-            ["Teacher"] = new("Teacher", "Giáo viên", "Tạo nội dung và đồng hành cùng người học.", "G"),
-            ["Student"] = new("Student", "Học viên", "Học tập, rèn luyện kỹ năng và theo dõi tiến độ.", "H"),
-            ["User"] = new("User", "Người dùng", "Khám phá các tính năng cá nhân của TaskMind.", "U")
-        };
-    private readonly Func<string, Task<TaskMindApiClient.LoginResultResponse>> _selectRole;
-    private readonly bool _rememberMe;
     private RoleOption? _selectedRole;
     private string _statusMessage = string.Empty;
 
-    public RoleSelectionViewModel(
-        IEnumerable<string> availableRoles,
-        Func<string, Task<TaskMindApiClient.LoginResultResponse>> selectRole,
-        bool rememberMe)
+    public RoleSelectionViewModel()
     {
-        ArgumentNullException.ThrowIfNull(availableRoles);
-        _selectRole = selectRole ?? throw new ArgumentNullException(nameof(selectRole));
-        _rememberMe = rememberMe;
-        Roles = new ObservableCollection<RoleOption>(availableRoles
-            .Distinct(StringComparer.Ordinal)
-            .Select(role => AvailableRoleOptions.TryGetValue(role, out var option)
-                ? option
-                : throw new InvalidOperationException($"API trả về vai trò không được hỗ trợ: {role}")));
+        Roles = new ObservableCollection<RoleOption>
+        {
+            new("Admin", "Quản trị hệ thống", "Quản lý và cấu hình toàn bộ hệ thống.", "A"),
+            new("AdminCompany", "Quản trị doanh nghiệp", "Quản lý tổ chức và hoạt động doanh nghiệp.", "D"),
+            new("AdminSchool", "Quản trị trường học", "Quản lý trường học và cộng đồng học tập.", "T"),
+            new("Staff", "Nhân viên", "Tham gia công việc và hoạt động của tổ chức.", "N"),
+            new("Teacher", "Giáo viên", "Tạo nội dung và đồng hành cùng người học.", "G"),
+            new("Student", "Học viên", "Học tập, rèn luyện kỹ năng và theo dõi tiến độ.", "H"),
+            new("User", "Người dùng", "Khám phá các tính năng cá nhân của TaskMind.", "U")
+        };
 
-        ContinueCommand = new AsyncRelayCommand(ContinueAsync);
+        ContinueCommand = new RelayCommand(_ => Continue());
     }
 
     public ObservableCollection<RoleOption> Roles { get; }
@@ -59,11 +42,11 @@ public sealed class RoleSelectionViewModel : ViewModelBase
         private set => SetProperty(ref _statusMessage, value);
     }
 
-    public event Action<TaskMindApiClient.LoginResultResponse, bool>? AuthenticationSelected;
+    public event Action<RoleOption>? RoleSelected;
 
-    public AsyncRelayCommand ContinueCommand { get; }
+    public RelayCommand ContinueCommand { get; }
 
-    private async Task ContinueAsync()
+    private void Continue()
     {
         if (SelectedRole is null)
         {
@@ -71,17 +54,6 @@ public sealed class RoleSelectionViewModel : ViewModelBase
             return;
         }
 
-        try
-        {
-            var authentication = await _selectRole(SelectedRole.Value);
-            TaskMindApiClient.Shared.SetSession(authentication, _rememberMe);
-            AuthenticationSelected?.Invoke(authentication, _rememberMe);
-        }
-        catch (Exception exception) when (
-            exception is TaskMindApiException or HttpRequestException or TaskCanceledException or
-                InvalidOperationException or IOException or System.Security.Cryptography.CryptographicException)
-        {
-            StatusMessage = $"Không thể chọn vai trò: {exception.Message}";
-        }
+        RoleSelected?.Invoke(SelectedRole);
     }
 }

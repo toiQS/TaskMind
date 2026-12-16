@@ -10,7 +10,7 @@ namespace TaskMind.Apps.ViewModels.Companies;
 
 public abstract class CompanyManagementViewModel : ViewModelBase
 {
-    private CompanyManagementRecord? _selectedRecord;
+    private CompanyManagementRecord _selectedRecord;
     private CompanyManagementAction? _pendingAction;
     private string _actionReason = string.Empty;
     private string _newRecordTitle = string.Empty;
@@ -41,22 +41,21 @@ public abstract class CompanyManagementViewModel : ViewModelBase
         _selectedRecord = Records[0];
         CanCreateNew = canCreateNew;
         RequestActionCommand = new RelayCommand(RequestAction);
-        ConfirmActionCommand = new AsyncRelayCommand(ConfirmActionAsync);
+        ConfirmActionCommand = new RelayCommand(_ => ConfirmAction());
         CreateNewCommand = new RelayCommand(_ => OpenCreateDialog());
-        ConfirmCreateCommand = new AsyncRelayCommand(ConfirmCreateAsync);
+        ConfirmCreateCommand = new RelayCommand(_ => ConfirmCreate());
         CloseDialogCommand = new RelayCommand(_ => CloseDialog());
         SaveContractCommand = new RelayCommand(_ => SaveElectronicContract());
     }
 
     public string Title { get; }
     public string Description { get; }
-    public virtual string DataNotice => "DỮ LIỆU MINH HỌA · CHƯA KẾT NỐI API";
+    public string DataNotice => "DỮ LIỆU MINH HỌA · CHƯA KẾT NỐI API";
     public ObservableCollection<CompanyManagementRecord> Records { get; }
-    public bool CanCreateNew { get; protected set; }
+    public bool CanCreateNew { get; }
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
     public bool HasNoAvailableActions => AvailableActions.Count == 0;
-    public bool HasElectronicContract =>
-        !string.IsNullOrWhiteSpace(SelectedRecord?.ElectronicContent);
+    public bool HasElectronicContract => !string.IsNullOrWhiteSpace(SelectedRecord.ElectronicContent);
     public bool IsRecruitmentLocationVisible => NewRecordFormat != "Phỏng vấn trực tuyến";
     public virtual bool IsRecruitmentManagement => false;
     public virtual bool IsContractManagement => false;
@@ -78,14 +77,14 @@ public abstract class CompanyManagementViewModel : ViewModelBase
     public bool IsFixedSalary => NewSalaryType == RecruitmentSalaryTypes[0];
     public bool IsSalaryRange => NewSalaryType == RecruitmentSalaryTypes[1];
     public bool IsAnyDialogOpen => IsActionDialogOpen || IsCreateDialogOpen;
-    public IReadOnlyList<CompanyManagementAction> AvailableActions =>
-        SelectedRecord?.Actions ?? Array.Empty<CompanyManagementAction>();
+    public IReadOnlyList<CompanyManagementAction> AvailableActions => SelectedRecord.Actions;
 
-    public CompanyManagementRecord? SelectedRecord
+    public CompanyManagementRecord SelectedRecord
     {
         get => _selectedRecord;
         set
         {
+            ArgumentNullException.ThrowIfNull(value);
             if (!SetProperty(ref _selectedRecord, value))
                 return;
 
@@ -205,9 +204,9 @@ public abstract class CompanyManagementViewModel : ViewModelBase
     }
 
     public RelayCommand RequestActionCommand { get; }
-    public AsyncRelayCommand ConfirmActionCommand { get; }
+    public RelayCommand ConfirmActionCommand { get; }
     public RelayCommand CreateNewCommand { get; }
-    public AsyncRelayCommand ConfirmCreateCommand { get; }
+    public RelayCommand ConfirmCreateCommand { get; }
     public RelayCommand CloseDialogCommand { get; }
     public RelayCommand SaveContractCommand { get; }
 
@@ -220,21 +219,6 @@ public abstract class CompanyManagementViewModel : ViewModelBase
         throw new InvalidOperationException($"{Title} không hỗ trợ tạo bản ghi mới.");
 
     protected virtual string? ValidateNewRecord() => null;
-    protected virtual Task<CompanyManagementRecord?> ApplyActionAsync(
-        CompanyManagementRecord record,
-        CompanyManagementAction action,
-        string reason) =>
-        Task.FromResult<CompanyManagementRecord?>(ApplyAction(record, action, reason));
-
-    protected virtual Task<CompanyManagementRecord?> PersistCreatedRecordAsync(
-        CompanyManagementRecord record) =>
-        Task.FromResult(TryPersistCreatedRecord(record) ? record : null);
-
-    protected virtual Task<string> GetActionSuccessMessageAsync(
-        CompanyManagementRecord record,
-        CompanyManagementAction action) =>
-        Task.FromResult($"Đã cập nhật “{record.Title}” trong bản xem trước.");
-
     protected virtual void ResetNewRecordFields()
     {
     }
@@ -242,8 +226,6 @@ public abstract class CompanyManagementViewModel : ViewModelBase
     protected virtual bool TryPersistCreatedRecord(CompanyManagementRecord record) => true;
     protected virtual string GetCreateSuccessMessage(CompanyManagementRecord record) =>
         $"Đã tạo “{record.Title}” trong bản xem trước.";
-
-    protected void SetStatusMessage(string message) => StatusMessage = message;
 
     private void RequestAction(object? parameter)
     {
@@ -265,7 +247,7 @@ public abstract class CompanyManagementViewModel : ViewModelBase
         IsActionDialogOpen = true;
     }
 
-    private async Task ConfirmActionAsync()
+    private void ConfirmAction()
     {
         var action = _pendingAction ??
                      throw new InvalidOperationException("Chưa chọn thao tác quản trị.");
@@ -281,20 +263,9 @@ public abstract class CompanyManagementViewModel : ViewModelBase
             return;
         }
 
-        var selectedRecord = SelectedRecord;
-        if (selectedRecord is null)
-        {
-            CloseDialog();
-            StatusMessage = "Chưa chọn bản ghi để cập nhật.";
-            return;
-        }
-
-        var updatedRecord = await ApplyActionAsync(selectedRecord, action, reason);
-        if (updatedRecord is null)
-            return;
-
+        var updatedRecord = ApplyAction(SelectedRecord, action, reason);
         ReplaceSelectedRecord(updatedRecord);
-        StatusMessage = await GetActionSuccessMessageAsync(updatedRecord, action);
+        StatusMessage = $"Đã cập nhật “{updatedRecord.Title}” trong bản xem trước.";
         CloseDialog();
     }
 
@@ -316,7 +287,7 @@ public abstract class CompanyManagementViewModel : ViewModelBase
         IsCreateDialogOpen = true;
     }
 
-    private async Task ConfirmCreateAsync()
+    private void ConfirmCreate()
     {
         if (!CanCreateNew)
             return;
@@ -332,8 +303,8 @@ public abstract class CompanyManagementViewModel : ViewModelBase
             return;
         }
 
-        var record = await PersistCreatedRecordAsync(CreateRecord());
-        if (record is null)
+        var record = CreateRecord();
+        if (!TryPersistCreatedRecord(record))
             return;
 
         Records.Insert(0, record);
@@ -344,11 +315,9 @@ public abstract class CompanyManagementViewModel : ViewModelBase
 
     private void ReplaceSelectedRecord(CompanyManagementRecord updatedRecord)
     {
-        var selectedRecord = SelectedRecord ??
-                             throw new InvalidOperationException("Chưa chọn bản ghi cần thay thế.");
-        var index = Records.IndexOf(selectedRecord);
+        var index = Records.IndexOf(SelectedRecord);
         if (index < 0)
-            throw new InvalidOperationException($"Không tìm thấy bản ghi {selectedRecord.Id}.");
+            throw new InvalidOperationException($"Không tìm thấy bản ghi {SelectedRecord.Id}.");
 
         Records[index] = updatedRecord;
         SelectedRecord = updatedRecord;
@@ -369,11 +338,6 @@ public abstract class CompanyManagementViewModel : ViewModelBase
     private void SaveElectronicContract()
     {
         var record = SelectedRecord;
-        if (record is null)
-        {
-            StatusMessage = "Chưa chọn hợp đồng cần lưu.";
-            return;
-        }
         if (string.IsNullOrWhiteSpace(record.ElectronicContent))
             throw new InvalidOperationException("Hợp đồng đang chọn chưa có nội dung điện tử để lưu.");
 

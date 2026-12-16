@@ -13,7 +13,6 @@ public sealed record UserPersonalProject(
     public string DisplayStatus => IsDeleted ? "Đã xóa mềm" : Status;
     public string? SourceStorageRoot { get; init; }
     public string? SourceStorageType { get; init; }
-    public bool IsApiBacked { get; init; }
     public IReadOnlyList<UserProjectMilestone> Milestones { get; init; } = [];
 
     public int ProgressPercent

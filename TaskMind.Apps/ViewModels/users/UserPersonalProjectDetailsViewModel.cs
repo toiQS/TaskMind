@@ -5,7 +5,6 @@ using System.Net.Http;
 using System.Text.Json;
 using Microsoft.Win32;
 using TaskMind.Apps.Models.Users;
-using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Users;
@@ -13,7 +12,6 @@ namespace TaskMind.Apps.ViewModels.Users;
 public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
 {
     private UserPersonalProject _project;
-    private readonly TaskMindApiClient _apiClient = TaskMindApiClient.Shared;
     private UserProjectEnvironmentViewModel? _selectedEnvironment;
     private string? _storageRoot;
     private string? _storageType;
@@ -99,46 +97,6 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
     public AsyncRelayCommand ConnectGoogleDriveCommand { get; }
 
     public event Action<UserPersonalProject>? ProjectUpdated;
-
-    public async Task InitializeAsync()
-    {
-        if (!IsStorageConfigured)
-            return;
-
-        try
-        {
-            await EnsureProjectRepositoryAsync();
-            foreach (var environment in Environments)
-                await environment.SyncStoredFileVersionsAsync();
-        }
-        catch (Exception exception) when (
-            exception is TaskMindApiException or Google.GoogleApiException or HttpRequestException or
-                IOException or InvalidOperationException or JsonException or TaskCanceledException)
-        {
-            SourceSetupStatusMessage = $"Không thể đồng bộ metadata với TaskMind API: {exception.Message}";
-        }
-    }
-
-    private async Task EnsureProjectRepositoryAsync()
-    {
-        var storageProvider = _storageType;
-        if (storageProvider is not ("GoogleDrive" or "Local"))
-            throw new InvalidOperationException("Chưa cấu hình nơi lưu trữ cho dự án.");
-
-        var storageRootRef = storageProvider switch
-        {
-            "GoogleDrive" => await new GoogleDriveProjectFileStorage(
-                "users", Project.Id, "dev", projectName: Project.Title)
-                .GetEnvironmentFolderIdAsync(),
-            "Local" when !string.IsNullOrWhiteSpace(_storageRoot) =>
-                Path.GetFullPath(_storageRoot),
-            _ => throw new InvalidOperationException("Chưa cấu hình nơi lưu trữ cho dự án.")
-        };
-        await _apiClient.EnsureProjectRepositoryAsync(
-            Project.Id,
-            storageProvider,
-            storageRootRef);
-    }
 
     public UserProjectEnvironmentViewModel? SelectedEnvironment
     {
@@ -566,12 +524,6 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
                 return;
             }
 
-            var driveRootRef = await new GoogleDriveProjectFileStorage(
-                "users", Project.Id, "dev", projectName: Project.Title)
-                .GetEnvironmentFolderIdAsync();
-            await _apiClient.EnsureProjectRepositoryAsync(
-                Project.Id, "GoogleDrive", driveRootRef);
-
             var environmentDirectoriesExist = Environments.Any(environment =>
                 Directory.Exists(Path.Combine(storageRoot, environment.Key)));
             var uploadedCount = 0;
@@ -619,7 +571,7 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
         }
         catch (Exception exception) when (
             exception is Google.GoogleApiException or HttpRequestException or
-                IOException or InvalidOperationException or JsonException or TaskCanceledException or TaskMindApiException)
+                IOException or InvalidOperationException or JsonException or TaskCanceledException)
         {
             SourceSetupStatusMessage = $"Không thể khởi tạo mã nguồn trên Google Drive: {exception.Message}";
         }
@@ -630,11 +582,6 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
         try
         {
             await GoogleDriveStorage.Shared.ValidateConnectionAsync();
-            var driveRootRef = await new GoogleDriveProjectFileStorage(
-                "users", Project.Id, "dev", projectName: Project.Title)
-                .GetEnvironmentFolderIdAsync();
-            await _apiClient.EnsureProjectRepositoryAsync(
-                Project.Id, "GoogleDrive", driveRootRef);
             _storageType = "GoogleDrive";
             Project = Project with
             {
@@ -656,7 +603,7 @@ public sealed class UserPersonalProjectDetailsViewModel : ViewModelBase
         }
         catch (Exception exception) when (
             exception is Google.GoogleApiException or HttpRequestException or
-                IOException or InvalidOperationException or TaskCanceledException or TaskMindApiException)
+                IOException or InvalidOperationException or TaskCanceledException)
         {
             SourceSetupStatusMessage = $"Không thể kết nối Google Drive: {exception.Message}";
         }

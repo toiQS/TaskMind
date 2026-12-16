@@ -33,7 +33,7 @@ namespace TaskMind.InfrastructorLayer.Datas
             _citizenIdProtector = dataProtectionProvider.CreateProtector("TaskMind.Profile.CitizenId.v1");
         }
 
-        
+        // ... (giữ nguyên toàn bộ DbSet<> như cũ) ...
         public DbSet<AuditTrail> AuditTrails { get; set; }
         public DbSet<Account> Accounts { get; set; }
         public DbSet<Admin> Admins { get; set; }

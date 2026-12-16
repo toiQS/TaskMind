@@ -1,14 +1,12 @@
 using Microsoft.Win32;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Net.Http;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Threading;
 using TaskMind.Apps.Models;
 using TaskMind.Apps.Models.Students;
 using TaskMind.Apps.Models.Teachers;
-using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Students;
@@ -35,11 +33,6 @@ public sealed class StudentSectionViewModel : ViewModelBase
     private StudentConversation? _selectedConversation;
     private readonly HashSet<TeacherAssessment> _observedAssignedAssessments = [];
     private readonly HashSet<TeacherProjectTopic> _observedProjectTopics = [];
-    private readonly MessagingApiService _messaging = new();
-    private readonly Dictionary<StudentConversation, Guid> _conversationIds = [];
-    private readonly HashSet<Guid> _sentMessageIds = [];
-    private string _dataNotice;
-    private Task? _initializationTask;
 
     public StudentSectionViewModel(
         string title,
@@ -59,7 +52,7 @@ public sealed class StudentSectionViewModel : ViewModelBase
     {
         Title = title;
         Description = description;
-        _dataNotice = dataNotice;
+        DataNotice = dataNotice;
         Metrics = new ObservableCollection<StudentSectionMetric>(metrics ?? Array.Empty<StudentSectionMetric>());
         Items = new ObservableCollection<StudentSectionItem>(items ?? Array.Empty<StudentSectionItem>());
         IsSchedule = isSchedule;
@@ -97,42 +90,27 @@ public sealed class StudentSectionViewModel : ViewModelBase
                 }
             },
             parameter => parameter is StudentSectionItem { ActionText.Length: > 0 });
-        SendMessageCommand = new AsyncRelayCommand(SendMessageAsync,
-            () => IsConversation &&
-                  SelectedConversation is not null &&
-                  _conversationIds.ContainsKey(SelectedConversation) &&
-                  !string.IsNullOrWhiteSpace(MessageText));
+        SendMessageCommand = new RelayCommand(_ => SendMessage(), _ => !string.IsNullOrWhiteSpace(MessageText));
         SelectConversationTabCommand = new RelayCommand(SelectConversationTab);
         ApplyToJobCommand = new RelayCommand(_ => ApplyToSelectedJob(),
             _ => SelectedJob is { IsEligible: true, IsApplied: false });
         PreviousWeekCommand = new RelayCommand(_ => SetWeek(_weekStart.AddDays(-7)), _ => IsSchedule);
         NextWeekCommand = new RelayCommand(_ => SetWeek(_weekStart.AddDays(7)), _ => IsSchedule);
-        SelectConversationCommand = new AsyncRelayCommand(SelectConversationAsync,
-            parameter => parameter is StudentConversation conversation &&
-                         Conversations.Contains(conversation) &&
-                         _conversationIds.ContainsKey(conversation));
+        SelectConversationCommand = new RelayCommand(parameter =>
+        {
+            if (parameter is StudentConversation conversation && Conversations.Contains(conversation))
+                SelectedConversation = conversation;
+        });
         ViewJobDetailsCommand = new RelayCommand(parameter =>
         {
             if (parameter is StudentJob job && Jobs.Contains(job))
                 OpenJobDetails(job);
         });
-        if (IsConversation)
-        {
-            Conversations.Clear();
-            _conversationIds.Clear();
-            SelectedConversation = null;
-            Metrics.Clear();
-            DataNotice = "Đang tải hội thoại từ máy chủ…";
-        }
     }
 
     public string Title { get; }
     public string Description { get; }
-    public string DataNotice
-    {
-        get => _dataNotice;
-        private set => SetProperty(ref _dataNotice, value);
-    }
+    public string DataNotice { get; }
     public ObservableCollection<StudentSectionMetric> Metrics { get; }
     public ObservableCollection<StudentCourseGroup> CourseGroups { get; }
     public ObservableCollection<StudentSectionItem> Items { get; }
@@ -142,12 +120,12 @@ public sealed class StudentSectionViewModel : ViewModelBase
     public ICollectionView JobsView => _jobsView;
     public ICollectionView ItemsView => _itemsView;
     public RelayCommand ItemActionCommand { get; }
-    public AsyncRelayCommand SendMessageCommand { get; }
+    public RelayCommand SendMessageCommand { get; }
     public RelayCommand PreviousWeekCommand { get; }
     public RelayCommand NextWeekCommand { get; }
     public RelayCommand SelectConversationTabCommand { get; }
     public RelayCommand ApplyToJobCommand { get; }
-    public AsyncRelayCommand SelectConversationCommand { get; }
+    public RelayCommand SelectConversationCommand { get; }
     public RelayCommand ViewJobDetailsCommand { get; }
     public bool IsSchedule { get; }
     public bool IsConversation { get; }
@@ -165,11 +143,7 @@ public sealed class StudentSectionViewModel : ViewModelBase
     public string MessageText
     {
         get => _messageText;
-        set
-        {
-            if (SetProperty(ref _messageText, value))
-                CommandManager.InvalidateRequerySuggested();
-        }
+        set => SetProperty(ref _messageText, value);
     }
     public string SearchText
     {
@@ -247,10 +221,7 @@ public sealed class StudentSectionViewModel : ViewModelBase
         set
         {
             if (SetProperty(ref _selectedConversation, value))
-            {
                 OnPropertyChanged(nameof(HasSelectedConversation));
-                CommandManager.InvalidateRequerySuggested();
-            }
         }
     }
 
@@ -292,20 +263,6 @@ public sealed class StudentSectionViewModel : ViewModelBase
     public event Action<StudentProject>? ProjectDetailsRequested;
 
     public void OpenExam(StudentExam exam) => ExamOpenRequested?.Invoke(exam);
-
-    public Task InitializeAsync() => IsConversation
-        ? _initializationTask ??= LoadConversationsAsync()
-        : Task.CompletedTask;
-
-    private async Task SelectConversationAsync(object? parameter)
-    {
-        if (parameter is not StudentConversation conversation ||
-            !_conversationIds.TryGetValue(conversation, out var groupId))
-            return;
-
-        SelectedConversation = conversation;
-        await LoadMessagesAsync(conversation, groupId);
-    }
 
     private bool FilterItems(object item)
     {
@@ -487,88 +444,14 @@ public sealed class StudentSectionViewModel : ViewModelBase
             System.Globalization.DateTimeStyles.None,
             out date);
 
-    private async Task LoadConversationsAsync()
+    private void SendMessage()
     {
-        try
-        {
-            var groups = await _messaging.ListChatGroupsAsync();
-            Conversations.Clear();
-            _conversationIds.Clear();
-            foreach (var group in groups)
-            {
-                var conversation = new StudentConversation(
-                    MessagingApiService.GroupLabel(group.Id),
-                    $"{group.MemberAccountIds.Count} thành viên · {group.CreatedAtUtc.ToLocalTime():dd/MM/yyyy}",
-                    group.MemberAccountIds.Select(MessagingApiService.AccountLabel),
-                    Array.Empty<StudentConversationMessage>());
-                Conversations.Add(conversation);
-                _conversationIds.Add(conversation, group.Id);
-            }
-            Metrics.Add(new StudentSectionMetric(
-                "Cuộc trò chuyện", groups.Count.ToString(), "Được đồng bộ từ máy chủ", "H"));
-            DataNotice = groups.Count == 0
-                ? "Máy chủ chưa có hội thoại."
-                : "HỘI THOẠI ĐƯỢC ĐỒNG BỘ TỪ MÁY CHỦ · SỐ TIN CHƯA ĐỌC CHƯA ĐƯỢC API HỖ TRỢ";
-            SelectedConversation = Conversations.FirstOrDefault();
-            if (SelectedConversation is not null &&
-                _conversationIds.TryGetValue(SelectedConversation, out var groupId))
-                await LoadMessagesAsync(SelectedConversation, groupId);
-        }
-        catch (Exception exception) when (IsExpectedMessagingException(exception))
-        {
-            DataNotice = $"Không tải được hội thoại: {exception.Message}";
-        }
-    }
-
-    private async Task LoadMessagesAsync(StudentConversation conversation, Guid groupId)
-    {
-        try
-        {
-            var group = await _messaging.GetChatGroupAsync(groupId);
-            conversation.Members.Clear();
-            foreach (var id in group.MemberAccountIds)
-                conversation.Members.Add(MessagingApiService.AccountLabel(id));
-            var messages = await _messaging.ListChatMessagesAsync(groupId);
-            conversation.Messages.Clear();
-            foreach (var message in messages)
-            {
-                conversation.Messages.Add(new StudentConversationMessage(
-                    _sentMessageIds.Contains(message.Id)
-                        ? "Bạn"
-                        : MessagingApiService.AccountLabel(message.SenderAccountId),
-                    message.Content ?? "[Tin nhắn đã được thu hồi]",
-                    message.SentAtUtc.ToLocalTime()));
-            }
-            DataNotice = "HỘI THOẠI ĐƯỢC ĐỒNG BỘ TỪ MÁY CHỦ · SỐ TIN CHƯA ĐỌC CHƯA ĐƯỢC API HỖ TRỢ";
-        }
-        catch (Exception exception) when (IsExpectedMessagingException(exception))
-        {
-            DataNotice = $"Không tải được tin nhắn: {exception.Message}";
-        }
-    }
-
-    private async Task SendMessageAsync()
-    {
-        if (SelectedConversation is not { } conversation ||
-            !_conversationIds.TryGetValue(conversation, out var groupId) ||
-            string.IsNullOrWhiteSpace(MessageText))
+        var message = MessageText.Trim();
+        if (message.Length == 0)
             return;
 
-        try
-        {
-            var messageId = await _messaging.SendMessageAsync(groupId, MessageText.Trim());
-            _sentMessageIds.Add(messageId);
-            MessageText = string.Empty;
-            await LoadMessagesAsync(conversation, groupId);
-        }
-        catch (Exception exception) when (IsExpectedMessagingException(exception))
-        {
-            DataNotice = $"Không gửi được tin nhắn: {exception.Message}";
-        }
+        SelectedConversation?.AddMessage(message);
+        MessageText = string.Empty;
     }
-
-    private static bool IsExpectedMessagingException(Exception exception) =>
-        exception is TaskMindApiException or HttpRequestException or TaskCanceledException or
-            TimeoutException or InvalidOperationException;
 }
 

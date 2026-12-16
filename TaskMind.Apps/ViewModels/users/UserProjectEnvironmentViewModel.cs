@@ -6,7 +6,6 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Win32;
 using TaskMind.Apps.Models.Users;
-using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Users;
@@ -17,7 +16,6 @@ public sealed class UserProjectEnvironmentViewModel : ViewModelBase
     private readonly UserProjectEnvironment _environment;
     private readonly Guid _projectId;
     private readonly string _projectName;
-    private readonly TaskMindApiClient _apiClient = TaskMindApiClient.Shared;
     private string? _storageType;
     private UserProjectChange? _selectedChange;
     private UserProjectHistoryEntry? _selectedHistoryEntry;
@@ -232,7 +230,7 @@ public sealed class UserProjectEnvironmentViewModel : ViewModelBase
         }
         catch (Exception exception) when (
             exception is Google.GoogleApiException or HttpRequestException or
-                IOException or InvalidOperationException or JsonException or TaskCanceledException or TaskMindApiException)
+                IOException or InvalidOperationException or JsonException or TaskCanceledException)
         {
             StatusMessage = $"Không thể tải danh sách file từ Google Drive: {exception.Message}";
         }
@@ -240,86 +238,16 @@ public sealed class UserProjectEnvironmentViewModel : ViewModelBase
 
     internal async Task EnsureDriveFilesLoadedAsync()
     {
-        await SyncStoredFileVersionsAsync();
+        await LoadDriveVersionsAsync();
         StatusMessage = $"Đã đồng bộ {LatestFiles.Count()} tệp từ Google Drive.";
     }
 
-    internal async Task SyncStoredFileVersionsAsync()
+    private async Task LoadDriveVersionsAsync()
     {
-        IReadOnlyList<LocalStoredProjectFileVersion> storedFiles = _storageType switch
-        {
-            "GoogleDrive" => await new GoogleDriveProjectFileStorage(
-                "users", _projectId, Key, projectName: _projectName).LoadVersionsAsync(),
-            "Local" when !string.IsNullOrWhiteSpace(SourcePath) =>
-                new LocalProjectFileStorage(SourcePath).LoadVersions(),
-            _ => []
-        };
-
-        var remoteVersions = await _apiClient.ListStorageFileVersionsAsync(_projectId, Key);
-        var recordedObjectRefs = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var remoteVersion in remoteVersions)
-        {
-            if (!string.IsNullOrWhiteSpace(remoteVersion.StorageObjectId))
-                recordedObjectRefs.Add(remoteVersion.StorageObjectId);
-        }
-        foreach (var storedFile in storedFiles
-                     .OrderBy(file => file.TargetPath, StringComparer.OrdinalIgnoreCase)
-                     .ThenBy(file => GetVersionNumber(file.Version))
-                     .ThenBy(file => file.UploadedAt))
-        {
-            var objectRef = storedFile.StorageObjectId ?? storedFile.GoogleDriveFileId;
-            if (string.IsNullOrWhiteSpace(objectRef))
-                throw new TaskMindApiException($"Không có mã đối tượng lưu trữ cho {storedFile.TargetPath}.");
-            if (recordedObjectRefs.Contains(objectRef))
-                continue;
-
-            await _apiClient.SaveStorageFileVersionAsync(
-                _projectId,
-                Key,
-                storedFile.TargetPath,
-                objectRef,
-                storedFile.Version,
-                storedFile.Description);
-            recordedObjectRefs.Add(objectRef);
-        }
-
-        remoteVersions = await _apiClient.ListStorageFileVersionsAsync(_projectId, Key);
-        var remoteByObjectRef = new Dictionary<string, TaskMindApiClient.StorageFileVersionResponse>(
-            StringComparer.Ordinal);
-        foreach (var remoteVersion in remoteVersions)
-        {
-            if (!string.IsNullOrWhiteSpace(remoteVersion.StorageObjectId))
-                remoteByObjectRef.Add(remoteVersion.StorageObjectId, remoteVersion);
-        }
-        var storedObjectRefs = storedFiles
-            .Select(file => file.StorageObjectId ?? file.GoogleDriveFileId)
-            .Where(id => !string.IsNullOrWhiteSpace(id))
-            .ToHashSet(StringComparer.Ordinal);
-        var missingStoredContent = remoteByObjectRef.Keys
-            .FirstOrDefault(objectRef => !storedObjectRefs.Contains(objectRef));
-        if (missingStoredContent is not null)
-            throw new TaskMindApiException(
-                "API có metadata cho file không có trong kho lưu trữ đã cấu hình.");
-
-        var mergedFiles = storedFiles.Select(storedFile =>
-        {
-            var objectRef = storedFile.StorageObjectId ?? storedFile.GoogleDriveFileId;
-            if (string.IsNullOrWhiteSpace(objectRef) ||
-                !remoteByObjectRef.TryGetValue(objectRef, out var remote))
-                return storedFile;
-
-            return storedFile with
-            {
-                Version = remote.Version,
-                UploadedBy = remote.UploadedBy ?? storedFile.UploadedBy,
-                Description = remote.Description,
-                UploadedAt = remote.UploadedAt,
-                IsHidden = remote.IsHidden,
-                GoogleDriveFileId = remote.GoogleDriveFileId,
-                StorageObjectId = remote.StorageObjectId
-            };
-        }).ToArray();
-        ReplaceFileVersions(mergedFiles);
+        var storedFiles = await new GoogleDriveProjectFileStorage(
+                "users", _projectId, Key, projectName: _projectName)
+            .LoadVersionsAsync();
+        ReplaceFileVersions(storedFiles);
     }
 
     internal async Task<string?> SavePromotedFileAsync(
@@ -346,15 +274,18 @@ public sealed class UserProjectEnvironmentViewModel : ViewModelBase
         if (Encoding.UTF8.GetByteCount(sourceFile.Content) > LocalProjectFileStorage.MaximumContentSizeBytes)
             return "Nội dung file vượt quá giới hạn 1 MB.";
 
-        try
+        if (_storageType == "GoogleDrive")
         {
-            await SyncStoredFileVersionsAsync();
-        }
-        catch (Exception exception) when (
-            exception is Google.GoogleApiException or HttpRequestException or
-                IOException or InvalidOperationException or JsonException or TaskCanceledException or TaskMindApiException)
-        {
-            return $"Không thể đồng bộ lịch sử file trước khi đẩy file: {exception.Message}";
+            try
+            {
+                await LoadDriveVersionsAsync();
+            }
+            catch (Exception exception) when (
+                exception is Google.GoogleApiException or HttpRequestException or
+                    IOException or InvalidOperationException or JsonException or TaskCanceledException)
+            {
+                return $"Không thể đồng bộ phiên bản Drive trước khi đẩy file: {exception.Message}";
+            }
         }
 
         var previousVersions = FileVersions
@@ -370,10 +301,9 @@ public sealed class UserProjectEnvironmentViewModel : ViewModelBase
         var description = $"Đẩy từ {sourceEnvironmentTitle} · {sourceFile.Version}";
 
         UserProjectFileVersion version;
-        LocalStoredProjectFileVersion? storedVersion = null;
         try
         {
-            storedVersion = _storageType == "GoogleDrive"
+            var storedVersion = _storageType == "GoogleDrive"
                 ? await new GoogleDriveProjectFileStorage(
                         "users", _projectId, Key, projectName: _projectName)
                     .SaveVersionAsync(targetPath, UploaderName, description, uploadedAt, sourceFile.Content)
@@ -384,25 +314,15 @@ public sealed class UserProjectEnvironmentViewModel : ViewModelBase
                     description,
                     uploadedAt,
                     sourceFile.Content);
-            await _apiClient.SaveStorageFileVersionAsync(
-                _projectId,
-                Key,
-                targetPath,
-                storedVersion.StorageObjectId ?? storedVersion.GoogleDriveFileId ??
-                throw new InvalidOperationException("Kho lưu trữ không trả về mã đối tượng file."),
-                storedVersion.Version,
-                description);
             version = ToUserFileVersion(storedVersion);
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or
                 CryptographicException or JsonException or ArgumentException or
                 InvalidOperationException or Google.GoogleApiException or
-                HttpRequestException or TaskCanceledException or TaskMindApiException)
+                HttpRequestException or TaskCanceledException)
         {
-            return storedVersion is null
-                ? $"Không thể đẩy {fileName} lên {Title}: {exception.Message}"
-                : $"{fileName} đã được lưu vào storage nhưng metadata chưa đồng bộ với API: {exception.Message} Mở lại chi tiết dự án để đồng bộ lại.";
+            return $"Không thể đẩy {fileName} lên {Title}: {exception.Message}";
         }
 
         for (var index = 0; index < FileVersions.Count; index++)
@@ -575,16 +495,19 @@ public sealed class UserProjectEnvironmentViewModel : ViewModelBase
             return;
         }
 
-        try
+        if (_storageType == "GoogleDrive")
         {
-            await SyncStoredFileVersionsAsync();
-        }
-        catch (Exception exception) when (
-            exception is Google.GoogleApiException or HttpRequestException or
-                IOException or InvalidOperationException or JsonException or TaskCanceledException or TaskMindApiException)
-        {
-            StatusMessage = $"Không thể đồng bộ lịch sử file trước khi tải lên: {exception.Message}";
-            return;
+            try
+            {
+                await LoadDriveVersionsAsync();
+            }
+            catch (Exception exception) when (
+                exception is Google.GoogleApiException or HttpRequestException or
+                    IOException or InvalidOperationException or JsonException or TaskCanceledException)
+            {
+                StatusMessage = $"Không thể đồng bộ phiên bản Drive trước khi tải lên: {exception.Message}";
+                return;
+            }
         }
 
         var previousVersions = FileVersions
@@ -604,9 +527,9 @@ public sealed class UserProjectEnvironmentViewModel : ViewModelBase
             : $"Khôi phục từ phiên bản {restoringFromVersion}";
 
         UserProjectFileVersion version;
-        LocalStoredProjectFileVersion? storedVersion = null;
         try
         {
+            LocalStoredProjectFileVersion storedVersion;
             if (_storageType == "GoogleDrive")
             {
                 var storage = new GoogleDriveProjectFileStorage(
@@ -632,25 +555,15 @@ public sealed class UserProjectEnvironmentViewModel : ViewModelBase
                         UploaderName,
                         uploadedAt);
             }
-            await _apiClient.SaveStorageFileVersionAsync(
-                _projectId,
-                Key,
-                targetPath,
-                storedVersion.StorageObjectId ?? storedVersion.GoogleDriveFileId ??
-                throw new InvalidOperationException("Kho lưu trữ không trả về mã đối tượng file."),
-                storedVersion.Version,
-                description);
             version = ToUserFileVersion(storedVersion);
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or
                 CryptographicException or JsonException or ArgumentException or
                 InvalidOperationException or Google.GoogleApiException or
-                HttpRequestException or TaskCanceledException or TaskMindApiException)
+                HttpRequestException or TaskCanceledException)
         {
-            StatusMessage = storedVersion is null
-                ? $"Không thể lưu {fileName}: {exception.Message}"
-                : $"{fileName} đã được lưu vào storage nhưng metadata chưa đồng bộ với API: {exception.Message} Mở lại chi tiết dự án để đồng bộ lại.";
+            StatusMessage = $"Không thể lưu {fileName}: {exception.Message}";
             return;
         }
 
@@ -805,7 +718,4 @@ public sealed class UserProjectEnvironmentViewModel : ViewModelBase
 
         return normalizedPath;
     }
-
-    private static int GetVersionNumber(string version) =>
-        int.TryParse(version.TrimStart('v', 'V'), out var number) ? number : 0;
 }

@@ -15,9 +15,7 @@ public sealed class SchoolDashboardViewModel : RoleDashboardViewModel
     private SchoolMenuItem _selectedSection;
     private ViewModelBase _currentSection;
 
-    private readonly Guid _organizationId;
-
-    public SchoolDashboardViewModel(Guid currentUserId, Guid organizationId) : base(
+    public SchoolDashboardViewModel(Guid? currentUserId = null) : base(
         "Quản trị trường học",
         "Quản lý hoạt động và các nguồn lực của nhà trường.",
         Array.Empty<string>(),
@@ -25,12 +23,7 @@ public sealed class SchoolDashboardViewModel : RoleDashboardViewModel
         Array.Empty<DashboardActivity>(),
         Array.Empty<DashboardShortcut>())
     {
-        if (currentUserId == Guid.Empty)
-            throw new ArgumentException("Tài khoản hiện tại không hợp lệ.", nameof(currentUserId));
-        if (organizationId == Guid.Empty)
-            throw new ArgumentException("Nhà trường hiện tại không hợp lệ.", nameof(organizationId));
-        _currentUserId = currentUserId;
-        _organizationId = organizationId;
+        _currentUserId = currentUserId ?? DemoInitialAdminUserId;
         Sections =
         [
             new("Overview", "Tổng quan", "T"),
@@ -74,11 +67,11 @@ public sealed class SchoolDashboardViewModel : RoleDashboardViewModel
         ViewModelBase section = key switch
         {
             "Overview" => new SchoolOverviewViewModel(),
-            "SchoolInfo" => new SchoolInformationViewModel(_currentUserId, _organizationId),
+            "SchoolInfo" => new SchoolInformationViewModel(_currentUserId),
             "Departments" => new SchoolDepartmentsViewModel(),
             "Classes" => new SchoolClassesViewModel(),
-            "Schedule" => new SchoolScheduleViewModel(_organizationId),
-            "Nominations" => new SchoolNominationsViewModel(_organizationId),
+            "Schedule" => new SchoolScheduleViewModel(),
+            "Nominations" => new SchoolNominationsViewModel(),
             "Students" => new SchoolStudentsViewModel(),
             "Subjects" => new SchoolSubjectsViewModel(),
             "Conversations" => new SchoolConversationsViewModel(),

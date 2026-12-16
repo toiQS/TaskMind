@@ -2,7 +2,6 @@ using System.IO;
 using System.Net.Http;
 using System.Collections.ObjectModel;
 using TaskMind.Apps.Models.Users;
-using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Users;
@@ -19,14 +18,12 @@ public sealed class UserProjectsViewModel : ViewModelBase
     private Guid? _editingProjectId;
     private bool _isDialogOpen;
     private bool _showDeletedProjects;
-    private readonly TaskMindApiClient _apiClient = TaskMindApiClient.Shared;
 
     public UserProjectsViewModel()
     {
         _projects = _storage.Load() ?? [];
         VisibleProjects = [];
         ProjectStatuses = ["Đang thực hiện", "Tạm dừng", "Hoàn thành", "Đã hủy"];
-        LoadProjectsCommand = new AsyncRelayCommand(LoadProjectsAsync);
         CreateProjectCommand = new RelayCommand(_ => OpenCreateDialog());
         EditProjectCommand = new RelayCommand(EditProject);
         SaveProjectCommand = new AsyncRelayCommand(SaveProjectAsync);
@@ -39,7 +36,6 @@ public sealed class UserProjectsViewModel : ViewModelBase
 
     public ObservableCollection<UserPersonalProject> VisibleProjects { get; }
     public IReadOnlyList<string> ProjectStatuses { get; }
-    public AsyncRelayCommand LoadProjectsCommand { get; }
     public RelayCommand CreateProjectCommand { get; }
     public RelayCommand EditProjectCommand { get; }
     public AsyncRelayCommand SaveProjectCommand { get; }
@@ -117,11 +113,6 @@ public sealed class UserProjectsViewModel : ViewModelBase
     {
         if (parameter is not UserPersonalProject project || project.IsDeleted)
             throw new ArgumentException("Dự án cần chỉnh sửa không hợp lệ.", nameof(parameter));
-        if (!project.IsApiBacked)
-        {
-            StatusMessage = "Đây là dự án local cũ, chưa được tạo trên TaskMind API. Tạo một project mới để dùng tính năng đồng bộ.";
-            return;
-        }
 
         _editingProjectId = project.Id;
         EditedTitle = project.Title;
@@ -149,7 +140,6 @@ public sealed class UserProjectsViewModel : ViewModelBase
 
         var excludedProjectId = _editingProjectId;
         if (_projects.Any(project =>
-                project.IsApiBacked &&
                 project.Id != excludedProjectId &&
                 string.Equals(project.Title.Trim(), title, StringComparison.OrdinalIgnoreCase)))
         {
@@ -167,7 +157,7 @@ public sealed class UserProjectsViewModel : ViewModelBase
                                        StringComparison.Ordinal);
         try
         {
-            if (isProjectNameChanged &&
+            if ((excludedProjectId is null || isProjectNameChanged) &&
                 await GoogleDriveStorage.Shared.IsProjectNameInUseAsync(
                     "users", title, excludedProjectId))
             {
@@ -188,114 +178,41 @@ public sealed class UserProjectsViewModel : ViewModelBase
             return;
         }
 
+        var now = DateTimeOffset.UtcNow;
         List<UserPersonalProject> updatedProjects;
-        var successMessage = "Đã tạo dự án trên TaskMind API.";
-        try
+        var successMessage = "Đã tạo dự án. Mở Chi tiết để chọn thư mục mã nguồn và khởi tạo Drive.";
+        if (_editingProjectId is Guid projectId)
         {
-            if (_editingProjectId is Guid projectId)
-            {
-                var existingProject = _projects.FirstOrDefault(project => project.Id == projectId);
-                if (existingProject is null || existingProject.IsDeleted)
-                    throw new InvalidOperationException($"Không tìm thấy dự án {projectId} cần chỉnh sửa.");
+            var existingProject = _projects.FirstOrDefault(project => project.Id == projectId);
+            if (existingProject is null || existingProject.IsDeleted)
+                throw new InvalidOperationException($"Không tìm thấy dự án {projectId} cần chỉnh sửa.");
 
-                await _apiClient.UpdateProjectAsync(
-                    projectId,
-                    title,
-                    EditedDescription.Trim(),
-                    ToApiStatus(existingProject.Status),
-                    ToApiStatus(SelectedStatus));
-                var updatedProject = existingProject with
-                {
-                    Title = title,
-                    Description = EditedDescription.Trim(),
-                    Status = SelectedStatus,
-                    UpdatedAt = DateTimeOffset.UtcNow
-                };
-                updatedProjects = _projects
-                    .Select(project => project.Id == projectId ? updatedProject : project)
-                    .ToList();
-                successMessage = "Đã cập nhật dự án trên TaskMind API.";
-            }
-            else
+            var updatedProject = existingProject with
             {
-                var createdProjectId = await _apiClient.CreateProjectAsync(title, EditedDescription.Trim());
-                if (SelectedStatus != ProjectStatuses[0])
-                    await _apiClient.UpdateProjectAsync(
-                        createdProjectId,
-                        title,
-                        EditedDescription.Trim(),
-                        "InProgress",
-                        ToApiStatus(SelectedStatus));
-
-                var now = DateTimeOffset.UtcNow;
-                updatedProjects = [.. _projects, new UserPersonalProject(
-                    createdProjectId,
-                    title,
-                    EditedDescription.Trim(),
-                    SelectedStatus,
-                    now,
-                    now)
-                {
-                    IsApiBacked = true
-                }];
-            }
+                Title = title,
+                Description = EditedDescription.Trim(),
+                Status = SelectedStatus,
+                UpdatedAt = now
+            };
+            updatedProjects = _projects
+                .Select(project => project.Id == projectId ? updatedProject : project)
+                .ToList();
+            successMessage = "Đã cập nhật dự án.";
         }
-        catch (Exception exception) when (
-            exception is TaskMindApiException or HttpRequestException or TaskCanceledException or
-                IOException or InvalidOperationException)
+        else
         {
-            StatusMessage = $"Không thể lưu dự án lên TaskMind API: {exception.Message}";
-            return;
+            updatedProjects = [.. _projects, new UserPersonalProject(
+                Guid.NewGuid(),
+                title,
+                EditedDescription.Trim(),
+                SelectedStatus,
+                now,
+                now)];
         }
 
         SaveProjects(updatedProjects);
         StatusMessage = successMessage;
         IsDialogOpen = false;
-    }
-
-    private async Task LoadProjectsAsync()
-    {
-        try
-        {
-            var remoteProjects = await _apiClient.ListMyProjectsAsync();
-            var cachedProjects = _projects.ToDictionary(project => project.Id);
-            var remoteProjectsFromApi = remoteProjects.Select(remote =>
-            {
-                cachedProjects.TryGetValue(remote.Id, out var cached);
-                return new UserPersonalProject(
-                    remote.Id,
-                    remote.Title,
-                    remote.Description,
-                    FromApiStatus(remote.Status),
-                    new DateTimeOffset(remote.CreatedAtUtc, TimeSpan.Zero),
-                    cached?.UpdatedAt ?? new DateTimeOffset(remote.CreatedAtUtc, TimeSpan.Zero),
-                    cached?.IsDeleted ?? false,
-                    cached?.DeletedAt)
-                {
-                    SourceStorageRoot = cached?.SourceStorageRoot,
-                    SourceStorageType = cached?.SourceStorageType,
-                    IsApiBacked = true,
-                    Milestones = cached?.Milestones ?? []
-                };
-            }).ToList();
-            var remoteProjectIds = remoteProjectsFromApi.Select(project => project.Id).ToHashSet();
-            var localOnlyProjects = cachedProjects.Values
-                .Where(project => !remoteProjectIds.Contains(project.Id))
-                .Select(project => project with { IsApiBacked = false });
-            _projects = [.. remoteProjectsFromApi, .. localOnlyProjects];
-            _storage.Save(_projects);
-            RefreshVisibleProjects();
-            var localOnlyCount = _projects.Count(project => !project.IsApiBacked);
-            StatusMessage = localOnlyCount == 0
-                ? $"Đã tải {remoteProjects.Count} dự án từ TaskMind API."
-                : $"Đã tải {remoteProjects.Count} dự án từ API; giữ lại {localOnlyCount} dự án local cũ chưa được đồng bộ.";
-        }
-        catch (Exception exception) when (
-            exception is TaskMindApiException or HttpRequestException or TaskCanceledException or
-                IOException or InvalidOperationException)
-        {
-            StatusMessage = $"Không thể tải dự án từ TaskMind API: {exception.Message} Dữ liệu đang hiển thị có thể là bản cache local.";
-        }
     }
 
     private void SoftDeleteProject(object? parameter)
@@ -312,7 +229,7 @@ public sealed class UserProjectsViewModel : ViewModelBase
                 : item)
             .ToList();
         SaveProjects(updatedProjects);
-        StatusMessage = "Đã ẩn dự án trong danh sách local; API hiện chưa có chức năng xóa mềm dự án.";
+        StatusMessage = "Đã chuyển dự án vào danh sách đã xóa.";
     }
 
     private void RestoreProject(object? parameter)
@@ -329,7 +246,7 @@ public sealed class UserProjectsViewModel : ViewModelBase
                 : item)
             .ToList();
         SaveProjects(updatedProjects);
-        StatusMessage = "Đã khôi phục dự án trong danh sách local.";
+        StatusMessage = "Đã khôi phục dự án.";
     }
 
     private void OpenProjectDetails(object? parameter)
@@ -338,12 +255,6 @@ public sealed class UserProjectsViewModel : ViewModelBase
             !_projects.Any(item => item.Id == project.Id))
         {
             throw new ArgumentException("Dự án cần mở chi tiết không hợp lệ.", nameof(parameter));
-        }
-
-        if (!project.IsApiBacked)
-        {
-            StatusMessage = "Dự án local cũ chưa tồn tại trên TaskMind API nên chưa thể đồng bộ metadata. Tạo project mới trên API để sử dụng phiên bản file.";
-            return;
         }
 
         ProjectDetailsRequested?.Invoke(GetProjectDetails(project.Id));
@@ -390,22 +301,4 @@ public sealed class UserProjectsViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasProjects));
         OnPropertyChanged(nameof(HasNoProjects));
     }
-
-    private static string ToApiStatus(string status) => status switch
-    {
-        "Đang thực hiện" => "InProgress",
-        "Tạm dừng" => "Paused",
-        "Hoàn thành" => "Completed",
-        "Đã hủy" => "Cancelled",
-        _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Trạng thái dự án không hợp lệ.")
-    };
-
-    private static string FromApiStatus(string status) => status switch
-    {
-        "InProgress" => "Đang thực hiện",
-        "Paused" => "Tạm dừng",
-        "Completed" => "Hoàn thành",
-        "Cancelled" => "Đã hủy",
-        _ => throw new InvalidOperationException($"API trả về trạng thái dự án không hỗ trợ: {status}")
-    };
 }

@@ -12,7 +12,6 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
         Guid.Parse("92d68f1a-0f98-4a56-a0e1-e45954c2f101");
     private readonly Dictionary<string, ViewModelBase> _sectionCache = new(StringComparer.Ordinal);
     private readonly Guid _currentUserId;
-    private readonly Guid _organizationId;
     private readonly HashSet<Guid> _authorizedFinanceUserIds;
     private readonly HashSet<Guid> _authorizedContractCreatorUserIds;
     private readonly StaffUserContext? _staffUserContext;
@@ -20,8 +19,7 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
     private ViewModelBase _currentSection;
 
     public CompanyDashboardViewModel(
-        Guid currentUserId,
-        Guid organizationId,
+        Guid? currentUserId = null,
         IEnumerable<Guid>? authorizedFinanceUserIds = null,
         StaffUserContext? staffUserContext = null,
         IEnumerable<Guid>? authorizedContractCreatorUserIds = null) : base(
@@ -32,14 +30,10 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
         Array.Empty<DashboardActivity>(),
         Array.Empty<DashboardShortcut>())
     {
-        if (currentUserId == Guid.Empty)
-            throw new ArgumentException("Tài khoản hiện tại không hợp lệ.", nameof(currentUserId));
-        if (organizationId == Guid.Empty)
-            throw new ArgumentException("Công ty hiện tại không hợp lệ.", nameof(organizationId));
-        _currentUserId = currentUserId;
-        _organizationId = organizationId;
+        _currentUserId = currentUserId ?? CompanyInformationViewModel.DemoInitialAdminUserId;
         _staffUserContext = staffUserContext;
-        var grantedUserIds = authorizedFinanceUserIds?.ToHashSet() ?? [];
+        var grantedUserIds = authorizedFinanceUserIds?.ToHashSet()
+            ?? (currentUserId is null ? [DemoFinanceStaffUserId] : []);
         _authorizedFinanceUserIds = grantedUserIds;
         _authorizedContractCreatorUserIds = authorizedContractCreatorUserIds?
             .Where(userId => userId != Guid.Empty)
@@ -137,7 +131,7 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
         ViewModelBase section = key switch
         {
             "Overview" => new CompanyOverviewViewModel(),
-            "CompanyInfo" => new CompanyInformationViewModel(_currentUserId, _organizationId),
+            "CompanyInfo" => new CompanyInformationViewModel(_currentUserId),
             "Projects" => new CompanyProjectsViewModel(),
             "SkillAssessments" when CanManageSkillAssessments =>
                 new CompanySkillAssessmentsViewModel(GetOrCreateProjectsViewModel().Projects,
@@ -147,9 +141,10 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
                         : GetOrCreateProjectsViewModel().Projects.Where(IsLedByCurrentStaff).ToArray()),
             "SkillAssessments" =>
                 throw new UnauthorizedAccessException("Chỉ quản trị doanh nghiệp hoặc quản lý dự án được phân công mới có quyền đánh giá kỹ năng."),
-            "Staff" => new CompanyStaffViewModel(_organizationId),
-            "Recruitment" => new CompanyRecruitmentViewModel(_organizationId),
-            "Nominations" => new CompanyNominationsViewModel(_organizationId),
+            "Staff" => new CompanyStaffViewModel(),
+            "Recruitment" => new CompanyRecruitmentViewModel(),
+            "Nominations" => new CompanyNominationsViewModel(
+                CompanyNominationsViewModel.DemoCompanyName),
             "Interviews" => new CompanyInterviewsViewModel(),
             "Contracts" => new CompanyContractsViewModel(
                 IsInitialCompanyRegistrant || _staffUserContext is null ? _currentUserId : Guid.Empty,
@@ -157,7 +152,7 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
                 ContractPermissions),
             "Appointments" => new CompanyAppointmentsViewModel(),
             "Conversations" => new CompanyConversationsViewModel(),
-            "CollaborationRequests" => new CompanyCollaborationRequestsViewModel(_organizationId),
+            "CollaborationRequests" => new CompanyCollaborationRequestsViewModel(),
             "Financials" when CanAccessFinancials =>
                 new CompanyFinancialsViewModel(_currentUserId, CanAccessFinancials, FinancePermissions),
             "Financials" => throw new UnauthorizedAccessException("Bạn chưa được cấp quyền xem doanh thu và chi."),

@@ -25,19 +25,11 @@ namespace TaskMind.Apps.Utilities
 
     public sealed class AsyncRelayCommand : ICommand
     {
-        private readonly Func<object?, Task> _execute;
-        private readonly Predicate<object?>? _canExecute;
+        private readonly Func<Task> _execute;
+        private readonly Func<bool>? _canExecute;
         private bool _isExecuting;
 
         public AsyncRelayCommand(Func<Task> execute, Func<bool>? canExecute = null)
-            : this(_ => execute(), _ => canExecute?.Invoke() ?? true)
-        {
-            ArgumentNullException.ThrowIfNull(execute);
-        }
-
-        public AsyncRelayCommand(
-            Func<object?, Task> execute,
-            Predicate<object?>? canExecute = null)
         {
             _execute = execute ?? throw new ArgumentNullException(nameof(execute));
             _canExecute = canExecute;
@@ -50,7 +42,7 @@ namespace TaskMind.Apps.Utilities
         }
 
         public bool CanExecute(object? parameter) =>
-            !_isExecuting && (_canExecute?.Invoke(parameter) ?? true);
+            !_isExecuting && (_canExecute?.Invoke() ?? true);
 
         public async void Execute(object? parameter)
         {
@@ -60,7 +52,7 @@ namespace TaskMind.Apps.Utilities
             CommandManager.InvalidateRequerySuggested();
             try
             {
-                await _execute(parameter);
+                await _execute();
             }
             finally
             {

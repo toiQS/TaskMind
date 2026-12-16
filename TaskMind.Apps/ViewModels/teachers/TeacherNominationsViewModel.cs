@@ -1,17 +1,18 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using TaskMind.Apps.Models.Companies;
 using TaskMind.Apps.Models.Schools;
-using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
+using TaskMind.Apps.ViewModels.Schools;
 
 namespace TaskMind.Apps.ViewModels.Teachers;
 
 public sealed class TeacherNominationsViewModel : ViewModelBase
 {
-    private readonly Guid _teacherId;
-    private readonly Guid _schoolId;
-    private readonly ITeacherStudentNominationApiService _api;
+    private readonly ObservableCollection<SchoolStudentRecord> _studentRecords;
+    private readonly HashSet<SchoolStudentRecord> _observedStudents = [];
+    private readonly NotifyCollectionChangedEventHandler _sharedNominationsChanged;
     private SchoolStudentRecord? _selectedStudent;
     private CompanyStudentNomination? _selectedNomination;
     private string _targetPosition = string.Empty;
@@ -19,36 +20,28 @@ public sealed class TeacherNominationsViewModel : ViewModelBase
     private string _achievement = string.Empty;
     private string _statusMessage = string.Empty;
     private bool _studentConsentConfirmed;
-    private bool _isLoaded;
 
-    public TeacherNominationsViewModel() : this(Guid.Empty, Guid.Empty)
+    public TeacherNominationsViewModel()
     {
-    }
-
-    public TeacherNominationsViewModel(
-        Guid teacherId,
-        Guid schoolId,
-        ITeacherStudentNominationApiService? api = null)
-    {
-        _teacherId = teacherId;
-        _schoolId = schoolId;
-        _api = api ?? StudentNominationApiService.Shared;
+        _studentRecords = SchoolStudentsViewModel.StudentRecords;
         EligibleStudents = [];
-        Nominations = [];
-        Nominations.CollectionChanged += (_, _) =>
-        {
-            OnPropertyChanged(nameof(HasNominations));
-            OnPropertyChanged(nameof(HasNoNominations));
-        };
-        SubmitNominationCommand = new AsyncRelayCommand(SubmitNominationAsync);
+        Nominations = new ObservableCollection<CompanyStudentNomination>(
+            CompanyStudentNominationStore.Nominations.Where(IsCurrentTeacherNomination));
+        _studentRecords.CollectionChanged += (_, _) => RefreshEligibleStudents();
+        _sharedNominationsChanged = OnSharedNominationsChanged;
+        CompanyStudentNominationStore.Nominations.CollectionChanged += _sharedNominationsChanged;
+        SubmitNominationCommand = new RelayCommand(_ => SubmitNomination());
+        SelectedStudent = EligibleStudents.FirstOrDefault();
+        SelectedNomination = Nominations.FirstOrDefault();
+        RefreshEligibleStudents();
     }
 
     public ObservableCollection<SchoolStudentRecord> EligibleStudents { get; }
     public ObservableCollection<CompanyStudentNomination> Nominations { get; }
-    public AsyncRelayCommand SubmitNominationCommand { get; }
-    public string DataNotice => _isLoaded
-        ? "ĐỀ CỬ VÀ XÁC NHẬN ĐỒNG Ý ĐƯỢC LƯU QUA TASKMIND API"
-        : "ĐANG TẢI HỌC VIÊN ĐƯỢC PHÂN CÔNG VÀ ĐỀ CỬ TỪ TASKMIND API";
+    public RelayCommand SubmitNominationCommand { get; }
+    public string TeacherName => TeacherDashboardViewModel.PreviewTeacherName;
+    public string DataNotice =>
+        "Đề cử được gửi tới nhà trường để xem xét; nhà trường chuyển tiếp hồ sơ tới đối tác. Dữ liệu xem trước, chưa kết nối API.";
     public bool HasEligibleStudents => EligibleStudents.Count > 0;
     public bool HasNoEligibleStudents => !HasEligibleStudents;
     public bool HasNominations => Nominations.Count > 0;
@@ -66,8 +59,12 @@ public sealed class TeacherNominationsViewModel : ViewModelBase
             if (value is not null)
             {
                 TargetPosition = string.Empty;
-                Skills = string.Empty;
-                Achievement = string.Empty;
+                Skills = value.RegisteredCourseSummary == "Chưa đăng ký môn học"
+                    ? string.Join(", ", value.Evaluations.Select(item => item.Title).Distinct())
+                    : value.RegisteredCourseSummary;
+                Achievement = string.Join(
+                    "; ",
+                    value.Evaluations.Take(3).Select(item => $"{item.Title}: {item.Score} ({item.Status})"));
             }
         }
     }
@@ -116,58 +113,42 @@ public sealed class TeacherNominationsViewModel : ViewModelBase
         }
     }
 
-    public async Task InitializeAsync()
+    private void RefreshEligibleStudents()
     {
-        if (_isLoaded)
-            return;
-        if (_teacherId == Guid.Empty || _schoolId == Guid.Empty)
+        foreach (var student in _observedStudents.Where(student => !_studentRecords.Contains(student)).ToArray())
         {
-            StatusMessage = "Không xác định được tài khoản giảng viên hoặc cơ sở đào tạo.";
-            _isLoaded = true;
-            OnPropertyChanged(nameof(DataNotice));
-            return;
+            student.PropertyChanged -= OnStudentChanged;
+            _observedStudents.Remove(student);
         }
 
-        try
+        foreach (var student in _studentRecords)
         {
-            var candidatesTask = _api.ListCandidatesAsync(_schoolId, _teacherId);
-            var nominationsTask = _api.ListTeacherAsync(_schoolId);
-            await Task.WhenAll(candidatesTask, nominationsTask);
+            if (_observedStudents.Add(student))
+                student.PropertyChanged += OnStudentChanged;
+        }
 
-            EligibleStudents.Clear();
-            foreach (var candidate in candidatesTask.Result)
-            {
-                EligibleStudents.Add(new SchoolStudentRecord(
-                    candidate.StudentId,
-                    candidate.StudentCode,
-                    candidate.StudentName,
-                    string.Empty,
-                    string.Empty,
-                    string.Empty,
-                    "Đang hoạt động",
-                    []));
-            }
+        var eligible = _studentRecords
+            .Where(student => !student.IsArchived &&
+                string.Equals(student.AssignedTeacher.Trim(), TeacherName, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(student => student.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToArray();
+        EligibleStudents.Clear();
+        foreach (var student in eligible)
+            EligibleStudents.Add(student);
 
-            Nominations.Clear();
-            foreach (var nomination in nominationsTask.Result)
-                Nominations.Add(ToModel(nomination));
-
+        if (SelectedStudent is null || !EligibleStudents.Contains(SelectedStudent))
             SelectedStudent = EligibleStudents.FirstOrDefault();
-            SelectedNomination = Nominations.FirstOrDefault();
-            StatusMessage = $"Đã tải {EligibleStudents.Count} học viên được phân công và {Nominations.Count} đề cử.";
-        }
-        catch (TaskMindApiException exception)
-        {
-            StatusMessage = $"Không thể tải dữ liệu đề cử: {exception.Message}";
-        }
-
-        _isLoaded = true;
-        OnPropertyChanged(nameof(DataNotice));
         OnPropertyChanged(nameof(HasEligibleStudents));
         OnPropertyChanged(nameof(HasNoEligibleStudents));
     }
 
-    private async Task SubmitNominationAsync()
+    private void OnStudentChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(SchoolStudentRecord.AssignedTeacher) or nameof(SchoolStudentRecord.IsArchived))
+            RefreshEligibleStudents();
+    }
+
+    private void SubmitNomination()
     {
         var student = SelectedStudent;
         if (student is null)
@@ -189,53 +170,71 @@ public sealed class TeacherNominationsViewModel : ViewModelBase
             StatusMessage = "Cần xác nhận học viên đã đồng ý chia sẻ hồ sơ với nhà trường và đối tác.";
             return;
         }
+        if (CompanyStudentNominationStore.Nominations.Any(item =>
+                IsCurrentTeacherNomination(item) &&
+                item.StudentCode.Equals(student.StudentCode, StringComparison.OrdinalIgnoreCase) &&
+                item.TargetPosition.Equals(position, StringComparison.OrdinalIgnoreCase) &&
+                item.Status != CompanyStudentNominationStatus.Rejected))
+        {
+            StatusMessage = "Học viên này đã có đề cử còn hiệu lực cho vị trí đó.";
+            return;
+        }
 
-        var request = new CreateStudentNominationApiRequest(
-            student.Id,
-            _teacherId,
-            null,
-            "Teacher",
+        var nomination = new CompanyStudentNomination(
+            Guid.NewGuid(),
+            student.Name,
+            student.StudentCode,
+            "Nhà trường",
+            student.Cohort,
+            student.AcademicYear,
             position,
             skills,
             achievement,
-            true);
-        try
-        {
-            var nominationId = await _api.CreateAsync(_schoolId, request);
-            var nominations = await _api.ListTeacherAsync(_schoolId);
-            Nominations.Clear();
-            foreach (var nomination in nominations)
-                Nominations.Add(ToModel(nomination));
-            SelectedNomination = Nominations.FirstOrDefault(item => item.Id == nominationId);
-            StudentConsentConfirmed = false;
-            StatusMessage = $"Đã gửi đề cử {student.Name} cho vị trí {position} tới nhà trường xem xét.";
-        }
-        catch (TaskMindApiException exception)
-        {
-            StatusMessage = $"Không thể tạo đề cử: {exception.Message}";
-        }
+            $"{TeacherName} · Giảng viên đề cử",
+            DateTime.Now.ToString("dd/MM/yyyy"),
+            CompanyStudentNominationStatus.AwaitingSchoolReview,
+            StudentConsentConfirmed: true);
+        CompanyStudentNominationStore.Nominations.Add(nomination);
+        SelectedNomination = nomination;
+        StudentConsentConfirmed = false;
+        StatusMessage = $"Đã gửi đề cử {student.Name} cho vị trí {position} tới nhà trường xem xét.";
     }
 
-    private static CompanyStudentNomination ToModel(StudentNominationResponse item)
+    private bool IsCurrentTeacherNomination(CompanyStudentNomination nomination) =>
+        nomination.NominatedBy.StartsWith($"{TeacherName} · ", StringComparison.OrdinalIgnoreCase);
+
+    private void OnSharedNominationsChanged(object? sender, NotifyCollectionChangedEventArgs args)
     {
-        if (!Enum.TryParse<CompanyStudentNominationStatus>(item.Status, true, out var status) ||
-            !Enum.IsDefined(status))
-            throw new TaskMindApiException($"API trả về trạng thái đề cử không hợp lệ: {item.Status}.");
-        return new CompanyStudentNomination(
-            item.Id,
-            item.StudentName,
-            item.StudentCode,
-            item.SchoolName,
-            string.Empty,
-            string.Empty,
-            item.TargetPosition,
-            item.Skills,
-            item.Achievement,
-            "Giảng viên đề cử",
-            item.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy", CultureInfo.CurrentCulture),
-            status,
-            string.IsNullOrWhiteSpace(item.DecisionReason) ? null : item.DecisionReason,
-            item.TargetCompanyName,
-            item.StudentConsentConfirmed);
+        if (args.Action == NotifyCollectionChangedAction.Add && args.NewItems is not null)
+        {
+            foreach (CompanyStudentNomination nomination in args.NewItems)
+            {
+                if (!IsCurrentTeacherNomination(nomination))
+                    continue;
+                Nominations.Add(nomination);
+                SelectedNomination = nomination;
+            }
+        }
+        else if (args.Action == NotifyCollectionChangedAction.Replace &&
+                 args.NewItems is not null &&
+                 args.OldItems is not null)
+        {
+            for (var index = 0; index < args.NewItems.Count; index++)
+            {
+                var updated = (CompanyStudentNomination)args.NewItems[index]!;
+                for (var currentIndex = 0; currentIndex < Nominations.Count; currentIndex++)
+                {
+                    if (Nominations[currentIndex].Id != updated.Id)
+                        continue;
+                    Nominations[currentIndex] = updated;
+                    if (SelectedNomination?.Id == updated.Id)
+                        SelectedNomination = updated;
+                    break;
+                }
+            }
+        }
+
+        OnPropertyChanged(nameof(HasNominations));
+        OnPropertyChanged(nameof(HasNoNominations));
     }
 }

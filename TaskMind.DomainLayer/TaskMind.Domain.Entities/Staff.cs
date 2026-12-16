@@ -31,7 +31,6 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
         public Guid CompanyId { get; private set; }
         public virtual Company Company { get; private set; } = default!;
         public bool IsActive { get; private set; } = true;
-        public bool CanManageRecruitment { get; private set; }
 
         /// <summary>Thời điểm rời công ty — đóng băng vĩnh viễn bản ghi này (mục 2.1.1). [MỚI - v2.1]</summary>
         public DateTimeOffset? LeftAtUtc { get; private set; }
@@ -85,7 +84,6 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
             if (!IsActive) return Result.Failure("Nhân sự đã ở trạng thái ngừng hoạt động.");
 
             IsActive = false;
-            CanManageRecruitment = false;
             LeftAtUtc = DateTimeOffset.UtcNow;
 
             AddDomainEvent(new StaffLeftEvent
@@ -97,15 +95,6 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
                 LeftAtUtc = LeftAtUtc.Value
             });
 
-            return Result.Success();
-        }
-
-        public Result SetRecruitmentPermission(bool canManageRecruitment)
-        {
-            if (!IsActive && canManageRecruitment)
-                return Result.Failure("Không thể cấp quyền tuyển dụng cho nhân sự đã ngừng hoạt động.");
-
-            CanManageRecruitment = canManageRecruitment;
             return Result.Success();
         }
     }

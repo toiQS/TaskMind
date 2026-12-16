@@ -2,11 +2,9 @@ using Microsoft.Win32;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.IO;
-using System.Net.Http;
 using System.Text;
 using TaskMind.Apps.Models.Companies;
 using TaskMind.Apps.Models.Conversations;
-using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Companies;
@@ -17,9 +15,8 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
         new("Nhân sự", "Nhân sự trong công ty");
     private static readonly CompanyConversationTargetType CandidateTarget =
         new("Ứng viên", "Ứng viên tuyển dụng");
+    private static readonly ConversationMember CurrentUser = ConversationStore.CompanyAdmin;
 
-    private readonly MessagingApiService _messaging = new();
-    private readonly HashSet<Guid> _sentMessageIds = [];
     private readonly ConversationMessageViewCollection _selectedMessages;
     private Conversation? _selectedConversation;
     private string _newConversationName = string.Empty;
@@ -30,24 +27,31 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
     private string _statusMessage = string.Empty;
     private bool _isCreateDialogOpen;
     private bool _isMembersPanelOpen;
-    private bool _isLoading;
-    private Task? _initializationTask;
 
     public CompanyConversationsViewModel()
     {
-        Conversations = [];
-        _selectedMessages = new ConversationMessageViewCollection(Guid.Empty);
+        Conversations = ConversationStore.CompanyConversations;
+        _selectedConversation = Conversations[0];
+        _selectedMessages = new ConversationMessageViewCollection(CurrentUser.Id);
         _selectedMessages.SetSource(_selectedConversation);
         TargetTypes = [EmployeeTarget, CandidateTarget];
-        ParticipantOptions = [];
+        ParticipantOptions =
+        [
+            new(new(ConversationStore.StaffYenId, "Nguyễn Hoàng Yến", "Quản lý dự án", "Nhân sự"), OnParticipantSelectionChanged),
+            new(new(ConversationStore.StaffKhangId, "Lê Minh Khang", "Quản lý dự án", "Nhân sự"), OnParticipantSelectionChanged),
+            new(new(ConversationStore.StaffBaoId, "Phạm Quốc Bảo", "Thiết kế sản phẩm", "Nhân sự"), OnParticipantSelectionChanged),
+            new(new(ConversationStore.StaffMaiId, "Võ Ngọc Mai", "Kỹ sư phần mềm", "Nhân sự"), OnParticipantSelectionChanged),
+            new(new(ConversationStore.StaffHanId, "Đặng Gia Hân", "Chuyên viên tuyển dụng", "Nhân sự"), OnParticipantSelectionChanged),
+            new(new(ConversationStore.CandidateMinhAnhId, "Nguyễn Minh Anh", "Product Designer", "Ứng viên", "Chờ phỏng vấn"), OnParticipantSelectionChanged),
+            new(new(Guid.NewGuid(), "Trần Quốc Huy", "Backend Developer", "Ứng viên", "Đang phỏng vấn"), OnParticipantSelectionChanged),
+            new(new(Guid.NewGuid(), "Lê Thu Hà", "Product Designer", "Ứng viên", "Đã hoàn thành"), OnParticipantSelectionChanged)
+        ];
         CreateConversationCommand = new RelayCommand(_ => OpenCreateDialog());
-        ConfirmCreateConversationCommand = new AsyncRelayCommand(ConfirmCreateConversationAsync);
+        ConfirmCreateConversationCommand = new RelayCommand(_ => ConfirmCreateConversation());
         CloseCreateDialogCommand = new RelayCommand(_ => CloseCreateDialog());
         ToggleMembersPanelCommand = new RelayCommand(_ => IsMembersPanelOpen = !IsMembersPanelOpen);
-        SendMessageCommand = new AsyncRelayCommand(SendMessageAsync, () => HasMessageText && SelectedConversation is not null);
+        SendMessageCommand = new RelayCommand(_ => SendMessage());
         SelectMentionCommand = new RelayCommand(SelectMention);
-        _isLoading = true;
-        StatusMessage = "Đang tải hội thoại từ máy chủ…";
     }
 
     public ObservableCollection<Conversation> Conversations { get; }
@@ -55,7 +59,8 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
     public ObservableCollection<ConversationParticipantOption> ParticipantOptions { get; }
     public IEnumerable<ConversationParticipantOption> FilteredParticipantOptions =>
         ParticipantOptions.Where(option =>
-            option.Member.Type == SelectedTargetType).ToArray();
+            option.Member.Type == SelectedTargetType &&
+            (SelectedTargetType != CandidateTarget.Key || IsEligibleCandidate(option.Member))).ToArray();
     public ObservableCollection<ConversationMember> MentionSuggestions { get; } = [];
     public ObservableCollection<ConversationMessageView> SelectedMessages => _selectedMessages;
     public bool HasMessages => SelectedConversation?.Messages.Count > 0;
@@ -101,9 +106,7 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
 
             foreach (var option in ParticipantOptions)
                 option.IsSelected = false;
-            DialogMessage = value == CandidateTarget.Key
-                ? "API hiện chỉ hỗ trợ tạo nhóm theo Account ID; hội thoại trực tiếp với ứng viên chưa được hỗ trợ."
-                : string.Empty;
+            DialogMessage = string.Empty;
             OnPropertyChanged(nameof(IsCandidateTarget));
             OnPropertyChanged(nameof(IsEmployeeTarget));
             OnPropertyChanged(nameof(FilteredParticipantOptions));
@@ -147,10 +150,7 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
         private set
         {
             if (SetProperty(ref _statusMessage, value))
-            {
                 OnPropertyChanged(nameof(HasStatusMessage));
-                OnPropertyChanged(nameof(DataNotice));
-            }
         }
     }
 
@@ -167,22 +167,12 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
     }
 
     public RelayCommand CreateConversationCommand { get; }
-    public AsyncRelayCommand ConfirmCreateConversationCommand { get; }
+    public RelayCommand ConfirmCreateConversationCommand { get; }
     public RelayCommand CloseCreateDialogCommand { get; }
     public RelayCommand ToggleMembersPanelCommand { get; }
-    public AsyncRelayCommand SendMessageCommand { get; }
+    public RelayCommand SendMessageCommand { get; }
     public RelayCommand SelectMentionCommand { get; }
-    public string DataNotice => _isLoading
-        ? "ĐANG TẢI HỘI THOẠI TỪ MÁY CHỦ"
-        : "HỘI THOẠI ĐƯỢC ĐỒNG BỘ TỪ MÁY CHỦ";
-
-    public Task InitializeAsync() =>
-        _initializationTask ??= LoadConversationsAsync();
-
-    public Task LoadSelectedConversationAsync() =>
-        !_isLoading && SelectedConversation is { } selected
-            ? LoadMessagesAsync(selected)
-            : Task.CompletedTask;
+    public string DataNotice => "HỘI THOẠI DÙNG CHUNG VỚI NHÂN VIÊN · CHƯA KẾT NỐI API";
 
     private void OnSelectedMessagesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
@@ -201,91 +191,29 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
         IsCreateDialogOpen = true;
     }
 
-    private async Task LoadConversationsAsync()
-    {
-        _isLoading = true;
-        OnPropertyChanged(nameof(DataNotice));
-        try
-        {
-            var groups = await _messaging.ListChatGroupsAsync();
-            Conversations.Clear();
-            var members = new Dictionary<Guid, ConversationMember>();
-            foreach (var group in groups)
-            {
-                var conversationMembers = group.MemberAccountIds
-                    .Select(id => new ConversationMember(
-                        id, MessagingApiService.AccountLabel(id), "Tài khoản", EmployeeTarget.Key))
-                    .ToArray();
-                foreach (var member in conversationMembers)
-                    members.TryAdd(member.Id, member);
-                Conversations.Add(new Conversation(
-                    group.Id,
-                    MessagingApiService.GroupLabel(group.Id),
-                    $"{group.MemberAccountIds.Count} thành viên · {group.CreatedAtUtc.ToLocalTime():dd/MM/yyyy}",
-                    Array.Empty<ConversationMessage>(),
-                    conversationMembers));
-            }
-
-            ParticipantOptions.Clear();
-            foreach (var member in members.Values)
-                ParticipantOptions.Add(new(member, OnParticipantSelectionChanged));
-            SelectedConversation = Conversations.FirstOrDefault();
-            StatusMessage = groups.Count == 0 ? "Máy chủ chưa có hội thoại." : string.Empty;
-            if (SelectedConversation is { } selected)
-                await LoadMessagesAsync(selected);
-        }
-        catch (Exception exception) when (IsExpectedMessagingException(exception))
-        {
-            StatusMessage = $"Không tải được hội thoại: {exception.Message}";
-        }
-        finally
-        {
-            _isLoading = false;
-            OnPropertyChanged(nameof(DataNotice));
-        }
-    }
-
-    private async Task LoadMessagesAsync(Conversation conversation)
-    {
-        try
-        {
-            var group = await _messaging.GetChatGroupAsync(conversation.Id);
-            conversation.Members.Clear();
-            foreach (var id in group.MemberAccountIds)
-                conversation.Members.Add(new ConversationMember(
-                    id, MessagingApiService.AccountLabel(id), "Tài khoản", EmployeeTarget.Key));
-            var messages = await _messaging.ListChatMessagesAsync(conversation.Id);
-            conversation.Messages.Clear();
-            foreach (var message in messages)
-            {
-                conversation.AddMessage(new ConversationMessage(
-                    _sentMessageIds.Contains(message.Id) ? Guid.Empty : message.SenderAccountId,
-                    MessagingApiService.AccountLabel(message.SenderAccountId),
-                    message.Content ?? "[Tin nhắn đã được thu hồi]",
-                    MessagingApiService.TimeLabel(message.SentAtUtc)));
-            }
-            StatusMessage = string.Empty;
-        }
-        catch (Exception exception) when (IsExpectedMessagingException(exception))
-        {
-            StatusMessage = $"Không tải được tin nhắn: {exception.Message}";
-        }
-    }
-
-    private async Task ConfirmCreateConversationAsync()
+    private void ConfirmCreateConversation()
     {
         var selectedMembers = ParticipantOptions
             .Where(option => option.IsSelected)
             .Select(option => option.Member)
             .ToArray();
-        if (IsCandidateTarget)
-        {
-            DialogMessage = "API hiện không hỗ trợ phân loại ứng viên hoặc tạo hội thoại trực tiếp.";
-            return;
-        }
         if (selectedMembers.Length == 0)
         {
-            DialogMessage = "Vui lòng chọn ít nhất một thành viên có trong các hội thoại hiện tại.";
+            DialogMessage = SelectedTargetType == CandidateTarget.Key
+                ? "Vui lòng chọn ứng viên để tạo hội thoại trực tiếp."
+                : "Vui lòng chọn ít nhất một nhân sự để thêm vào hội thoại.";
+            return;
+        }
+
+        if (IsCandidateTarget && selectedMembers.Length != 1)
+        {
+            DialogMessage = "Chỉ có thể chọn một ứng viên để tạo hội thoại trực tiếp.";
+            return;
+        }
+
+        if (IsCandidateTarget && !IsEligibleCandidate(selectedMembers[0]))
+        {
+            DialogMessage = "Chỉ có thể tạo hội thoại trực tiếp với ứng viên đang chờ hoặc đang phỏng vấn.";
             return;
         }
 
@@ -295,20 +223,26 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
             return;
         }
 
-        try
-        {
-            var groupId = await _messaging.CreateChatGroupAsync(selectedMembers.Select(member => member.Id));
-            CloseCreateDialog();
-            await LoadConversationsAsync();
-            SelectedConversation = Conversations.FirstOrDefault(group => group.Id == groupId);
-            if (SelectedConversation is { } selected)
-                await LoadMessagesAsync(selected);
-            StatusMessage = $"Đã tạo nhóm trên máy chủ ({MessagingApiService.GroupLabel(groupId)}). API chưa lưu tên hoặc nội dung nhóm.";
-        }
-        catch (Exception exception) when (IsExpectedMessagingException(exception))
-        {
-            DialogMessage = $"Không tạo được hội thoại: {exception.Message}";
-        }
+        var isDirect = IsCandidateTarget;
+        var name = isDirect ? selectedMembers[0].Name : NewConversationName.Trim();
+        var context = isDirect
+            ? $"Ứng viên · {selectedMembers[0].Role}"
+            : string.IsNullOrWhiteSpace(NewConversationContext)
+                ? "Doanh nghiệp · Nội bộ"
+                : NewConversationContext.Trim();
+        var conversation = new Conversation(
+            Guid.NewGuid(),
+            name,
+            context,
+            Array.Empty<ConversationMessage>(),
+            [CurrentUser, .. selectedMembers],
+            isDirectConversation: isDirect);
+        Conversations.Insert(0, conversation);
+        SelectedConversation = conversation;
+        StatusMessage = isDirect
+            ? $"Đã tạo hội thoại trực tiếp với ứng viên {name} trong bản xem trước."
+            : $"Đã tạo nhóm “{name}” với {selectedMembers.Length} nhân sự trong bản xem trước.";
+        CloseCreateDialog();
     }
 
     private void CloseCreateDialog()
@@ -316,6 +250,9 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
         IsCreateDialogOpen = false;
         DialogMessage = string.Empty;
     }
+
+    private static bool IsEligibleCandidate(ConversationMember member) =>
+        member.InterviewStatus is "Chờ phỏng vấn" or "Đang phỏng vấn";
 
     private void OnParticipantSelectionChanged(ConversationParticipantOption changedOption)
     {
@@ -362,29 +299,19 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
         MessageText = $"{MessageText[..atIndex]}@{member.Name} ";
     }
 
-    private async Task SendMessageAsync()
+    private void SendMessage()
     {
-        if (SelectedConversation is not { } conversation || string.IsNullOrWhiteSpace(MessageText))
+        if (SelectedConversation is not { } conversation)
             return;
 
         var content = MessageText.Trim();
-        try
-        {
-            var messageId = await _messaging.SendMessageAsync(conversation.Id, content);
-            _sentMessageIds.Add(messageId);
-            MessageText = string.Empty;
-            await LoadMessagesAsync(conversation);
-            if (string.IsNullOrWhiteSpace(StatusMessage))
-                StatusMessage = "Tin nhắn đã được gửi.";
-        }
-        catch (Exception exception) when (IsExpectedMessagingException(exception))
-        {
-            StatusMessage = $"Không gửi được tin nhắn: {exception.Message}";
-        }
-    }
+        if (content.Length == 0)
+            return;
 
-    private static bool IsExpectedMessagingException(Exception exception) =>
-        exception is TaskMindApiException or HttpRequestException or TaskCanceledException or
-            TimeoutException or InvalidOperationException;
+        conversation.AddMessage(
+            new ConversationMessage(CurrentUser.Id, "Quản trị viên doanh nghiệp", content,
+                DateTime.Now.ToString("HH:mm")));
+        MessageText = string.Empty;
+    }
 }
 

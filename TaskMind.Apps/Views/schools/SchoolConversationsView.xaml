@@ -32,7 +32,6 @@
                 <Border Background="#111A2A" BorderBrush="#293A52" BorderThickness="1" CornerRadius="12"
                         Padding="10" Margin="0,0,10,0">
                     <ListBox ItemsSource="{Binding Conversations}" SelectedItem="{Binding SelectedConversation}"
-                             SelectionChanged="OnConversationSelectionChanged"
                              Background="Transparent" BorderThickness="0">
                         <ListBox.ItemTemplate>
                             <DataTemplate>

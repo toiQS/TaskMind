@@ -64,8 +64,6 @@ project.fragment.lock.json
 artifacts/
 TaskMind.APIs/.taskmind-seed-credentials.txt
 TaskMind.APIs/.taskmind-seed-credentials.txt.pending
-TaskMind.APIs/.taskmind-seed-credentials.txt.teacher
-TaskMind.APIs/.taskmind-seed-credentials.txt.teacher.pending
 
 # ASP.NET Scaffolding
 ScaffoldingReadMe.txt

@@ -1,5 +1,4 @@
 using System.Windows.Controls;
-using TaskMind.Apps.ViewModels.Schools;
 
 namespace TaskMind.Apps.Views.Schools;
 
@@ -16,12 +15,6 @@ public partial class SchoolOverviewView : UserControl
 public partial class SchoolInformationView : UserControl
 {
     public SchoolInformationView() => InitializeComponent();
-
-    private async void OnLoaded(object sender, System.Windows.RoutedEventArgs e)
-    {
-        if (DataContext is SchoolInformationViewModel viewModel)
-            await viewModel.LoadAsync();
-    }
 }
 
 public partial class SchoolDepartmentsView : UserControl
@@ -36,31 +29,20 @@ public partial class SchoolClassesView : UserControl
 
 public partial class SchoolScheduleView : UserControl
 {
-    public SchoolScheduleView()
-    {
-        InitializeComponent();
-        Loaded += async (_, _) =>
-        {
-            if (DataContext is SchoolScheduleViewModel viewModel)
-                await viewModel.InitializeAsync();
-        };
-    }
+    public SchoolScheduleView() => InitializeComponent();
 }
 
 public partial class SchoolNominationsView : UserControl
 {
-    public SchoolNominationsView()
-    {
-        InitializeComponent();
-        Loaded += async (_, _) =>
-        {
-            if (DataContext is SchoolNominationsViewModel viewModel)
-                await viewModel.InitializeAsync();
-        };
-    }
+    public SchoolNominationsView() => InitializeComponent();
 }
 
 public partial class SchoolSubjectsView : UserControl
 {
     public SchoolSubjectsView() => InitializeComponent();
+}
+
+public partial class SchoolConversationsView : UserControl
+{
+    public SchoolConversationsView() => InitializeComponent();
 }
