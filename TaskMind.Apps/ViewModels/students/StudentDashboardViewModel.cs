@@ -123,28 +123,11 @@ public sealed class StudentDashboardViewModel : RoleDashboardViewModel
                 "Hội thoại",
                 "Trao đổi với giảng viên, nhà trường và thành viên trong nhóm dự án.",
                 [
-                    new("Cuộc trò chuyện", "3", "Giảng viên, nhà trường, nhóm", "H"),
+                    new("Cuộc trò chuyện", StudentProjectConversationStore.Conversations.Count.ToString(), "Giảng viên, nhà trường, nhóm", "H"),
                     new("Tin chưa đọc", "2", "Cần phản hồi", "!")
                 ],
                 isConversation: true,
-                conversations:
-                [
-                    new("Giảng viên lớp .NET", "Lớp Lập trình .NET · Học kỳ I",
-                        ["Cô Minh · Giảng viên", "Nguyễn Minh Anh · Học viên", "Trần Quốc Bảo · Học viên"],
-                        [
-                            new("Cô Minh", "Tài liệu buổi học tiếp theo đã sẵn sàng.", DateTime.Today.AddHours(9)),
-                            new("Bạn", "Em cảm ơn cô, em sẽ xem trước tài liệu ạ.", DateTime.Today.AddHours(9).AddMinutes(12))
-                        ]),
-                    new("Nhóm dự án GreenTech", "Dự án học tập · GreenTech",
-                        ["Nguyễn Minh Anh · Học viên", "Phạm Quốc Bảo · Học viên", "Võ Ngọc Mai · Học viên"],
-                        [
-                            new("Phạm Quốc Bảo", "Bản kiểm thử đã sẵn sàng.", DateTime.Today.AddHours(10)),
-                            new("Bạn", "Mình sẽ xem lại trong hôm nay.", DateTime.Today.AddHours(10).AddMinutes(15))
-                        ]),
-                    new("Phòng Đào tạo", "Thông báo nhà trường",
-                        ["Phòng Đào tạo · Nhà trường", "Nguyễn Minh Anh · Học viên"],
-                        [new("Phòng Đào tạo", "Kế hoạch học kỳ mới đã được cập nhật.", DateTime.Today.AddDays(-1).AddHours(15))])
-                ]),
+                conversations: StudentProjectConversationStore.Conversations),
             "Recruitment" => new StudentSectionViewModel(
                 "Tra cứu tuyển dụng",
                 "Cơ hội thực tập và việc làm được đăng từ quản trị doanh nghiệp.",

@@ -43,6 +43,9 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
             "Công ty GreenTech");
         if (!Enum.IsDefined(CurrentUser.PositionLevel))
             throw new ArgumentOutOfRangeException(nameof(currentUser), "Cấp bậc nhân sự không được hỗ trợ.");
+        if (!project.Members.Any(member =>
+                string.Equals(member.Name, CurrentUser.Name, StringComparison.OrdinalIgnoreCase)))
+            throw new UnauthorizedAccessException("Chỉ thành viên của dự án mới được truy cập dự án này.");
 
         var savedStorage = LoadSavedProjectStaff(project);
         _project = RestoreSavedProjectStorage(project, savedStorage);
@@ -107,11 +110,15 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
                 return;
 
             OnPropertyChanged(nameof(CanManageProgress));
+            OnPropertyChanged(nameof(CanContributeToProject));
             OnPropertyChanged(nameof(CanPromoteSelectedFile));
         }
     }
 
     public StaffUserContext CurrentUser { get; }
+    public bool CanContributeToProject =>
+        Project.Members.Any(member =>
+            string.Equals(member.Name, CurrentUser.Name, StringComparison.OrdinalIgnoreCase));
     public ObservableCollection<StaffProjectEnvironmentViewModel> Environments { get; }
     public ObservableCollection<StaffProjectMilestone> Milestones { get; }
     public ObservableCollection<StaffMilestoneRequirementDraftViewModel> RequirementDrafts { get; }
@@ -693,7 +700,7 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
 
     private void ToggleRequirement(object? parameter)
     {
-        EnsureCanManageProgress();
+        EnsureCanContributeToProject();
         if (parameter is not StaffProjectMilestoneRequirement requirement)
             throw new ArgumentException("Yêu cầu cần cập nhật không hợp lệ.", nameof(parameter));
 
@@ -791,6 +798,12 @@ public sealed class StaffProjectDetailsViewModel : ViewModelBase
     {
         if (!CanManageProgress)
             throw new UnauthorizedAccessException("Bạn chưa được cấp quyền quản lý tiến độ dự án này.");
+    }
+
+    private void EnsureCanContributeToProject()
+    {
+        if (!CanContributeToProject)
+            throw new UnauthorizedAccessException("Chỉ thành viên của dự án mới được cập nhật tiến độ.");
     }
 
     private void CancelProgressDialog()

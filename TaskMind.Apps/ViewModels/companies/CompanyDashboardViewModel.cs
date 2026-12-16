@@ -24,7 +24,7 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
         StaffUserContext? staffUserContext = null,
         IEnumerable<Guid>? authorizedContractCreatorUserIds = null) : base(
         "Quản trị doanh nghiệp",
-        "Quản lý dự án, đội ngũ, tuyển dụng và hoạt động của doanh nghiệp.",
+        "Quản trị thông tin, phê duyệt và giám sát hoạt động doanh nghiệp.",
         Array.Empty<string>(),
         Array.Empty<DashboardMetric>(),
         Array.Empty<DashboardActivity>(),
@@ -66,28 +66,20 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
         [
             new("Overview", "Tổng quan", "T"),
             new("CompanyInfo", "Thông tin công ty", "C"),
-            new("Projects", "Dự án", "D"),
-            new("Staff", "Nhân sự", "N"),
-            new("Recruitment", "Tuyển dụng", "U"),
-            new("Nominations", "Đề cử học viên", "ĐC"),
-            new("Interviews", "Phỏng vấn", "P"),
             new("Contracts", "Hợp đồng", "H"),
-            new("Appointments", "Lịch hẹn", "L"),
             new("Conversations", "Hội thoại", "C"),
             new("CollaborationRequests", "Lời mời & yêu cầu", "Y"),
             new("Reports", "Báo cáo", "B")
         ];
-        if (CanManageSkillAssessments)
-        {
-            var projectIndex = Sections.ToList().FindIndex(section => section.Key == "Projects");
-            Sections.Insert(projectIndex + 1, new("SkillAssessments", "Đánh giá kỹ năng", "K"));
-        }
+        if (CanAccessTraining)
+            Sections.Insert(4, new("Training", "Duyệt đào tạo", "ĐT"));
         if (CanAccessFinancials)
         {
             var reportIndex = Sections.ToList().FindIndex(section => section.Key == "Reports");
             Sections.Insert(reportIndex, new("Financials", "Doanh thu và chi", "₫"));
         }
 
+        GetOrCreateProjectsViewModel();
         _selectedSection = Sections[0];
         _currentSection = CreateSection(_selectedSection.Key);
     }
@@ -98,12 +90,15 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
     public bool CanAccessFinancials =>
         _currentUserId == CompanyInformationViewModel.DemoInitialAdminUserId ||
         _authorizedFinanceUserIds.Contains(_currentUserId);
-    public bool CanManageSkillAssessments =>
-        IsCompanyAdministrator ||
+    public bool CanCreateTraining =>
         _staffUserContext is not null &&
-        (int)_staffUserContext.PositionLevel >= (int)StaffPositionLevel.Manager &&
-        GetOrCreateProjectsViewModel().Projects.Any(IsLedByCurrentStaff);
-
+        _staffUserContext.DepartmentRole == StaffDepartmentRole.Trainer &&
+        _staffUserContext.IsTrainingAssignee;
+    public bool CanReviewTraining => IsCompanyAdministrator;
+    public bool CanAssignTraining =>
+        CanCreateTraining;
+    public bool CanAccessTraining =>
+        CanCreateTraining || CanReviewTraining || CanAssignTraining;
     public CompanyDashboardMenuItem SelectedSection
     {
         get => _selectedSection;
@@ -132,25 +127,25 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
         {
             "Overview" => new CompanyOverviewViewModel(),
             "CompanyInfo" => new CompanyInformationViewModel(_currentUserId),
-            "Projects" => new CompanyProjectsViewModel(),
-            "SkillAssessments" when CanManageSkillAssessments =>
-                new CompanySkillAssessmentsViewModel(GetOrCreateProjectsViewModel().Projects,
-                    IsCompanyAdministrator ? "Quản trị viên doanh nghiệp" : _staffUserContext!.Name,
-                    IsCompanyAdministrator
-                        ? GetOrCreateProjectsViewModel().Projects.ToArray()
-                        : GetOrCreateProjectsViewModel().Projects.Where(IsLedByCurrentStaff).ToArray()),
-            "SkillAssessments" =>
-                throw new UnauthorizedAccessException("Chỉ quản trị doanh nghiệp hoặc quản lý dự án được phân công mới có quyền đánh giá kỹ năng."),
-            "Staff" => new CompanyStaffViewModel(),
-            "Recruitment" => new CompanyRecruitmentViewModel(),
-            "Nominations" => new CompanyNominationsViewModel(
-                CompanyNominationsViewModel.DemoCompanyName),
-            "Interviews" => new CompanyInterviewsViewModel(),
+            "Projects" =>
+                throw new UnauthorizedAccessException("Quản trị doanh nghiệp không quản lý nghiệp vụ dự án."),
+            "Training" when CanAccessTraining =>
+                new CompanyTrainingViewModel(
+                    GetOrCreateProjectsViewModel().Projects,
+                    IsCompanyAdministrator ? "Quản trị doanh nghiệp" : _staffUserContext!.Name,
+                    CanCreateTraining,
+                    CanReviewTraining,
+                    CanAssignTraining),
+            "Training" =>
+                throw new UnauthorizedAccessException("Bạn chưa được cấp quyền xem, duyệt hoặc phân công chương trình đào tạo."),
+            "Staff" =>
+                throw new UnauthorizedAccessException("Hồ sơ nhân sự thuộc phạm vi quản lý của HR."),
             "Contracts" => new CompanyContractsViewModel(
                 IsInitialCompanyRegistrant || _staffUserContext is null ? _currentUserId : Guid.Empty,
                 _authorizedContractCreatorUserIds,
                 ContractPermissions),
-            "Appointments" => new CompanyAppointmentsViewModel(),
+            "Appointments" =>
+                throw new UnauthorizedAccessException("Lịch vận hành thuộc phạm vi PM và HR."),
             "Conversations" => new CompanyConversationsViewModel(),
             "CollaborationRequests" => new CompanyCollaborationRequestsViewModel(),
             "Financials" when CanAccessFinancials =>
@@ -177,16 +172,6 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
         var projects = new CompanyProjectsViewModel();
         _sectionCache.Add("Projects", projects);
         return projects;
-    }
-
-    private bool IsLedByCurrentStaff(CompanyProject project)
-    {
-        if (_staffUserContext is null)
-            return false;
-
-        return project.Members.Any(member =>
-            string.Equals(member.Name, _staffUserContext.Name, StringComparison.OrdinalIgnoreCase) &&
-            member.IsProjectLead);
     }
 
     private void UpdateFinancePermission(Guid userId, bool hasAccess)

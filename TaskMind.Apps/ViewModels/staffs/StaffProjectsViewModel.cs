@@ -112,6 +112,13 @@ public sealed class StaffProjectsViewModel : ViewModelBase
                 CreateUnclonedEnvironments(),
                 IsSourceCloned: false)
         ];
+        if (CurrentUser.DepartmentRole == StaffDepartmentRole.Employee)
+        {
+            foreach (var project in Projects
+                         .Where(project => !IsProjectMember(project, CurrentUser.Name))
+                         .ToArray())
+                Projects.Remove(project);
+        }
         OpenProjectCommand = new RelayCommand(OpenProject);
     }
 
@@ -124,11 +131,17 @@ public sealed class StaffProjectsViewModel : ViewModelBase
 
     private void OpenProject(object? parameter)
     {
-        if (parameter is not StaffProject project)
+        if (parameter is not StaffProject project || !Projects.Contains(project))
             throw new ArgumentException("Dự án cần mở không hợp lệ.", nameof(parameter));
+        if (!IsProjectMember(project, CurrentUser.Name))
+            throw new UnauthorizedAccessException("Chỉ thành viên của dự án mới được truy cập dự án này.");
 
         ProjectOpenRequested?.Invoke(project, CurrentUser);
     }
+
+    private static bool IsProjectMember(StaffProject project, string staffName) =>
+        project.Members.Any(member =>
+            string.Equals(member.Name, staffName, StringComparison.OrdinalIgnoreCase));
 
     public void UpdateProject(StaffProject updatedProject)
     {

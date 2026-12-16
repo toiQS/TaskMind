@@ -22,6 +22,8 @@ public sealed class UserProjectsViewModel : ViewModelBase
     public UserProjectsViewModel()
     {
         _projects = _storage.Load() ?? [];
+        foreach (var project in _projects.Where(project => !project.IsDeleted))
+            UserConversationStore.SyncProjectConversation(project);
         VisibleProjects = [];
         ProjectStatuses = ["Đang thực hiện", "Tạm dừng", "Hoàn thành", "Đã hủy"];
         CreateProjectCommand = new RelayCommand(_ => OpenCreateDialog());
@@ -180,6 +182,7 @@ public sealed class UserProjectsViewModel : ViewModelBase
 
         var now = DateTimeOffset.UtcNow;
         List<UserPersonalProject> updatedProjects;
+        Guid projectIdForConversation;
         var successMessage = "Đã tạo dự án. Mở Chi tiết để chọn thư mục mã nguồn và khởi tạo Drive.";
         if (_editingProjectId is Guid projectId)
         {
@@ -197,20 +200,25 @@ public sealed class UserProjectsViewModel : ViewModelBase
             updatedProjects = _projects
                 .Select(project => project.Id == projectId ? updatedProject : project)
                 .ToList();
+            projectIdForConversation = projectId;
             successMessage = "Đã cập nhật dự án.";
         }
         else
         {
-            updatedProjects = [.. _projects, new UserPersonalProject(
+            var newProject = new UserPersonalProject(
                 Guid.NewGuid(),
                 title,
                 EditedDescription.Trim(),
                 SelectedStatus,
                 now,
-                now)];
+                now);
+            updatedProjects = [.. _projects, newProject];
+            projectIdForConversation = newProject.Id;
         }
 
         SaveProjects(updatedProjects);
+        UserConversationStore.SyncProjectConversation(
+            updatedProjects.Single(project => project.Id == projectIdForConversation));
         StatusMessage = successMessage;
         IsDialogOpen = false;
     }

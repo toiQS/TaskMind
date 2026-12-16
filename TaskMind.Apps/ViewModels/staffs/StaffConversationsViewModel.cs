@@ -12,6 +12,7 @@ public sealed class StaffConversationsViewModel : ViewModelBase
     private static readonly Guid CurrentStaffId = ConversationStore.StaffYenId;
     private readonly ObservableCollection<Conversation> _companyConversations;
     private readonly ConversationMessageViewCollection _selectedMessages;
+    private readonly HashSet<Conversation> _observedConversations = [];
     private Conversation? _selectedConversation;
     private string _messageText = string.Empty;
     private bool _isMembersPanelOpen;
@@ -22,6 +23,8 @@ public sealed class StaffConversationsViewModel : ViewModelBase
         Conversations = [];
         _selectedMessages = new ConversationMessageViewCollection(CurrentStaffId);
         _companyConversations.CollectionChanged += OnCompanyConversationsChanged;
+        foreach (var conversation in _companyConversations)
+            ObserveConversation(conversation);
         RefreshConversations();
         SendMessageCommand = new RelayCommand(_ => SendMessage());
         ToggleMembersPanelCommand = new RelayCommand(_ => IsMembersPanelOpen = !IsMembersPanelOpen);
@@ -39,9 +42,15 @@ public sealed class StaffConversationsViewModel : ViewModelBase
                 return;
 
             if (previous is not null)
+            {
                 previous.Messages.CollectionChanged -= OnSelectedMessagesChanged;
+                previous.Members.CollectionChanged -= OnSelectedMembersChanged;
+            }
             if (value is not null)
+            {
                 value.Messages.CollectionChanged += OnSelectedMessagesChanged;
+                value.Members.CollectionChanged += OnSelectedMembersChanged;
+            }
             _selectedMessages.SetSource(value);
             OnPropertyChanged(nameof(HasMessages));
             OnPropertyChanged(nameof(HasNoMessages));
@@ -73,7 +82,31 @@ public sealed class StaffConversationsViewModel : ViewModelBase
     public RelayCommand ToggleMembersPanelCommand { get; }
     public string DataNotice => "HỘI THOẠI DÙNG CHUNG VỚI DOANH NGHIỆP · BẢN XEM TRƯỚC";
 
-    private void OnCompanyConversationsChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+    private void OnCompanyConversationsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.OldItems is not null)
+            foreach (Conversation conversation in e.OldItems)
+                StopObservingConversation(conversation);
+        if (e.NewItems is not null)
+            foreach (Conversation conversation in e.NewItems)
+                ObserveConversation(conversation);
+
+        RefreshConversations();
+    }
+
+    private void ObserveConversation(Conversation conversation)
+    {
+        if (_observedConversations.Add(conversation))
+            conversation.Members.CollectionChanged += OnConversationMembersChanged;
+    }
+
+    private void StopObservingConversation(Conversation conversation)
+    {
+        if (_observedConversations.Remove(conversation))
+            conversation.Members.CollectionChanged -= OnConversationMembersChanged;
+    }
+
+    private void OnConversationMembersChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
         RefreshConversations();
 
     private void RefreshConversations()
@@ -103,6 +136,9 @@ public sealed class StaffConversationsViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasMessages));
         OnPropertyChanged(nameof(HasNoMessages));
     }
+
+    private void OnSelectedMembersChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        OnPropertyChanged(nameof(SelectedMemberCount));
 
     private void SendMessage()
     {

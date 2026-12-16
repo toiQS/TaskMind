@@ -12,5 +12,6 @@ public sealed record CompanyManagementRecord(
     IReadOnlyList<CompanyManagementDetail> Details,
     IReadOnlyList<CompanyManagementAction> Actions,
     CompanyRecruitmentSalary? RecruitmentSalary = null,
-    string? ElectronicContent = null);
+    string? ElectronicContent = null,
+    CompanyRecruitmentDetails? RecruitmentDetails = null);
 

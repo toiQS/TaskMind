@@ -7,7 +7,15 @@ public sealed record StaffUserContext(
     StaffPositionLevel PositionLevel,
     string CompanyName)
 {
-    public bool CanManageRecruitment => (int)PositionLevel >= (int)StaffPositionLevel.Manager;
+    public StaffDepartmentRole DepartmentRole { get; init; } =
+        (int)PositionLevel >= (int)StaffPositionLevel.Manager
+            ? StaffDepartmentRole.HumanResources
+            : StaffDepartmentRole.Employee;
+    public bool IsTrainingAssignee { get; init; }
+
+    public bool CanManageRecruitment =>
+        DepartmentRole == StaffDepartmentRole.HumanResources &&
+        (int)PositionLevel >= (int)StaffPositionLevel.Manager;
     public string PositionLevelLabel => PositionLevel switch
     {
         StaffPositionLevel.Staff => "Nhân viên",

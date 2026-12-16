@@ -22,7 +22,12 @@ public sealed class StudentIndependentProject : ViewModelBase
         CreatedAt = createdAt;
         Members = [owner];
         Invitations = [];
-        Members.CollectionChanged += (_, _) => OnPropertyChanged(nameof(MemberCount));
+        Members.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(MemberCount));
+            Project.UpdateMembers(Members.Select(member =>
+                new StudentProjectMember(member.Name, member.Role, GetInitials(member.Name))));
+        };
         Invitations.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(HasInvitations));
@@ -40,5 +45,16 @@ public sealed class StudentIndependentProject : ViewModelBase
     public int MemberCount => Members.Count;
     public bool HasInvitations => Invitations.Count > 0;
     public bool HasNoInvitations => !HasInvitations;
+
+    private static string GetInitials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length switch
+        {
+            0 => "HV",
+            1 => parts[0][..Math.Min(2, parts[0].Length)].ToUpperInvariant(),
+            _ => $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant()
+        };
+    }
 }
 

@@ -5,55 +5,118 @@ namespace TaskMind.Apps.ViewModels;
 
 public sealed class RoleSelectionViewModel : ViewModelBase
 {
-    private RoleOption? _selectedRole;
-    private string _statusMessage = string.Empty;
+    private RoleOption? _selectedScope;
+    private string _headerTitle = "Chọn phạm vi";
+    private string _headerDescription = "Chọn khu vực bạn muốn truy cập.";
 
     public RoleSelectionViewModel()
     {
-        Roles = new ObservableCollection<RoleOption>
-        {
-            new("Admin", "Quản trị hệ thống", "Quản lý và cấu hình toàn bộ hệ thống.", "A"),
-            new("AdminCompany", "Quản trị doanh nghiệp", "Quản lý tổ chức và hoạt động doanh nghiệp.", "D"),
-            new("AdminSchool", "Quản trị trường học", "Quản lý trường học và cộng đồng học tập.", "T"),
-            new("Staff", "Nhân viên", "Tham gia công việc và hoạt động của tổ chức.", "N"),
-            new("Teacher", "Giáo viên", "Tạo nội dung và đồng hành cùng người học.", "G"),
-            new("Student", "Học viên", "Học tập, rèn luyện kỹ năng và theo dõi tiến độ.", "H"),
-            new("User", "Người dùng", "Khám phá các tính năng cá nhân của TaskMind.", "U")
-        };
+        Scopes =
+        [
+            new("System", "Hệ thống", "Quản trị và cấu hình nền tảng TaskMind.", "HT"),
+            new("Company", "Công ty", "Quản lý doanh nghiệp, nhân sự và dự án.", "CT"),
+            new("School", "Trường học", "Quản lý hoạt động giảng dạy và học tập.", "TH"),
+            new("Personal", "Cá nhân", "Truy cập không gian và hoạt động cá nhân.", "CN")
+        ];
 
-        ContinueCommand = new RelayCommand(_ => Continue());
+        SelectScopeCommand = new RelayCommand(SelectScope);
+        SelectRoleCommand = new RelayCommand(SelectRole);
+        BackToScopesCommand = new RelayCommand(_ => BackToScopes());
     }
 
-    public ObservableCollection<RoleOption> Roles { get; }
-
-    public RoleOption? SelectedRole
+    public ObservableCollection<RoleOption> Scopes { get; }
+    public ObservableCollection<RoleOption> AvailableRoles { get; } = [];
+    public bool IsSelectingScope => SelectedScope is null;
+    public bool IsSelectingRole => SelectedScope is not null;
+    public string HeaderTitle
     {
-        get => _selectedRole;
-        set
+        get => _headerTitle;
+        private set => SetProperty(ref _headerTitle, value);
+    }
+    public string HeaderDescription
+    {
+        get => _headerDescription;
+        private set => SetProperty(ref _headerDescription, value);
+    }
+    public RoleOption? SelectedScope
+    {
+        get => _selectedScope;
+        private set
         {
-            if (SetProperty(ref _selectedRole, value))
-                StatusMessage = string.Empty;
+            if (!SetProperty(ref _selectedScope, value))
+                return;
+            OnPropertyChanged(nameof(IsSelectingScope));
+            OnPropertyChanged(nameof(IsSelectingRole));
         }
     }
 
-    public string StatusMessage
-    {
-        get => _statusMessage;
-        private set => SetProperty(ref _statusMessage, value);
-    }
-
+    public RelayCommand SelectScopeCommand { get; }
+    public RelayCommand SelectRoleCommand { get; }
+    public RelayCommand BackToScopesCommand { get; }
     public event Action<RoleOption>? RoleSelected;
 
-    public RelayCommand ContinueCommand { get; }
-
-    private void Continue()
+    private void SelectScope(object? parameter)
     {
-        if (SelectedRole is null)
-        {
-            StatusMessage = "Vui lòng chọn một vai trò để tiếp tục.";
-            return;
-        }
+        if (parameter is not RoleOption scope || !Scopes.Contains(scope))
+            throw new ArgumentException("Phạm vi truy cập không hợp lệ.", nameof(parameter));
 
-        RoleSelected?.Invoke(SelectedRole);
+        switch (scope.Value)
+        {
+            case "System":
+                NavigateToRole(new("Admin", "Quản trị hệ thống", "Quản lý và cấu hình nền tảng TaskMind.", "HT"));
+                return;
+            case "Personal":
+                NavigateToRole(new("User", "Cá nhân", "Truy cập không gian và hoạt động cá nhân.", "CN"));
+                return;
+            case "Company":
+                ShowRoles(scope,
+                [
+                    new("AdminCompany", "Quản trị", "Quản lý và phê duyệt hoạt động doanh nghiệp.", "QT"),
+                    new("StaffPM", "PM · Kỹ thuật", "Quản lý dự án kỹ thuật và đánh giá kỹ năng đội dự án.", "PM"),
+                    new("StaffHR", "HR · Nhân sự", "Quản lý đội ngũ, tuyển dụng và phỏng vấn.", "HR"),
+                    new("Trainer", "Đào tạo", "Đề xuất chương trình mới và giao cho nhân sự cần đào tạo.", "ĐT"),
+                    new("Staff", "Nhân viên", "Tham gia dự án và theo dõi chương trình được giao.", "NV")
+                ]);
+                return;
+            case "School":
+                ShowRoles(scope,
+                [
+                    new("AdminSchool", "Quản trị", "Quản lý tổ chức và hoạt động của trường.", "QT"),
+                    new("Teacher", "Giảng viên", "Tổ chức giảng dạy và đồng hành cùng học viên.", "GV"),
+                    new("Student", "Học viên", "Tham gia lớp học và theo dõi tiến độ học tập.", "HV")
+                ]);
+                return;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(scope), scope.Value, "Phạm vi truy cập không được hỗ trợ.");
+        }
     }
+
+    private void ShowRoles(RoleOption scope, IEnumerable<RoleOption> roles)
+    {
+        SelectedScope = scope;
+        AvailableRoles.Clear();
+        foreach (var role in roles)
+            AvailableRoles.Add(role);
+        HeaderTitle = $"Chọn vai trò · {scope.Title}";
+        HeaderDescription = $"Chọn vai trò bạn muốn sử dụng trong phạm vi {scope.Title.ToLowerInvariant()}.";
+    }
+
+    private void SelectRole(object? parameter)
+    {
+        if (parameter is not RoleOption role || !AvailableRoles.Contains(role))
+            throw new ArgumentException("Vai trò không hợp lệ trong phạm vi đã chọn.", nameof(parameter));
+
+        NavigateToRole(role);
+    }
+
+    private void BackToScopes()
+    {
+        SelectedScope = null;
+        AvailableRoles.Clear();
+        HeaderTitle = "Chọn phạm vi";
+        HeaderDescription = "Chọn khu vực bạn muốn truy cập.";
+    }
+
+    private void NavigateToRole(RoleOption role) =>
+        RoleSelected?.Invoke(role);
 }

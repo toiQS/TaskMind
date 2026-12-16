@@ -1,0 +1,651 @@
+<UserControl x:Class="TaskMind.Apps.Views.Companies.CompanyTrainingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Background="#0B1220">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="32,26,34,32">
+                <Grid>
+                    <StackPanel>
+                        <TextBlock Text="Đào tạo thành viên mới"
+                                   Foreground="#EAF1FA"
+                                   FontSize="25"
+                                   FontWeight="Bold" />
+                        <TextBlock Text="Tạo lộ trình gắn với dự án, gửi duyệt và phân công sau khi được thông qua."
+                                   Foreground="#9AAAC2"
+                                   FontSize="13"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0" />
+                    </StackPanel>
+                    <Border HorizontalAlignment="Right"
+                            VerticalAlignment="Top"
+                            Background="#142743"
+                            BorderBrush="#293A52"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="11,7">
+                        <TextBlock Text="{Binding AccessRoleLabel}"
+                                   Foreground="#BBD9FF"
+                                   FontSize="10"
+                                   FontWeight="SemiBold" />
+                    </Border>
+                </Grid>
+
+                <Border Background="#101F34"
+                        BorderBrush="#21436B"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="12,9"
+                        Margin="0,18,0,16">
+                    <TextBlock Text="{Binding Notice}"
+                               Foreground="#78B8FF"
+                               FontSize="11"
+                               TextWrapping="Wrap" />
+                </Border>
+
+                <UniformGrid Columns="3" Margin="0,0,0,18">
+                    <Border Background="#0F1929"
+                            BorderBrush="#1F3048"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="15"
+                            Margin="0,0,10,0">
+                        <StackPanel>
+                            <TextBlock Text="CHỜ DUYỆT"
+                                       Foreground="#9AAAC2"
+                                       FontSize="10"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding PendingCount}"
+                                       Foreground="#F6C76B"
+                                       FontSize="24"
+                                       FontWeight="Bold"
+                                       Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Background="#0F1929"
+                            BorderBrush="#1F3048"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="15"
+                            Margin="5,0">
+                        <StackPanel>
+                            <TextBlock Text="ĐÃ ĐÁNH SỐ"
+                                       Foreground="#9AAAC2"
+                                       FontSize="10"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding ApprovedCount}"
+                                       Foreground="#6ED3A2"
+                                       FontSize="24"
+                                       FontWeight="Bold"
+                                       Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Background="#0F1929"
+                            BorderBrush="#1F3048"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="15"
+                            Margin="10,0,0,0">
+                        <StackPanel>
+                            <TextBlock Text="THÀNH VIÊN ĐƯỢC GIAO"
+                                       Foreground="#9AAAC2"
+                                       FontSize="10"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding AssignedNewHireCount}"
+                                       Foreground="#78B8FF"
+                                       FontSize="24"
+                                       FontWeight="Bold"
+                                       Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="{Binding CreateColumnWidth}" />
+                        <ColumnDefinition Width="1.5*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0"
+                            Background="#0F1929"
+                            BorderBrush="#1F3048"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="18"
+                            Margin="0,0,12,0">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding CanCreateTraining}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel>
+                            <TextBlock Text="Tạo chương trình"
+                                       Foreground="#EAF1FA"
+                                       FontSize="16"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Text="Chương trình mới sẽ được gửi vào hàng đợi duyệt."
+                                       Foreground="#8293AB"
+                                       FontSize="11"
+                                       TextWrapping="Wrap"
+                                       Margin="0,4,0,16" />
+
+                            <TextBlock Text="Tên chương trình"
+                                       Foreground="#B9C7D9"
+                                       FontSize="11"
+                                       FontWeight="SemiBold" />
+                            <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}"
+                                     Margin="0,6,0,12"
+                                     Padding="10,8"
+                                     Background="#111A2A"
+                                     Foreground="#EAF1FA"
+                                     BorderBrush="#293A52"
+                                     BorderThickness="1"
+                                     FontSize="12" />
+
+                            <TextBlock Text="Chủ đề"
+                                       Foreground="#B9C7D9"
+                                       FontSize="11"
+                                       FontWeight="SemiBold" />
+                            <TextBox Text="{Binding Topic, UpdateSourceTrigger=PropertyChanged}"
+                                     Margin="0,6,0,12"
+                                     Padding="10,8"
+                                     Background="#111A2A"
+                                     Foreground="#EAF1FA"
+                                     BorderBrush="#293A52"
+                                     BorderThickness="1"
+                                     FontSize="12" />
+
+                            <TextBlock Text="Yêu cầu / đầu ra cần đạt"
+                                       Foreground="#B9C7D9"
+                                       FontSize="11"
+                                       FontWeight="SemiBold" />
+                            <TextBox Text="{Binding Requirements, UpdateSourceTrigger=PropertyChanged}"
+                                     Margin="0,6,0,12"
+                                     Padding="10,8"
+                                     MinHeight="76"
+                                     AcceptsReturn="True"
+                                     TextWrapping="Wrap"
+                                     VerticalScrollBarVisibility="Auto"
+                                     Background="#111A2A"
+                                     Foreground="#EAF1FA"
+                                     BorderBrush="#293A52"
+                                     BorderThickness="1"
+                                     FontSize="12" />
+
+                            <TextBlock Text="Dự án trong lộ trình"
+                                       Foreground="#B9C7D9"
+                                       FontSize="11"
+                                       FontWeight="SemiBold" />
+                            <ItemsControl ItemsSource="{Binding Projects}" Margin="0,6,0,14">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox Content="{Binding Name}"
+                                                  IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                  Foreground="#D6E0EE"
+                                                  FontSize="11"
+                                                  Margin="0,4"
+                                                  Focusable="False" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <Button Content="Gửi duyệt chương trình"
+                                    Command="{Binding SubmitProgramCommand}"
+                                    IsEnabled="{Binding CanSubmit}"
+                                    Padding="12,10"
+                                    Background="#2563EB"
+                                    Foreground="White"
+                                    BorderThickness="0"
+                                    FontSize="12"
+                                    FontWeight="SemiBold"
+                                    Cursor="Hand" />
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Grid.Column="1">
+                        <Grid Margin="4,0,4,10">
+                            <StackPanel>
+                                <TextBlock Text="Danh sách chương trình"
+                                           Foreground="#EAF1FA"
+                                           FontSize="16"
+                                           FontWeight="SemiBold" />
+                                <TextBlock Text="Thông tin chi tiết, trạng thái duyệt và người nhận được hiển thị tại đây."
+                                           Foreground="#8293AB"
+                                           FontSize="11"
+                                           TextWrapping="Wrap"
+                                           Margin="0,4,0,0" />
+                            </StackPanel>
+                            <Border HorizontalAlignment="Right"
+                                    VerticalAlignment="Top"
+                                    Background="#18263B"
+                                    CornerRadius="8"
+                                    Padding="9,5">
+                                <TextBlock Text="{Binding Programs.Count, StringFormat={}{0} chương trình}"
+                                           Foreground="#B9C7D9"
+                                           FontSize="10" />
+                            </Border>
+                        </Grid>
+
+                        <ItemsControl ItemsSource="{Binding Programs}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#0F1929"
+                                            BorderBrush="#1F3048"
+                                            BorderThickness="1"
+                                            CornerRadius="11"
+                                            Padding="16"
+                                            Margin="0,0,0,10">
+                                        <StackPanel>
+                                            <Grid>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}"
+                                                               Foreground="#EAF1FA"
+                                                               FontSize="14"
+                                                               FontWeight="SemiBold"
+                                                               TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding Topic}"
+                                                               Foreground="#78B8FF"
+                                                               FontSize="11"
+                                                               Margin="0,4,0,0" />
+                                                </StackPanel>
+                                                <Border HorizontalAlignment="Right"
+                                                        VerticalAlignment="Top"
+                                                        Background="#18263B"
+                                                        CornerRadius="8"
+                                                        Padding="9,5"
+                                                        Margin="10,0,0,0">
+                                                    <TextBlock Text="{Binding Status}"
+                                                               Foreground="#F6C76B"
+                                                               FontSize="10"
+                                                               FontWeight="SemiBold" />
+                                                </Border>
+                                            </Grid>
+
+                                            <TextBlock Text="{Binding Requirements}"
+                                                       Foreground="#B9C7D9"
+                                                       FontSize="11"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,12,0,10" />
+
+                                            <WrapPanel>
+                                                <TextBlock Text="DỰ ÁN  "
+                                                           Foreground="#60728C"
+                                                           FontSize="9"
+                                                           FontWeight="SemiBold"
+                                                           Margin="0,3,6,0" />
+                                                <TextBlock Text="{Binding ProjectSummary}"
+                                                           Foreground="#9AAAC2"
+                                                           FontSize="10"
+                                                           TextWrapping="Wrap"
+                                                           Margin="0,2,0,0" />
+                                            </WrapPanel>
+
+                                            <Grid Margin="0,10,0,0">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding CreatorName, StringFormat=Người tạo: {0}}"
+                                                               Foreground="#8293AB"
+                                                               FontSize="10" />
+                                                    <TextBlock Text="{Binding TargetNewHire, StringFormat=Thành viên mới: {0}}"
+                                                               Foreground="#8293AB"
+                                                               FontSize="10"
+                                                               Margin="0,3,0,0">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsAssigned}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Visible" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding CreatedAt, StringFormat=Ngày tạo: {0}}"
+                                                               Foreground="#8293AB"
+                                                               FontSize="10"
+                                                               Margin="0,3,0,0" />
+                                                    <TextBlock Text="{Binding SequenceLabel}"
+                                                               Foreground="#6ED3A2"
+                                                               FontSize="10"
+                                                               FontWeight="SemiBold"
+                                                               Margin="0,4,0,0">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsApproved}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Visible" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                                <StackPanel HorizontalAlignment="Right"
+                                                            VerticalAlignment="Center"
+                                                            Orientation="Horizontal">
+                                                    <StackPanel.Style>
+                                                        <Style TargetType="StackPanel">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                            <Style.Triggers>
+                                                                <MultiDataTrigger>
+                                                                    <MultiDataTrigger.Conditions>
+                                                                        <Condition Binding="{Binding IsPendingReview}" Value="True" />
+                                                                        <Condition Binding="{Binding DataContext.CanReviewTraining, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" />
+                                                                    </MultiDataTrigger.Conditions>
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                </MultiDataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </StackPanel.Style>
+                                                    <Button Content="Không duyệt"
+                                                            Command="{Binding DataContext.RejectProgramCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}"
+                                                            Background="#3A2028"
+                                                            Foreground="#FF9B9B"
+                                                            BorderBrush="#63323A"
+                                                            BorderThickness="1"
+                                                            Padding="10,7"
+                                                            FontSize="10"
+                                                            Margin="0,0,7,0"
+                                                            Cursor="Hand" />
+                                                    <Button Content="Duyệt"
+                                                            Command="{Binding DataContext.ApproveProgramCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}"
+                                                            Background="#145A3A"
+                                                            Foreground="#8BE0B0"
+                                                            BorderBrush="#26734E"
+                                                            BorderThickness="1"
+                                                            Padding="10,7"
+                                                            FontSize="10"
+                                                            Cursor="Hand" />
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <Button Content="Xem chi tiết chương trình"
+                                                    Command="{Binding DataContext.OpenProgramDetailsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    HorizontalAlignment="Right"
+                                                    Background="Transparent"
+                                                    Foreground="#78B8FF"
+                                                    BorderThickness="0"
+                                                    Padding="4,7"
+                                                    FontSize="10"
+                                                    Cursor="Hand"
+                                                    Margin="0,6,0,0" />
+
+                                            <StackPanel Margin="0,10,0,0"
+                                                        Orientation="Horizontal">
+                                                <StackPanel.Style>
+                                                    <Style TargetType="StackPanel">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <MultiDataTrigger>
+                                                                <MultiDataTrigger.Conditions>
+                                                                    <Condition Binding="{Binding IsAwaitingAssignment}" Value="True" />
+                                                                    <Condition Binding="{Binding DataContext.CanAssignTraining, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" />
+                                                                </MultiDataTrigger.Conditions>
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </MultiDataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </StackPanel.Style>
+                                                <TextBlock Text="Giao cho"
+                                                           Foreground="#B9C7D9"
+                                                           FontSize="10"
+                                                           VerticalAlignment="Center"
+                                                           Margin="0,0,8,0" />
+                                                <ComboBox ItemsSource="{Binding DataContext.NewHireOptions, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                          SelectedItem="{Binding SelectedNewHire, Mode=TwoWay}"
+                                                          Width="150"
+                                                          Padding="7,5"
+                                                          Background="#111A2A"
+                                                          Foreground="#EAF1FA"
+                                                          BorderBrush="#293A52"
+                                                          FontSize="10"
+                                                          Margin="0,0,8,0" />
+                                                <Button Content="Giao việc"
+                                                        Command="{Binding DataContext.AssignProgramCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Background="#145A3A"
+                                                        Foreground="#8BE0B0"
+                                                        BorderBrush="#26734E"
+                                                        BorderThickness="1"
+                                                        Padding="10,6"
+                                                        FontSize="10"
+                                                        Cursor="Hand" />
+                                            </StackPanel>
+
+                                            <TextBlock Text="{Binding ReviewNote, StringFormat=Ghi chú: {0}}"
+                                                       Foreground="#F6C76B"
+                                                       FontSize="10"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,8,0,0">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding HasReviewNote}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Panel.ZIndex="10"
+                Background="#B80B1220"
+                Padding="24">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsDetailsOpen}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <Border MaxWidth="760"
+                    MaxHeight="720"
+                    Background="#0F1929"
+                    BorderBrush="#35506F"
+                    BorderThickness="1"
+                    CornerRadius="16"
+                    Padding="22"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <Grid>
+                            <StackPanel Margin="0,0,80,0">
+                                <TextBlock Text="{Binding SelectedProgram.Title}"
+                                           Foreground="#EAF1FA"
+                                           FontSize="20"
+                                           FontWeight="Bold"
+                                           TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding SelectedProgram.Topic}"
+                                           Foreground="#78B8FF"
+                                           FontSize="12"
+                                           TextWrapping="Wrap"
+                                           Margin="0,5,0,0" />
+                            </StackPanel>
+                            <Button Content="Đóng"
+                                    Command="{Binding CloseProgramDetailsCommand}"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Top"
+                                    Background="#18263B"
+                                    Foreground="#D6E0EE"
+                                    BorderBrush="#293A52"
+                                    BorderThickness="1"
+                                    Padding="10,6"
+                                    FontSize="10"
+                                    Cursor="Hand" />
+                        </Grid>
+
+                        <WrapPanel Margin="0,16,0,0">
+                            <Border Background="#18263B"
+                                    CornerRadius="8"
+                                    Padding="10,6"
+                                    Margin="0,0,8,8">
+                                <TextBlock Text="{Binding SelectedProgram.Status}"
+                                           Foreground="#F6C76B"
+                                           FontSize="10"
+                                           FontWeight="SemiBold" />
+                            </Border>
+                            <Border Background="#145A3A"
+                                    CornerRadius="8"
+                                    Padding="10,6"
+                                    Margin="0,0,8,8">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedProgram.IsApproved}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock Text="{Binding SelectedProgram.SequenceLabel}"
+                                           Foreground="#8BE0B0"
+                                           FontSize="10"
+                                           FontWeight="SemiBold" />
+                            </Border>
+                        </WrapPanel>
+
+                        <Grid Margin="0,4,0,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="{Binding SelectedProgram.CreatorName, StringFormat=Người tạo: {0}}"
+                                           Foreground="#9AAAC2"
+                                           FontSize="11" />
+                                <TextBlock Text="{Binding SelectedProgram.CreatedAt, StringFormat=Ngày tạo: {0}}"
+                                           Foreground="#9AAAC2"
+                                           FontSize="11"
+                                           Margin="0,5,0,0" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{Binding SelectedProgram.AssignmentLabel, StringFormat=Thành viên mới: {0}}"
+                                           Foreground="#9AAAC2"
+                                           FontSize="11" />
+                                <TextBlock Text="{Binding SelectedProgram.ProjectSummary, StringFormat=Dự án: {0}}"
+                                           Foreground="#9AAAC2"
+                                           FontSize="11"
+                                           TextWrapping="Wrap"
+                                           Margin="0,5,0,0" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Background="#111A2A"
+                                BorderBrush="#293A52"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="14"
+                                Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="YÊU CẦU / ĐẦU RA CẦN ĐẠT"
+                                           Foreground="#8293AB"
+                                           FontSize="10"
+                                           FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding SelectedProgram.Requirements}"
+                                           Foreground="#D6E0EE"
+                                           FontSize="12"
+                                           TextWrapping="Wrap"
+                                           Margin="0,7,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <Grid Margin="0,0,0,8">
+                            <TextBlock Text="ĐẦU VIỆC THEO DỰ ÁN"
+                                       Foreground="#9AAAC2"
+                                       FontSize="10"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding SelectedProgram.ProgressPercent, StringFormat={}{0}% hoàn thành}"
+                                       Foreground="#6ED3A2"
+                                       FontSize="10"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                        <ProgressBar Value="{Binding SelectedProgram.ProgressPercent, Mode=OneWay}"
+                                     Maximum="100"
+                                     Height="7"
+                                     Background="#1B2A3D"
+                                     Foreground="#39B980"
+                                     BorderThickness="0"
+                                     Margin="0,0,0,10" />
+                        <ItemsControl ItemsSource="{Binding SelectedProgram.Steps}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#111A2A"
+                                            CornerRadius="8"
+                                            Padding="12,10"
+                                            Margin="0,4,0,0">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding ProjectName}"
+                                                           Foreground="#78B8FF"
+                                                           FontSize="10"
+                                                           FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding Requirement}"
+                                                           Foreground="#D6E0EE"
+                                                           FontSize="11"
+                                                           TextWrapping="Wrap"
+                                                           Margin="0,4,8,0" />
+                                            </StackPanel>
+                                            <CheckBox Grid.Column="1"
+                                                      IsChecked="{Binding IsCompleted}"
+                                                      IsEnabled="False"
+                                                      VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Text="{Binding SelectedProgram.ReviewNote, StringFormat=Ghi chú duyệt: {0}}"
+                                   Foreground="#F6C76B"
+                                   FontSize="10"
+                                   TextWrapping="Wrap"
+                                   Margin="0,10,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedProgram.HasReviewNote}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Border>
+    </Grid>
+</UserControl>

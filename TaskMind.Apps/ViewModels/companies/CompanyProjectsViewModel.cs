@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Net.Http;
 using TaskMind.Apps.Models.Companies;
+using TaskMind.Apps.Models.Conversations;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Companies;
@@ -11,6 +12,8 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
 {
     internal static readonly Guid PreviewProjectOneId = Guid.NewGuid();
     internal static readonly Guid PreviewProjectTwoId = Guid.NewGuid();
+    private static readonly Guid PreviewProjectThreeId = Guid.NewGuid();
+    private static readonly Guid PreviewProjectFourId = Guid.NewGuid();
     private readonly LocalStorage<List<CompanyProject>> _storage =
         new("company_projects", AppPath);
 
@@ -35,6 +38,8 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
         var storedProjects = _storage.Load();
         Projects = new ObservableCollection<CompanyProject>(
             storedProjects is { Count: > 0 } ? storedProjects : CreatePreviewProjects());
+        foreach (var project in Projects)
+            SyncProjectConversation(project);
         _selectedProject = Projects[0];
         ProjectMemberOptions = [];
         CreateProjectCommand = new RelayCommand(_ => OpenCreateProjectDialog());
@@ -275,6 +280,7 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
             members);
         Projects.Insert(0, project);
         PersistProjects();
+        SyncProjectConversation(project);
         SelectedProject = project;
         StatusMessage = $"Đã tạo dự án “{title}”. Chọn thư mục mã nguồn trong chi tiết dự án để khởi tạo Drive.";
         CloseDialog();
@@ -534,10 +540,14 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
 
         Projects[index] = updatedProject;
         PersistProjects();
+        SyncProjectConversation(updatedProject);
         SelectedProject = updatedProject;
     }
 
     private void PersistProjects() => _storage.Save(Projects.ToList());
+
+    private static void SyncProjectConversation(CompanyProject project) =>
+        ConversationStore.SyncCompanyProjectConversation(project.Id, project.Title, project.Members);
 
     private static List<CompanyProject> CreatePreviewProjects() =>
     [
@@ -562,7 +572,7 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
                 new("Trần Minh Phúc", "Project Manager"),
                 new("Đặng Gia Hân", "Member")
             ]),
-        new(Guid.NewGuid(), "Cổng thông tin nội bộ",
+        new(PreviewProjectThreeId, "Cổng thông tin nội bộ",
             "Xây dựng cổng thông tin nội bộ phục vụ hoạt động và truyền thông doanh nghiệp.",
             "Chuyển đổi số",
             CompanyProjectStatus.Paused,
@@ -571,7 +581,7 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
                 new("Nguyễn Hoàng Yến", "Owner"),
                 new("Lê Minh Khang", "Project Manager")
             ]),
-        new(Guid.NewGuid(), "Ứng dụng chăm sóc khách hàng",
+        new(PreviewProjectFourId, "Ứng dụng chăm sóc khách hàng",
             "Nâng cấp trải nghiệm hỗ trợ và chăm sóc khách hàng.",
             "Sản phẩm",
             CompanyProjectStatus.Completed,

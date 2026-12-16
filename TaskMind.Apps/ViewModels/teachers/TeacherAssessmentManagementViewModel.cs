@@ -6,6 +6,7 @@ using TaskMind.Apps.Models.Schools;
 using TaskMind.Apps.Models.Students;
 using TaskMind.Apps.Models.Teachers;
 using TaskMind.Apps.Utilities;
+using TaskMind.Apps.ViewModels.Students;
 using TaskMind.Apps.ViewModels.Schools;
 
 namespace TaskMind.Apps.ViewModels.Teachers;
@@ -550,6 +551,8 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
             team.Status = TeacherProjectTeamStatus.Approved;
             team.ReviewNote = "Nhóm đã được giảng viên duyệt.";
             team.Project?.UpdateStatus(team.StatusLabel);
+            if (team.Project is not null)
+                StudentProjectConversationStore.SyncProjectConversation(team.Project);
             StatusMessage = $"Đã duyệt nhóm của {team.LeaderName}.";
         }
         else if (action == "Reject")

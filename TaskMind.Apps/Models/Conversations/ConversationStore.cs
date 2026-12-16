@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using TaskMind.Apps.Models.Companies;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.Models.Conversations;
@@ -19,6 +20,16 @@ public static class ConversationStore
     public static readonly Guid TeacherTranMinhId = Guid.NewGuid();
     public static readonly Guid StudentMinhAnhId = Guid.NewGuid();
     public static readonly Guid SchoolQuocLongId = Guid.NewGuid();
+    private const string CompanyProjectScope = "Company";
+    private static readonly object CompanyMemberIdsLock = new();
+    private static readonly Dictionary<string, Guid> CompanyMemberIds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Nguyễn Hoàng Yến"] = StaffYenId,
+        ["Phạm Quốc Bảo"] = StaffBaoId,
+        ["Võ Ngọc Mai"] = StaffMaiId,
+        ["Lê Minh Khang"] = StaffKhangId,
+        ["Đặng Gia Hân"] = StaffHanId
+    };
 
     public static ConversationMember CompanyAdmin { get; } =
         new(CompanyAdminId, "Quản trị viên doanh nghiệp", "Quản trị viên", "Nhân sự");
@@ -94,4 +105,61 @@ public static class ConversationStore
                 new(SchoolQuocLongId, "Lê Quốc Long", "Nhà trường", "Nhà trường", null, "Phòng Đào tạo")
             ])
     ];
+
+    public static void SyncCompanyProjectConversation(
+        Guid projectId,
+        string projectName,
+        IEnumerable<CompanyProjectMember> projectMembers)
+    {
+        if (projectId == Guid.Empty)
+            throw new ArgumentException("Mã dự án không hợp lệ.", nameof(projectId));
+        ArgumentException.ThrowIfNullOrWhiteSpace(projectName);
+        ArgumentNullException.ThrowIfNull(projectMembers);
+
+        var members = projectMembers
+            .Select(member => new ConversationMember(
+                GetCompanyMemberId(member.Name),
+                member.Name,
+                member.Role,
+                "Nhân sự"))
+            .ToArray();
+        if (members.Length == 0)
+            throw new ArgumentException("Dự án phải có ít nhất một thành viên.", nameof(projectMembers));
+
+        var conversation = CompanyConversations.FirstOrDefault(item =>
+            item.ProjectScope == CompanyProjectScope && item.ProjectId == projectId);
+        conversation ??= CompanyConversations.FirstOrDefault(item =>
+            item.ProjectId is null &&
+            string.Equals(item.Context, $"Dự án · {projectName}", StringComparison.OrdinalIgnoreCase));
+        conversation ??= new Conversation(
+            Guid.NewGuid(),
+            $"Nhóm dự án {projectName}",
+            $"Dự án · {projectName}",
+            [],
+            projectId: projectId,
+            projectScope: CompanyProjectScope);
+
+        conversation.SyncProjectChannel(
+            CompanyProjectScope,
+            projectId,
+            $"Nhóm dự án {projectName}",
+            $"Dự án · {projectName}",
+            members);
+        if (!CompanyConversations.Contains(conversation))
+            CompanyConversations.Add(conversation);
+    }
+
+    private static Guid GetCompanyMemberId(string name)
+    {
+        lock (CompanyMemberIdsLock)
+        {
+            if (!CompanyMemberIds.TryGetValue(name, out var memberId))
+            {
+                memberId = Guid.NewGuid();
+                CompanyMemberIds.Add(name, memberId);
+            }
+
+            return memberId;
+        }
+    }
 }

@@ -82,9 +82,15 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
             if (SetProperty(ref _selectedConversation, value))
             {
                 if (previous is not null)
+                {
                     previous.Messages.CollectionChanged -= OnSelectedMessagesChanged;
+                    previous.Members.CollectionChanged -= OnSelectedMembersChanged;
+                }
                 if (value is not null)
+                {
                     value.Messages.CollectionChanged += OnSelectedMessagesChanged;
+                    value.Members.CollectionChanged += OnSelectedMembersChanged;
+                }
                 _selectedMessages.SetSource(value);
                 OnPropertyChanged(nameof(HasMessages));
                 OnPropertyChanged(nameof(HasNoMessages));
@@ -179,6 +185,9 @@ public sealed class CompanyConversationsViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasMessages));
         OnPropertyChanged(nameof(HasNoMessages));
     }
+
+    private void OnSelectedMembersChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        OnPropertyChanged(nameof(SelectedMemberCount));
 
     private void OpenCreateDialog()
     {

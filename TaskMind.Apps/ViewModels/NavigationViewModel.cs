@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using TaskMind.Apps.Models.Auths;
 using TaskMind.Apps.Models.Companies;
+using TaskMind.Apps.Models.Staffs;
 using TaskMind.Apps.Models.locals;
 using TaskMind.Apps.Utilities;
 using TaskMind.Apps.ViewModels.Admins;
@@ -83,6 +84,17 @@ namespace TaskMind.Apps.ViewModels
                 "AdminCompany" => new CompanyDashboardViewModel(),
                 "AdminSchool" => new SchoolDashboardViewModel(),
                 "Staff" => new StaffDashboardViewModel(),
+                "StaffPM" => new StaffDashboardViewModel(
+                    StaffPositionLevel.Manager,
+                    departmentRole: StaffDepartmentRole.ProjectManagement),
+                "StaffHR" => new StaffDashboardViewModel(
+                    StaffPositionLevel.Manager,
+                    departmentRole: StaffDepartmentRole.HumanResources),
+                "StaffManager" => new StaffDashboardViewModel(
+                    StaffPositionLevel.Manager,
+                    departmentRole: StaffDepartmentRole.HumanResources),
+                "Trainer" => new StaffDashboardViewModel(
+                    departmentRole: StaffDepartmentRole.Trainer),
                 "Teacher" => new TeacherDashboardViewModel(),
                 "Student" => new StudentDashboardViewModel(),
                 "User" => new UserDashboardViewModel(),

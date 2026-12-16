@@ -32,7 +32,7 @@
                 </StackPanel>
 
                 <Border Grid.Row="1"
-                        MaxWidth="850"
+                        MaxWidth="900"
                         Margin="0,28,0,24"
                         Padding="34"
                         Background="#0F1929"
@@ -42,51 +42,164 @@
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center">
                     <StackPanel>
-                        <TextBlock Text="Chọn vai trò"
+                        <TextBlock Text="{Binding HeaderTitle}"
                                    Foreground="#EAF1FA"
                                    FontSize="28"
                                    FontWeight="Bold" />
-                        <TextBlock Text="Tài khoản của bạn có thể truy cập nhiều không gian. Hãy chọn vai trò muốn sử dụng."
+                        <TextBlock Text="{Binding HeaderDescription}"
                                    Foreground="#9AAAC2"
                                    FontSize="14"
                                    TextWrapping="Wrap"
                                    Margin="0,8,0,24" />
 
-                        <TextBlock Text="VAI TRÒ KHẢ DỤNG"
-                                   Foreground="#60728C"
-                                   FontSize="11"
-                                   FontWeight="SemiBold"
-                                   Margin="0,0,0,10" />
+                        <Button Content="←  Quay lại phạm vi"
+                                Command="{Binding BackToScopesCommand}"
+                                HorizontalAlignment="Left"
+                                Background="Transparent"
+                                Foreground="#78B8FF"
+                                BorderThickness="0"
+                                Padding="0,4"
+                                Cursor="Hand"
+                                Margin="0,0,0,12">
+                            <Button.Style>
+                                <Style TargetType="Button">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSelectingRole}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
 
-                        <ListBox ItemsSource="{Binding Roles}"
-                                 SelectedItem="{Binding SelectedRole, Mode=TwoWay}"
-                                 Background="Transparent"
-                                 BorderThickness="0"
-                                 ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                            <ListBox.ItemsPanel>
+                        <ItemsControl ItemsSource="{Binding Scopes}">
+                            <ItemsControl.Style>
+                                <Style TargetType="ItemsControl">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSelectingScope}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ItemsControl.Style>
+                            <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <UniformGrid Columns="2" />
                                 </ItemsPanelTemplate>
-                            </ListBox.ItemsPanel>
-                            <ListBox.ItemContainerStyle>
-                                <StaticResource ResourceKey="RoleSelectionViewResource001" />
-                            </ListBox.ItemContainerStyle>
-                            <ListBox.ItemTemplate>
-                                <StaticResource ResourceKey="RoleSelectionViewResource002" />
-                            </ListBox.ItemTemplate>
-                        </ListBox>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Command="{Binding DataContext.SelectScopeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"
+                                            Style="{StaticResource RoleSelectionViewResource001}"
+                                            Margin="0,0,12,12"
+                                            MinHeight="112">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="48" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Width="38"
+                                                    Height="38"
+                                                    CornerRadius="10"
+                                                    Background="#142743"
+                                                    VerticalAlignment="Top">
+                                                <TextBlock Text="{Binding Symbol}"
+                                                           Foreground="#4D9FFF"
+                                                           FontSize="12"
+                                                           FontWeight="Bold"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Margin="10,0,8,0">
+                                                <TextBlock Text="{Binding Title}"
+                                                           Foreground="#EAF1FA"
+                                                           FontSize="15"
+                                                           FontWeight="SemiBold"
+                                                           TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding Description}"
+                                                           Foreground="#9AAAC2"
+                                                           FontSize="11"
+                                                           TextWrapping="Wrap"
+                                                           Margin="0,5,0,0" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2"
+                                                       Text="›"
+                                                       Foreground="#60728C"
+                                                       FontSize="24"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
 
-                        <TextBlock Text="{Binding StatusMessage}"
-                                   Foreground="#F4B860"
-                                   FontSize="12"
-                                   TextWrapping="Wrap"
-                                   Margin="0,4,0,12" />
-
-                        <Button Content="Tiếp tục"
-                                Style="{StaticResource PrimaryButton}"
-                                Command="{Binding ContinueCommand}"
-                                MinHeight="46" />
+                        <ItemsControl ItemsSource="{Binding AvailableRoles}">
+                            <ItemsControl.Style>
+                                <Style TargetType="ItemsControl">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSelectingRole}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ItemsControl.Style>
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="2" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Command="{Binding DataContext.SelectRoleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"
+                                            Style="{StaticResource RoleSelectionViewResource001}"
+                                            Margin="0,0,12,12"
+                                            MinHeight="90">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="42" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Width="34"
+                                                    Height="34"
+                                                    CornerRadius="9"
+                                                    Background="#142743"
+                                                    VerticalAlignment="Top">
+                                                <TextBlock Text="{Binding Symbol}"
+                                                           Foreground="#4D9FFF"
+                                                           FontSize="11"
+                                                           FontWeight="Bold"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Margin="10,0,8,0">
+                                                <TextBlock Text="{Binding Title}"
+                                                           Foreground="#EAF1FA"
+                                                           FontSize="13"
+                                                           FontWeight="SemiBold"
+                                                           TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding Description}"
+                                                           Foreground="#8293AB"
+                                                           FontSize="11"
+                                                           TextWrapping="Wrap"
+                                                           Margin="0,4,0,0" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2"
+                                                       Text="›"
+                                                       Foreground="#60728C"
+                                                       FontSize="22"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
 
                         <TextBlock Text="Bạn có thể đổi vai trò sau trong phần hồ sơ."
                                    Foreground="#60728C"

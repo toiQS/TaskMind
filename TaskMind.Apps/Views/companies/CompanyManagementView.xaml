@@ -339,23 +339,38 @@
                                    FontSize="11"
                                    TextWrapping="Wrap"
                                    Margin="0,6,0,16" />
-                        <TextBlock Text="Vị trí tuyển dụng" Foreground="#B8C7DB" FontSize="11" />
+                        <TextBlock Text="Vị trí / bộ phận" Foreground="#B8C7DB" FontSize="11" />
+                        <TextBox Text="{Binding NewPosition, UpdateSourceTrigger=PropertyChanged}"
+                                 Background="#0B1220"
+                                 Foreground="#EAF1FA"
+                                 BorderBrush="#293A52"
+                                 Padding="10"
+                                 Margin="0,5,0,12" />
+                        <TextBlock Text="Chức danh công việc" Foreground="#B8C7DB" FontSize="11" />
                         <TextBox Text="{Binding NewRecordTitle, UpdateSourceTrigger=PropertyChanged}"
                                  Background="#0B1220"
                                  Foreground="#EAF1FA"
                                  BorderBrush="#293A52"
                                  Padding="10"
                                  Margin="0,5,0,12" />
-                        <TextBlock Text="Hình thức phỏng vấn" Foreground="#B8C7DB" FontSize="11" />
-                        <ComboBox ItemsSource="{Binding RecruitmentFormats}"
-                                  SelectedItem="{Binding NewRecordFormat, Mode=TwoWay}"
+                        <TextBlock Text="Hình thức làm việc" Foreground="#B8C7DB" FontSize="11" />
+                        <ComboBox ItemsSource="{Binding EmploymentTypes}"
+                                  SelectedItem="{Binding NewEmploymentType, Mode=TwoWay}"
                                   Background="#0B1220"
                                   Foreground="#EAF1FA"
                                   BorderBrush="#293A52"
                                   Padding="8"
                                   Margin="0,5,0,12" />
+                        <TextBlock Text="Thời gian làm việc" Foreground="#B8C7DB" FontSize="11" />
+                        <TextBox Text="{Binding NewWorkingTime, UpdateSourceTrigger=PropertyChanged}"
+                                 Background="#0B1220"
+                                 Foreground="#EAF1FA"
+                                 BorderBrush="#293A52"
+                                 Padding="10"
+                                 ToolTip="Ví dụ: Thứ 2–Thứ 6, 08:30–17:30"
+                                 Margin="0,5,0,12" />
                         <StackPanel Visibility="{Binding IsRecruitmentLocationVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <TextBlock Text="Địa điểm phỏng vấn" Foreground="#B8C7DB" FontSize="11" />
+                            <TextBlock Text="Địa điểm làm việc" Foreground="#B8C7DB" FontSize="11" />
                             <TextBox Text="{Binding NewRecordLocation, UpdateSourceTrigger=PropertyChanged}"
                                      Background="#0B1220"
                                      Foreground="#EAF1FA"
@@ -408,13 +423,33 @@
                                          ToolTip="Mức cao nhất" />
                             </Grid>
                         </StackPanel>
-                        <TextBlock Text="Mô tả" Foreground="#B8C7DB" FontSize="11" />
+                        <TextBlock Text="Lương thưởng / chế độ" Foreground="#B8C7DB" FontSize="11" />
+                        <TextBox Text="{Binding NewBenefits, UpdateSourceTrigger=PropertyChanged}"
+                                 Background="#0B1220"
+                                 Foreground="#EAF1FA"
+                                 BorderBrush="#293A52"
+                                 Padding="10"
+                                 Height="64"
+                                 TextWrapping="Wrap"
+                                 AcceptsReturn="True"
+                                 Margin="0,5,0,12" />
+                        <TextBlock Text="Mô tả công việc" Foreground="#B8C7DB" FontSize="11" />
                         <TextBox Text="{Binding NewRecordDescription, UpdateSourceTrigger=PropertyChanged}"
                                  Background="#0B1220"
                                  Foreground="#EAF1FA"
                                  BorderBrush="#293A52"
                                  Padding="10"
-                                 Height="72"
+                                 Height="100"
+                                 TextWrapping="Wrap"
+                                 AcceptsReturn="True"
+                                 Margin="0,5,0,12" />
+                        <TextBlock Text="Yêu cầu công việc" Foreground="#B8C7DB" FontSize="11" />
+                        <TextBox Text="{Binding NewJobRequirements, UpdateSourceTrigger=PropertyChanged}"
+                                 Background="#0B1220"
+                                 Foreground="#EAF1FA"
+                                 BorderBrush="#293A52"
+                                 Padding="10"
+                                 Height="100"
                                  TextWrapping="Wrap"
                                  AcceptsReturn="True"
                                  Margin="0,5,0,8" />

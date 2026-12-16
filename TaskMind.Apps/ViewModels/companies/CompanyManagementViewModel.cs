@@ -14,9 +14,13 @@ public abstract class CompanyManagementViewModel : ViewModelBase
     private CompanyManagementAction? _pendingAction;
     private string _actionReason = string.Empty;
     private string _newRecordTitle = string.Empty;
-    private string _newRecordFormat = "Phỏng vấn trực tuyến";
+    private string _newPosition = string.Empty;
+    private string _newEmploymentType = "Toàn thời gian";
+    private string _newWorkingTime = string.Empty;
     private string _newRecordLocation = string.Empty;
     private string _newRecordDescription = string.Empty;
+    private string _newJobRequirements = string.Empty;
+    private string _newBenefits = string.Empty;
     private string _newSalaryType = "Mức cố định";
     private string _newSalaryAmount = string.Empty;
     private string _newSalaryMinimum = string.Empty;
@@ -56,7 +60,7 @@ public abstract class CompanyManagementViewModel : ViewModelBase
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
     public bool HasNoAvailableActions => AvailableActions.Count == 0;
     public bool HasElectronicContract => !string.IsNullOrWhiteSpace(SelectedRecord.ElectronicContent);
-    public bool IsRecruitmentLocationVisible => NewRecordFormat != "Phỏng vấn trực tuyến";
+    public bool IsRecruitmentLocationVisible => NewEmploymentType != "Làm việc từ xa";
     public virtual bool IsRecruitmentManagement => false;
     public virtual bool IsContractManagement => false;
     public virtual bool ShowContractPermissionManagement => false;
@@ -64,10 +68,12 @@ public abstract class CompanyManagementViewModel : ViewModelBase
     public virtual IReadOnlyList<CompanyContractPermissionOption> ContractPermissions =>
         Array.Empty<CompanyContractPermissionOption>();
     public string CreateDialogTitle => IsContractManagement ? "Khởi tạo hợp đồng" : "Tạo tin tuyển dụng";
-    public ObservableCollection<string> RecruitmentFormats { get; } =
+    public ObservableCollection<string> EmploymentTypes { get; } =
     [
-        "Phỏng vấn trực tuyến",
-        "Phỏng vấn trực tiếp"
+        "Toàn thời gian",
+        "Bán thời gian",
+        "Thực tập",
+        "Làm việc từ xa"
     ];
     public ObservableCollection<string> RecruitmentSalaryTypes { get; } =
     [
@@ -106,18 +112,30 @@ public abstract class CompanyManagementViewModel : ViewModelBase
         set => SetProperty(ref _newRecordTitle, value);
     }
 
-    public string NewRecordFormat
+    public string NewPosition
     {
-        get => _newRecordFormat;
+        get => _newPosition;
+        set => SetProperty(ref _newPosition, value);
+    }
+
+    public string NewEmploymentType
+    {
+        get => _newEmploymentType;
         set
         {
-            if (SetProperty(ref _newRecordFormat, value))
+            if (SetProperty(ref _newEmploymentType, value))
             {
                 if (!IsRecruitmentLocationVisible)
                     NewRecordLocation = string.Empty;
                 OnPropertyChanged(nameof(IsRecruitmentLocationVisible));
             }
         }
+    }
+
+    public string NewWorkingTime
+    {
+        get => _newWorkingTime;
+        set => SetProperty(ref _newWorkingTime, value);
     }
 
     public string NewRecordLocation
@@ -130,6 +148,18 @@ public abstract class CompanyManagementViewModel : ViewModelBase
     {
         get => _newRecordDescription;
         set => SetProperty(ref _newRecordDescription, value);
+    }
+
+    public string NewJobRequirements
+    {
+        get => _newJobRequirements;
+        set => SetProperty(ref _newJobRequirements, value);
+    }
+
+    public string NewBenefits
+    {
+        get => _newBenefits;
+        set => SetProperty(ref _newBenefits, value);
     }
 
     public string NewSalaryType
@@ -275,9 +305,13 @@ public abstract class CompanyManagementViewModel : ViewModelBase
             return;
 
         NewRecordTitle = string.Empty;
-        NewRecordFormat = RecruitmentFormats[0];
+        NewPosition = string.Empty;
+        NewEmploymentType = EmploymentTypes[0];
+        NewWorkingTime = string.Empty;
         NewRecordLocation = string.Empty;
         NewRecordDescription = string.Empty;
+        NewJobRequirements = string.Empty;
+        NewBenefits = string.Empty;
         NewSalaryType = RecruitmentSalaryTypes[0];
         NewSalaryAmount = string.Empty;
         NewSalaryMinimum = string.Empty;

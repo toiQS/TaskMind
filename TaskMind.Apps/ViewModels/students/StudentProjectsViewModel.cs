@@ -59,6 +59,15 @@ public sealed class StudentProjectsViewModel : ViewModelBase
         RefreshTopics();
         SelectedTopic = AvailableTopics.FirstOrDefault();
         SelectedIndependentProject = CreatedProjects.FirstOrDefault();
+        foreach (var project in ExistingProjects)
+            StudentProjectConversationStore.SyncProjectConversation(project);
+        foreach (var project in CreatedProjects)
+            StudentProjectConversationStore.SyncProjectConversation(project.Project);
+        foreach (var project in _topics.SelectMany(topic => topic.Teams)
+                     .Where(team => team.IsApproved)
+                     .Select(team => team.Project)
+                     .OfType<StudentProject>())
+            StudentProjectConversationStore.SyncProjectConversation(project);
     }
 
     public ObservableCollection<TeacherProjectTopic> AvailableTopics { get; }
@@ -319,6 +328,7 @@ public sealed class StudentProjectsViewModel : ViewModelBase
             DateTime.Now,
             new(owner.StudentCode, owner.Name, owner.Email, "Trưởng nhóm"));
         CreatedProjects.Insert(0, project);
+        StudentProjectConversationStore.SyncProjectConversation(project.Project);
         SelectedIndependentProject = project;
         ExistingProjects.Insert(0, studentProject);
         NewProjectTitle = string.Empty;
@@ -427,8 +437,6 @@ public sealed class StudentProjectsViewModel : ViewModelBase
                 member.StudentCode.Equals(student.StudentCode, StringComparison.OrdinalIgnoreCase)))
         {
             project.Members.Add(new(student.StudentCode, student.Name, student.Email, "Thành viên"));
-            project.Project.UpdateMembers(project.Members.Select(member =>
-                new StudentProjectMember(member.Name, member.Role, GetInitials(member.Name))));
         }
         StatusMessage = $"{student.Name} đã xác nhận và được thêm vào dự án.";
         CommandManager.InvalidateRequerySuggested();

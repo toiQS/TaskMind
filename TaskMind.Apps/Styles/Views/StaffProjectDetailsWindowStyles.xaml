@@ -161,7 +161,7 @@
                                                                             <DataTrigger Binding="{Binding IsCompleted}" Value="True">
                                                                                 <Setter Property="Content" Value="Đã xong" />
                                                                             </DataTrigger>
-                                                                            <DataTrigger Binding="{Binding DataContext.CanManageProgress, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
+                                                                            <DataTrigger Binding="{Binding DataContext.CanContributeToProject, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
                                                                                 <Setter Property="Visibility" Value="Collapsed" />
                                                                             </DataTrigger>
                                                                         </Style.Triggers>
@@ -176,7 +176,7 @@
                                                                         <Setter Property="Foreground" Value="#77D99B" />
                                                                         <Setter Property="Visibility" Value="Collapsed" />
                                                                         <Style.Triggers>
-                                                                            <DataTrigger Binding="{Binding DataContext.CanManageProgress, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
+                                                                            <DataTrigger Binding="{Binding DataContext.CanContributeToProject, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
                                                                                 <Setter Property="Visibility" Value="Visible" />
                                                                             </DataTrigger>
                                                                             <DataTrigger Binding="{Binding IsCompleted}" Value="False">

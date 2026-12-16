@@ -63,19 +63,27 @@ public sealed class CompanyRecruitmentViewModel : CompanyManagementViewModel
     protected override CompanyManagementRecord CreateRecord()
     {
         var title = NewRecordTitle.Trim();
-        var format = NewRecordFormat;
+        var position = NewPosition.Trim();
+        var employmentType = NewEmploymentType;
+        var workingTime = NewWorkingTime.Trim();
         var location = NewRecordLocation.Trim();
-        var subtitle = format == RecruitmentFormats[0]
-            ? format
-            : $"{format} · {location}";
-        var description = NewRecordDescription.Trim();
+        var jobDescription = NewRecordDescription.Trim();
+        var jobRequirements = NewJobRequirements.Trim();
+        var benefits = NewBenefits.Trim();
         var salary = BuildSalary();
+        var subtitle = IsRecruitmentLocationVisible
+            ? $"{position} · {employmentType} · {location}"
+            : $"{position} · {employmentType}";
         var details = new List<CompanyManagementDetail>
         {
-            new("Hình thức phỏng vấn", format)
+            new("Vị trí / bộ phận", position),
+            new("Chức danh", title),
+            new("Hình thức làm việc", employmentType),
+            new("Thời gian làm việc", workingTime)
         };
         if (IsRecruitmentLocationVisible)
-            details.Add(new("Địa điểm", location));
+            details.Add(new("Địa điểm làm việc", location));
+        details.Add(new("Phúc lợi / chế độ", benefits));
         details.Add(new("Hồ sơ ứng tuyển", "0"));
 
         return CreatePosting(
@@ -83,17 +91,41 @@ public sealed class CompanyRecruitmentViewModel : CompanyManagementViewModel
             title,
             subtitle,
             "Bản nháp",
-            description,
+            BuildJobContent(jobDescription, jobRequirements),
             "Vừa tạo trong bản xem trước",
             details,
             [Publish, Cancel],
-            salary);
+            salary,
+            new CompanyRecruitmentDetails(
+                position,
+                title,
+                employmentType,
+                workingTime,
+                salary,
+                benefits,
+                jobDescription,
+                jobRequirements));
     }
 
     protected override string? ValidateNewRecord()
     {
+        if (string.IsNullOrWhiteSpace(NewPosition))
+            return "Vui lòng nhập vị trí hoặc bộ phận tuyển dụng.";
+
+        if (string.IsNullOrWhiteSpace(NewWorkingTime))
+            return "Vui lòng nhập thời gian làm việc.";
+
         if (IsRecruitmentLocationVisible && string.IsNullOrWhiteSpace(NewRecordLocation))
-            return "Vui lòng nhập địa điểm phỏng vấn.";
+            return "Vui lòng nhập địa điểm làm việc.";
+
+        if (string.IsNullOrWhiteSpace(NewBenefits))
+            return "Vui lòng nhập thông tin lương thưởng hoặc chế độ.";
+
+        if (string.IsNullOrWhiteSpace(NewRecordDescription))
+            return "Vui lòng nhập mô tả công việc.";
+
+        if (string.IsNullOrWhiteSpace(NewJobRequirements))
+            return "Vui lòng nhập yêu cầu công việc.";
 
         if (IsFixedSalary)
             return TryParseSalary(NewSalaryAmount, out _)
@@ -130,6 +162,15 @@ public sealed class CompanyRecruitmentViewModel : CompanyManagementViewModel
                amount == decimal.Truncate(amount);
     }
 
+    private static string BuildJobContent(string jobDescription, string jobRequirements) =>
+        new StringBuilder()
+            .AppendLine("MÔ TẢ CÔNG VIỆC")
+            .AppendLine(jobDescription)
+            .AppendLine()
+            .AppendLine("YÊU CẦU CÔNG VIỆC")
+            .Append(jobRequirements)
+            .ToString();
+
     private static CompanyManagementRecord CreatePosting(
         Guid id,
         string title,
@@ -139,12 +180,14 @@ public sealed class CompanyRecruitmentViewModel : CompanyManagementViewModel
         string metadata,
         IReadOnlyList<CompanyManagementDetail> details,
         IReadOnlyList<CompanyManagementAction> actions,
-        CompanyRecruitmentSalary? salary = null)
+        CompanyRecruitmentSalary? salary = null,
+        CompanyRecruitmentDetails? recruitmentDetails = null)
     {
         var recordDetails = new List<CompanyManagementDetail>(details);
         if (salary is not null)
             recordDetails.Add(new("Mức lương", salary.Label));
         recordDetails.Add(new("Cập nhật", metadata));
-        return new(id, title, subtitle, status, description, "T", recordDetails, actions, salary);
+        return new(id, title, subtitle, status, description, "T", recordDetails, actions, salary,
+            RecruitmentDetails: recruitmentDetails);
     }
 }

@@ -16,15 +16,7 @@ public sealed class UserConversationsViewModel : ViewModelBase
 
     public UserConversationsViewModel()
     {
-        Conversations =
-        [
-            new("GreenTech - Tuyển dụng", "Liên hệ với doanh nghiệp",
-                [new("Nguyễn Minh Anh", "Người dùng"), new("Lê Thanh Hà", "Nhà tuyển dụng")],
-                [new("Lê Thanh Hà", "Hồ sơ của bạn đã được tiếp nhận.", DateTime.Today.AddHours(9))]),
-            new("Nhóm dự án TaskMind", "Trao đổi cộng đồng",
-                [new("Nguyễn Minh Anh", "Người dùng"), new("Trần Quốc Bảo", "Người dùng")],
-                [new("Trần Quốc Bảo", "Bản demo đã sẵn sàng để xem.", DateTime.Today.AddHours(10))])
-        ];
+        Conversations = UserConversationStore.Conversations;
         _selectedConversation = Conversations.FirstOrDefault();
         SendMessageCommand = new RelayCommand(_ =>
         {

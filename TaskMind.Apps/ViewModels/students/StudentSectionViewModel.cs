@@ -64,8 +64,17 @@ public sealed class StudentSectionViewModel : ViewModelBase
             courseGroups ?? Array.Empty<StudentCourseGroup>());
         _itemsView = CollectionViewSource.GetDefaultView(Items);
         _itemsView.Filter = FilterItems;
-        Conversations = new ObservableCollection<StudentConversation>(
-            conversations ?? Array.Empty<StudentConversation>());
+        Conversations = conversations is ObservableCollection<StudentConversation> sharedConversations
+            ? sharedConversations
+            : new ObservableCollection<StudentConversation>(conversations ?? Array.Empty<StudentConversation>());
+        Conversations.CollectionChanged += (_, _) =>
+        {
+            var countMetric = Metrics.FirstOrDefault(metric => metric.Title == "Cuộc trò chuyện");
+            if (countMetric is null)
+                return;
+            var index = Metrics.IndexOf(countMetric);
+            Metrics[index] = countMetric with { Value = Conversations.Count.ToString() };
+        };
         SelectedConversation = Conversations.FirstOrDefault();
         Jobs = [];
         foreach (var job in jobs ?? Array.Empty<StudentJob>())

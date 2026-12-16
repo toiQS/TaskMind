@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using TaskMind.Apps.Models.Students;
 using TaskMind.Apps.Utilities;
 
@@ -21,6 +22,7 @@ public sealed class TeacherProjectTeam : ViewModelBase
         LeaderCode = leaderCode;
         LeaderName = leaderName;
         Members = new ObservableCollection<TeacherProjectMember>(members);
+        Members.CollectionChanged += OnMembersCollectionChanged;
         SubmittedAt = submittedAt;
         _status = TeacherProjectTeamStatus.Pending;
         _reviewNote = string.Empty;
@@ -33,7 +35,11 @@ public sealed class TeacherProjectTeam : ViewModelBase
     public StudentProject? Project
     {
         get => _project;
-        set => SetProperty(ref _project, value);
+        set
+        {
+            if (SetProperty(ref _project, value))
+                SyncProjectMembers();
+        }
     }
     public string SubmittedAt { get; }
     public TeacherProjectTeamStatus Status
@@ -59,5 +65,29 @@ public sealed class TeacherProjectTeam : ViewModelBase
         TeacherProjectTeamStatus.Rejected => "Cần chỉnh sửa",
         _ => throw new ArgumentOutOfRangeException(nameof(Status), Status, "Trạng thái nhóm không hợp lệ.")
     };
+
+    private void OnMembersCollectionChanged(object? sender, NotifyCollectionChangedEventArgs args) =>
+        SyncProjectMembers();
+
+    private void SyncProjectMembers()
+    {
+        if (Project is null)
+            return;
+
+        Project.UpdateMembers(Members.Select(member =>
+        {
+            var parts = member.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var initials = parts.Length switch
+            {
+                0 => "HV",
+                1 => parts[0][..Math.Min(2, parts[0].Length)].ToUpperInvariant(),
+                _ => $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant()
+            };
+            return new StudentProjectMember(
+                member.Name,
+                member.IsLeader ? "Trưởng nhóm" : "Thành viên",
+                initials);
+        }));
+    }
 }
 
