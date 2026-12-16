@@ -71,6 +71,44 @@ public sealed class DomainAlignmentTests
     }
 
     [TestMethod]
+    public void JobPosting_StoresRecruitmentDetailsAndRestrictsDraftUpdates()
+    {
+        var details = new JobPostingDetails(
+            "Backend Developer",
+            "Build and maintain platform APIs.",
+            "Hybrid",
+            "Full-time",
+            "Backend",
+            "Monday to Friday",
+            18_000_000m,
+            28_000_000m,
+            "Health insurance",
+            "Three years of .NET experience");
+
+        var posting = JobPosting.Create(Guid.NewGuid(), details).Data!;
+
+        Assert.AreEqual(details.Title, posting.Title);
+        Assert.AreEqual(details.Description, posting.Description);
+        Assert.AreEqual(details.Location, posting.Location);
+        Assert.AreEqual(details.EmploymentType, posting.EmploymentType);
+        Assert.AreEqual(details.Position, posting.Position);
+        Assert.AreEqual(details.WorkingTime, posting.WorkingTime);
+        Assert.AreEqual(details.SalaryMin, posting.SalaryMin);
+        Assert.AreEqual(details.SalaryMax, posting.SalaryMax);
+        Assert.AreEqual(details.Benefits, posting.Benefits);
+        Assert.AreEqual(details.Requirements, posting.Requirements);
+
+        Assert.IsTrue(posting.Open().IsSuccess);
+        Assert.IsFalse(posting.UpdateDraft(details with { Title = "Changed after publishing" }).IsSuccess);
+        Assert.IsFalse(JobPosting.Create(
+            Guid.NewGuid(),
+            details with { SalaryMax = details.SalaryMin }).IsSuccess);
+        Assert.IsFalse(JobPosting.Create(
+            Guid.NewGuid(),
+            details with { Benefits = string.Empty }).IsSuccess);
+    }
+
+    [TestMethod]
     public void ProjectMilestone_CannotAssignRequirementsToNonMembers()
     {
         var ownerId = Guid.NewGuid();
