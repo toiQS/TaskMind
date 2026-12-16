@@ -1,0 +1,13 @@
+global using TaskMind.ApplicationLayer.Models.Admin;
+global using TaskMind.ApplicationLayer.Models.Assessments;
+global using TaskMind.ApplicationLayer.Models.Auth;
+global using TaskMind.ApplicationLayer.Models.Common;
+global using TaskMind.ApplicationLayer.Models.Companies;
+global using TaskMind.ApplicationLayer.Models.Conversations;
+global using TaskMind.ApplicationLayer.Models.Dashboards;
+global using TaskMind.ApplicationLayer.Models.Education;
+global using TaskMind.ApplicationLayer.Models.Organizations;
+global using TaskMind.ApplicationLayer.Models.Projects;
+global using TaskMind.ApplicationLayer.Models.Recruitment;
+global using TaskMind.ApplicationLayer.Models.Skills;
+global using TaskMind.ApplicationLayer.Models.Users;

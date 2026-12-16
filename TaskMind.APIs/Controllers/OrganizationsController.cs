@@ -1,339 +1,416 @@
-using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using TaskMind.ApplicationLayer.Features.Organizations;
-using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.APIs.Controllers;
 
-public sealed class OrganizationsController : ScaffoldControllerBase
+/// <summary>
+///     Exposes company, school, membership and collaboration operations consumed by
+///     organization workspaces.
+/// <para>VI: Cung cấp các API công ty, trường học, thành viên và hợp tác cho các không gian tổ
+///     chức.</para>
+/// </summary>
+public sealed class OrganizationsController : ApiScaffoldControllerBase
 {
-    private readonly IMediator _mediator;
-
-    public OrganizationsController(IMediator mediator) => _mediator = mediator;
-
+    /// <summary>
+    ///     Accepts a company registration request for later administrative review.
+    /// <para>VI: Tiếp nhận yêu cầu đăng ký công ty để quản trị viên xét duyệt.</para>
+    /// </summary>
     [HttpPost("company-registration-requests")]
-    [EndpointSummary("Request Company Registration")]
-    public async Task<IActionResult> RequestCompanyRegistration([FromBody] CompanyRegistrationDto request) =>
-        ToActionResult(await _mediator.Send(new RequestCompanyRegistrationCommand(request)));
+    [AllowAnonymous]
+    [EndpointSummary("Request company registration / Gửi yêu cầu đăng ký công ty")]
+    public ActionResult<ApiResult<OrganizationResult>> RequestCompanyRegistration([FromBody] OrganizationRequest request) =>
+        NotImplemented<OrganizationResult>(nameof(RequestCompanyRegistration));
 
+    /// <summary>
+    ///     Accepts a school registration request for later administrative review.
+    /// <para>VI: Tiếp nhận yêu cầu đăng ký trường học để quản trị viên xét duyệt.</para>
+    /// </summary>
     [HttpPost("school-registration-requests")]
-    [EndpointSummary("Request School Registration")]
-    public async Task<IActionResult> RequestSchoolRegistration([FromBody] SchoolRegistrationDto request) =>
-        ToActionResult(await _mediator.Send(new RequestSchoolRegistrationCommand(request)));
+    [AllowAnonymous]
+    [EndpointSummary("Request school registration / Gửi yêu cầu đăng ký trường học")]
+    public ActionResult<ApiResult<OrganizationResult>> RequestSchoolRegistration([FromBody] OrganizationRequest request) =>
+        NotImplemented<OrganizationResult>(nameof(RequestSchoolRegistration));
 
     [Authorize(Roles = "Admin")]
     [HttpGet("admin/company-registration-requests")]
-    [EndpointSummary("List Company Registration Requests")]
-    public async Task<IActionResult> ListCompanyRegistrationRequests([FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        ToActionResult(await _mediator.Send(new ListCompanyRegistrationRequestsQuery(status, page, pageSize)));
+    [EndpointSummary("List company registration requests / Liệt kê yêu cầu đăng ký công ty")]
+    /// <summary>
+    ///     Lists company applications for administrators to approve or reject.
+    /// <para>VI: Liệt kê hồ sơ đăng ký công ty để quản trị viên phê duyệt hoặc từ chối.</para>
+    /// </summary>
+    public ActionResult<ApiResult<PageResult<OrganizationResult>>> ListCompanyRegistrationRequests(
+        [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
+        NotImplemented<PageResult<OrganizationResult>>(nameof(ListCompanyRegistrationRequests));
 
     [Authorize(Roles = "Admin")]
     [HttpGet("admin/school-registration-requests")]
-    [EndpointSummary("List School Registration Requests")]
-    public async Task<IActionResult> ListSchoolRegistrationRequests([FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        ToActionResult(await _mediator.Send(new ListSchoolRegistrationRequestsQuery(status, page, pageSize)));
+    [EndpointSummary("List school registration requests / Liệt kê yêu cầu đăng ký trường học")]
+    /// <summary>
+    ///     Lists school applications for administrators to approve or reject.
+    /// <para>VI: Liệt kê hồ sơ đăng ký trường học để quản trị viên phê duyệt hoặc từ chối.</para>
+    /// </summary>
+    public ActionResult<ApiResult<PageResult<OrganizationResult>>> ListSchoolRegistrationRequests(
+        [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
+        NotImplemented<PageResult<OrganizationResult>>(nameof(ListSchoolRegistrationRequests));
 
     [Authorize(Roles = "Admin")]
     [HttpPost("admin/company-registration-requests/{requestId:guid}/approve")]
-    [EndpointSummary("Approve Company Registration")]
-    public async Task<IActionResult> ApproveCompanyRegistration(Guid requestId) =>
-        ToActionResult(await _mediator.Send(new ApproveCompanyRegistrationCommand(requestId)));
+    [EndpointSummary("Approve company registration / Phê duyệt đăng ký công ty")]
+    /// <summary>
+    ///     Approves a company registration and provisions its organization workspace.
+    /// <para>VI: Phê duyệt đăng ký công ty và khởi tạo không gian làm việc của tổ chức.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OperationResult>> ApproveCompanyRegistration(Guid requestId) =>
+        NotImplemented<OperationResult>(nameof(ApproveCompanyRegistration));
 
     [Authorize(Roles = "Admin")]
     [HttpPost("admin/company-registration-requests/{requestId:guid}/reject")]
-    [EndpointSummary("Reject Company Registration")]
-    public async Task<IActionResult> RejectCompanyRegistration(Guid requestId, [FromBody] OrganizationReasonRequest request) =>
-        ToActionResult(await _mediator.Send(new RejectCompanyRegistrationCommand(
-            requestId, request.Reason)));
+    [EndpointSummary("Reject company registration / Từ chối đăng ký công ty")]
+    /// <summary>
+    ///     Rejects a company registration and records the reason for the applicant.
+    /// <para>VI: Từ chối đăng ký công ty và lưu lý do để thông báo cho người nộp.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OperationResult>> RejectCompanyRegistration(Guid requestId, [FromBody] OrganizationDecisionRequest request) =>
+        NotImplemented<OperationResult>(nameof(RejectCompanyRegistration));
 
     [Authorize(Roles = "Admin")]
     [HttpPost("admin/school-registration-requests/{requestId:guid}/approve")]
-    [EndpointSummary("Approve School Registration")]
-    public async Task<IActionResult> ApproveSchoolRegistration(Guid requestId) =>
-        ToActionResult(await _mediator.Send(new ApproveSchoolRegistrationCommand(requestId)));
+    [EndpointSummary("Approve school registration / Phê duyệt đăng ký trường học")]
+    /// <summary>
+    ///     Approves a school registration and provisions its organization workspace.
+    /// <para>VI: Phê duyệt đăng ký trường học và khởi tạo không gian làm việc của tổ chức.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OperationResult>> ApproveSchoolRegistration(Guid requestId) =>
+        NotImplemented<OperationResult>(nameof(ApproveSchoolRegistration));
 
     [Authorize(Roles = "Admin")]
     [HttpPost("admin/school-registration-requests/{requestId:guid}/reject")]
-    [EndpointSummary("Reject School Registration")]
-    public async Task<IActionResult> RejectSchoolRegistration(Guid requestId, [FromBody] OrganizationReasonRequest request) =>
-        ToActionResult(await _mediator.Send(new RejectSchoolRegistrationCommand(
-            requestId, request.Reason)));
+    [EndpointSummary("Reject school registration / Từ chối đăng ký trường học")]
+    /// <summary>
+    ///     Rejects a school registration and records the reason for the applicant.
+    /// <para>VI: Từ chối đăng ký trường học và lưu lý do để thông báo cho người nộp.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OperationResult>> RejectSchoolRegistration(Guid requestId, [FromBody] OrganizationDecisionRequest request) =>
+        NotImplemented<OperationResult>(nameof(RejectSchoolRegistration));
+
     [HttpGet("companies/{companyId:guid}")]
-    [EndpointSummary("Get Company")]
+    [EndpointSummary("Get company / Lấy thông tin công ty")]
     [AllowAnonymous]
-    public async Task<IActionResult> GetCompany(Guid companyId) =>
-        ToActionResult(await _mediator.Send(new GetCompanyQuery(companyId)));
+    /// <summary>
+    ///     Returns the public company profile used by company, recruitment and review screens.
+    /// <para>VI: Trả về hồ sơ công khai của công ty cho màn hình công ty, tuyển dụng và đánh
+    ///     giá.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OrganizationResult>> GetCompany(Guid companyId) =>
+        NotImplemented<OrganizationResult>(nameof(GetCompany));
 
     [HttpPatch("companies/{companyId:guid}")]
-    [EndpointSummary("Update Company")]
-    public async Task<IActionResult> UpdateCompany(Guid companyId, [FromBody] OrganizationUpdateDto request) =>
-        ToActionResult(await _mediator.Send(new UpdateCompanyCommand(companyId, request)));
+    [EndpointSummary("Update company / Cập nhật công ty")]
+    /// <summary>
+    ///     Updates the company name, contact details, address and description.
+    /// <para>VI: Cập nhật tên, liên hệ, địa chỉ và mô tả công ty.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OrganizationResult>> UpdateCompany(Guid companyId, [FromBody] OrganizationRequest request) =>
+        NotImplemented<OrganizationResult>(nameof(UpdateCompany));
 
     [HttpPost("companies/{companyId:guid}/suspension")]
     [Authorize(Roles = "Admin")]
-    [EndpointSummary("Suspend Company")]
-    public async Task<IActionResult> SuspendCompany(Guid companyId) =>
-        ToActionResult(await _mediator.Send(new SuspendCompanyCommand(companyId)));
+    [EndpointSummary("Suspend company / Tạm ngưng công ty")]
+    /// <summary>
+    ///     Suspends a company workspace and prevents member access until reactivated.
+    /// <para>VI: Tạm ngưng không gian công ty và chặn thành viên truy cập cho đến khi được
+    ///     kích hoạt lại.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OperationResult>> SuspendCompany(Guid companyId) =>
+        NotImplemented<OperationResult>(nameof(SuspendCompany));
 
     [HttpPost("companies/{companyId:guid}/reactivation")]
     [Authorize(Roles = "Admin")]
-    [EndpointSummary("Reactivate Company")]
-    public async Task<IActionResult> ReactivateCompany(Guid companyId) =>
-        ToActionResult(await _mediator.Send(new ReactivateCompanyCommand(companyId)));
+    [EndpointSummary("Reactivate company / Kích hoạt lại công ty")]
+    /// <summary>
+    ///     Reactivates a suspended company workspace.
+    /// <para>VI: Kích hoạt lại không gian công ty đang bị tạm ngưng.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OperationResult>> ReactivateCompany(Guid companyId) =>
+        NotImplemented<OperationResult>(nameof(ReactivateCompany));
 
     [HttpPost("companies/{companyId:guid}/membership-changes")]
     [Authorize(Roles = "Admin")]
-    [EndpointSummary("Change Company Membership")]
-    public async Task<IActionResult> ChangeCompanyMembership(Guid companyId, [FromBody] OrganizationMembershipRequest request) =>
-        ToActionResult(await _mediator.Send(new ChangeCompanyMembershipCommand(
-            companyId, request.Package)));
+    [EndpointSummary("Change company membership / Đổi gói thành viên công ty")]
+    /// <summary>
+    ///     Assigns a service package or membership tier to the company.
+    /// <para>VI: Gán gói dịch vụ hoặc cấp thành viên cho công ty.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OperationResult>> ChangeCompanyMembership(Guid companyId, [FromBody] ServicePackageRequest request) =>
+        NotImplemented<OperationResult>(nameof(ChangeCompanyMembership));
+
     [HttpGet("schools/{schoolId:guid}")]
-    [EndpointSummary("Get School")]
+    [EndpointSummary("Get school / Lấy thông tin trường học")]
     [AllowAnonymous]
-    public async Task<IActionResult> GetSchool(Guid schoolId) =>
-        ToActionResult(await _mediator.Send(new GetSchoolQuery(schoolId)));
+    /// <summary>
+    ///     Returns the public school profile used by education and review screens.
+    /// <para>VI: Trả về hồ sơ công khai của trường học cho màn hình giáo dục và đánh giá.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OrganizationResult>> GetSchool(Guid schoolId) =>
+        NotImplemented<OrganizationResult>(nameof(GetSchool));
 
     [HttpPatch("schools/{schoolId:guid}")]
-    [EndpointSummary("Update School")]
-    public async Task<IActionResult> UpdateSchool(Guid schoolId, [FromBody] OrganizationUpdateDto request) =>
-        ToActionResult(await _mediator.Send(new UpdateSchoolCommand(schoolId, request)));
+    [EndpointSummary("Update school / Cập nhật trường học")]
+    /// <summary>
+    ///     Updates school contact details and organization description.
+    /// <para>VI: Cập nhật thông tin liên hệ và mô tả của trường học.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OrganizationResult>> UpdateSchool(Guid schoolId, [FromBody] OrganizationRequest request) =>
+        NotImplemented<OrganizationResult>(nameof(UpdateSchool));
 
     [HttpPost("schools/{schoolId:guid}/suspension")]
     [Authorize(Roles = "Admin")]
-    [EndpointSummary("Suspend School")]
-    public async Task<IActionResult> SuspendSchool(Guid schoolId) =>
-        ToActionResult(await _mediator.Send(new SuspendSchoolCommand(schoolId)));
+    [EndpointSummary("Suspend school / Tạm ngưng trường học")]
+    /// <summary>
+    ///     Suspends a school workspace and prevents member access until reactivated.
+    /// <para>VI: Tạm ngưng không gian trường học và chặn thành viên truy cập cho đến khi được
+    ///     kích hoạt lại.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OperationResult>> SuspendSchool(Guid schoolId) =>
+        NotImplemented<OperationResult>(nameof(SuspendSchool));
 
     [HttpPost("schools/{schoolId:guid}/reactivation")]
     [Authorize(Roles = "Admin")]
-    [EndpointSummary("Reactivate School")]
-    public async Task<IActionResult> ReactivateSchool(Guid schoolId) =>
-        ToActionResult(await _mediator.Send(new ReactivateSchoolCommand(schoolId)));
+    [EndpointSummary("Reactivate school / Kích hoạt lại trường học")]
+    /// <summary>
+    ///     Reactivates a suspended school workspace.
+    /// <para>VI: Kích hoạt lại không gian trường học đang bị tạm ngưng.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OperationResult>> ReactivateSchool(Guid schoolId) =>
+        NotImplemented<OperationResult>(nameof(ReactivateSchool));
 
     [HttpPost("schools/{schoolId:guid}/membership-changes")]
     [Authorize(Roles = "Admin")]
-    [EndpointSummary("Change School Membership")]
-    public async Task<IActionResult> ChangeSchoolMembership(Guid schoolId, [FromBody] OrganizationMembershipRequest request) =>
-        ToActionResult(await _mediator.Send(new ChangeSchoolMembershipCommand(
-            schoolId, request.Package)));
+    [EndpointSummary("Change school membership / Đổi gói thành viên trường học")]
+    /// <summary>
+    ///     Assigns a service package or membership tier to the school.
+    /// <para>VI: Gán gói dịch vụ hoặc cấp thành viên cho trường học.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OperationResult>> ChangeSchoolMembership(Guid schoolId, [FromBody] ServicePackageRequest request) =>
+        NotImplemented<OperationResult>(nameof(ChangeSchoolMembership));
 
     [HttpPost("companies/{companyId:guid}/staff-invitations")]
-    [EndpointSummary("Invite Staff")]
-    public async Task<IActionResult> InviteStaff(
-        Guid companyId,
-        [FromBody] OrganizationInvitationRequest request,
-        CancellationToken cancellationToken) =>
-        ToActionResult(await _mediator.Send(
-            new InviteOrganizationMemberCommand(companyId, request.Email, OrganizationMemberType.Staff),
-            cancellationToken));
+    [EndpointSummary("Invite company staff / Mời nhân viên công ty")]
+    /// <summary>
+    ///     Sends an invitation email and creates a pending staff membership.
+    /// <para>VI: Gửi email mời và tạo trạng thái thành viên nhân viên đang chờ xác nhận.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OperationResult>> InviteStaff(Guid companyId, [FromBody] OrganizationMemberRequest request) =>
+        NotImplemented<OperationResult>(nameof(InviteStaff));
 
     [HttpPost("schools/{schoolId:guid}/teacher-invitations")]
-    [EndpointSummary("Invite Teacher")]
-    public async Task<IActionResult> InviteTeacher(
-        Guid schoolId,
-        [FromBody] OrganizationInvitationRequest request,
-        CancellationToken cancellationToken) =>
-        ToActionResult(await _mediator.Send(
-            new InviteOrganizationMemberCommand(schoolId, request.Email, OrganizationMemberType.Teacher),
-            cancellationToken));
+    [EndpointSummary("Invite school teacher / Mời giáo viên")]
+    /// <summary>
+    ///     Sends a teacher invitation and creates a pending school membership.
+    /// <para>VI: Gửi lời mời giáo viên và tạo trạng thái thành viên trường học đang chờ xác
+    ///     nhận.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OperationResult>> InviteTeacher(Guid schoolId, [FromBody] OrganizationMemberRequest request) =>
+        NotImplemented<OperationResult>(nameof(InviteTeacher));
 
     [HttpPost("schools/{schoolId:guid}/student-enrollments")]
-    [EndpointSummary("Enroll Student")]
-    public async Task<IActionResult> EnrollStudent(
-        Guid schoolId,
-        [FromBody] OrganizationInvitationRequest request,
-        CancellationToken cancellationToken) =>
-        ToActionResult(await _mediator.Send(
-            new InviteOrganizationMemberCommand(schoolId, request.Email, OrganizationMemberType.Student),
-            cancellationToken));
+    [EndpointSummary("Enroll school student / Ghi danh học viên")]
+    /// <summary>
+    ///     Enrolls a student in a school using the supplied email and membership data.
+    /// <para>VI: Ghi danh học viên vào trường bằng email và thông tin thành viên được cung
+    ///     cấp.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OperationResult>> EnrollStudent(Guid schoolId, [FromBody] OrganizationMemberRequest request) =>
+        NotImplemented<OperationResult>(nameof(EnrollStudent));
 
     [HttpPost("invitations/{invitationToken}/accept")]
-    [EndpointSummary("Accept Invitation")]
-    public async Task<IActionResult> AcceptInvitation(
-        string invitationToken,
-        CancellationToken cancellationToken) =>
-        ToActionResult(await _mediator.Send(
-            new AcceptOrganizationInvitationCommand(invitationToken), cancellationToken));
+    [AllowAnonymous]
+    [EndpointSummary("Accept organization invitation / Chấp nhận lời mời tổ chức")]
+    /// <summary>
+    ///     Validates an invitation token and activates the invited organization membership.
+    /// <para>VI: Xác thực token lời mời và kích hoạt tư cách thành viên tổ chức được mời.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OperationResult>> AcceptInvitation(string invitationToken) =>
+        NotImplemented<OperationResult>(nameof(AcceptInvitation));
 
     [HttpGet("companies/{companyId:guid}/staff")]
-    [EndpointSummary("List Staff")]
-    public async Task<IActionResult> ListStaff(
-        Guid companyId,
-        [FromQuery] string? status,
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
-        CancellationToken cancellationToken = default) =>
-        ToActionResult(await _mediator.Send(
-            new ListCompanyStaffQuery(companyId, status, page, pageSize), cancellationToken));
+    [EndpointSummary("List company staff / Liệt kê nhân viên công ty")]
+    /// <summary>
+    ///     Returns a paged staff directory filtered by membership status.
+    /// <para>VI: Trả về danh sách nhân viên phân trang, có lọc theo trạng thái thành viên.</para>
+    /// </summary>
+    public ActionResult<ApiResult<PageResult<OrganizationMemberResult>>> ListStaff(
+        Guid companyId, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
+        NotImplemented<PageResult<OrganizationMemberResult>>(nameof(ListStaff));
 
     [HttpPatch("companies/{companyId:guid}/staff/{staffId:guid}/recruitment-permission")]
-    [EndpointSummary("Set Staff Recruitment Permission")]
-    public async Task<IActionResult> SetStaffRecruitmentPermission(
-        Guid companyId,
-        Guid staffId,
-        [FromBody] SetStaffRecruitmentPermissionRequest request,
-        CancellationToken cancellationToken) =>
-        ToActionResult(await _mediator.Send(
-            new SetStaffRecruitmentPermissionCommand(
-                companyId, staffId, request.CanManageRecruitment), cancellationToken));
+    [EndpointSummary("Set staff recruitment permission / Cập nhật quyền tuyển dụng của nhân viên")]
+    /// <summary>
+    ///     Enables or disables a staff member's access to recruitment management.
+    /// <para>VI: Bật hoặc tắt quyền quản lý tuyển dụng của một nhân viên.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OperationResult>> SetStaffRecruitmentPermission(
+        Guid companyId, Guid staffId, [FromBody] OrganizationPermissionRequest request) =>
+        NotImplemented<OperationResult>(nameof(SetStaffRecruitmentPermission));
 
     [HttpGet("me/recruitment-access")]
-    [EndpointSummary("Get My Recruitment Access")]
-    public async Task<IActionResult> GetRecruitmentAccess(CancellationToken cancellationToken) =>
-        ToActionResult(await _mediator.Send(new GetRecruitmentAccessQuery(), cancellationToken));
+    [EndpointSummary("Get my recruitment access / Lấy quyền tuyển dụng của tôi")]
+    /// <summary>
+    ///     Returns recruitment permissions for the currently authenticated organization member.
+    /// <para>VI: Trả về quyền tuyển dụng của thành viên tổ chức đang đăng nhập.</para>
+    /// </summary>
+    public ActionResult<ApiResult<AdminAccountResult>> GetRecruitmentAccess() =>
+        NotImplemented<AdminAccountResult>(nameof(GetRecruitmentAccess));
 
     [HttpGet("schools/{schoolId:guid}/teachers")]
-    [EndpointSummary("List School Teachers")]
-    public async Task<IActionResult> ListTeachers(
-        Guid schoolId,
-        [FromQuery] string? status,
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
-        CancellationToken cancellationToken = default) =>
-        ToActionResult(await _mediator.Send(
-            new ListSchoolMembersQuery(schoolId, "Teacher", status, page, pageSize), cancellationToken));
+    [EndpointSummary("List school teachers / Liệt kê giáo viên")]
+    /// <summary>
+    ///     Returns a paged teacher directory for school administration.
+    /// <para>VI: Trả về danh sách giáo viên phân trang để trường quản lý.</para>
+    /// </summary>
+    public ActionResult<ApiResult<PageResult<OrganizationMemberResult>>> ListTeachers(
+        Guid schoolId, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
+        NotImplemented<PageResult<OrganizationMemberResult>>(nameof(ListTeachers));
 
     [HttpGet("schools/{schoolId:guid}/students")]
-    [EndpointSummary("List School Students")]
-    public async Task<IActionResult> ListStudents(
-        Guid schoolId,
-        [FromQuery] string? status,
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
-        CancellationToken cancellationToken = default) =>
-        ToActionResult(await _mediator.Send(
-            new ListSchoolMembersQuery(schoolId, "Student", status, page, pageSize), cancellationToken));
+    [EndpointSummary("List school students / Liệt kê học viên")]
+    /// <summary>
+    ///     Returns a paged student directory for school administration.
+    /// <para>VI: Trả về danh sách học viên phân trang để trường quản lý.</para>
+    /// </summary>
+    public ActionResult<ApiResult<PageResult<OrganizationMemberResult>>> ListStudents(
+        Guid schoolId, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
+        NotImplemented<PageResult<OrganizationMemberResult>>(nameof(ListStudents));
 
     [HttpGet("schools/{schoolId:guid}/student-nominations")]
-    [EndpointSummary("List School Student Nominations")]
-    public async Task<IActionResult> ListSchoolStudentNominations(
-        Guid schoolId, CancellationToken cancellationToken) =>
-        ToActionResult(await _mediator.Send(
-            new ListSchoolStudentNominationsQuery(schoolId), cancellationToken));
+    [EndpointSummary("List school student nominations / Liệt kê đề cử học viên của trường")]
+    /// <summary>
+    ///     Lists student nominations created by the school and their current status.
+    /// <para>VI: Liệt kê đề cử học viên do trường tạo cùng trạng thái hiện tại.</para>
+    /// </summary>
+    public ActionResult<ApiResult<PageResult<StudentNominationResult>>> ListSchoolStudentNominations(Guid schoolId) =>
+        NotImplemented<PageResult<StudentNominationResult>>(nameof(ListSchoolStudentNominations));
 
     [HttpGet("schools/{schoolId:guid}/nomination-companies")]
-    [EndpointSummary("List Companies Available for Student Nominations")]
-    public async Task<IActionResult> ListNominationCompanies(
-        Guid schoolId,
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 100,
-        CancellationToken cancellationToken = default) =>
-        ToActionResult(await _mediator.Send(
-            new ListNominationCompaniesQuery(schoolId, page, pageSize), cancellationToken));
+    [EndpointSummary("List companies available for nominations / Liệt kê công ty nhận đề cử")]
+    /// <summary>
+    ///     Lists companies that can receive student nominations from this school.
+    /// <para>VI: Liệt kê công ty có thể nhận đề cử học viên từ trường này.</para>
+    /// </summary>
+    public ActionResult<ApiResult<PageResult<OrganizationResult>>> ListNominationCompanies(
+        Guid schoolId, [FromQuery] int page = 1, [FromQuery] int pageSize = 100) =>
+        NotImplemented<PageResult<OrganizationResult>>(nameof(ListNominationCompanies));
 
     [HttpGet("schools/{schoolId:guid}/teachers/{teacherId:guid}/student-nomination-candidates")]
-    [EndpointSummary("List Teacher's Eligible Student Nomination Candidates")]
-    public async Task<IActionResult> ListTeacherNominationCandidates(
-        Guid schoolId,
-        Guid teacherId,
-        CancellationToken cancellationToken) =>
-        ToActionResult(await _mediator.Send(
-            new ListTeacherNominationCandidatesQuery(schoolId, teacherId), cancellationToken));
+    [EndpointSummary(
+        "List eligible student nomination candidates / " +
+        "Liệt kê học viên đủ điều kiện đề cử")]
+    /// <summary>
+    ///     Lists students the selected teacher is permitted to nominate to a company.
+    /// <para>VI: Liệt kê học viên mà giáo viên được chọn có quyền đề cử đến công ty.</para>
+    /// </summary>
+    public ActionResult<ApiResult<PageResult<StudentResult>>> ListTeacherNominationCandidates(Guid schoolId, Guid teacherId) =>
+        NotImplemented<PageResult<StudentResult>>(nameof(ListTeacherNominationCandidates));
 
     [HttpPost("schools/{schoolId:guid}/student-nominations")]
-    [EndpointSummary("Create Student Nomination")]
-    public async Task<IActionResult> CreateStudentNomination(
-        Guid schoolId,
-        [FromBody] CreateStudentNominationRequest request,
-        CancellationToken cancellationToken) =>
-        ToActionResult(await _mediator.Send(
-            new CreateStudentNominationCommand(schoolId, request), cancellationToken));
+    [EndpointSummary("Create student nomination / Tạo đề cử học viên")]
+    /// <summary>
+    ///     Creates a student nomination for a selected company and records its initial status.
+    /// <para>VI: Tạo đề cử học viên cho công ty được chọn và ghi nhận trạng thái ban đầu.</para>
+    /// </summary>
+    public ActionResult<ApiResult<StudentNominationResult>> CreateStudentNomination(Guid schoolId, [FromBody] StudentNominationRequest request) =>
+        NotImplemented<StudentNominationResult>(nameof(CreateStudentNomination));
 
     [HttpPost("schools/{schoolId:guid}/student-nominations/{nominationId:guid}/forward")]
-    [EndpointSummary("Forward Student Nomination to Company")]
-    public async Task<IActionResult> ForwardStudentNomination(
-        Guid schoolId,
-        Guid nominationId,
-        [FromBody] ForwardStudentNominationRequest request,
-        CancellationToken cancellationToken) =>
-        ToActionResult(await _mediator.Send(
-            new ForwardStudentNominationCommand(schoolId, nominationId, request.CompanyId),
-            cancellationToken));
+    [EndpointSummary("Forward student nomination / Chuyển đề cử học viên")]
+    /// <summary>
+    ///     Forwards a pending school nomination to its selected company for review.
+    /// <para>VI: Chuyển đề cử đang chờ của trường đến công ty được chọn để xem xét.</para>
+    /// </summary>
+    public ActionResult<ApiResult<StudentNominationResult>> ForwardStudentNomination(
+        Guid schoolId, Guid nominationId, [FromBody] StudentNominationRequest request) =>
+        NotImplemented<StudentNominationResult>(nameof(ForwardStudentNomination));
 
     [HttpGet("companies/{companyId:guid}/student-nominations")]
-    [EndpointSummary("List Company Student Nominations")]
-    public async Task<IActionResult> ListCompanyStudentNominations(
-        Guid companyId, CancellationToken cancellationToken) =>
-        ToActionResult(await _mediator.Send(
-            new ListCompanyStudentNominationsQuery(companyId), cancellationToken));
+    [EndpointSummary("List company student nominations / Liệt kê đề cử học viên gửi đến công ty")]
+    /// <summary>
+    ///     Lists incoming student nominations for company recruitment staff.
+    /// <para>VI: Liệt kê đề cử học viên gửi đến cho bộ phận tuyển dụng công ty.</para>
+    /// </summary>
+    public ActionResult<ApiResult<PageResult<StudentNominationResult>>> ListCompanyStudentNominations(Guid companyId) =>
+        NotImplemented<PageResult<StudentNominationResult>>(nameof(ListCompanyStudentNominations));
 
     [HttpPatch("companies/{companyId:guid}/student-nominations/{nominationId:guid}/decision")]
-    [EndpointSummary("Decide Student Nomination")]
-    public async Task<IActionResult> DecideStudentNomination(
-        Guid companyId,
-        Guid nominationId,
-        [FromBody] DecideStudentNominationRequest request,
-        CancellationToken cancellationToken) =>
-        ToActionResult(await _mediator.Send(
-            new DecideStudentNominationCommand(companyId, nominationId, request),
-            cancellationToken));
+    [EndpointSummary("Decide student nomination / Ra quyết định về đề cử học viên")]
+    /// <summary>
+    ///     Accepts or declines a nomination and stores the company's decision note.
+    /// <para>VI: Chấp nhận hoặc từ chối đề cử và lưu ghi chú quyết định của công ty.</para>
+    /// </summary>
+    public ActionResult<ApiResult<StudentNominationResult>> DecideStudentNomination(
+        Guid companyId, Guid nominationId, [FromBody] NominationDecisionRequest request) =>
+        NotImplemented<StudentNominationResult>(nameof(DecideStudentNomination));
 
     [HttpGet("companies/{companyId:guid}/collaboration-requests")]
-    [EndpointSummary("List Company Collaboration Requests")]
-    public async Task<IActionResult> ListCompanyCollaborationRequests(
-        Guid companyId, CancellationToken cancellationToken) =>
-        ToActionResult(await _mediator.Send(
-            new ListCompanyCollaborationRequestsQuery(companyId), cancellationToken));
+    [EndpointSummary("List company collaboration requests / Liệt kê yêu cầu hợp tác công ty")]
+    /// <summary>
+    ///     Lists collaboration proposals received by a company from schools.
+    /// <para>VI: Liệt kê đề xuất hợp tác công ty nhận được từ các trường.</para>
+    /// </summary>
+    public ActionResult<ApiResult<PageResult<CollaborationResult>>> ListCompanyCollaborationRequests(Guid companyId) =>
+        NotImplemented<PageResult<CollaborationResult>>(nameof(ListCompanyCollaborationRequests));
 
     [HttpPost("companies/{companyId:guid}/collaboration-requests")]
-    [EndpointSummary("Create Company Collaboration Request")]
-    public async Task<IActionResult> CreateCompanyCollaborationRequest(
-        Guid companyId,
-        [FromBody] CreateCompanyCollaborationRequest request,
-        CancellationToken cancellationToken) =>
-        ToActionResult(await _mediator.Send(
-            new CreateCompanyCollaborationRequestCommand(companyId, request), cancellationToken));
+    [EndpointSummary("Create company collaboration request / Tạo yêu cầu hợp tác công ty")]
+    /// <summary>
+    ///     Creates a collaboration proposal from a company to a school.
+    /// <para>VI: Tạo đề xuất hợp tác từ công ty gửi đến trường học.</para>
+    /// </summary>
+    public ActionResult<ApiResult<CollaborationResult>> CreateCompanyCollaborationRequest(Guid companyId, [FromBody] CollaborationRequest request) =>
+        NotImplemented<CollaborationResult>(nameof(CreateCompanyCollaborationRequest));
 
     [HttpPatch("companies/{companyId:guid}/collaboration-requests/{requestId:guid}/decision")]
-    [EndpointSummary("Decide Company Collaboration Request")]
-    public async Task<IActionResult> DecideCompanyCollaborationRequest(
-        Guid companyId,
-        Guid requestId,
-        [FromBody] DecideCompanyCollaborationRequest request,
-        CancellationToken cancellationToken) =>
-        ToActionResult(await _mediator.Send(
-            new DecideCompanyCollaborationRequestCommand(companyId, requestId, request),
-            cancellationToken));
+    [EndpointSummary("Decide collaboration request / Xử lý yêu cầu hợp tác")]
+    /// <summary>
+    ///     Accepts or declines a collaboration proposal and records the response.
+    /// <para>VI: Chấp nhận hoặc từ chối đề xuất hợp tác và ghi nhận phản hồi.</para>
+    /// </summary>
+    public ActionResult<ApiResult<CollaborationResult>> DecideCompanyCollaborationRequest(
+        Guid companyId, Guid requestId, [FromBody] NominationDecisionRequest request) =>
+        NotImplemented<CollaborationResult>(nameof(DecideCompanyCollaborationRequest));
 
     [HttpPost("companies/{companyId:guid}/staff/{staffId:guid}/deactivation")]
-    [EndpointSummary("Deactivate Staff")]
-    public async Task<IActionResult> DeactivateStaff(
-        Guid companyId,
-        Guid staffId,
-        CancellationToken cancellationToken) =>
-        ToActionResult(await _mediator.Send(
-            new DeactivateOrganizationMemberCommand(companyId, staffId, "Staff"), cancellationToken));
+    [EndpointSummary("Deactivate company staff / Vô hiệu hóa nhân viên công ty")]
+    /// <summary>
+    ///     Deactivates a staff membership without deleting its audit history.
+    /// <para>VI: Vô hiệu hóa thành viên nhân viên nhưng giữ lại lịch sử kiểm toán.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OperationResult>> DeactivateStaff(Guid companyId, Guid staffId) =>
+        NotImplemented<OperationResult>(nameof(DeactivateStaff));
 
     [HttpPost("schools/{schoolId:guid}/teachers/{teacherId:guid}/deactivation")]
-    [EndpointSummary("Deactivate Teacher")]
-    public async Task<IActionResult> DeactivateTeacher(
-        Guid schoolId,
-        Guid teacherId,
-        CancellationToken cancellationToken) =>
-        ToActionResult(await _mediator.Send(
-            new DeactivateOrganizationMemberCommand(schoolId, teacherId, "Teacher"), cancellationToken));
+    [EndpointSummary("Deactivate school teacher / Vô hiệu hóa giáo viên")]
+    /// <summary>
+    ///     Deactivates a teacher membership while preserving school records.
+    /// <para>VI: Vô hiệu hóa thành viên giáo viên nhưng vẫn giữ hồ sơ của trường.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OperationResult>> DeactivateTeacher(Guid schoolId, Guid teacherId) =>
+        NotImplemented<OperationResult>(nameof(DeactivateTeacher));
 
     [HttpPost("schools/{schoolId:guid}/students/{studentId:guid}/deactivation")]
-    [EndpointSummary("Deactivate Student")]
-    public async Task<IActionResult> DeactivateStudent(
-        Guid schoolId,
-        Guid studentId,
-        CancellationToken cancellationToken) =>
-        ToActionResult(await _mediator.Send(
-            new DeactivateOrganizationMemberCommand(schoolId, studentId, "Student"), cancellationToken));
+    [EndpointSummary("Deactivate school student / Vô hiệu hóa học viên")]
+    /// <summary>
+    ///     Deactivates a student membership while preserving academic history.
+    /// <para>VI: Vô hiệu hóa thành viên học viên nhưng vẫn giữ lịch sử học tập.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OperationResult>> DeactivateStudent(Guid schoolId, Guid studentId) =>
+        NotImplemented<OperationResult>(nameof(DeactivateStudent));
 
     [HttpPost("schools/{schoolId:guid}/students/{studentId:guid}/transfers")]
-    [EndpointSummary("Transfer Student")]
-    public async Task<IActionResult> TransferStudent(
-        Guid schoolId,
-        Guid studentId,
-        [FromBody] TransferStudentRequest request,
-        CancellationToken cancellationToken) =>
-        ToActionResult(await _mediator.Send(
-            new TransferStudentCommand(schoolId, studentId, request.TargetSchoolId), cancellationToken));
+    [EndpointSummary("Transfer school student / Chuyển trường cho học viên")]
+    /// <summary>
+    ///     Transfers a student to another school and updates their organization membership.
+    /// <para>VI: Chuyển học viên sang trường khác và cập nhật thành viên tổ chức tương ứng.</para>
+    /// </summary>
+    public ActionResult<ApiResult<OperationResult>> TransferStudent(Guid schoolId, Guid studentId, [FromBody] StudentTransferRequest request) =>
+        NotImplemented<OperationResult>(nameof(TransferStudent));
 }
-
-public sealed record SetStaffRecruitmentPermissionRequest(bool CanManageRecruitment);
-
-public sealed record OrganizationInvitationRequest(string Email);

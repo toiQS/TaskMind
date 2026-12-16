@@ -1,0 +1,428 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace TaskMind.APIs.Controllers;
+
+/// <summary>
+///     Implements project discovery, membership, work planning and source-file version flows.
+/// <para>VI: Cung cấp các luồng tìm kiếm dự án, thành viên, kế hoạch công việc và phiên bản
+///     tệp mã nguồn.</para>
+/// </summary>
+public sealed class ProjectsController : ApiScaffoldControllerBase
+{
+    /// <summary>
+    ///     Lists projects visible to the current user, optionally filtered by role, status and
+    ///     search text.
+    /// <para>VI: Liệt kê dự án người dùng hiện tại được phép xem, có thể lọc theo vai trò,
+    ///     trạng thái và từ khóa.</para>
+    /// </summary>
+    [HttpGet("projects")]
+    [EndpointSummary("List projects / Liệt kê dự án")]
+    public ActionResult<ApiResult<PageResult<ProjectResult>>> ListProjects(
+        [FromQuery] string? role, [FromQuery] string? status, [FromQuery] string? search,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
+        NotImplemented<PageResult<ProjectResult>>(nameof(ListProjects));
+
+    /// <summary>
+    ///     Creates a personal, course or organization project.
+    /// <para>VI: Tạo dự án cá nhân, dự án khóa học hoặc dự án tổ chức.</para>
+    /// </summary>
+    [HttpPost("projects")]
+    [EndpointSummary("Create project / Tạo dự án")]
+    public ActionResult<ApiResult<ProjectResult>> CreateProject([FromBody] ProjectRequest request) =>
+        NotImplemented<ProjectResult>(nameof(CreateProject));
+
+    /// <summary>
+    ///     Returns project metadata and current status for its details screen.
+    /// <para>VI: Trả về thông tin và trạng thái hiện tại của dự án để hiển thị
+    ///     trang chi tiết.</para>
+    /// </summary>
+    [HttpGet("projects/{projectId:guid}")]
+    [EndpointSummary("Get project / Lấy thông tin dự án")]
+    public ActionResult<ApiResult<ProjectResult>> GetProject(Guid projectId) =>
+        NotImplemented<ProjectResult>(nameof(GetProject));
+
+    /// <summary>
+    ///     Updates editable project details such as its name, description, visibility or course
+    ///     link.
+    /// <para>VI: Cập nhật tên, mô tả, phạm vi hiển thị hoặc liên kết khóa học của dự án.</para>
+    /// </summary>
+    [HttpPatch("projects/{projectId:guid}")]
+    [EndpointSummary("Update project / Cập nhật dự án")]
+    public ActionResult<ApiResult<ProjectResult>> UpdateProject(Guid projectId, [FromBody] ProjectRequest request) =>
+        NotImplemented<ProjectResult>(nameof(UpdateProject));
+
+    /// <summary>
+    ///     Pauses an active project while preserving members and progress.
+    /// <para>VI: Tạm dừng dự án đang hoạt động nhưng giữ nguyên thành viên và tiến độ.</para>
+    /// </summary>
+    [HttpPost("projects/{projectId:guid}/pause")]
+    [EndpointSummary("Pause project / Tạm dừng dự án")]
+    public ActionResult<ApiResult<OperationResult>> PauseProject(Guid projectId) =>
+        NotImplemented<OperationResult>(nameof(PauseProject));
+
+    /// <summary>
+    ///     Resumes a paused project.
+    /// <para>VI: Tiếp tục dự án đang tạm dừng.</para>
+    /// </summary>
+    [HttpPost("projects/{projectId:guid}/resume")]
+    [EndpointSummary("Resume project / Tiếp tục dự án")]
+    public ActionResult<ApiResult<OperationResult>> ResumeProject(Guid projectId) =>
+        NotImplemented<OperationResult>(nameof(ResumeProject));
+
+    /// <summary>
+    ///     Marks a project complete and closes its active work items.
+    /// <para>VI: Đánh dấu dự án hoàn tất và đóng các công việc đang hoạt động.</para>
+    /// </summary>
+    [HttpPost("projects/{projectId:guid}/complete")]
+    [EndpointSummary("Complete project / Hoàn tất dự án")]
+    public ActionResult<ApiResult<OperationResult>> CompleteProject(Guid projectId) =>
+        NotImplemented<OperationResult>(nameof(CompleteProject));
+
+    /// <summary>
+    ///     Cancels a project and records the supplied reason.
+    /// <para>VI: Hủy dự án và lưu lý do được cung cấp.</para>
+    /// </summary>
+    [HttpPost("projects/{projectId:guid}/cancel")]
+    [EndpointSummary("Cancel project / Hủy dự án")]
+    public ActionResult<ApiResult<OperationResult>> CancelProject(Guid projectId, [FromBody] OrganizationDecisionRequest request) =>
+        NotImplemented<OperationResult>(nameof(CancelProject));
+
+    /// <summary>
+    ///     Allows an administrator to pause a project regardless of its owner.
+    /// <para>VI: Cho phép quản trị viên tạm dừng dự án bất kể ai là chủ sở hữu.</para>
+    /// </summary>
+    [Authorize(Roles = "Admin")]
+    [HttpPost("admin/projects/{projectId:guid}/force-pause")]
+    [EndpointSummary("Force pause project / Buộc tạm dừng dự án")]
+    public ActionResult<ApiResult<OperationResult>> ForcePauseProject(Guid projectId) =>
+        NotImplemented<OperationResult>(nameof(ForcePauseProject));
+
+    /// <summary>
+    ///     Allows an administrator to cancel a project and records the moderation reason.
+    /// <para>VI: Cho phép quản trị viên hủy dự án và lưu lý do kiểm duyệt.</para>
+    /// </summary>
+    [Authorize(Roles = "Admin")]
+    [HttpPost("admin/projects/{projectId:guid}/force-cancel")]
+    [EndpointSummary("Force cancel project / Buộc hủy dự án")]
+    public ActionResult<ApiResult<OperationResult>> ForceCancelProject(Guid projectId, [FromBody] OrganizationDecisionRequest request) =>
+        NotImplemented<OperationResult>(nameof(ForceCancelProject));
+
+    /// <summary>
+    ///     Lists members and their project roles.
+    /// <para>VI: Liệt kê thành viên và vai trò của họ trong dự án.</para>
+    /// </summary>
+    [HttpGet("projects/{projectId:guid}/members")]
+    [EndpointSummary("List project members / Liệt kê thành viên dự án")]
+    public ActionResult<ApiResult<PageResult<ProjectMemberResult>>> ListProjectMembers(Guid projectId) =>
+        NotImplemented<PageResult<ProjectMemberResult>>(nameof(ListProjectMembers));
+
+    /// <summary>
+    ///     Adds or invites a member to a project with the requested role.
+    /// <para>VI: Thêm hoặc mời thành viên vào dự án với vai trò được yêu cầu.</para>
+    /// </summary>
+    [HttpPost("projects/{projectId:guid}/members")]
+    [EndpointSummary("Add project member / Thêm thành viên dự án")]
+    public ActionResult<ApiResult<ProjectMemberResult>> AddProjectMember(Guid projectId, [FromBody] ProjectMemberRequest request) =>
+        NotImplemented<ProjectMemberResult>(nameof(AddProjectMember));
+
+    /// <summary>
+    ///     Changes one member's project role.
+    /// <para>VI: Thay đổi vai trò dự án của một thành viên.</para>
+    /// </summary>
+    [HttpPatch("projects/{projectId:guid}/members/{memberId:guid}/role")]
+    [EndpointSummary("Change project member role / Đổi vai trò thành viên dự án")]
+    public ActionResult<ApiResult<ProjectMemberResult>> ChangeProjectMemberRole(
+        Guid projectId, Guid memberId, [FromBody] ProjectMemberRequest request) =>
+        NotImplemented<ProjectMemberResult>(nameof(ChangeProjectMemberRole));
+
+    /// <summary>
+    ///     Allows a project member to leave a project voluntarily.
+    /// <para>VI: Cho phép thành viên tự rời khỏi dự án.</para>
+    /// </summary>
+    [HttpPost("projects/{projectId:guid}/members/{memberId:guid}/leave")]
+    [EndpointSummary("Leave project / Rời dự án")]
+    public ActionResult<ApiResult<OperationResult>> LeaveProject(Guid projectId, Guid memberId) =>
+        NotImplemented<OperationResult>(nameof(LeaveProject));
+
+    /// <summary>
+    ///     Allows an administrator to remove a member and record a moderation reason.
+    /// <para>VI: Cho phép quản trị viên xóa thành viên và lưu lý do kiểm duyệt.</para>
+    /// </summary>
+    [Authorize(Roles = "Admin")]
+    [HttpPost("admin/projects/{projectId:guid}/members/{memberId:guid}/remove")]
+    [EndpointSummary("Force remove project member / Buộc xóa thành viên dự án")]
+    public ActionResult<ApiResult<OperationResult>> ForceRemoveProjectMember(
+        Guid projectId, Guid memberId, [FromBody] OrganizationDecisionRequest request) =>
+        NotImplemented<OperationResult>(nameof(ForceRemoveProjectMember));
+
+    /// <summary>
+    ///     Returns milestone progress and completion details shown on the project dashboard.
+    /// <para>VI: Trả về tiến độ và mức hoàn thành các cột mốc trên bảng điều khiển dự án.</para>
+    /// </summary>
+    [HttpGet("projects/{projectId:guid}/progress")]
+    [EndpointSummary("Get project progress / Lấy tiến độ dự án")]
+    public ActionResult<ApiResult<ProjectProgressResult>> GetProjectProgress(Guid projectId) =>
+        NotImplemented<ProjectProgressResult>(nameof(GetProjectProgress));
+
+    /// <summary>
+    ///     Creates a milestone with its due date and description.
+    /// <para>VI: Tạo cột mốc cùng mô tả và hạn hoàn thành.</para>
+    /// </summary>
+    [HttpPost("projects/{projectId:guid}/milestones")]
+    [EndpointSummary("Create project milestone / Tạo cột mốc dự án")]
+    public ActionResult<ApiResult<ProjectMilestoneResult>> CreateMilestone(Guid projectId, [FromBody] ProjectMilestoneRequest request) =>
+        NotImplemented<ProjectMilestoneResult>(nameof(CreateMilestone));
+
+    /// <summary>
+    ///     Updates a milestone's name, description or due date.
+    /// <para>VI: Cập nhật tên, mô tả hoặc hạn hoàn thành của cột mốc.</para>
+    /// </summary>
+    [HttpPatch("projects/{projectId:guid}/milestones/{milestoneId:guid}")]
+    [EndpointSummary("Update project milestone / Cập nhật cột mốc dự án")]
+    public ActionResult<ApiResult<ProjectMilestoneResult>> UpdateMilestone(
+        Guid projectId, Guid milestoneId, [FromBody] ProjectMilestoneRequest request) =>
+        NotImplemented<ProjectMilestoneResult>(nameof(UpdateMilestone));
+
+    /// <summary>
+    ///     Deletes a milestone from the project plan.
+    /// <para>VI: Xóa cột mốc khỏi kế hoạch dự án.</para>
+    /// </summary>
+    [HttpDelete("projects/{projectId:guid}/milestones/{milestoneId:guid}")]
+    [EndpointSummary("Delete project milestone / Xóa cột mốc dự án")]
+    public ActionResult<ApiResult<OperationResult>> DeleteMilestone(Guid projectId, Guid milestoneId) =>
+        NotImplemented<OperationResult>(nameof(DeleteMilestone));
+
+    /// <summary>
+    ///     Creates a task in the project plan and optionally assigns it to a member.
+    /// <para>VI: Tạo công việc trong kế hoạch dự án và tùy chọn giao cho thành viên.</para>
+    /// </summary>
+    [HttpPost("projects/{projectId:guid}/tasks")]
+    [EndpointSummary("Create project task / Tạo công việc dự án")]
+    public ActionResult<ApiResult<ProjectTaskResult>> CreateTask(Guid projectId, [FromBody] ProjectTaskRequest request) =>
+        NotImplemented<ProjectTaskResult>(nameof(CreateTask));
+
+    /// <summary>
+    ///     Updates a task's status, assignee, title or due date.
+    /// <para>VI: Cập nhật trạng thái, người phụ trách, tiêu đề hoặc hạn hoàn thành của công
+    ///     việc.</para>
+    /// </summary>
+    [HttpPatch("projects/{projectId:guid}/tasks/{taskId:guid}")]
+    [EndpointSummary("Update project task / Cập nhật công việc dự án")]
+    public ActionResult<ApiResult<ProjectTaskResult>> UpdateTask(Guid projectId, Guid taskId, [FromBody] ProjectTaskRequest request) =>
+        NotImplemented<ProjectTaskResult>(nameof(UpdateTask));
+
+    /// <summary>
+    ///     Creates a source repository for project files and version history.
+    /// <para>VI: Tạo kho lưu trữ mã nguồn cho tệp và lịch sử phiên bản của dự án.</para>
+    /// </summary>
+    [HttpPost("projects/{projectId:guid}/repository")]
+    [EndpointSummary("Create project repository / Tạo kho dự án")]
+    public ActionResult<ApiResult<OperationResult>> CreateRepository(Guid projectId, [FromBody] ProjectRequest request) =>
+        NotImplemented<OperationResult>(nameof(CreateRepository));
+
+    /// <summary>
+    ///     Returns the project repository location and storage metadata.
+    /// <para>VI: Trả về vị trí kho dự án và thông tin lưu trữ.</para>
+    /// </summary>
+    [HttpGet("projects/{projectId:guid}/repository")]
+    [EndpointSummary("Get project repository / Lấy kho dự án")]
+    public ActionResult<ApiResult<ProjectResult>> GetRepository(Guid projectId) =>
+        NotImplemented<ProjectResult>(nameof(GetRepository));
+
+    /// <summary>
+    ///     Lists source environments configured for the project.
+    /// <para>VI: Liệt kê các môi trường mã nguồn đã cấu hình cho dự án.</para>
+    /// </summary>
+    [HttpGet("projects/{projectId:guid}/environments")]
+    [EndpointSummary("List project environments / Liệt kê môi trường dự án")]
+    public ActionResult<ApiResult<PageResult<ProjectEnvironmentResult>>> ListEnvironments(Guid projectId) =>
+        NotImplemented<PageResult<ProjectEnvironmentResult>>(nameof(ListEnvironments));
+
+    /// <summary>
+    ///     Creates a source environment and connects its repository path and branch to the
+    ///     project.
+    /// <para>VI: Tạo môi trường mã nguồn và liên kết đường dẫn kho cùng nhánh với dự án.</para>
+    /// </summary>
+    [HttpPost("projects/{projectId:guid}/environments")]
+    [EndpointSummary("Create project environment / Tạo môi trường dự án")]
+    public ActionResult<ApiResult<ProjectEnvironmentResult>> CreateEnvironment(
+        Guid projectId, [FromBody] ProjectEnvironmentRequest request) =>
+        NotImplemented<ProjectEnvironmentResult>(nameof(CreateEnvironment));
+
+    /// <summary>
+    ///     Updates the branch or repository path for a project source environment.
+    /// <para>VI: Cập nhật nhánh hoặc đường dẫn kho của môi trường mã nguồn dự án.</para>
+    /// </summary>
+    [HttpPatch("projects/{projectId:guid}/environments/{environmentId:guid}")]
+    [EndpointSummary("Update project environment / Cập nhật môi trường dự án")]
+    public ActionResult<ApiResult<ProjectEnvironmentResult>> UpdateEnvironment(
+        Guid projectId, Guid environmentId, [FromBody] ProjectEnvironmentRequest request) =>
+        NotImplemented<ProjectEnvironmentResult>(nameof(UpdateEnvironment));
+
+    /// <summary>
+    ///     Removes a source environment from the project.
+    /// <para>VI: Xóa một môi trường mã nguồn khỏi dự án.</para>
+    /// </summary>
+    [HttpDelete("projects/{projectId:guid}/environments/{environmentId:guid}")]
+    [EndpointSummary("Delete project environment / Xóa môi trường dự án")]
+    public ActionResult<ApiResult<OperationResult>> DeleteEnvironment(Guid projectId, Guid environmentId) =>
+        NotImplemented<OperationResult>(nameof(DeleteEnvironment));
+
+    /// <summary>
+    ///     Saves a file version so collaborators can review project source changes.
+    /// <para>VI: Lưu phiên bản tệp để cộng tác viên xem lại thay đổi mã nguồn dự án.</para>
+    /// </summary>
+    [HttpPost("projects/{projectId:guid}/repository/file-versions")]
+    [EndpointSummary("Save project file version / Lưu phiên bản tệp dự án")]
+    public ActionResult<ApiResult<ProjectFileVersionResult>> SaveFileVersion(
+        Guid projectId, [FromBody] ProjectFileVersionRequest request) =>
+        NotImplemented<ProjectFileVersionResult>(nameof(SaveFileVersion));
+
+    /// <summary>
+    ///     Lists version history for a project file.
+    /// <para>VI: Liệt kê lịch sử phiên bản của tệp dự án.</para>
+    /// </summary>
+    [HttpGet("projects/{projectId:guid}/repository/file-versions")]
+    [EndpointSummary("List project file versions / Liệt kê phiên bản tệp dự án")]
+    public ActionResult<ApiResult<PageResult<ProjectFileVersionResult>>> ListFileVersions(
+        Guid projectId, [FromQuery] string? path, [FromQuery] int page = 1, [FromQuery] int pageSize = 50) =>
+        NotImplemented<PageResult<ProjectFileVersionResult>>(nameof(ListFileVersions));
+
+    /// <summary>
+    ///     Invites a collaborator by email and assigns the requested project role.
+    /// <para>VI: Mời cộng tác viên qua email và gán vai trò dự án được yêu cầu.</para>
+    /// </summary>
+    [HttpPost("projects/{projectId:guid}/invitations")]
+    [EndpointSummary("Invite project collaborator / Mời cộng tác viên dự án")]
+    public ActionResult<ApiResult<OperationResult>> InviteCollaborator(
+        Guid projectId, [FromBody] ProjectInvitationRequest request) =>
+        NotImplemented<OperationResult>(nameof(InviteCollaborator));
+
+    /// <summary>
+    ///     Accepts a project invitation and creates the user's project membership.
+    /// <para>VI: Chấp nhận lời mời dự án và tạo tư cách thành viên cho người dùng.</para>
+    /// </summary>
+    [HttpPost("project-invitations/{invitationToken}/accept")]
+    [EndpointSummary("Accept project invitation / Chấp nhận lời mời dự án")]
+    public ActionResult<ApiResult<ProjectMemberResult>> AcceptInvitation(string invitationToken) =>
+        NotImplemented<ProjectMemberResult>(nameof(AcceptInvitation));
+
+    /// <summary>
+    ///     Registers a client workspace so project files can be synchronized to the API.
+    /// <para>VI: Đăng ký workspace phía ứng dụng để đồng bộ tệp dự án với API.</para>
+    /// </summary>
+    [HttpPost("projects/{projectId:guid}/repository/workspaces")]
+    [EndpointSummary("Register project workspace / Đăng ký workspace dự án")]
+    public ActionResult<ApiResult<ProjectWorkspaceResult>> RegisterWorkspace(
+        Guid projectId, [FromBody] ProjectWorkspaceRequest request) =>
+        NotImplemented<ProjectWorkspaceResult>(nameof(RegisterWorkspace));
+
+    /// <summary>
+    ///     Returns the latest repository snapshot for a registered workspace.
+    /// <para>VI: Trả về ảnh chụp kho mã mới nhất cho workspace đã đăng ký.</para>
+    /// </summary>
+    [HttpPost("projects/{projectId:guid}/repository/workspaces/{workspaceId:guid}/pull")]
+    [EndpointSummary("Pull project workspace snapshot / Tải ảnh chụp workspace dự án")]
+    public ActionResult<ApiResult<PageResult<ProjectFileVersionResult>>> PullWorkspace(
+        Guid projectId, Guid workspaceId) =>
+        NotImplemented<PageResult<ProjectFileVersionResult>>(nameof(PullWorkspace));
+
+    /// <summary>
+    ///     Lists source revisions submitted to the project repository.
+    /// <para>VI: Liệt kê các bản sửa đổi mã nguồn đã gửi lên kho dự án.</para>
+    /// </summary>
+    [HttpGet("projects/{projectId:guid}/repository/revisions")]
+    [EndpointSummary("List project revisions / Liệt kê bản sửa đổi dự án")]
+    public ActionResult<ApiResult<PageResult<ProjectRevisionResult>>> ListRevisions(Guid projectId) =>
+        NotImplemented<PageResult<ProjectRevisionResult>>(nameof(ListRevisions));
+
+    /// <summary>
+    ///     Submits revision metadata for review by a project member or teacher.
+    /// <para>VI: Gửi thông tin bản sửa đổi để thành viên dự án hoặc giáo viên xem xét.</para>
+    /// </summary>
+    [HttpPost("projects/{projectId:guid}/repository/revisions")]
+    [EndpointSummary("Submit project revision / Gửi bản sửa đổi dự án")]
+    public ActionResult<ApiResult<ProjectRevisionResult>> SubmitRevision(
+        Guid projectId, [FromBody] ProjectRevisionRequest request) =>
+        NotImplemented<ProjectRevisionResult>(nameof(SubmitRevision));
+
+    /// <summary>
+    ///     Reviews a submitted revision and records approval or requested changes.
+    /// <para>VI: Đánh giá bản sửa đổi đã gửi và ghi nhận phê duyệt hoặc yêu cầu chỉnh sửa.</para>
+    /// </summary>
+    [HttpPost("projects/{projectId:guid}/repository/revisions/{revisionId:guid}/reviews")]
+    [EndpointSummary("Review project revision / Đánh giá bản sửa đổi dự án")]
+    public ActionResult<ApiResult<ProjectRevisionResult>> ReviewRevision(
+        Guid projectId, Guid revisionId, [FromBody] ProjectRevisionReviewRequest request) =>
+        NotImplemented<ProjectRevisionResult>(nameof(ReviewRevision));
+
+    /// <summary>
+    ///     Lists promotion history for revisions deployed to project environments.
+    /// <para>VI: Liệt kê lịch sử phát hành bản sửa đổi lên các môi trường dự án.</para>
+    /// </summary>
+    [HttpGet("projects/{projectId:guid}/repository/promotions")]
+    [EndpointSummary("List project revision promotions / Liệt kê lịch sử phát hành bản sửa đổi")]
+    public ActionResult<ApiResult<PageResult<ProjectRevisionResult>>> ListPromotions(Guid projectId) =>
+        NotImplemented<PageResult<ProjectRevisionResult>>(nameof(ListPromotions));
+
+    /// <summary>
+    ///     Promotes an approved revision to a project environment.
+    /// <para>VI: Phát hành bản sửa đổi đã duyệt lên môi trường dự án.</para>
+    /// </summary>
+    [HttpPost("projects/{projectId:guid}/repository/promote")]
+    [EndpointSummary("Promote project revision / Phát hành bản sửa đổi dự án")]
+    public ActionResult<ApiResult<OperationResult>> PromoteRevision(
+        Guid projectId, [FromBody] ProjectPromotionRequest request) =>
+        NotImplemented<OperationResult>(nameof(PromoteRevision));
+
+    /// <summary>
+    ///     Adds a requirement to a milestone so project progress can be tracked at finer
+    ///     detail.
+    /// <para>VI: Thêm yêu cầu vào cột mốc để theo dõi tiến độ dự án chi tiết hơn.</para>
+    /// </summary>
+    [HttpPost("projects/{projectId:guid}/milestones/{milestoneId:guid}/requirements")]
+    [EndpointSummary("Add milestone requirement / Thêm yêu cầu cột mốc")]
+    public ActionResult<ApiResult<ProjectMilestoneRequirementRequest>> AddMilestoneRequirement(
+        Guid projectId, Guid milestoneId, [FromBody] ProjectMilestoneRequirementRequest request) =>
+        NotImplemented<ProjectMilestoneRequirementRequest>(nameof(AddMilestoneRequirement));
+
+    /// <summary>
+    ///     Removes a requirement from a project milestone.
+    /// <para>VI: Xóa yêu cầu khỏi cột mốc dự án.</para>
+    /// </summary>
+    [HttpDelete("projects/{projectId:guid}/milestones/{milestoneId:guid}/requirements/{requirementId:guid}")]
+    [EndpointSummary("Remove milestone requirement / Xóa yêu cầu cột mốc")]
+    public ActionResult<ApiResult<OperationResult>> RemoveMilestoneRequirement(
+        Guid projectId, Guid milestoneId, Guid requirementId) =>
+        NotImplemented<OperationResult>(nameof(RemoveMilestoneRequirement));
+
+    /// <summary>
+    ///     Updates whether a milestone requirement has been completed.
+    /// <para>VI: Cập nhật trạng thái hoàn thành của yêu cầu trong cột mốc.</para>
+    /// </summary>
+    [HttpPatch("projects/{projectId:guid}/milestones/{milestoneId:guid}/requirements/{requirementId:guid}/completion")]
+    [EndpointSummary("Set milestone requirement completion / Cập nhật hoàn thành yêu cầu cột mốc")]
+    public ActionResult<ApiResult<ProjectMilestoneRequirementRequest>> SetMilestoneRequirementCompletion(
+        Guid projectId, Guid milestoneId, Guid requirementId, [FromBody] ProjectMilestoneRequirementRequest request) =>
+        NotImplemented<ProjectMilestoneRequirementRequest>(nameof(SetMilestoneRequirementCompletion));
+
+    /// <summary>
+    ///     Links a project to a course so teachers and students can access shared work.
+    /// <para>VI: Liên kết dự án với khóa học để giáo viên và học viên truy cập công việc
+    ///     chung.</para>
+    /// </summary>
+    [HttpPost("projects/{projectId:guid}/course-links")]
+    [EndpointSummary("Link project to course / Liên kết dự án với khóa học")]
+    public ActionResult<ApiResult<OperationResult>> LinkCourse(Guid projectId, [FromBody] CourseRequest request) =>
+        NotImplemented<OperationResult>(nameof(LinkCourse));
+
+    /// <summary>
+    ///     Removes the association between a project and a course.
+    /// <para>VI: Gỡ liên kết giữa dự án và khóa học.</para>
+    /// </summary>
+    [HttpDelete("projects/{projectId:guid}/course-links/{courseId:guid}")]
+    [EndpointSummary("Unlink project from course / Gỡ liên kết dự án khỏi khóa học")]
+    public ActionResult<ApiResult<OperationResult>> UnlinkCourse(Guid projectId, Guid courseId) =>
+        NotImplemented<OperationResult>(nameof(UnlinkCourse));
+}

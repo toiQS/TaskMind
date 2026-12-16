@@ -5,7 +5,6 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using System.Threading.RateLimiting;
 using TaskMind.ApplicationLayer.Commons;
-using TaskMind.ApplicationLayer.Features.Auths;
 using TaskMind.Aspires.ServiceDefaults;
 using TaskMind.InfrastructorLayer.Datas;
 using TaskMind.InfrastructorLayer.Emails;
@@ -51,9 +50,6 @@ builder.Services.AddScoped<ILoginSelectionTokenService, LoginSelectionTokenServi
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("Mail"));
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
-builder.Services.AddMediatR(configuration =>
-    configuration.RegisterServicesFromAssembly(typeof(LoginCommand).Assembly));
-
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
