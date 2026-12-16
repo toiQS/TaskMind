@@ -109,6 +109,33 @@ public sealed class DomainAlignmentTests
     }
 
     [TestMethod]
+    public void JobApplication_StoresResumeAndOptionalCoverLetter()
+    {
+        var posting = JobPosting.Create(
+            Guid.NewGuid(),
+            new JobPostingDetails(
+                "Backend Developer",
+                "Build platform APIs.",
+                "Hybrid",
+                "Full-time",
+                "Backend",
+                "Monday to Friday",
+                18_000_000m,
+                28_000_000m,
+                "Health insurance",
+                "Three years of .NET experience")).Data!;
+        Assert.IsTrue(posting.Open().IsSuccess);
+
+        var application = JobApplication.Apply(
+            posting, Guid.NewGuid(), "https://resume.example/candidate", null);
+
+        Assert.IsTrue(application.IsSuccess);
+        Assert.AreEqual("https://resume.example/candidate", application.Data!.ResumeReference);
+        Assert.IsNull(application.Data.CoverLetter);
+        Assert.IsFalse(JobApplication.Apply(posting, Guid.NewGuid(), " ", null).IsSuccess);
+    }
+
+    [TestMethod]
     public void ProjectMilestone_CannotAssignRequirementsToNonMembers()
     {
         var ownerId = Guid.NewGuid();

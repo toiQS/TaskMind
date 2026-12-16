@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MediatR;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -10,6 +11,8 @@ namespace TaskMind.APIs.Controllers;
 /// </summary>
 public sealed class SkillsController : ApiScaffoldControllerBase
 {
+    public SkillsController(IMediator mediator) : base(mediator) { }
+
     /// <summary>
     ///     Lists approved skills available for profiles, assessments and recruitment filters.
     /// <para>VI: Liệt kê kỹ năng đã duyệt để dùng trong hồ sơ, bài đánh giá và bộ lọc tuyển

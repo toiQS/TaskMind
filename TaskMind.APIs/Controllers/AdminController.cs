@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MediatR;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -10,6 +11,8 @@ namespace TaskMind.APIs.Controllers;
 [Authorize(Roles = "Admin")]
 public sealed class AdminController : ApiScaffoldControllerBase
 {
+    public AdminController(IMediator mediator) : base(mediator) { }
+
     /// <summary>
     ///     Lists account records using role, status and text filters.
     /// <para>VI: Liệt kê tài khoản theo bộ lọc vai trò, trạng thái và nội dung tìm kiếm.</para>

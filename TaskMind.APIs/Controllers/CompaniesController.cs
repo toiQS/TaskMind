@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using MediatR;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -10,6 +11,8 @@ namespace TaskMind.APIs.Controllers;
 /// </summary>
 public sealed class CompaniesController : ApiScaffoldControllerBase
 {
+    public CompaniesController(IMediator mediator) : base(mediator) { }
+
     /// <summary>
     ///     Returns company overview figures and recent activity.
     /// <para>VI: Trả về các chỉ số tổng quan và hoạt động gần đây của công ty.</para>

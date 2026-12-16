@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MediatR;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -10,6 +11,8 @@ namespace TaskMind.APIs.Controllers;
 /// </summary>
 public sealed class AssessmentsController : ApiScaffoldControllerBase
 {
+    public AssessmentsController(IMediator mediator) : base(mediator) { }
+
     /// <summary>
     ///     Lists assessments currently available to the signed-in user.
     /// <para>VI: Liệt kê bài đánh giá hiện khả dụng cho người dùng đã đăng nhập.</para>

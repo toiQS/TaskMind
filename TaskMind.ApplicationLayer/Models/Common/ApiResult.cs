@@ -1,3 +1,5 @@
+using TaskMind.ApplicationLayer.Commons;
+
 namespace TaskMind.ApplicationLayer.Models.Common;
 
 /// <summary>
@@ -8,6 +10,9 @@ namespace TaskMind.ApplicationLayer.Models.Common;
 /// </summary>
 public sealed record ApiResult<T>(bool Succeeded, string Code, string Message, T? Data)
 {
+    public static ApiResult<T> FromServiceResult(ServiceResult<T> result) =>
+        new(result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message, result.Data);
+
     /// <summary>
     ///     Creates an explicit response for a contracted endpoint whose business handler is not
     ///     implemented.

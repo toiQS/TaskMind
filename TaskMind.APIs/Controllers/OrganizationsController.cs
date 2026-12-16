@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MediatR;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -11,6 +12,8 @@ namespace TaskMind.APIs.Controllers;
 /// </summary>
 public sealed class OrganizationsController : ApiScaffoldControllerBase
 {
+    public OrganizationsController(IMediator mediator) : base(mediator) { }
+
     /// <summary>
     ///     Accepts a company registration request for later administrative review.
     /// <para>VI: Tiếp nhận yêu cầu đăng ký công ty để quản trị viên xét duyệt.</para>

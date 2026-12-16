@@ -135,33 +135,13 @@ namespace TaskMind.ApplicationLayer.Commons
         /// <summary>Tạo kết quả thành công với dữ liệu trả về.</summary>
         public static ServiceResult<T> Success(T data, string message = "Success")
         {
-            return data is IEnumerable<object> list
-                ? list.Any()
-                    ? new ServiceResult<T>
-                    {
-                        Data = data,
-                        Message = message,
-                        Status = ResultStatus.Success
-                    }
-                    : new ServiceResult<T>
-                    {
-                        Data = default,
-                        Message = "Empty data",
-                        Status = ResultStatus.NotFound
-                    }
-                : data == null
-                    ? new ServiceResult<T>
-                    {
-                        Data = default,
-                        Message = "Empty data",
-                        Status = ResultStatus.NotFound
-                    }
-                    : new ServiceResult<T>
-                    {
-                        Data = data,
-                        Message = message,
-                        Status = ResultStatus.Success
-                    };
+            ArgumentNullException.ThrowIfNull(data);
+            return new()
+            {
+                Data = data,
+                Message = message,
+                Status = ResultStatus.Success
+            };
         }
 
         /// <summary>Tạo kết quả thất bại do yêu cầu hoặc quy tắc nghiệp vụ không hợp lệ.</summary>

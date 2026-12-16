@@ -699,6 +699,9 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     b.Property<DateTime>("AppliedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("CoverLetter")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("CreateAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -706,6 +709,10 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ResumeReference")
                         .IsRequired()
                         .HasColumnType("text");
 
@@ -2078,6 +2085,9 @@ namespace TaskMind.InfrastructorLayer.Migrations
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.Staff", b =>
                 {
                     b.HasBaseType("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account");
+
+                    b.Property<bool>("CanManageRecruitment")
+                        .HasColumnType("boolean");
 
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid");

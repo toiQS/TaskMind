@@ -13,6 +13,8 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     {
         public Guid JobPostingId { get; private set; }
         public Guid UserId { get; private set; }
+        public string ResumeReference { get; private set; } = string.Empty;
+        public string? CoverLetter { get; private set; }
 
         /// <summary>Đặt tên khác "Status" để không che khuất EntityBase.Status (EntityStatus).</summary>
         public ApplicationStatus ApplicationStatus { get; private set; } = ApplicationStatus.Submitted;
@@ -20,22 +22,28 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
 
         private JobApplication() { }
 
-        private JobApplication(Guid jobPostingId, Guid userId)
+        private JobApplication(
+            Guid jobPostingId, Guid userId, string resumeReference, string? coverLetter)
         {
             JobPostingId = jobPostingId;
             UserId = userId;
+            ResumeReference = resumeReference;
+            CoverLetter = coverLetter;
         }
 
-        public static Result<JobApplication> Apply(JobPosting jobPosting, Guid userId)
+        public static Result<JobApplication> Apply(
+            JobPosting jobPosting, Guid userId, string resumeReference, string? coverLetter)
         {
             if (jobPosting is null || jobPosting.Id == Guid.Empty)
                 return Result<JobApplication>.Failure("Tin tuyển dụng không hợp lệ.");
             if (userId == Guid.Empty)
                 return Result<JobApplication>.Failure("UserId không hợp lệ.");
+            if (string.IsNullOrWhiteSpace(resumeReference))
+                return Result<JobApplication>.Failure("Hồ sơ ứng tuyển không hợp lệ.");
             if (jobPosting.PostingStatus != JobPostingStatus.Open)
                 return Result<JobApplication>.Failure("Chỉ có thể ứng tuyển vào tin tuyển dụng đang mở.");
 
-            var application = new JobApplication(jobPosting.Id, userId);
+            var application = new JobApplication(jobPosting.Id, userId, resumeReference, coverLetter);
 
             application.AddDomainEvent(new JobApplicationSubmittedEvent
             {

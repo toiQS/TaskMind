@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using MediatR;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -8,6 +9,8 @@ namespace TaskMind.APIs.Controllers;
 /// </summary>
 public sealed class DashboardsController : ApiScaffoldControllerBase
 {
+    public DashboardsController(IMediator mediator) : base(mediator) { }
+
     /// <summary>
     ///     Loads the overview cards for the selected Admin, Company, School, Staff, Teacher,
     ///     Student or User workspace.

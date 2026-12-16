@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MediatR;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -9,6 +10,8 @@ namespace TaskMind.APIs.Controllers;
 /// </summary>
 public sealed class ConversationsController : ApiScaffoldControllerBase
 {
+    public ConversationsController(IMediator mediator) : base(mediator) { }
+
     /// <summary>
     ///     Lists conversations visible to the signed-in user.
     /// <para>VI: Liệt kê các hội thoại mà người dùng đang đăng nhập được phép xem.</para>

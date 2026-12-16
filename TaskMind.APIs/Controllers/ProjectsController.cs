@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MediatR;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -10,6 +11,8 @@ namespace TaskMind.APIs.Controllers;
 /// </summary>
 public sealed class ProjectsController : ApiScaffoldControllerBase
 {
+    public ProjectsController(IMediator mediator) : base(mediator) { }
+
     /// <summary>
     ///     Lists projects visible to the current user, optionally filtered by role, status and
     ///     search text.

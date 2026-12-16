@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using MediatR;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -10,6 +11,8 @@ namespace TaskMind.APIs.Controllers;
 /// </summary>
 public sealed class EducationController : ApiScaffoldControllerBase
 {
+    public EducationController(IMediator mediator) : base(mediator) { }
+
     /// <summary>
     ///     Returns the school's public and editable information card.
     /// <para>VI: Trả về thông tin công khai và có thể chỉnh sửa của trường học.</para>

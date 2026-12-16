@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using MediatR;
 using TaskMind.ApplicationLayer.Commons;
 using TaskMind.ApplicationLayer.Features.Assessments;
+using TaskMind.ApplicationLayer.Features.Assessments.Dtos;
 using TaskMind.ApplicationLayer.Features.Auths;
 using TaskMind.ApplicationLayer.Features.Billing;
 using TaskMind.ApplicationLayer.Features.Communication;
@@ -29,6 +32,18 @@ public sealed class ApplicationLayerFlowTests
 
     [TestCleanup]
     public void Cleanup() => _db.Dispose();
+
+    [TestMethod]
+    public void AddTaskMindApplication_RegistersFeatureHandlers()
+    {
+        var services = new ServiceCollection();
+
+        services.AddTaskMindApplication();
+
+        Assert.IsTrue(services.Any(descriptor =>
+            descriptor.ServiceType ==
+            typeof(IRequestHandler<CreateTestPaperCommand, ServiceResult<TestPaperDto>>)));
+    }
 
     [TestMethod]
     [DataRow(-1, "")]

@@ -10,4 +10,6 @@ public sealed record AuthenticationResult(
     string AccessToken,
     string RefreshToken,
     DateTimeOffset ExpiresAt,
-    IReadOnlyList<string> Roles);
+    IReadOnlyList<string> Roles,
+    bool RequiresRoleSelection = false,
+    string? SelectionToken = null);

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using MediatR;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -8,6 +9,8 @@ namespace TaskMind.APIs.Controllers;
 /// </summary>
 public sealed class UsersController : ApiScaffoldControllerBase
 {
+    public UsersController(IMediator mediator) : base(mediator) { }
+
     /// <summary>
     ///     Returns the signed-in user's editable profile.
     /// <para>VI: Trả về hồ sơ có thể chỉnh sửa của người dùng đang đăng nhập.</para>

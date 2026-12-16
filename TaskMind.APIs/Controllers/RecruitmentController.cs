@@ -1,5 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TaskMind.ApplicationLayer.Features.Auths;
+using TaskMind.ApplicationLayer.Features.Auths.Dtos;
+using TaskMind.ApplicationLayer.Features.Recruitment;
+using TaskMind.DomainLayer.TaskMind.Domain.Enums;
+using MediatR;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -9,6 +14,8 @@ namespace TaskMind.APIs.Controllers;
 /// </summary>
 public sealed class RecruitmentController : ApiScaffoldControllerBase
 {
+    public RecruitmentController(IMediator mediator) : base(mediator) { }
+
     /// <summary>
     ///     Lists open job postings for the user job-search screen.
     /// <para>VI: Liệt kê tin tuyển dụng đang mở cho màn hình tìm việc.</para>
@@ -16,10 +23,18 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     [HttpGet("job-postings")]
     [AllowAnonymous]
     [EndpointSummary("List open jobs / Liệt kê việc làm đang mở")]
-    public ActionResult<ApiResult<PageResult<JobResult>>> ListOpenJobs(
+    public Task<ActionResult<ApiResult<PageResult<JobResult>>>> ListOpenJobs(
         [FromQuery] string? search, [FromQuery] string? location,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<JobResult>>(nameof(ListOpenJobs));
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Execute(
+            new ListOpenJobPostingsQuery(page, pageSize, search, location),
+            result => new PageResult<JobResult>(
+                result.Items.Select(ToJobResult).ToArray(),
+                result.Page,
+                result.PageSize,
+                result.TotalCount),
+            cancellationToken);
 
     /// <summary>
     ///     Lists job postings managed by a company, including unpublished drafts.
@@ -27,9 +42,17 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("companies/{companyId:guid}/job-postings")]
     [EndpointSummary("List company jobs / Liệt kê tin tuyển dụng công ty")]
-    public ActionResult<ApiResult<PageResult<JobResult>>> ListCompanyJobs(
-        Guid companyId, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<JobResult>>(nameof(ListCompanyJobs));
+    public Task<ActionResult<ApiResult<PageResult<JobResult>>>> ListCompanyJobs(
+        Guid companyId, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Execute(
+            new ListCompanyJobPostingsQuery(companyId, status, page, pageSize),
+            result => new PageResult<JobResult>(
+                result.Items.Select(ToJobResult).ToArray(),
+                result.Page,
+                result.PageSize,
+                result.TotalCount),
+            cancellationToken);
 
     /// <summary>
     ///     Creates a job posting draft with its position, schedule, compensation, description and requirements.
@@ -37,8 +60,20 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("companies/{companyId:guid}/job-postings")]
     [EndpointSummary("Create job posting / Tạo tin tuyển dụng")]
-    public ActionResult<ApiResult<JobResult>> CreateJob(Guid companyId, [FromBody] JobRequest request) =>
-        NotImplemented<JobResult>(nameof(CreateJob));
+    public async Task<ActionResult<ApiResult<JobResult>>> CreateJob(
+        Guid companyId, [FromBody] JobRequest request, CancellationToken cancellationToken)
+    {
+        var created = await Mediator.Send(
+            new CreateJobPostingCommand(companyId, ToJobPostingRequest(request)),
+            cancellationToken);
+        if (!created.IsSuccess)
+            return StatusCode(GetStatusCode(created.Status),
+                new ApiResult<JobResult>(false, created.Status.ToString().ToLowerInvariant(), created.Message, null));
+        return await Execute(
+            new GetJobPostingQuery(created.Data),
+            ToJobResult,
+            cancellationToken);
+    }
 
     /// <summary>
     ///     Returns a job posting's complete details, requirements and application state.
@@ -47,8 +82,8 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     [HttpGet("job-postings/{jobId:guid}")]
     [AllowAnonymous]
     [EndpointSummary("Get job posting / Lấy tin tuyển dụng")]
-    public ActionResult<ApiResult<JobResult>> GetJob(Guid jobId) =>
-        NotImplemented<JobResult>(nameof(GetJob));
+    public Task<ActionResult<ApiResult<JobResult>>> GetJob(Guid jobId, CancellationToken cancellationToken) =>
+        Execute(new GetJobPostingQuery(jobId), ToJobResult, cancellationToken);
 
     /// <summary>
     ///     Updates the complete content of a job posting.
@@ -56,8 +91,17 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("job-postings/{jobId:guid}")]
     [EndpointSummary("Update job posting / Cập nhật tin tuyển dụng")]
-    public ActionResult<ApiResult<JobResult>> UpdateJob(Guid jobId, [FromBody] JobRequest request) =>
-        NotImplemented<JobResult>(nameof(UpdateJob));
+    public async Task<ActionResult<ApiResult<JobResult>>> UpdateJob(
+        Guid jobId, [FromBody] JobRequest request, CancellationToken cancellationToken)
+    {
+        var updated = await Mediator.Send(
+            new UpdateJobPostingCommand(jobId, ToJobPostingRequest(request)),
+            cancellationToken);
+        if (!updated.IsSuccess)
+            return StatusCode(GetStatusCode(updated.Status),
+                new ApiResult<JobResult>(false, updated.Status.ToString().ToLowerInvariant(), updated.Message, null));
+        return await Execute(new GetJobPostingQuery(jobId), ToJobResult, cancellationToken);
+    }
 
     /// <summary>
     ///     Publishes a draft job posting so candidates can discover and apply to it.
@@ -65,8 +109,11 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("job-postings/{jobId:guid}/publish")]
     [EndpointSummary("Publish job posting / Đăng tin tuyển dụng")]
-    public ActionResult<ApiResult<OperationResult>> PublishJob(Guid jobId) =>
-        NotImplemented<OperationResult>(nameof(PublishJob));
+    public Task<ActionResult<ApiResult<OperationResult>>> PublishJob(Guid jobId, CancellationToken cancellationToken) =>
+        Execute(
+            new PublishJobPostingCommand(jobId),
+            (succeeded, message) => new OperationResult(jobId, succeeded ? "success" : "failed", message),
+            cancellationToken);
 
     /// <summary>
     ///     Closes a posting and prevents new applications.
@@ -74,8 +121,11 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("job-postings/{jobId:guid}/close")]
     [EndpointSummary("Close job posting / Đóng tin tuyển dụng")]
-    public ActionResult<ApiResult<OperationResult>> CloseJob(Guid jobId) =>
-        NotImplemented<OperationResult>(nameof(CloseJob));
+    public Task<ActionResult<ApiResult<OperationResult>>> CloseJob(Guid jobId, CancellationToken cancellationToken) =>
+        Execute(
+            new CloseJobPostingCommand(jobId),
+            (succeeded, message) => new OperationResult(jobId, succeeded ? "success" : "failed", message),
+            cancellationToken);
 
     /// <summary>
     ///     Cancels a job posting owned by the company.
@@ -83,8 +133,12 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("job-postings/{jobId:guid}/cancel")]
     [EndpointSummary("Cancel job posting / Hủy tin tuyển dụng")]
-    public ActionResult<ApiResult<OperationResult>> CancelJob(Guid jobId, [FromBody] OrganizationDecisionRequest request) =>
-        NotImplemented<OperationResult>(nameof(CancelJob));
+    public Task<ActionResult<ApiResult<OperationResult>>> CancelJob(
+        Guid jobId, [FromBody] OrganizationDecisionRequest request, CancellationToken cancellationToken) =>
+        Execute(
+            new CancelJobPostingCommand(jobId, request.Reason, false),
+            (succeeded, message) => new OperationResult(jobId, succeeded ? "success" : "failed", message),
+            cancellationToken);
 
     /// <summary>
     ///     Allows an administrator to cancel a posting after moderation.
@@ -93,8 +147,12 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     [Authorize(Roles = "Admin")]
     [HttpPost("admin/job-postings/{jobId:guid}/cancel")]
     [EndpointSummary("Moderate and cancel job posting / Kiểm duyệt và hủy tin tuyển dụng")]
-    public ActionResult<ApiResult<OperationResult>> AdminCancelJob(Guid jobId, [FromBody] ModerationDecisionRequest request) =>
-        NotImplemented<OperationResult>(nameof(AdminCancelJob));
+    public Task<ActionResult<ApiResult<OperationResult>>> AdminCancelJob(
+        Guid jobId, [FromBody] ModerationDecisionRequest request, CancellationToken cancellationToken) =>
+        Execute(
+            new CancelJobPostingCommand(jobId, request.Reason, true),
+            (succeeded, message) => new OperationResult(jobId, succeeded ? "success" : "failed", message),
+            cancellationToken);
 
     /// <summary>
     ///     Creates an application for the current user and selected job posting.
@@ -102,8 +160,17 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("job-postings/{jobId:guid}/applications")]
     [EndpointSummary("Apply to job / Ứng tuyển việc làm")]
-    public ActionResult<ApiResult<JobApplicationResult>> Apply(Guid jobId, [FromBody] JobApplicationRequest request) =>
-        NotImplemented<JobApplicationResult>(nameof(Apply));
+    public Task<ActionResult<ApiResult<JobApplicationResult>>> Apply(
+        Guid jobId, [FromBody] JobApplicationRequest request, CancellationToken cancellationToken) =>
+        Execute(
+            new ApplyToJobCommand(jobId, request.ResumeReference, request.CoverLetter),
+            application => new JobApplicationResult(
+                application.Id,
+                application.JobPostingId,
+                application.ApplicantName,
+                application.Status,
+                new DateTimeOffset(application.AppliedAtUtc, TimeSpan.Zero)),
+            cancellationToken);
 
     /// <summary>
     ///     Lists job applications submitted by the current user.
@@ -111,9 +178,19 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("me/job-applications")]
     [EndpointSummary("List my job applications / Liệt kê đơn ứng tuyển của tôi")]
-    public ActionResult<ApiResult<PageResult<JobApplicationResult>>> ListMyApplications(
-        [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<JobApplicationResult>>(nameof(ListMyApplications));
+    public Task<ActionResult<ApiResult<PageResult<JobApplicationResult>>>> ListMyApplications(
+        [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Execute(
+            new ListMyJobApplicationsQuery(status, page, pageSize),
+            result => new PageResult<JobApplicationResult>(
+                result.Items.Select(item => new JobApplicationResult(
+                    item.Id, item.JobPostingId, item.CompanyName, item.Status,
+                    new DateTimeOffset(item.AppliedAtUtc, TimeSpan.Zero))).ToArray(),
+                result.Page,
+                result.PageSize,
+                result.TotalCount),
+            cancellationToken);
 
     /// <summary>
     ///     Lists candidates who applied to a specific job posting.
@@ -121,9 +198,17 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("job-postings/{jobId:guid}/applications")]
     [EndpointSummary("List job applicants / Liệt kê ứng viên")]
-    public ActionResult<ApiResult<PageResult<JobApplicationResult>>> ListJobApplications(
-        Guid jobId, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<JobApplicationResult>>(nameof(ListJobApplications));
+    public Task<ActionResult<ApiResult<PageResult<JobApplicationResult>>>> ListJobApplications(
+        Guid jobId, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Execute(
+            new ListJobApplicationsQuery(jobId, status, page, pageSize),
+            result => new PageResult<JobApplicationResult>(
+                result.Items.Select(ToJobApplicationResult).ToArray(),
+                result.Page,
+                result.PageSize,
+                result.TotalCount),
+            cancellationToken);
 
     /// <summary>
     ///     Lists all applications received by a company's recruitment workspace.
@@ -132,9 +217,22 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("companies/{companyId:guid}/job-applications")]
     [EndpointSummary("List company applications / Liệt kê đơn ứng tuyển của công ty")]
-    public ActionResult<ApiResult<PageResult<JobApplicationResult>>> ListCompanyApplications(
-        Guid companyId, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<JobApplicationResult>>(nameof(ListCompanyApplications));
+    public Task<ActionResult<ApiResult<PageResult<JobApplicationResult>>>> ListCompanyApplications(
+        Guid companyId, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Execute(
+            new ListCompanyJobApplicationsQuery(companyId, status, page, pageSize),
+            result => new PageResult<JobApplicationResult>(
+                result.Items.Select(item => new JobApplicationResult(
+                    item.Id,
+                    item.JobPostingId,
+                    item.CandidateName,
+                    item.Status,
+                    new DateTimeOffset(item.AppliedAtUtc, TimeSpan.Zero))).ToArray(),
+                result.Page,
+                result.PageSize,
+                result.TotalCount),
+            cancellationToken);
 
     /// <summary>
     ///     Moves an application through the recruitment pipeline and records a decision note.
@@ -143,9 +241,13 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("job-applications/{applicationId:guid}/status-transitions")]
     [EndpointSummary("Transition job application / Chuyển trạng thái đơn ứng tuyển")]
-    public ActionResult<ApiResult<JobApplicationResult>> TransitionApplication(
-        Guid applicationId, [FromBody] JobApplicationDecisionRequest request) =>
-        NotImplemented<JobApplicationResult>(nameof(TransitionApplication));
+    public Task<ActionResult<ApiResult<JobApplicationResult>>> TransitionApplication(
+        Guid applicationId, [FromBody] JobApplicationDecisionRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(
+            new TransitionJobApplicationCommand(applicationId, request.Status),
+            ToJobApplicationResult,
+            cancellationToken);
 
     /// <summary>
     ///     Invites a successful applicant to join the company as staff.
@@ -153,9 +255,14 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("job-applications/{applicationId:guid}/staff-invitations")]
     [EndpointSummary("Invite successful applicant / Mời ứng viên trúng tuyển")]
-    public ActionResult<ApiResult<OperationResult>> InviteSuccessfulApplicant(
-        Guid applicationId, [FromBody] OrganizationMemberRequest request) =>
-        NotImplemented<OperationResult>(nameof(InviteSuccessfulApplicant));
+    public Task<ActionResult<ApiResult<OperationResult>>> InviteSuccessfulApplicant(
+        Guid applicationId, [FromBody] OrganizationMemberRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(
+            new InviteSuccessfulApplicantCommand(applicationId),
+            invitationId => new OperationResult(
+                invitationId, "success", "Đã gửi lời mời nhân sự cho ứng viên."),
+            cancellationToken);
 
     /// <summary>
     ///     Creates a review for a user, company or school after an interaction.
@@ -163,8 +270,15 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("reviews")]
     [EndpointSummary("Create review / Tạo đánh giá")]
-    public ActionResult<ApiResult<ReviewResult>> CreateReview([FromBody] ReviewRequest request) =>
-        NotImplemented<ReviewResult>(nameof(CreateReview));
+    public Task<ActionResult<ApiResult<ReviewResult>>> CreateReview(
+        [FromBody] ReviewRequest request, CancellationToken cancellationToken) =>
+        Execute(
+            new CreateReviewCommand(new TaskMind.ApplicationLayer.Features.Recruitment.CreateReviewRequest(
+                request.TargetType, request.SubjectId, request.Rating, request.Comment)),
+            reviewId => new ReviewResult(
+                reviewId, User.Identity?.Name ?? string.Empty, request.Rating,
+                request.Comment, DateTimeOffset.UtcNow),
+            cancellationToken);
 
     /// <summary>
     ///     Lists public reviews written about a user.
@@ -173,8 +287,12 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     [HttpGet("users/{userId:guid}/reviews")]
     [AllowAnonymous]
     [EndpointSummary("List user reviews / Liệt kê đánh giá người dùng")]
-    public ActionResult<ApiResult<PageResult<ReviewResult>>> ListUserReviews(Guid userId) =>
-        NotImplemented<PageResult<ReviewResult>>(nameof(ListUserReviews));
+    public Task<ActionResult<ApiResult<PageResult<ReviewResult>>>> ListUserReviews(
+        Guid userId, CancellationToken cancellationToken) =>
+        Execute(
+            new ListReviewsQuery(ReviewTargetType.User, userId, 1, 100),
+            ToReviewPage,
+            cancellationToken);
 
     /// <summary>
     ///     Lists public reviews written about a company.
@@ -183,8 +301,12 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     [HttpGet("companies/{companyId:guid}/reviews")]
     [AllowAnonymous]
     [EndpointSummary("List company reviews / Liệt kê đánh giá công ty")]
-    public ActionResult<ApiResult<PageResult<ReviewResult>>> ListCompanyReviews(Guid companyId) =>
-        NotImplemented<PageResult<ReviewResult>>(nameof(ListCompanyReviews));
+    public Task<ActionResult<ApiResult<PageResult<ReviewResult>>>> ListCompanyReviews(
+        Guid companyId, CancellationToken cancellationToken) =>
+        Execute(
+            new ListReviewsQuery(ReviewTargetType.Company, companyId, 1, 100),
+            ToReviewPage,
+            cancellationToken);
 
     /// <summary>
     ///     Lists public reviews written about a school.
@@ -193,8 +315,12 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     [HttpGet("schools/{schoolId:guid}/reviews")]
     [AllowAnonymous]
     [EndpointSummary("List school reviews / Liệt kê đánh giá trường học")]
-    public ActionResult<ApiResult<PageResult<ReviewResult>>> ListSchoolReviews(Guid schoolId) =>
-        NotImplemented<PageResult<ReviewResult>>(nameof(ListSchoolReviews));
+    public Task<ActionResult<ApiResult<PageResult<ReviewResult>>>> ListSchoolReviews(
+        Guid schoolId, CancellationToken cancellationToken) =>
+        Execute(
+            new ListReviewsQuery(ReviewTargetType.School, schoolId, 1, 100),
+            ToReviewPage,
+            cancellationToken);
 
     /// <summary>
     ///     Removes a review from public view after an administrator decision.
@@ -203,7 +329,33 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     [Authorize(Roles = "Admin")]
     [HttpPost("admin/reviews/{reviewId:guid}/removal")]
     [EndpointSummary("Moderate review / Kiểm duyệt đánh giá")]
-    public ActionResult<ApiResult<OperationResult>> RemoveReview(
-        Guid reviewId, [FromBody] ModerationDecisionRequest request) =>
-        NotImplemented<OperationResult>(nameof(RemoveReview));
+    public Task<ActionResult<ApiResult<OperationResult>>> RemoveReview(
+        Guid reviewId, [FromBody] ModerationDecisionRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(
+            new RemoveReviewCommand(reviewId, request.Reason),
+            (succeeded, message) => new OperationResult(reviewId, succeeded ? "success" : "failed", message),
+            cancellationToken);
+
+    private static JobPostingRequest ToJobPostingRequest(JobRequest request) =>
+        new(request.Title, Array.Empty<Guid>(), request.Description, request.Location,
+            request.EmploymentType, request.Position ?? string.Empty, request.WorkingTime ?? string.Empty,
+            request.SalaryMin, request.SalaryMax, request.Benefits ?? string.Empty,
+            request.Requirements ?? string.Empty);
+
+    private static JobResult ToJobResult(JobPostingDto posting) =>
+        new(posting.Id, posting.Title, posting.CompanyName, posting.Location,
+            posting.EmploymentType, posting.Status, posting.Position, posting.WorkingTime,
+            posting.SalaryMin, posting.SalaryMax, posting.Benefits, posting.Description,
+            posting.Requirements);
+
+    private static JobApplicationResult ToJobApplicationResult(JobApplicationItemDto application) =>
+        new(application.Id, application.JobPostingId, application.ApplicantName, application.Status,
+            new DateTimeOffset(application.AppliedAtUtc, TimeSpan.Zero));
+
+    private static PageResult<ReviewResult> ToReviewPage(ReviewPageDto page) =>
+        new(page.Items.Select(item => new ReviewResult(
+            item.Id, item.ReviewerName, item.Rating, item.Comment,
+            new DateTimeOffset(item.CreatedAtUtc, TimeSpan.Zero))).ToArray(),
+            page.Page, page.PageSize, page.TotalCount);
 }
