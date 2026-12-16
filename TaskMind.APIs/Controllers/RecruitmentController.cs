@@ -32,8 +32,8 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
         NotImplemented<PageResult<JobResult>>(nameof(ListCompanyJobs));
 
     /// <summary>
-    ///     Creates a job posting draft for the selected company.
-    /// <para>VI: Tạo bản nháp tin tuyển dụng cho công ty được chọn.</para>
+    ///     Creates a job posting draft with its position, schedule, compensation, description and requirements.
+    /// <para>VI: Tạo bản nháp tuyển dụng gồm vị trí, lịch làm việc, đãi ngộ, mô tả và yêu cầu công việc.</para>
     /// </summary>
     [HttpPost("companies/{companyId:guid}/job-postings")]
     [EndpointSummary("Create job posting / Tạo tin tuyển dụng")]
@@ -41,8 +41,8 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
         NotImplemented<JobResult>(nameof(CreateJob));
 
     /// <summary>
-    ///     Returns a job posting's details, requirements and application state.
-    /// <para>VI: Trả về chi tiết, yêu cầu và trạng thái ứng tuyển của tin tuyển dụng.</para>
+    ///     Returns a job posting's complete details, requirements and application state.
+    /// <para>VI: Trả về đầy đủ chi tiết, yêu cầu và trạng thái ứng tuyển của tin tuyển dụng.</para>
     /// </summary>
     [HttpGet("job-postings/{jobId:guid}")]
     [AllowAnonymous]
@@ -51,8 +51,8 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
         NotImplemented<JobResult>(nameof(GetJob));
 
     /// <summary>
-    ///     Updates the content or requirements of a job posting.
-    /// <para>VI: Cập nhật nội dung hoặc yêu cầu của tin tuyển dụng.</para>
+    ///     Updates the complete content of a job posting.
+    /// <para>VI: Cập nhật toàn bộ thông tin của tin tuyển dụng.</para>
     /// </summary>
     [HttpPatch("job-postings/{jobId:guid}")]
     [EndpointSummary("Update job posting / Cập nhật tin tuyển dụng")]
