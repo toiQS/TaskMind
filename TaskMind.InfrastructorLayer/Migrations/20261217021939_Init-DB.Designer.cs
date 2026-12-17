@@ -12,8 +12,8 @@ using TaskMind.InfrastructorLayer.Datas;
 namespace TaskMind.InfrastructorLayer.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261215024032_AddStorageFileVersions")]
-    partial class AddStorageFileVersions
+    [Migration("20261217021939_Init-DB")]
+    partial class InitDB
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -702,6 +702,9 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     b.Property<DateTime>("AppliedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("CoverLetter")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("CreateAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -709,6 +712,10 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ResumeReference")
                         .IsRequired()
                         .HasColumnType("text");
 
@@ -737,18 +744,48 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Benefits")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreateAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("EmploymentType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Position")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<int>("PostingStatus")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Requirements")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("SalaryMax")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal?>("SalaryMin")
+                        .HasColumnType("numeric");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
@@ -759,6 +796,10 @@ namespace TaskMind.InfrastructorLayer.Migrations
 
                     b.Property<DateTime>("UpdateAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("WorkingTime")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -1734,10 +1775,17 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("FileId")
+                    b.Property<string>("Description")
                         .IsRequired()
-                        .HasMaxLength(2048)
-                        .HasColumnType("character varying(2048)");
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasDefaultValue("");
+
+                    b.Property<int>("Environment")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
 
                     b.Property<bool>("IsHidden")
                         .IsConcurrencyToken()
@@ -1745,8 +1793,8 @@ namespace TaskMind.InfrastructorLayer.Migrations
 
                     b.Property<string>("LocalFileId")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
 
                     b.Property<string>("OldFileId")
                         .HasMaxLength(2048)
@@ -1760,6 +1808,14 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     b.Property<Guid>("RepositoryId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("StorageObjectRef")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<Guid?>("UploadedByAccountId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Version")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1767,12 +1823,14 @@ namespace TaskMind.InfrastructorLayer.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("RepositoryId", "LocalFileId")
+                    b.HasIndex("UploadedByAccountId");
+
+                    b.HasIndex("RepositoryId", "Environment", "LocalFileId")
                         .IsUnique()
                         .HasDatabaseName("IX_StorageFiles_CurrentVersion")
                         .HasFilter("\"IsHidden\" = FALSE");
 
-                    b.HasIndex("RepositoryId", "LocalFileId", "Version")
+                    b.HasIndex("RepositoryId", "Environment", "LocalFileId", "Version")
                         .IsUnique();
 
                     b.ToTable("StorageFiles", (string)null);
@@ -2030,6 +2088,9 @@ namespace TaskMind.InfrastructorLayer.Migrations
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.Staff", b =>
                 {
                     b.HasBaseType("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account");
+
+                    b.Property<bool>("CanManageRecruitment")
+                        .HasColumnType("boolean");
 
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid");
@@ -3213,6 +3274,11 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         .HasForeignKey("RepositoryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedByAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.StudentNomination", b =>
