@@ -48,7 +48,11 @@ namespace TaskMind.InfrastructorLayer.SeedingDatas
                 SeedHelper.Set(profile, "PhoneNumber", Get("PhoneNumber"));
                 SeedHelper.Set(item, "IsVerified", Get("IsVerified"));
                 SeedHelper.Set(item, "LinkedUserId", Get("LinkedUserId"));
-                // Cột "CompanyId/SchoolId": không có property tương ứng
+                var organizationId = Get("CompanyId/SchoolId");
+                if (item is AdminCompany or Staff)
+                    SeedHelper.Set(item, "CompanyId", organizationId);
+                else if (item is AdminSchool or Student or Teacher)
+                    SeedHelper.Set(item, "SchoolId", organizationId);
                 SeedHelper.Set(item, "IsActive", Get("IsActive"));
                 SeedHelper.Set(item, "LeftAtUtc", Get("LeftAtUtc"));
                 SeedHelper.Set(item, "Status", Get("Status"));

@@ -297,6 +297,15 @@ namespace TaskMind.InfrastructorLayer.SeedingDatas
                     sb.AppendLine($"                // Cột \"{header}\": không có property tương ứng");
             }
 
+            if (type.Name == "Account" && headers.Contains("CompanyId/SchoolId"))
+            {
+                sb.AppendLine("                var organizationId = Get(\"CompanyId/SchoolId\");");
+                sb.AppendLine("                if (item is AdminCompany or Staff)");
+                sb.AppendLine("                    SeedHelper.Set(item, \"CompanyId\", organizationId);");
+                sb.AppendLine("                else if (item is AdminSchool or Student or Teacher)");
+                sb.AppendLine("                    SeedHelper.Set(item, \"SchoolId\", organizationId);");
+            }
+
             if (all.Contains("Address") && headers.Contains("Street"))
                 sb.AppendLine("                SeedHelper.Set(item, \"Address\", new Address(Get(\"Street\"), Get(\"City\"), Get(\"Country\")));");
 
@@ -386,6 +395,7 @@ namespace TaskMind.InfrastructorLayer.SeedingDatas
 
         public static void Handler(this IServiceCollection services)
         {
+            services.AddServices();
             Console.OutputEncoding = Encoding.UTF8;
 
             var domainPath = GetProjectDir("TaskMind.DomainLayer");
@@ -441,6 +451,12 @@ namespace TaskMind.InfrastructorLayer.SeedingDatas
             foreach (var name in unmatched)
                 Console.WriteLine($"✘ {name}");
 
+        }
+
+        public static IServiceCollection AddServices(this IServiceCollection services)
+        {
+            services.AddScoped<IExcelSeedingService, ExcelSeedingService>();
+            return services;
         }
 
     }

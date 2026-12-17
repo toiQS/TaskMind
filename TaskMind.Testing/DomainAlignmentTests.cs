@@ -18,7 +18,7 @@ public sealed class DomainAlignmentTests
         for (var step = 1; step < 5; step++)
         {
             var request = profile.RequestLevelUp(skillId, Guid.NewGuid()).Data!;
-            Assert.IsTrue(request.Approve(request.ApproverAccountId).IsSuccess);
+            Assert.IsTrue(request.Approve(request.ApproverAccountId!.Value).IsSuccess);
             Assert.IsTrue(profile.ApplyLevelUp(request).IsSuccess);
         }
 

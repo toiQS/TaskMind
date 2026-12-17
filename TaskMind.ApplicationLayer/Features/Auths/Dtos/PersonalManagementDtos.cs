@@ -148,7 +148,7 @@ public sealed class PersonalSkillLevelUpRequestDto
     /// <summary>Current proficiency level recorded for the skill.</summary>
     public string CurrentLevel { get; init; } = string.Empty;
     /// <summary>Account identifier of the designated approver.</summary>
-    public Guid ApproverAccountId { get; init; }
+    public Guid? ApproverAccountId { get; init; }
     /// <summary>Type of level-up workflow requested.</summary>
     public string RequestType { get; init; } = string.Empty;
     /// <summary>Assessment submission linked as evidence, when available.</summary>

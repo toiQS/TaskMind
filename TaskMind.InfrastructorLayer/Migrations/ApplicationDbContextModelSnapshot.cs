@@ -1683,7 +1683,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("ApproverAccountId")
+                    b.Property<Guid?>("ApproverAccountId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreateAt")
@@ -3172,8 +3172,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account", null)
                         .WithMany()
                         .HasForeignKey("ApproverAccountId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Skill", null)
                         .WithMany()

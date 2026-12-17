@@ -20,7 +20,7 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
         public Guid UserId { get; private set; }
         public Guid SkillId { get; private set; }
         public SkillLevel CurrentLevel { get; private set; }
-        public Guid ApproverAccountId { get; private set; }
+        public Guid? ApproverAccountId { get; private set; }
 
         /// <summary>Phương thức nâng cấp: Endorsement hay Assessment (mục 4.3.1). [MỚI]</summary>
         public SkillLevelUpMethod RequestType { get; private set; } = SkillLevelUpMethod.Endorsement;
@@ -39,7 +39,7 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
             UserId = userId;
             SkillId = skillId;
             CurrentLevel = currentLevel;
-            ApproverAccountId = approverAccountId;
+            ApproverAccountId = approverAccountId == Guid.Empty ? null : approverAccountId;
             RequestType = requestType;
             RequestStatus = requestType == SkillLevelUpMethod.Assessment
                 ? SkillLevelUpRequestStatus.PendingAssessment

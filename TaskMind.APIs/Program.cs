@@ -79,6 +79,18 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
+if (app.Environment.IsDevelopment())
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    await dbContext.Database.MigrateAsync();
+
+    var seedingService = scope.ServiceProvider.GetRequiredService<IExcelSeedingService>();
+
+    if (await seedingService.IsDatabaseEmptyAsync())
+        await seedingService.SeedAsync();
+}
+
 //var adminSeed = builder.Configuration.GetSection("AdminSeed").Get<AdminSeedOptions>();
 //if (adminSeed is not null)
 //{
