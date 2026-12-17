@@ -1,130 +1,227 @@
-﻿using Google.Apis.Auth.OAuth2;
-using Google.Apis.Drive.v3;
-using Google.Apis.Services;
-using Google.Apis.Upload;
-using Google.Apis.Util.Store;
-using DriveFile = Google.Apis.Drive.v3.Data.File;
+﻿using ClosedXML.Excel;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
 
 namespace TaskMind.Consoles
 {
-    public class Program
+    internal class Program
     {
-        private const string FolderMime = "application/vnd.google-apps.folder";
+        private sealed record ColumnSchema(string PropertyName, int ColumnOffset);
 
-        public static async Task Main()
+        public static void Main(string[] args)
         {
-            string[] scopes = { DriveService.Scope.DriveFile };
+            Console.OutputEncoding = Encoding.UTF8;
 
-            using var stream = new FileStream(
-                @"D:\Coding\TaskMind\TaskMind.Consoles\credentials.json",
-                FileMode.Open,
-                FileAccess.Read);
+            if (args.Length > 2)
+                throw new ArgumentException("Cách dùng: TaskMind.Consoles [đường-dẫn-excel] [thư-mục-output]");
 
-            var credential = await GoogleWebAuthorizationBroker.AuthorizeAsync(
-                GoogleClientSecrets.FromStream(stream).Secrets,
-                scopes,
-                "user",
-                CancellationToken.None,
-                new FileDataStore("token.json", true));
+            var projectDir = GetProjectDir("TaskMind.Consoles");
+            var excelPath = args.Length > 0
+                ? Path.GetFullPath(args[0])
+                : Path.Combine(projectDir, "TaskMind_Demo_Seeding_Data_Large.xlsx");
+            var outputDir = args.Length > 1
+                ? Path.GetFullPath(args[1])
+                : projectDir;
 
-            var service = new DriveService(new BaseClientService.Initializer
-            {
-                HttpClientInitializer = credential,
-                ApplicationName = "TaskMind"
-            });
-
-            // 1. Tìm thư mục gốc, chưa có thì tạo
-            var rootId = await GetOrCreateFolderAsync(service, "TaskMind");
-            Console.WriteLine($"Folder TaskMind: {rootId}");
-
-            // 2. Thư mục con cho một task (mock)
-            var taskFolderId = await GetOrCreateFolderAsync(service, "Task-1", rootId);
-            Console.WriteLine($"Folder Task-1: {taskFolderId}");
-
-            // 3. Upload file mock vào thư mục task
-            var fileId = await UploadTextAsync(
-                service,
-                taskFolderId,
-                "task-1-notes.txt",
-                "Tài liệu mock cho task #1");
-            Console.WriteLine($"Uploaded file: {fileId}");
-
-            // 4. Liệt kê file trong thư mục task
-            await ListFolderAsync(service, taskFolderId);
+            var generatedCount = GenerateSeedingFiles(excelPath, outputDir);
+            Console.WriteLine($"Đã tạo {generatedCount} file seeding từ: {excelPath}");
+            Console.WriteLine($"Thư mục output: {outputDir}");
         }
 
-        /// <summary>
-        /// Tìm thư mục theo tên (và thư mục cha nếu có). Chưa có thì tạo mới.
-        /// </summary>
-        private static async Task<string> GetOrCreateFolderAsync(
-            DriveService service, string name, string? parentId = null)
+        private static int GenerateSeedingFiles(string excelPath, string outputDir)
         {
-            var safeName = name.Replace("\\", "\\\\").Replace("'", "\\'");
+            if (!File.Exists(excelPath))
+                throw new FileNotFoundException("Không tìm thấy file Excel.", excelPath);
 
-            var q = $"mimeType = '{FolderMime}' and name = '{safeName}' and trashed = false";
-            if (parentId != null)
-                q += $" and '{parentId}' in parents";
+            Directory.CreateDirectory(outputDir);
 
-            var list = service.Files.List();
-            list.Q = q;
-            list.Fields = "files(id, name)";
-            list.PageSize = 1;
+            using var stream = new FileStream(excelPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var workbook = new XLWorkbook(stream);
 
-            var result = await list.ExecuteAsync();
-            var existing = result.Files.FirstOrDefault();
-            if (existing != null)
-                return existing.Id;
+            var usedClassNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var generatedCount = 0;
 
-            var meta = new DriveFile
+            foreach (var sheet in workbook.Worksheets)
             {
-                Name = name,
-                MimeType = FolderMime,
-                Parents = parentId != null ? new List<string> { parentId } : null
-            };
+                var className = CreateIdentifier(sheet.Name, "Sheet");
 
-            var created = await service.Files.Create(meta).ExecuteAsync();
-            return created.Id;
+                if (!usedClassNames.Add(className))
+                    throw new InvalidDataException($"Tên sheet sau khi chuẩn hóa bị trùng: {sheet.Name}");
+
+                var columns = ReadColumns(sheet);
+                var content = BuildSeedingFileContent(sheet.Name, className, columns);
+                var filePath = Path.Combine(outputDir, $"Seeding{className}Data.cs");
+
+                File.WriteAllText(filePath, content, new UTF8Encoding(false));
+                generatedCount++;
+            }
+
+            return generatedCount;
         }
 
-        /// <summary>
-        /// Upload một file text vào thư mục chỉ định, trả về file ID.
-        /// </summary>
-        private static async Task<string> UploadTextAsync(
-            DriveService service, string folderId, string fileName, string content)
+        private static List<ColumnSchema> ReadColumns(IXLWorksheet sheet)
         {
-            var bytes = System.Text.Encoding.UTF8.GetBytes(content);
-            using var ms = new MemoryStream(bytes);
+            var range = sheet.RangeUsed();
+            if (range is null)
+                return new List<ColumnSchema>();
 
-            var request = service.Files.Create(
-                new DriveFile
+            var headerRow = range.FirstRow().RowNumber();
+            var firstColumn = range.FirstColumn().ColumnNumber();
+            var lastColumn = range.LastColumn().ColumnNumber();
+            var usedPropertyNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var columns = new List<ColumnSchema>();
+
+            for (var column = firstColumn; column <= lastColumn; column++)
+            {
+                var header = sheet.Cell(headerRow, column).GetString().Trim();
+                var propertyName = CreateIdentifier(header, "Column");
+                propertyName = MakeUnique(propertyName, usedPropertyNames);
+
+                columns.Add(new ColumnSchema(propertyName, column - firstColumn));
+            }
+
+            return columns;
+        }
+
+        private static string BuildSeedingFileContent(
+            string sheetName,
+            string className,
+            IReadOnlyList<ColumnSchema> columns)
+        {
+            var sb = new StringBuilder();
+
+            sb.AppendLine("using ClosedXML.Excel;");
+            sb.AppendLine("using System.Collections.Generic;");
+            sb.AppendLine("using System.Linq;");
+            sb.AppendLine();
+            sb.AppendLine("namespace TaskMind.Consoles.SeedingDatas");
+            sb.AppendLine("{");
+            sb.AppendLine($"    public static class Seeding{className}Data");
+            sb.AppendLine("    {");
+            sb.AppendLine($"        public const string SheetName = \"{EscapeStringLiteral(sheetName)}\";");
+            sb.AppendLine();
+            sb.AppendLine($"        public static IReadOnlyList<{className}SeedRow> Read(IXLWorksheet sheet)");
+            sb.AppendLine("        {");
+            sb.AppendLine($"            var result = new List<{className}SeedRow>();");
+            sb.AppendLine("            var range = sheet.RangeUsed();");
+            sb.AppendLine("            if (range is null)");
+            sb.AppendLine("                return result;");
+            sb.AppendLine();
+            sb.AppendLine("            var firstColumn = range.FirstColumn().ColumnNumber();");
+            sb.AppendLine("            foreach (var row in range.RowsUsed().Skip(1))");
+            sb.AppendLine("            {");
+            sb.AppendLine($"                result.Add(new {className}SeedRow");
+            sb.AppendLine("                {");
+
+            foreach (var column in columns)
+            {
+                sb.AppendLine(
+                    $"                    {column.PropertyName} = GetString(row, firstColumn + {column.ColumnOffset}),");
+            }
+
+            sb.AppendLine("                });");
+            sb.AppendLine("            }");
+            sb.AppendLine();
+            sb.AppendLine("            return result;");
+            sb.AppendLine("        }");
+            sb.AppendLine();
+            sb.AppendLine("        private static string GetString(IXLRangeRow row, int column)");
+            sb.AppendLine("        {");
+            sb.AppendLine("            return row.Cell(column).GetString().Trim();");
+            sb.AppendLine("        }");
+            sb.AppendLine("    }");
+            sb.AppendLine();
+            sb.AppendLine($"    public sealed class {className}SeedRow");
+            sb.AppendLine("    {");
+
+            foreach (var column in columns)
+            {
+                sb.AppendLine(
+                    $"        public string {column.PropertyName} {{ get; set; }} = string.Empty;");
+            }
+
+            sb.AppendLine("    }");
+            sb.AppendLine("}");
+
+            return sb.ToString();
+        }
+
+        private static string CreateIdentifier(string value, string fallback)
+        {
+            var result = new StringBuilder();
+            var upperNext = true;
+
+            foreach (var character in value)
+            {
+                if (!char.IsLetterOrDigit(character))
                 {
-                    Name = fileName,
-                    Parents = new List<string> { folderId }
-                },
-                ms,
-                "text/plain");
-            request.Fields = "id, name";
+                    upperNext = true;
+                    continue;
+                }
 
-            var progress = await request.UploadAsync();
-            if (progress.Status != UploadStatus.Completed)
-                throw new InvalidOperationException($"Upload lỗi: {progress.Exception}");
+                result.Append(upperNext ? char.ToUpperInvariant(character) : character);
+                upperNext = false;
+            }
 
-            return request.ResponseBody.Id;
+            if (result.Length == 0)
+                result.Append(fallback);
+
+            if (char.IsDigit(result[0]))
+                result.Insert(0, fallback);
+
+            return result.ToString();
         }
 
-        /// <summary>
-        /// In danh sách file trong một thư mục.
-        /// </summary>
-        private static async Task ListFolderAsync(DriveService service, string folderId)
+        private static string MakeUnique(string value, HashSet<string> usedNames)
         {
-            var list = service.Files.List();
-            list.Q = $"'{folderId}' in parents and trashed = false";
-            list.Fields = "files(id, name, mimeType)";
+            if (usedNames.Add(value))
+                return value;
 
-            var result = await list.ExecuteAsync();
-            Console.WriteLine("Danh sách file:");
-            foreach (var f in result.Files)
-                Console.WriteLine($"- {f.Name} [{f.MimeType}] ({f.Id})");
+            var suffix = 2;
+            var uniqueName = $"{value}{suffix}";
+
+            while (usedNames.Contains(uniqueName))
+            {
+                suffix++;
+                uniqueName = $"{value}{suffix}";
+            }
+
+            usedNames.Add(uniqueName);
+            return uniqueName;
+        }
+
+        private static string EscapeStringLiteral(string value)
+        {
+            return value
+                .Replace("\\", "\\\\")
+                .Replace("\"", "\\\"")
+                .Replace("\r", "\\r")
+                .Replace("\n", "\\n");
+        }
+
+        private static string GetSolutionRoot()
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+
+            while (dir is not null && !dir.GetFiles("*.slnx").Any())
+                dir = dir.Parent;
+
+            return dir?.FullName
+                ?? throw new DirectoryNotFoundException("Không tìm thấy file .slnx.");
+        }
+
+        private static string GetProjectDir(string projectName)
+        {
+            var root = GetSolutionRoot();
+            var csproj = Directory
+                .EnumerateFiles(root, projectName + ".csproj", SearchOption.AllDirectories)
+                .FirstOrDefault()
+                ?? throw new FileNotFoundException($"Không tìm thấy project {projectName}.");
+
+            return Path.GetDirectoryName(csproj)!;
         }
     }
 }
