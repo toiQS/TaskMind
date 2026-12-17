@@ -9,6 +9,7 @@ using TaskMind.Aspires.ServiceDefaults;
 using TaskMind.InfrastructorLayer.Datas;
 using TaskMind.InfrastructorLayer.Emails;
 using TaskMind.InfrastructorLayer.Security;
+using TaskMind.InfrastructorLayer.SeedingDatas;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -40,6 +41,8 @@ var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<Jw
 jwtOptions.Validate();
 builder.Services.AddDataProtection()
     .SetApplicationName("TaskMind");
+
+builder.Services.Handler();
 
 builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<IApplicationDbContext>(
