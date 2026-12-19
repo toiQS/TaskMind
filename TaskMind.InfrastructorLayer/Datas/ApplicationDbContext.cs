@@ -76,6 +76,13 @@ namespace TaskMind.InfrastructorLayer.Datas
         public DbSet<CompanySkillReflectionRequest> CompanySkillReflectionRequests { get; set; }
         public DbSet<SkillHistoryEntry> SkillHistoryEntries { get; set; }
         public DbSet<StorageFile> StorageFiles { get; set; }
+        public DbSet<SchoolDepartment> SchoolDepartments { get; set; }
+        public DbSet<SchoolClassEntity> SchoolClasses { get; set; }
+        public DbSet<StudentEvaluation> StudentEvaluations { get; set; }
+        public DbSet<ScheduleEntry> ScheduleEntries { get; set; }
+        public DbSet<CompanyFinancialEntry> CompanyFinancialEntries { get; set; }
+        public DbSet<AdminCategory> AdminCategories { get; set; }
+        public DbSet<AdminWorkflow> AdminWorkflows { get; set; }
 
         public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default) =>
             Database.BeginTransactionAsync(cancellationToken);

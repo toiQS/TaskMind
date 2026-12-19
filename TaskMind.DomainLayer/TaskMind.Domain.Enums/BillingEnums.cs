@@ -22,6 +22,21 @@
         Both
     }
 
+    public enum FinancialEntryType
+    {
+        Income,
+        Expense
+    }
+
+    public enum AdminWorkflowStatus
+    {
+        Draft,
+        Pending,
+        InProgress,
+        Completed,
+        Cancelled
+    }
+
     public enum ServiceBillingCycle
     {
         Monthly,

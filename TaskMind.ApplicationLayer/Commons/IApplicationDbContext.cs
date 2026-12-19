@@ -55,6 +55,13 @@ namespace TaskMind.ApplicationLayer.Commons
         // [MỚI] cần cho mục 4.3.2 / 4.3.3
         public DbSet<CompanySkillReflectionRequest> CompanySkillReflectionRequests { get; }
         public DbSet<SkillHistoryEntry> SkillHistoryEntries { get; }
+        public DbSet<SchoolDepartment> SchoolDepartments { get; }
+        public DbSet<SchoolClassEntity> SchoolClasses { get; }
+        public DbSet<StudentEvaluation> StudentEvaluations { get; }
+        public DbSet<ScheduleEntry> ScheduleEntries { get; }
+        public DbSet<CompanyFinancialEntry> CompanyFinancialEntries { get; }
+        public DbSet<AdminCategory> AdminCategories { get; }
+        public DbSet<AdminWorkflow> AdminWorkflows { get; }
 
         /// <summary>Bắt đầu giao dịch cơ sở dữ liệu bất đồng bộ.</summary>
         Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);

@@ -1,5 +1,21 @@
 namespace TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
+public enum StudentEvaluationStatus
+{
+    Draft,
+    Published,
+    Archived
+}
+
+public enum ScheduleEntryCategory
+{
+    Class,
+    Appointment,
+    Interview,
+    Project,
+    Personal
+}
+
 [Flags]
 public enum CourseScheduleDays
 {

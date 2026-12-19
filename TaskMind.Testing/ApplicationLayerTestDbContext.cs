@@ -63,6 +63,13 @@ internal sealed class ApplicationLayerTestDbContext : DbContext, IApplicationDbC
     public DbSet<Submission> Submissions => Set<Submission>();
     public DbSet<CompanySkillReflectionRequest> CompanySkillReflectionRequests => Set<CompanySkillReflectionRequest>();
     public DbSet<SkillHistoryEntry> SkillHistoryEntries => Set<SkillHistoryEntry>();
+    public DbSet<SchoolDepartment> SchoolDepartments => Set<SchoolDepartment>();
+    public DbSet<SchoolClassEntity> SchoolClasses => Set<SchoolClassEntity>();
+    public DbSet<StudentEvaluation> StudentEvaluations => Set<StudentEvaluation>();
+    public DbSet<ScheduleEntry> ScheduleEntries => Set<ScheduleEntry>();
+    public DbSet<CompanyFinancialEntry> CompanyFinancialEntries => Set<CompanyFinancialEntry>();
+    public DbSet<AdminCategory> AdminCategories => Set<AdminCategory>();
+    public DbSet<AdminWorkflow> AdminWorkflows => Set<AdminWorkflow>();
 
     public Task<IDbContextTransaction> BeginTransactionAsync(
         CancellationToken cancellationToken = default) =>
