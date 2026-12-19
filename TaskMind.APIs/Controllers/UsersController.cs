@@ -1,5 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
 using MediatR;
+using TaskMind.ApplicationLayer.Commons;
+using TaskMind.ApplicationLayer.Features.Auths;
+using TaskMind.ApplicationLayer.Features.Auths.Dtos;
+using TaskMind.ApplicationLayer.Features.Skills;
+using TaskMind.ApplicationLayer.Features.Skills.Dtos;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -17,8 +22,14 @@ public sealed class UsersController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("me/profile")]
     [EndpointSummary("Get my profile / Lấy hồ sơ của tôi")]
-    public ActionResult<ApiResult<ProfileResult>> GetMyProfile() =>
-        NotImplemented<ProfileResult>(nameof(GetMyProfile));
+    public async Task<ActionResult<ApiResult<ProfileResult>>> GetMyProfile(CancellationToken cancellationToken)
+    {
+        if (!TryGetAccountId(out var accountId))
+            return Unauthorized(new ApiResult<ProfileResult>(false, "unauthorized", "Không xác định được tài khoản hiện tại.", null));
+
+        var result = await Mediator.Send(new GetCurrentAccountQuery(accountId), cancellationToken);
+        return ExecuteProfile(result);
+    }
 
     /// <summary>
     ///     Updates profile details used by the user and recruitment screens.
@@ -26,8 +37,22 @@ public sealed class UsersController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("me/profile")]
     [EndpointSummary("Update my profile / Cập nhật hồ sơ của tôi")]
-    public ActionResult<ApiResult<ProfileResult>> UpdateMyProfile([FromBody] UpdateProfileRequest request) =>
-        NotImplemented<ProfileResult>(nameof(UpdateMyProfile));
+    public async Task<ActionResult<ApiResult<ProfileResult>>> UpdateMyProfile(
+        [FromBody] UpdateProfileRequest request,
+        CancellationToken cancellationToken)
+    {
+        var names = request.DisplayName.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+        var firstName = names.FirstOrDefault();
+        var lastName = names.Length > 1 ? names[1] : null;
+        var result = await Mediator.Send(new UpdateCurrentProfileCommand(
+            firstName, lastName, null, request.Biography, null, request.Phone,
+            request.Location, null, null), cancellationToken);
+        if (!result.IsSuccess)
+            return StatusCode(GetStatusCode(result.Status),
+                new ApiResult<ProfileResult>(false, result.Status.ToString().ToLowerInvariant(), result.Message, null));
+
+        return await GetMyProfile(cancellationToken);
+    }
 
     /// <summary>
     ///     Returns a public profile for reviews, recruitment and project-member details.
@@ -36,8 +61,27 @@ public sealed class UsersController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("users/{userId:guid}/profile")]
     [EndpointSummary("Get public user profile / Lấy hồ sơ người dùng công khai")]
-    public ActionResult<ApiResult<ProfileResult>> GetPublicProfile(Guid userId) =>
-        NotImplemented<ProfileResult>(nameof(GetPublicProfile));
+    public async Task<ActionResult<ApiResult<ProfileResult>>> GetPublicProfile(
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new GetPublicUserProfileQuery(userId), cancellationToken);
+        var response = new ApiResult<ProfileResult>(
+            result.IsSuccess,
+            result.Status.ToString().ToLowerInvariant(),
+            result.Message,
+            result.IsSuccess && result.Data is not null
+                ? new ProfileResult(
+                    result.Data.UserId,
+                    result.Data.FullName,
+                    string.Empty,
+                    string.Empty,
+                    string.Empty,
+                    result.Data.Bio,
+                    string.Empty)
+                : null);
+        return StatusCode(GetStatusCode(result.Status), response);
+    }
 
     /// <summary>
     ///     Lists the signed-in user's education and work experience.
@@ -45,9 +89,19 @@ public sealed class UsersController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("me/experiences")]
     [EndpointSummary("List my experience / Liệt kê kinh nghiệm của tôi")]
-    public ActionResult<ApiResult<PageResult<ExperienceResult>>> ListExperiences(
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<ExperienceResult>>(nameof(ListExperiences));
+    public async Task<ActionResult<ApiResult<PageResult<ExperienceResult>>>> ListExperiences(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await Mediator.Send(new ListPersonalExperiencesQuery(page, pageSize), cancellationToken);
+        var response = new ApiResult<PageResult<ExperienceResult>>(
+            result.IsSuccess,
+            result.Status.ToString().ToLowerInvariant(),
+            result.Message,
+            result.Data);
+        return StatusCode(GetStatusCode(result.Status), response);
+    }
 
     /// <summary>
     ///     Adds an education or work experience entry to the user's profile.
@@ -55,8 +109,15 @@ public sealed class UsersController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("me/experiences")]
     [EndpointSummary("Add experience / Thêm kinh nghiệm")]
-    public ActionResult<ApiResult<ExperienceResult>> AddExperience([FromBody] ExperienceRequest request) =>
-        NotImplemented<ExperienceResult>(nameof(AddExperience));
+    public async Task<ActionResult<ApiResult<ExperienceResult>>> AddExperience(
+        [FromBody] ExperienceRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new AddPersonalExperienceCommand(request), cancellationToken);
+        var response = new ApiResult<ExperienceResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message, result.Data);
+        return StatusCode(GetStatusCode(result.Status), response);
+    }
 
     /// <summary>
     ///     Updates one experience entry without replacing the rest of the profile.
@@ -64,8 +125,16 @@ public sealed class UsersController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("me/experiences/{experienceId:guid}")]
     [EndpointSummary("Update experience / Cập nhật kinh nghiệm")]
-    public ActionResult<ApiResult<ExperienceResult>> UpdateExperience(Guid experienceId, [FromBody] ExperienceRequest request) =>
-        NotImplemented<ExperienceResult>(nameof(UpdateExperience));
+    public async Task<ActionResult<ApiResult<ExperienceResult>>> UpdateExperience(
+        Guid experienceId,
+        [FromBody] ExperienceRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new UpdatePersonalExperienceCommand(experienceId, request), cancellationToken);
+        var response = new ApiResult<ExperienceResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message, result.Data);
+        return StatusCode(GetStatusCode(result.Status), response);
+    }
 
     /// <summary>
     ///     Removes an experience entry from the user's profile.
@@ -73,8 +142,18 @@ public sealed class UsersController : ApiScaffoldControllerBase
     /// </summary>
     [HttpDelete("me/experiences/{experienceId:guid}")]
     [EndpointSummary("Delete experience / Xóa kinh nghiệm")]
-    public ActionResult<ApiResult<OperationResult>> DeleteExperience(Guid experienceId) =>
-        NotImplemented<OperationResult>(nameof(DeleteExperience));
+    public async Task<ActionResult<ApiResult<OperationResult>>> DeleteExperience(
+        Guid experienceId,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new DeletePersonalExperienceCommand(experienceId), cancellationToken);
+        var response = new ApiResult<OperationResult>(
+            result.IsSuccess,
+            result.Status.ToString().ToLowerInvariant(),
+            result.Message,
+            result.IsSuccess ? new OperationResult(experienceId, "success", result.Message) : null);
+        return StatusCode(GetStatusCode(result.Status), response);
+    }
 
     /// <summary>
     ///     Lists skills and levels associated with the signed-in user.
@@ -82,9 +161,22 @@ public sealed class UsersController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("me/skills")]
     [EndpointSummary("List my skills / Liệt kê kỹ năng của tôi")]
-    public ActionResult<ApiResult<PageResult<SkillResult>>> ListSkills(
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 50) =>
-        NotImplemented<PageResult<SkillResult>>(nameof(ListSkills));
+    public async Task<ActionResult<ApiResult<PageResult<SkillResult>>>> ListSkills(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 50,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await Mediator.Send(new GetMySkillsQuery(), cancellationToken);
+        var items = result.Data?.Items.Select(item =>
+            new SkillResult(item.SkillId, item.Name, item.Level, item.Category)).ToArray()
+            ?? Array.Empty<SkillResult>();
+        var response = new ApiResult<PageResult<SkillResult>>(
+            result.IsSuccess,
+            result.Status.ToString().ToLowerInvariant(),
+            result.Message,
+            result.IsSuccess ? new PageResult<SkillResult>(items, page, pageSize, items.Length) : null);
+        return StatusCode(GetStatusCode(result.Status), response);
+    }
 
     /// <summary>
     ///     Adds a skill or submits a new skill proposal for review.
@@ -92,8 +184,29 @@ public sealed class UsersController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("me/skills")]
     [EndpointSummary("Add a skill / Thêm kỹ năng")]
-    public ActionResult<ApiResult<SkillResult>> AddSkill([FromBody] SkillRequest request) =>
-        NotImplemented<SkillResult>(nameof(AddSkill));
+    public async Task<ActionResult<ApiResult<SkillResult>>> AddSkill(
+        [FromBody] SkillRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (request.SkillId is not null)
+        {
+            var result = await Mediator.Send(new AddMySkillCommand(request.SkillId.Value, request.Level), cancellationToken);
+            if (!result.IsSuccess || result.Data is null)
+                return StatusCode(GetStatusCode(result.Status),
+                    new ApiResult<SkillResult>(false, result.Status.ToString().ToLowerInvariant(), result.Message, null));
+            var data = result.Data;
+            return StatusCode(StatusCodes.Status200OK,
+                new ApiResult<SkillResult>(true, "success", result.Message,
+                    new SkillResult(data.SkillId, data.Name, data.Level, data.Category)));
+        }
+
+        var proposal = await Mediator.Send(
+            new ProposeSkillCommand(new TaskMind.ApplicationLayer.Features.Skills.SkillProposalRequest(request.Name, request.Evidence)),
+            cancellationToken);
+        return StatusCode(GetStatusCode(proposal.Status),
+            new ApiResult<SkillResult>(proposal.IsSuccess, proposal.Status.ToString().ToLowerInvariant(), proposal.Message,
+                proposal.IsSuccess ? new SkillResult(proposal.Data, request.Name, request.Level, request.Evidence) : null));
+    }
 
     /// <summary>
     ///     Requests a skill-level assessment or links evidence to an existing skill.
@@ -102,8 +215,20 @@ public sealed class UsersController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("me/skills/{skillId:guid}/assessment-requests")]
     [EndpointSummary("Request skill assessment / Yêu cầu đánh giá kỹ năng")]
-    public ActionResult<ApiResult<OperationResult>> RequestSkillAssessment(Guid skillId, [FromBody] SkillAssessmentRequest request) =>
-        NotImplemented<OperationResult>(nameof(RequestSkillAssessment));
+    public async Task<ActionResult<ApiResult<OperationResult>>> RequestSkillAssessment(
+        Guid skillId,
+        [FromBody] SkillAssessmentRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new CreateSkillLevelUpRequestCommand(
+            new SkillLevelUpRequestBody(skillId, "Assessment", null)), cancellationToken);
+        var response = new ApiResult<OperationResult>(
+            result.IsSuccess,
+            result.Status.ToString().ToLowerInvariant(),
+            result.Message,
+            result.IsSuccess ? new OperationResult(result.Data, "success", result.Message) : null);
+        return StatusCode(GetStatusCode(result.Status), response);
+    }
 
     /// <summary>
     ///     Lists skill progression and prior assessment outcomes for the current user.
@@ -111,9 +236,25 @@ public sealed class UsersController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("me/skill-history")]
     [EndpointSummary("Get my skill history / Xem lịch sử kỹ năng")]
-    public ActionResult<ApiResult<PageResult<SkillResult>>> GetSkillHistory(
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 50) =>
-        NotImplemented<PageResult<SkillResult>>(nameof(GetSkillHistory));
+    public async Task<ActionResult<ApiResult<PageResult<SkillResult>>>> GetSkillHistory(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 50,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await Mediator.Send(new GetMySkillHistoryQuery(page, pageSize), cancellationToken);
+        var items = result.Data?.Items.Select(item =>
+            new SkillResult(item.SkillId, item.SkillName ?? string.Empty,
+                item.LevelAfter ?? item.LevelBefore ?? string.Empty, string.Empty)).ToArray()
+            ?? Array.Empty<SkillResult>();
+        var response = new ApiResult<PageResult<SkillResult>>(
+            result.IsSuccess,
+            result.Status.ToString().ToLowerInvariant(),
+            result.Message,
+            result.IsSuccess && result.Data is not null
+                ? new PageResult<SkillResult>(items, result.Data.Page, result.Data.PageSize, result.Data.TotalCount)
+                : null);
+        return StatusCode(GetStatusCode(result.Status), response);
+    }
 
     /// <summary>
     ///     Lists notifications for the current account and supports the user notification
@@ -123,9 +264,24 @@ public sealed class UsersController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("me/notifications")]
     [EndpointSummary("List my notifications / Liệt kê thông báo của tôi")]
-    public ActionResult<ApiResult<PageResult<NotificationResult>>> ListNotifications(
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<NotificationResult>>(nameof(ListNotifications));
+    public async Task<ActionResult<ApiResult<PageResult<NotificationResult>>>> ListNotifications(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await Mediator.Send(new ListMyNotificationsQuery(null, page, pageSize), cancellationToken);
+        var items = result.Data?.Items.Select(item =>
+            new NotificationResult(item.Id, item.Title, item.Message, item.CreatedAtUtc, item.IsRead, null)).ToArray()
+            ?? Array.Empty<NotificationResult>();
+        var response = new ApiResult<PageResult<NotificationResult>>(
+            result.IsSuccess,
+            result.Status.ToString().ToLowerInvariant(),
+            result.Message,
+            result.IsSuccess && result.Data is not null
+                ? new PageResult<NotificationResult>(items, result.Data.Page, result.Data.PageSize, result.Data.TotalCount)
+                : null);
+        return StatusCode(GetStatusCode(result.Status), response);
+    }
 
     /// <summary>
     ///     Marks one notification as read for the current account.
@@ -133,8 +289,18 @@ public sealed class UsersController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("me/notifications/{notificationId:guid}/read")]
     [EndpointSummary("Mark notification as read / Đánh dấu thông báo đã đọc")]
-    public ActionResult<ApiResult<OperationResult>> MarkNotificationRead(Guid notificationId) =>
-        NotImplemented<OperationResult>(nameof(MarkNotificationRead));
+    public async Task<ActionResult<ApiResult<OperationResult>>> MarkNotificationRead(
+        Guid notificationId,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new MarkMyNotificationReadCommand(notificationId), cancellationToken);
+        var response = new ApiResult<OperationResult>(
+            result.IsSuccess,
+            result.Status.ToString().ToLowerInvariant(),
+            result.Message,
+            result.IsSuccess ? new OperationResult(notificationId, "success", result.Message) : null);
+        return StatusCode(GetStatusCode(result.Status), response);
+    }
 
     /// <summary>
     ///     Marks every unread notification as read for the current account.
@@ -142,6 +308,41 @@ public sealed class UsersController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("me/notifications/read-all")]
     [EndpointSummary("Mark all notifications as read / Đánh dấu tất cả thông báo đã đọc")]
-    public ActionResult<ApiResult<OperationResult>> MarkAllNotificationsRead() =>
-        NotImplemented<OperationResult>(nameof(MarkAllNotificationsRead));
+    public async Task<ActionResult<ApiResult<OperationResult>>> MarkAllNotificationsRead(
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new MarkAllMyNotificationsReadCommand(), cancellationToken);
+        var response = new ApiResult<OperationResult>(
+            result.IsSuccess,
+            result.Status.ToString().ToLowerInvariant(),
+            result.Message,
+            result.IsSuccess ? new OperationResult(null, "success", result.Message) : null);
+        return StatusCode(GetStatusCode(result.Status), response);
+    }
+    private bool TryGetAccountId(out Guid accountId)
+    {
+        var claim = User.FindFirst("sub")?.Value
+            ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        return Guid.TryParse(claim, out accountId);
+    }
+
+    private ActionResult<ApiResult<ProfileResult>> ExecuteProfile(ServiceResult<CurrentAccountDto> result)
+    {
+        var profile = result.Data;
+        var response = new ApiResult<ProfileResult>(
+            result.IsSuccess,
+            result.Status.ToString().ToLowerInvariant(),
+            result.Message,
+            result.IsSuccess && profile is not null
+                ? new ProfileResult(
+                    profile.AccountId,
+                    profile.FullName,
+                    profile.Email,
+                    profile.PhoneNumber,
+                    profile.Role,
+                    profile.Bio,
+                    profile.Address.City)
+                : null);
+        return StatusCode(GetStatusCode(result.Status), response);
+    }
 }

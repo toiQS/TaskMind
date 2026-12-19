@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MediatR;
+using TaskMind.ApplicationLayer.Features.Billing;
+using TaskMind.ApplicationLayer.Features.Dashboards;
+using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -81,8 +84,9 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("admin/dashboard")]
     [EndpointSummary("Get admin dashboard / Lấy bảng điều khiển quản trị")]
-    public ActionResult<ApiResult<DashboardResult>> GetDashboard() =>
-        NotImplemented<DashboardResult>(nameof(GetDashboard));
+    public Task<ActionResult<ApiResult<DashboardResult>>> GetDashboard(
+        CancellationToken cancellationToken) =>
+        Execute(new GetRoleDashboardQuery("Admin"), result => result, cancellationToken);
 
     /// <summary>
     ///     Returns project activity and project status totals for the administrator overview.
@@ -91,8 +95,19 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("admin/dashboard/projects")]
     [EndpointSummary("Get project dashboard / Lấy tổng quan dự án")]
-    public ActionResult<ApiResult<DashboardResult>> GetProjectDashboard() =>
-        NotImplemented<DashboardResult>(nameof(GetProjectDashboard));
+    public async Task<ActionResult<ApiResult<DashboardResult>>> GetProjectDashboard(
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new GetAdminProjectDashboardQuery(), cancellationToken);
+        var metrics = result.Data is null
+            ? Array.Empty<DashboardMetricResult>()
+            : result.Data.Items.Select(item =>
+                new DashboardMetricResult(item.Status, item.Count.ToString(), "Dự án")
+              ).ToArray();
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<DashboardResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
+            result.IsSuccess ? new DashboardResult("AdminProjects", metrics, Array.Empty<DashboardActivityResult>(), Array.Empty<DashboardShortcutResult>()) : null));
+    }
 
     /// <summary>
     ///     Returns account counts grouped by role and account status.
@@ -100,8 +115,23 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("admin/dashboard/accounts")]
     [EndpointSummary("Get account dashboard / Lấy tổng quan tài khoản")]
-    public ActionResult<ApiResult<DashboardResult>> GetAccountDashboard() =>
-        NotImplemented<DashboardResult>(nameof(GetAccountDashboard));
+    public async Task<ActionResult<ApiResult<DashboardResult>>> GetAccountDashboard(
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new GetAdminAccountDashboardQuery(), cancellationToken);
+        var metrics = result.Data is null
+            ? Array.Empty<DashboardMetricResult>()
+            : new[]
+            {
+                new DashboardMetricResult("User", result.Data.Users.ToString(), "Tài khoản"),
+                new DashboardMetricResult("Staff", result.Data.Staff.ToString(), "Tài khoản"),
+                new DashboardMetricResult("Teacher", result.Data.Teachers.ToString(), "Tài khoản"),
+                new DashboardMetricResult("Student", result.Data.Students.ToString(), "Tài khoản")
+            };
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<DashboardResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
+            result.IsSuccess ? new DashboardResult("AdminAccounts", metrics, Array.Empty<DashboardActivityResult>(), Array.Empty<DashboardShortcutResult>()) : null));
+    }
 
     /// <summary>
     ///     Lists recent invoices for the administrator dashboard.
@@ -109,9 +139,15 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("admin/dashboard/recent-invoices")]
     [EndpointSummary("Get recent invoices / Lấy hóa đơn gần đây")]
-    public ActionResult<ApiResult<PageResult<InvoiceResult>>> GetRecentInvoices(
-        [FromQuery] int pageSize = 10) =>
-        NotImplemented<PageResult<InvoiceResult>>(nameof(GetRecentInvoices));
+    public Task<ActionResult<ApiResult<PageResult<InvoiceResult>>>> GetRecentInvoices(
+        [FromQuery] int pageSize = 10,
+        CancellationToken cancellationToken = default) =>
+        Execute(new GetRecentAdminInvoicesQuery(pageSize),
+            result => new PageResult<InvoiceResult>(
+                result.Items.Select(item => new InvoiceResult(item.Id, item.Id.ToString("N"),
+                    item.SourceType, item.Amount, item.Status,
+                    item.PaidAtUtc.HasValue ? DateOnly.FromDateTime(item.PaidAtUtc.Value) : DateOnly.FromDateTime(DateTime.UtcNow))).ToArray(),
+                result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
     ///     Returns revenue totals and trends for the selected period.
@@ -129,9 +165,14 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("admin/service-packages")]
     [EndpointSummary("List service packages / Liệt kê gói dịch vụ")]
-    public ActionResult<ApiResult<PageResult<ServicePackageResult>>> ListServicePackages(
-        [FromQuery] bool? active, [FromQuery] int page = 1, [FromQuery] int pageSize = 50) =>
-        NotImplemented<PageResult<ServicePackageResult>>(nameof(ListServicePackages));
+    public Task<ActionResult<ApiResult<PageResult<ServicePackageResult>>>> ListServicePackages(
+        [FromQuery] bool? active, [FromQuery] int page = 1, [FromQuery] int pageSize = 50,
+        CancellationToken cancellationToken = default) =>
+        Execute(new ListServicePackagesQuery(active ?? true),
+            result => new PageResult<ServicePackageResult>(
+                result.Items.Select(item => new ServicePackageResult(item.Id, item.Name,
+                    item.Price, item.BillingCycle, item.IsActive)).ToArray(),
+                page, pageSize, result.Items.Count), cancellationToken);
 
     /// <summary>
     ///     Lists the current service package assigned to each company or school.
@@ -149,8 +190,18 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("admin/service-packages")]
     [EndpointSummary("Create service package / Tạo gói dịch vụ")]
-    public ActionResult<ApiResult<ServicePackageResult>> CreateServicePackage([FromBody] ServicePackageRequest request) =>
-        NotImplemented<ServicePackageResult>(nameof(CreateServicePackage));
+    public async Task<ActionResult<ApiResult<ServicePackageResult>>> CreateServicePackage(
+        [FromBody] ServicePackageRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new CreateServicePackageCommand(
+            new CreateServicePackageRequest("PKG-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(),
+                request.Name, "Both", request.Price, request.BillingPeriod, null)), cancellationToken);
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<ServicePackageResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
+            result.IsSuccess ? new ServicePackageResult(result.Data, request.Name, request.Price,
+                request.BillingPeriod, request.IsActive) : null));
+    }
 
     /// <summary>
     ///     Updates a package's description, pricing and billing period.
@@ -158,8 +209,18 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("admin/service-packages/{packageId:guid}")]
     [EndpointSummary("Update service package / Cập nhật gói dịch vụ")]
-    public ActionResult<ApiResult<ServicePackageResult>> UpdateServicePackage(Guid packageId, [FromBody] ServicePackageRequest request) =>
-        NotImplemented<ServicePackageResult>(nameof(UpdateServicePackage));
+    public async Task<ActionResult<ApiResult<ServicePackageResult>>> UpdateServicePackage(
+        Guid packageId, [FromBody] ServicePackageRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new UpdateServicePackageCommand(packageId,
+            new UpdateServicePackageRequest(request.Name, "Both", request.Price,
+                request.BillingPeriod, null)), cancellationToken);
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<ServicePackageResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
+            result.IsSuccess ? new ServicePackageResult(packageId, request.Name, request.Price,
+                request.BillingPeriod, request.IsActive) : null));
+    }
 
     /// <summary>
     ///     Enables or disables a service package for new organization subscriptions.
@@ -167,8 +228,15 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("admin/service-packages/{packageId:guid}/active")]
     [EndpointSummary("Set service package availability / Đặt trạng thái khả dụng của gói")]
-    public ActionResult<ApiResult<ServicePackageResult>> SetServicePackageAvailability(Guid packageId, [FromBody] ActiveStateRequest request) =>
-        NotImplemented<ServicePackageResult>(nameof(SetServicePackageAvailability));
+    public async Task<ActionResult<ApiResult<ServicePackageResult>>> SetServicePackageAvailability(
+        Guid packageId, [FromBody] ActiveStateRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new SetServicePackageActiveCommand(packageId, request.IsActive), cancellationToken);
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<ServicePackageResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
+            result.IsSuccess ? new ServicePackageResult(packageId, "", 0, "", request.IsActive) : null));
+    }
 
     /// <summary>
     ///     Lists invoices using status and customer filters.
@@ -176,10 +244,16 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("admin/invoices")]
     [EndpointSummary("List invoices / Liệt kê hóa đơn")]
-    public ActionResult<ApiResult<PageResult<InvoiceResult>>> ListInvoices(
+    public Task<ActionResult<ApiResult<PageResult<InvoiceResult>>>> ListInvoices(
         [FromQuery] string? status, [FromQuery] string? search,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<InvoiceResult>>(nameof(ListInvoices));
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Execute(new ListInvoicesQuery(status, search, page, pageSize),
+            result => new PageResult<InvoiceResult>(
+                result.Items.Select(item => new InvoiceResult(item.Id, item.Id.ToString("N"),
+                    item.SourceType, item.Amount, item.Status,
+                    item.PaidAtUtc.HasValue ? DateOnly.FromDateTime(item.PaidAtUtc.Value) : DateOnly.FromDateTime(DateTime.UtcNow))).ToArray(),
+                result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
     ///     Creates a subscription invoice for a company.
@@ -187,8 +261,13 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("admin/companies/{companyId:guid}/subscription-invoices")]
     [EndpointSummary("Create company subscription invoice / Tạo hóa đơn công ty")]
-    public ActionResult<ApiResult<InvoiceResult>> CreateCompanyInvoice(Guid companyId, [FromBody] CreateInvoiceRequest request) =>
-        NotImplemented<InvoiceResult>(nameof(CreateCompanyInvoice));
+    public Task<ActionResult<ApiResult<InvoiceResult>>> CreateCompanyInvoice(
+        Guid companyId, [FromBody] CreateInvoiceRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new CreateSubscriptionInvoiceCommand(InvoiceSourceType.CompanySubscription,
+            companyId, request.Amount, request.Currency),
+            item => new InvoiceResult(item.Id, item.Id.ToString("N"), "CompanySubscription",
+                item.Amount, item.Status, DateOnly.FromDateTime(DateTime.UtcNow)), cancellationToken);
 
     /// <summary>
     ///     Creates a subscription invoice for a school.
@@ -196,8 +275,13 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("admin/schools/{schoolId:guid}/subscription-invoices")]
     [EndpointSummary("Create school subscription invoice / Tạo hóa đơn trường học")]
-    public ActionResult<ApiResult<InvoiceResult>> CreateSchoolInvoice(Guid schoolId, [FromBody] CreateInvoiceRequest request) =>
-        NotImplemented<InvoiceResult>(nameof(CreateSchoolInvoice));
+    public Task<ActionResult<ApiResult<InvoiceResult>>> CreateSchoolInvoice(
+        Guid schoolId, [FromBody] CreateInvoiceRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new CreateSubscriptionInvoiceCommand(InvoiceSourceType.SchoolSubscription,
+            schoolId, request.Amount, request.Currency),
+            item => new InvoiceResult(item.Id, item.Id.ToString("N"), "SchoolSubscription",
+                item.Amount, item.Status, DateOnly.FromDateTime(DateTime.UtcNow)), cancellationToken);
 
     /// <summary>
     ///     Updates an invoice status, such as issued, paid or overdue.
@@ -206,8 +290,19 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("admin/invoices/{invoiceId:guid}/status")]
     [EndpointSummary("Update invoice status / Cập nhật trạng thái hóa đơn")]
-    public ActionResult<ApiResult<InvoiceResult>> UpdateInvoiceStatus(Guid invoiceId, [FromBody] InvoiceStatusRequest request) =>
-        NotImplemented<InvoiceResult>(nameof(UpdateInvoiceStatus));
+    public async Task<ActionResult<ApiResult<InvoiceResult>>> UpdateInvoiceStatus(
+        Guid invoiceId, [FromBody] TaskMind.ApplicationLayer.Models.Admin.InvoiceStatusRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!Enum.TryParse<InvoiceStatusAction>(request.Status, true, out var action))
+            return StatusCode(StatusCodes.Status400BadRequest,
+                new ApiResult<InvoiceResult>(false, "failed", "Trạng thái hóa đơn không hợp lệ.", null));
+        var result = await Mediator.Send(new SetInvoiceStatusCommand(invoiceId, action, null), cancellationToken);
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<InvoiceResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
+            result.IsSuccess ? new InvoiceResult(invoiceId, invoiceId.ToString("N"), "", 0,
+                action.ToString(), DateOnly.FromDateTime(DateTime.UtcNow)) : null));
+    }
 
     /// <summary>
     ///     Lists invoices visible to the current account, including payment state and due date.

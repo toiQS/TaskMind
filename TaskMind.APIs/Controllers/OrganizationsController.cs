@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MediatR;
+using TaskMind.ApplicationLayer.Features.Organizations;
+using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -21,8 +23,17 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     [HttpPost("company-registration-requests")]
     [AllowAnonymous]
     [EndpointSummary("Request company registration / Gửi yêu cầu đăng ký công ty")]
-    public ActionResult<ApiResult<OrganizationResult>> RequestCompanyRegistration([FromBody] OrganizationRequest request) =>
-        NotImplemented<OrganizationResult>(nameof(RequestCompanyRegistration));
+    public async Task<ActionResult<ApiResult<OrganizationResult>>> RequestCompanyRegistration(
+        [FromBody] OrganizationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new RequestCompanyRegistrationCommand(
+            new CompanyRegistrationDto(request.Name, "", "", request.Email, request.Phone,
+                new OrganizationAddressDto(request.Address, "", ""))), cancellationToken);
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<OrganizationResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
+            result.IsSuccess ? new OrganizationResult(result.Data, request.Name, "Company", request.Email, request.Phone, "Pending") : null));
+    }
 
     /// <summary>
     ///     Accepts a school registration request for later administrative review.
@@ -31,8 +42,17 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     [HttpPost("school-registration-requests")]
     [AllowAnonymous]
     [EndpointSummary("Request school registration / Gửi yêu cầu đăng ký trường học")]
-    public ActionResult<ApiResult<OrganizationResult>> RequestSchoolRegistration([FromBody] OrganizationRequest request) =>
-        NotImplemented<OrganizationResult>(nameof(RequestSchoolRegistration));
+    public async Task<ActionResult<ApiResult<OrganizationResult>>> RequestSchoolRegistration(
+        [FromBody] OrganizationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new RequestSchoolRegistrationCommand(
+            new SchoolRegistrationDto(request.Name, "", request.Email, request.Phone,
+                new OrganizationAddressDto(request.Address, "", ""))), cancellationToken);
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<OrganizationResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
+            result.IsSuccess ? new OrganizationResult(result.Data, request.Name, "School", request.Email, request.Phone, "Pending") : null));
+    }
 
     [Authorize(Roles = "Admin")]
     [HttpGet("admin/company-registration-requests")]
@@ -41,9 +61,14 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Lists company applications for administrators to approve or reject.
     /// <para>VI: Liệt kê hồ sơ đăng ký công ty để quản trị viên phê duyệt hoặc từ chối.</para>
     /// </summary>
-    public ActionResult<ApiResult<PageResult<OrganizationResult>>> ListCompanyRegistrationRequests(
-        [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<OrganizationResult>>(nameof(ListCompanyRegistrationRequests));
+    public Task<ActionResult<ApiResult<PageResult<OrganizationResult>>>> ListCompanyRegistrationRequests(
+        [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Execute(new ListCompanyRegistrationRequestsQuery(status, page, pageSize),
+            result => new PageResult<OrganizationResult>(
+                result.Items.Select(item => new OrganizationResult(item.Id, item.Name, "Company",
+                    item.Email, item.Phone, item.Status)).ToArray(),
+                result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     [Authorize(Roles = "Admin")]
     [HttpGet("admin/school-registration-requests")]
@@ -52,9 +77,14 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Lists school applications for administrators to approve or reject.
     /// <para>VI: Liệt kê hồ sơ đăng ký trường học để quản trị viên phê duyệt hoặc từ chối.</para>
     /// </summary>
-    public ActionResult<ApiResult<PageResult<OrganizationResult>>> ListSchoolRegistrationRequests(
-        [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<OrganizationResult>>(nameof(ListSchoolRegistrationRequests));
+    public Task<ActionResult<ApiResult<PageResult<OrganizationResult>>>> ListSchoolRegistrationRequests(
+        [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Execute(new ListSchoolRegistrationRequestsQuery(status, page, pageSize),
+            result => new PageResult<OrganizationResult>(
+                result.Items.Select(item => new OrganizationResult(item.Id, item.Name, "School",
+                    item.Email, item.Phone, item.Status)).ToArray(),
+                result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     [Authorize(Roles = "Admin")]
     [HttpPost("admin/company-registration-requests/{requestId:guid}/approve")]
@@ -63,8 +93,12 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Approves a company registration and provisions its organization workspace.
     /// <para>VI: Phê duyệt đăng ký công ty và khởi tạo không gian làm việc của tổ chức.</para>
     /// </summary>
-    public ActionResult<ApiResult<OperationResult>> ApproveCompanyRegistration(Guid requestId) =>
-        NotImplemented<OperationResult>(nameof(ApproveCompanyRegistration));
+    public Task<ActionResult<ApiResult<OperationResult>>> ApproveCompanyRegistration(
+        Guid requestId,
+        CancellationToken cancellationToken) =>
+        Execute(new ApproveCompanyRegistrationCommand(requestId),
+            (success, message) => new OperationResult(requestId, success ? "success" : "failed", message),
+            cancellationToken);
 
     [Authorize(Roles = "Admin")]
     [HttpPost("admin/company-registration-requests/{requestId:guid}/reject")]
@@ -73,8 +107,12 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Rejects a company registration and records the reason for the applicant.
     /// <para>VI: Từ chối đăng ký công ty và lưu lý do để thông báo cho người nộp.</para>
     /// </summary>
-    public ActionResult<ApiResult<OperationResult>> RejectCompanyRegistration(Guid requestId, [FromBody] OrganizationDecisionRequest request) =>
-        NotImplemented<OperationResult>(nameof(RejectCompanyRegistration));
+    public Task<ActionResult<ApiResult<OperationResult>>> RejectCompanyRegistration(
+        Guid requestId, [FromBody] OrganizationDecisionRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new RejectCompanyRegistrationCommand(requestId, request.Reason),
+            (success, message) => new OperationResult(requestId, success ? "success" : "failed", message),
+            cancellationToken);
 
     [Authorize(Roles = "Admin")]
     [HttpPost("admin/school-registration-requests/{requestId:guid}/approve")]
@@ -83,8 +121,12 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Approves a school registration and provisions its organization workspace.
     /// <para>VI: Phê duyệt đăng ký trường học và khởi tạo không gian làm việc của tổ chức.</para>
     /// </summary>
-    public ActionResult<ApiResult<OperationResult>> ApproveSchoolRegistration(Guid requestId) =>
-        NotImplemented<OperationResult>(nameof(ApproveSchoolRegistration));
+    public Task<ActionResult<ApiResult<OperationResult>>> ApproveSchoolRegistration(
+        Guid requestId,
+        CancellationToken cancellationToken) =>
+        Execute(new ApproveSchoolRegistrationCommand(requestId),
+            (success, message) => new OperationResult(requestId, success ? "success" : "failed", message),
+            cancellationToken);
 
     [Authorize(Roles = "Admin")]
     [HttpPost("admin/school-registration-requests/{requestId:guid}/reject")]
@@ -93,8 +135,12 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Rejects a school registration and records the reason for the applicant.
     /// <para>VI: Từ chối đăng ký trường học và lưu lý do để thông báo cho người nộp.</para>
     /// </summary>
-    public ActionResult<ApiResult<OperationResult>> RejectSchoolRegistration(Guid requestId, [FromBody] OrganizationDecisionRequest request) =>
-        NotImplemented<OperationResult>(nameof(RejectSchoolRegistration));
+    public Task<ActionResult<ApiResult<OperationResult>>> RejectSchoolRegistration(
+        Guid requestId, [FromBody] OrganizationDecisionRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new RejectSchoolRegistrationCommand(requestId, request.Reason),
+            (success, message) => new OperationResult(requestId, success ? "success" : "failed", message),
+            cancellationToken);
 
     [HttpGet("companies/{companyId:guid}")]
     [EndpointSummary("Get company / Lấy thông tin công ty")]
@@ -104,8 +150,16 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     /// <para>VI: Trả về hồ sơ công khai của công ty cho màn hình công ty, tuyển dụng và đánh
     ///     giá.</para>
     /// </summary>
-    public ActionResult<ApiResult<OrganizationResult>> GetCompany(Guid companyId) =>
-        NotImplemented<OrganizationResult>(nameof(GetCompany));
+    public async Task<ActionResult<ApiResult<OrganizationResult>>> GetCompany(
+        Guid companyId,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new GetCompanyQuery(companyId), cancellationToken);
+        var data = result.Data;
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<OrganizationResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
+            data is null ? null : new OrganizationResult(data.Id, data.Name, "Company", data.Email, data.Phone, "Active")));
+    }
 
     [HttpPatch("companies/{companyId:guid}")]
     [EndpointSummary("Update company / Cập nhật công ty")]
@@ -134,8 +188,11 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Reactivates a suspended company workspace.
     /// <para>VI: Kích hoạt lại không gian công ty đang bị tạm ngưng.</para>
     /// </summary>
-    public ActionResult<ApiResult<OperationResult>> ReactivateCompany(Guid companyId) =>
-        NotImplemented<OperationResult>(nameof(ReactivateCompany));
+    public Task<ActionResult<ApiResult<OperationResult>>> ReactivateCompany(
+        Guid companyId,
+        CancellationToken cancellationToken) =>
+        Execute(new ReactivateCompanyCommand(companyId),
+            (success, message) => new OperationResult(companyId, success ? "success" : "failed", message), cancellationToken);
 
     [HttpPost("companies/{companyId:guid}/membership-changes")]
     [Authorize(Roles = "Admin")]
@@ -154,8 +211,16 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Returns the public school profile used by education and review screens.
     /// <para>VI: Trả về hồ sơ công khai của trường học cho màn hình giáo dục và đánh giá.</para>
     /// </summary>
-    public ActionResult<ApiResult<OrganizationResult>> GetSchool(Guid schoolId) =>
-        NotImplemented<OrganizationResult>(nameof(GetSchool));
+    public async Task<ActionResult<ApiResult<OrganizationResult>>> GetSchool(
+        Guid schoolId,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new GetSchoolQuery(schoolId), cancellationToken);
+        var data = result.Data;
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<OrganizationResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
+            data is null ? null : new OrganizationResult(data.Id, data.Name, "School", data.Email, data.Phone, "Active")));
+    }
 
     [HttpPatch("schools/{schoolId:guid}")]
     [EndpointSummary("Update school / Cập nhật trường học")]
@@ -184,8 +249,11 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Reactivates a suspended school workspace.
     /// <para>VI: Kích hoạt lại không gian trường học đang bị tạm ngưng.</para>
     /// </summary>
-    public ActionResult<ApiResult<OperationResult>> ReactivateSchool(Guid schoolId) =>
-        NotImplemented<OperationResult>(nameof(ReactivateSchool));
+    public Task<ActionResult<ApiResult<OperationResult>>> ReactivateSchool(
+        Guid schoolId,
+        CancellationToken cancellationToken) =>
+        Execute(new ReactivateSchoolCommand(schoolId),
+            (success, message) => new OperationResult(schoolId, success ? "success" : "failed", message), cancellationToken);
 
     [HttpPost("schools/{schoolId:guid}/membership-changes")]
     [Authorize(Roles = "Admin")]
@@ -203,8 +271,16 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Sends an invitation email and creates a pending staff membership.
     /// <para>VI: Gửi email mời và tạo trạng thái thành viên nhân viên đang chờ xác nhận.</para>
     /// </summary>
-    public ActionResult<ApiResult<OperationResult>> InviteStaff(Guid companyId, [FromBody] OrganizationMemberRequest request) =>
-        NotImplemented<OperationResult>(nameof(InviteStaff));
+    public async Task<ActionResult<ApiResult<OperationResult>>> InviteStaff(
+        Guid companyId, [FromBody] OrganizationMemberRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new InviteOrganizationMemberCommand(companyId, request.Email,
+            OrganizationMemberType.Staff), cancellationToken);
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<OperationResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
+            result.IsSuccess ? new OperationResult(result.Data, "success", result.Message) : null));
+    }
 
     [HttpPost("schools/{schoolId:guid}/teacher-invitations")]
     [EndpointSummary("Invite school teacher / Mời giáo viên")]
@@ -213,8 +289,16 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     /// <para>VI: Gửi lời mời giáo viên và tạo trạng thái thành viên trường học đang chờ xác
     ///     nhận.</para>
     /// </summary>
-    public ActionResult<ApiResult<OperationResult>> InviteTeacher(Guid schoolId, [FromBody] OrganizationMemberRequest request) =>
-        NotImplemented<OperationResult>(nameof(InviteTeacher));
+    public async Task<ActionResult<ApiResult<OperationResult>>> InviteTeacher(
+        Guid schoolId, [FromBody] OrganizationMemberRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new InviteOrganizationMemberCommand(schoolId, request.Email,
+            OrganizationMemberType.Teacher), cancellationToken);
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<OperationResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
+            result.IsSuccess ? new OperationResult(result.Data, "success", result.Message) : null));
+    }
 
     [HttpPost("schools/{schoolId:guid}/student-enrollments")]
     [EndpointSummary("Enroll school student / Ghi danh học viên")]
@@ -223,8 +307,16 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     /// <para>VI: Ghi danh học viên vào trường bằng email và thông tin thành viên được cung
     ///     cấp.</para>
     /// </summary>
-    public ActionResult<ApiResult<OperationResult>> EnrollStudent(Guid schoolId, [FromBody] OrganizationMemberRequest request) =>
-        NotImplemented<OperationResult>(nameof(EnrollStudent));
+    public async Task<ActionResult<ApiResult<OperationResult>>> EnrollStudent(
+        Guid schoolId, [FromBody] OrganizationMemberRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new InviteOrganizationMemberCommand(schoolId, request.Email,
+            OrganizationMemberType.Student), cancellationToken);
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<OperationResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
+            result.IsSuccess ? new OperationResult(result.Data, "success", result.Message) : null));
+    }
 
     [HttpPost("invitations/{invitationToken}/accept")]
     [AllowAnonymous]

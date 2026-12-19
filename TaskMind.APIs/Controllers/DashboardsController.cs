@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using MediatR;
+using TaskMind.ApplicationLayer.Features.Dashboards;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -19,6 +20,11 @@ public sealed class DashboardsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("dashboards/{role}")]
     [EndpointSummary("Get role dashboard / Lấy bảng điều khiển theo vai trò")]
-    public ActionResult<ApiResult<DashboardResult>> GetDashboard(string role) =>
-        NotImplemented<DashboardResult>(nameof(GetDashboard));
+    public Task<ActionResult<ApiResult<DashboardResult>>> GetDashboard(
+        string role,
+        CancellationToken cancellationToken) =>
+        Execute(
+            new GetRoleDashboardQuery(role),
+            result => result,
+            cancellationToken);
 }

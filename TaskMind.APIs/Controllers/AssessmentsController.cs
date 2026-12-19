@@ -1,6 +1,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MediatR;
+using TaskMind.ApplicationLayer.Features.Assessments;
+using TaskMind.ApplicationLayer.Features.Assessments.Dtos;
+using TaskMind.ApplicationLayer.Features.Auths;
+using TaskMind.DomainLayer.TaskMind.Domain.Entities;
+using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -19,9 +24,14 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("assessments/available")]
     [EndpointSummary("List available assessments / Liệt kê bài đánh giá khả dụng")]
-    public ActionResult<ApiResult<PageResult<AssessmentResult>>> ListAvailable(
-        [FromQuery] string? category, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<AssessmentResult>>(nameof(ListAvailable));
+    public Task<ActionResult<ApiResult<PageResult<AssessmentResult>>>> ListAvailable(
+        [FromQuery] string? category, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Execute(new ListAvailableTestPapersQuery(page, pageSize),
+            result => new PageResult<AssessmentResult>(
+                result.Items.Select(item => new AssessmentResult(item.Id, item.Title, item.OwnerType,
+                    item.Questions.Count, null, "Active")).ToArray(),
+                result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
     ///     Lists assessments created or managed by the current teacher or organization.
@@ -29,9 +39,14 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("me/assessments")]
     [EndpointSummary("List managed assessments / Liệt kê bài đánh giá đang quản lý")]
-    public ActionResult<ApiResult<PageResult<AssessmentResult>>> ListManaged(
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<AssessmentResult>>(nameof(ListManaged));
+    public Task<ActionResult<ApiResult<PageResult<AssessmentResult>>>> ListManaged(
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Execute(new ListManagedTestPapersQuery(page, pageSize),
+            result => new PageResult<AssessmentResult>(
+                result.Items.Select(item => new AssessmentResult(item.Id, item.Title, item.OwnerType,
+                    item.Questions.Count, null, "Active")).ToArray(),
+                result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
     ///     Lists assessment papers across the platform for administrator review.
@@ -40,9 +55,14 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     [Authorize(Roles = "Admin")]
     [HttpGet("admin/assessments")]
     [EndpointSummary("List platform assessments / Liệt kê bài đánh giá toàn nền tảng")]
-    public ActionResult<ApiResult<PageResult<AssessmentResult>>> ListPlatformAssessments(
-        [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<AssessmentResult>>(nameof(ListPlatformAssessments));
+    public Task<ActionResult<ApiResult<PageResult<AssessmentResult>>>> ListPlatformAssessments(
+        [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Execute(new ListManagedTestPapersQuery(page, pageSize),
+            result => new PageResult<AssessmentResult>(
+                result.Items.Select(item => new AssessmentResult(item.Id, item.Title, item.OwnerType,
+                    item.Questions.Count, null, status ?? "Active")).ToArray(),
+                result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
     ///     Creates a platform-wide assessment paper managed by an administrator.
@@ -52,7 +72,9 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     [HttpPost("admin/assessments")]
     [EndpointSummary("Create platform assessment / Tạo bài đánh giá toàn nền tảng")]
     public ActionResult<ApiResult<AssessmentResult>> CreatePlatformAssessment([FromBody] AssessmentRequest request) =>
-        NotImplemented<AssessmentResult>(nameof(CreatePlatformAssessment));
+        StatusCode(StatusCodes.Status501NotImplemented,
+            new ApiResult<AssessmentResult>(false, "not_implemented",
+                "Bài đánh giá toàn nền tảng cần owner Company hoặc School hợp lệ.", null));
 
     /// <summary>
     ///     Lists assessment papers managed by a company for recruitment or staff skill
@@ -62,8 +84,14 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("companies/{companyId:guid}/assessments")]
     [EndpointSummary("List company assessments / Liệt kê bài đánh giá của công ty")]
-    public ActionResult<ApiResult<PageResult<AssessmentResult>>> ListCompanyAssessments(Guid companyId) =>
-        NotImplemented<PageResult<AssessmentResult>>(nameof(ListCompanyAssessments));
+    public Task<ActionResult<ApiResult<PageResult<AssessmentResult>>>> ListCompanyAssessments(
+        Guid companyId,
+        CancellationToken cancellationToken) =>
+        Execute(new ListTestPapersQuery(TestOwnerType.Company, companyId),
+            result => new PageResult<AssessmentResult>(
+                result.Items.Select(item => new AssessmentResult(item.Id, item.Title, "Company",
+                    item.OwnerId == Guid.Empty ? 0 : 0, null, "Active")).ToArray(),
+                result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
     ///     Lists assessment papers managed by a school for its courses and classes.
@@ -71,8 +99,14 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("schools/{schoolId:guid}/assessments")]
     [EndpointSummary("List school assessments / Liệt kê bài đánh giá của trường")]
-    public ActionResult<ApiResult<PageResult<AssessmentResult>>> ListSchoolAssessments(Guid schoolId) =>
-        NotImplemented<PageResult<AssessmentResult>>(nameof(ListSchoolAssessments));
+    public Task<ActionResult<ApiResult<PageResult<AssessmentResult>>>> ListSchoolAssessments(
+        Guid schoolId,
+        CancellationToken cancellationToken) =>
+        Execute(new ListTestPapersQuery(TestOwnerType.School, schoolId),
+            result => new PageResult<AssessmentResult>(
+                result.Items.Select(item => new AssessmentResult(item.Id, item.Title, "School",
+                    0, null, "Active")).ToArray(),
+                result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
     ///     Creates an assessment paper for a company skill check.
@@ -80,9 +114,12 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("companies/{companyId:guid}/assessments")]
     [EndpointSummary("Create company assessment / Tạo bài đánh giá công ty")]
-    public ActionResult<ApiResult<AssessmentResult>> CreateCompanyAssessment(
-        Guid companyId, [FromBody] AssessmentRequest request) =>
-        NotImplemented<AssessmentResult>(nameof(CreateCompanyAssessment));
+    public Task<ActionResult<ApiResult<AssessmentResult>>> CreateCompanyAssessment(
+        Guid companyId, [FromBody] AssessmentRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new CreateTestPaperCommand(TestOwnerType.Company, companyId, request.Title, 60),
+            paper => new AssessmentResult(paper.Id, paper.Title, "Company", paper.Questions.Count,
+                request.DueAt, "Active"), cancellationToken);
 
     /// <summary>
     ///     Creates an assessment paper for a school course or class.
@@ -90,9 +127,12 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("schools/{schoolId:guid}/assessments")]
     [EndpointSummary("Create school assessment / Tạo bài đánh giá trường học")]
-    public ActionResult<ApiResult<AssessmentResult>> CreateSchoolAssessment(
-        Guid schoolId, [FromBody] AssessmentRequest request) =>
-        NotImplemented<AssessmentResult>(nameof(CreateSchoolAssessment));
+    public Task<ActionResult<ApiResult<AssessmentResult>>> CreateSchoolAssessment(
+        Guid schoolId, [FromBody] AssessmentRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new CreateTestPaperCommand(TestOwnerType.School, schoolId, request.Title, 60),
+            paper => new AssessmentResult(paper.Id, paper.Title, "School", paper.Questions.Count,
+                request.DueAt, "Active"), cancellationToken);
 
     /// <summary>
     ///     Returns assessment instructions, questions and availability settings.
@@ -100,8 +140,12 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("assessments/{assessmentId:guid}")]
     [EndpointSummary("Get assessment / Lấy bài đánh giá")]
-    public ActionResult<ApiResult<AssessmentResult>> GetAssessment(Guid assessmentId) =>
-        NotImplemented<AssessmentResult>(nameof(GetAssessment));
+    public Task<ActionResult<ApiResult<AssessmentResult>>> GetAssessment(
+        Guid assessmentId,
+        CancellationToken cancellationToken) =>
+        Execute(new GetTestPaperQuery(assessmentId),
+            paper => new AssessmentResult(paper.Id, paper.Title, paper.OwnerType,
+                paper.Questions.Count, null, "Active"), cancellationToken);
 
     /// <summary>
     ///     Updates an assessment's instructions, category or due date.
@@ -109,9 +153,12 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("assessments/{assessmentId:guid}")]
     [EndpointSummary("Update assessment / Cập nhật bài đánh giá")]
-    public ActionResult<ApiResult<AssessmentResult>> UpdateAssessment(
-        Guid assessmentId, [FromBody] AssessmentRequest request) =>
-        NotImplemented<AssessmentResult>(nameof(UpdateAssessment));
+    public Task<ActionResult<ApiResult<AssessmentResult>>> UpdateAssessment(
+        Guid assessmentId, [FromBody] AssessmentRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new UpdateTestPaperCommand(assessmentId, request.Title, 60),
+            paper => new AssessmentResult(paper.Id, paper.Title, paper.OwnerType,
+                paper.Questions.Count, request.DueAt, "Active"), cancellationToken);
 
     /// <summary>
     ///     Adds a multiple-choice question and answer options to an assessment.
@@ -119,9 +166,13 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("assessments/{assessmentId:guid}/questions")]
     [EndpointSummary("Add assessment question / Thêm câu hỏi đánh giá")]
-    public ActionResult<ApiResult<AssessmentQuestionResult>> AddQuestion(
-        Guid assessmentId, [FromBody] AssessmentQuestionRequest request) =>
-        NotImplemented<AssessmentQuestionResult>(nameof(AddQuestion));
+    public Task<ActionResult<ApiResult<AssessmentQuestionResult>>> AddQuestion(
+        Guid assessmentId, [FromBody] AssessmentQuestionRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new AddTestQuestionCommand(assessmentId, request.Prompt, request.Options,
+            request.CorrectOptionIndex, request.Points),
+            question => new AssessmentQuestionResult(question.Id, question.Prompt,
+                question.Options.ToArray(), 1), cancellationToken);
 
     /// <summary>
     ///     Lists submissions made for an assessment for teacher review and grading.
@@ -139,8 +190,17 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("assessments/{assessmentId:guid}/submissions")]
     [EndpointSummary("Start assessment submission / Bắt đầu làm bài đánh giá")]
-    public ActionResult<ApiResult<AssessmentSubmissionResult>> CreateSubmission(Guid assessmentId) =>
-        NotImplemented<AssessmentSubmissionResult>(nameof(CreateSubmission));
+    public async Task<ActionResult<ApiResult<AssessmentSubmissionResult>>> CreateSubmission(
+        Guid assessmentId,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new CreateSubmissionCommand(assessmentId), cancellationToken);
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<AssessmentSubmissionResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
+            result.IsSuccess && result.Data is not null
+                ? new AssessmentSubmissionResult(result.Data.Id, assessmentId, "Draft", null, null)
+                : null));
+    }
 
     /// <summary>
     ///     Saves or replaces answers while the assessment attempt is still open.
@@ -148,9 +208,20 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPut("assessment-submissions/{submissionId:guid}/answers")]
     [EndpointSummary("Save assessment answers / Lưu câu trả lời")]
-    public ActionResult<ApiResult<AssessmentSubmissionResult>> SaveAnswers(
-        Guid submissionId, [FromBody] AssessmentSubmissionRequest request) =>
-        NotImplemented<AssessmentSubmissionResult>(nameof(SaveAnswers));
+    public async Task<ActionResult<ApiResult<AssessmentSubmissionResult>>> SaveAnswers(
+        Guid submissionId, [FromBody] AssessmentSubmissionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var answers = request.Answers.Select(answer =>
+            int.TryParse(answer.Answer, out var selectedIndex)
+                ? new SubmissionAnswerInput(answer.QuestionId, selectedIndex)
+                : new SubmissionAnswerInput(answer.QuestionId, -1)).ToArray();
+        var result = await Mediator.Send(new SaveSubmissionAnswersCommand(submissionId, answers), cancellationToken);
+        if (!result.IsSuccess)
+            return StatusCode(GetStatusCode(result.Status), new ApiResult<AssessmentSubmissionResult>(
+                false, result.Status.ToString().ToLowerInvariant(), result.Message, null));
+        return await GetSubmission(submissionId, cancellationToken);
+    }
 
     /// <summary>
     ///     Lists assessment attempts belonging to the signed-in user.
@@ -158,9 +229,15 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("me/assessment-submissions")]
     [EndpointSummary("List my assessment submissions / Liệt kê bài nộp của tôi")]
-    public ActionResult<ApiResult<PageResult<AssessmentSubmissionResult>>> ListMySubmissions(
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<AssessmentSubmissionResult>>(nameof(ListMySubmissions));
+    public Task<ActionResult<ApiResult<PageResult<AssessmentSubmissionResult>>>> ListMySubmissions(
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Execute(new ListMySubmissionsQuery(null, page, pageSize),
+            result => new PageResult<AssessmentSubmissionResult>(
+                result.Items.Select(item => new AssessmentSubmissionResult(item.Id, item.TestPaperId,
+                    item.Status, item.Score,
+                    item.SubmittedAtUtc.HasValue ? new DateTimeOffset(item.SubmittedAtUtc.Value) : null)).ToArray(),
+                result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
     ///     Returns one submission's answers, state and any available score.
@@ -168,8 +245,15 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("assessment-submissions/{submissionId:guid}")]
     [EndpointSummary("Get assessment submission / Lấy bài nộp đánh giá")]
-    public ActionResult<ApiResult<AssessmentSubmissionResult>> GetSubmission(Guid submissionId) =>
-        NotImplemented<AssessmentSubmissionResult>(nameof(GetSubmission));
+    public Task<ActionResult<ApiResult<AssessmentSubmissionResult>>> GetSubmission(
+        Guid submissionId,
+        CancellationToken cancellationToken) =>
+        Execute(new GetSubmissionQuery(submissionId),
+            submission => new AssessmentSubmissionResult(submission.Id, submission.TestPaperId,
+                submission.IsGraded ? "Graded" : submission.SubmittedAtUtc.HasValue ? "Submitted" : "Draft",
+                submission.Score,
+                submission.SubmittedAtUtc.HasValue ? new DateTimeOffset(submission.SubmittedAtUtc.Value) : null),
+            cancellationToken);
 
     /// <summary>
     ///     Finalizes an attempt so it can no longer be edited and enters it into grading.
@@ -177,8 +261,18 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("assessment-submissions/{submissionId:guid}/submit")]
     [EndpointSummary("Submit assessment / Nộp bài đánh giá")]
-    public ActionResult<ApiResult<AssessmentSubmissionResult>> SubmitSubmission(Guid submissionId) =>
-        NotImplemented<AssessmentSubmissionResult>(nameof(SubmitSubmission));
+    public async Task<ActionResult<ApiResult<AssessmentSubmissionResult>>> SubmitSubmission(
+        Guid submissionId,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new SubmitSubmissionCommand(submissionId), cancellationToken);
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<AssessmentSubmissionResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
+            result.IsSuccess && result.Data is not null
+                ? new AssessmentSubmissionResult(result.Data.Id, result.Data.TestPaperId, "Submitted",
+                    result.Data.Score, result.Data.SubmittedAtUtc.HasValue ? new DateTimeOffset(result.Data.SubmittedAtUtc.Value) : null)
+                : null));
+    }
 
     /// <summary>
     ///     Records a teacher's score and feedback for a submitted assessment.
@@ -186,9 +280,18 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("assessment-submissions/{submissionId:guid}/grades")]
     [EndpointSummary("Grade assessment submission / Chấm bài đánh giá")]
-    public ActionResult<ApiResult<AssessmentSubmissionResult>> GradeSubmission(
-        Guid submissionId, [FromBody] GradeAssessmentRequest request) =>
-        NotImplemented<AssessmentSubmissionResult>(nameof(GradeSubmission));
+    public async Task<ActionResult<ApiResult<AssessmentSubmissionResult>>> GradeSubmission(
+        Guid submissionId, [FromBody] GradeAssessmentRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new GradeSubmissionCommand(submissionId, request.Score), cancellationToken);
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<AssessmentSubmissionResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
+            result.IsSuccess && result.Data is not null
+                ? new AssessmentSubmissionResult(result.Data.Id, result.Data.TestPaperId, "Graded",
+                    result.Data.Score, result.Data.SubmittedAtUtc.HasValue ? new DateTimeOffset(result.Data.SubmittedAtUtc.Value) : null)
+                : null));
+    }
 
     /// <summary>
     ///     Lists certificates issued to the current user.
@@ -206,6 +309,10 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     [HttpGet("certificates/{verificationCode}/verification")]
     [AllowAnonymous]
     [EndpointSummary("Verify certificate / Xác minh chứng chỉ")]
-    public ActionResult<ApiResult<CertificateResult>> VerifyCertificate(string verificationCode) =>
-        NotImplemented<CertificateResult>(nameof(VerifyCertificate));
+    public Task<ActionResult<ApiResult<CertificateResult>>> VerifyCertificate(
+        string verificationCode,
+        CancellationToken cancellationToken) =>
+        Execute(new VerifyCertificateQuery(verificationCode),
+            result => new CertificateResult(Guid.Empty, result.TestPaperTitle ?? "Chứng chỉ", verificationCode,
+                result.IssuedAtUtc, result.IsValid ? "Valid" : "Invalid"), cancellationToken);
 }

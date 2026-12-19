@@ -1,6 +1,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MediatR;
+using TaskMind.ApplicationLayer.Features.Projects;
+using TaskMind.DomainLayer.TaskMind.Domain.Enums;
+using ProjectApiRequest = TaskMind.ApplicationLayer.Models.Projects.ProjectRequest;
+using ProjectApiMemberRequest = TaskMind.ApplicationLayer.Models.Projects.ProjectMemberRequest;
+using ProjectApiMilestoneRequirementRequest = TaskMind.ApplicationLayer.Models.Projects.ProjectMilestoneRequirementRequest;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -21,10 +26,15 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("projects")]
     [EndpointSummary("List projects / Liệt kê dự án")]
-    public ActionResult<ApiResult<PageResult<ProjectResult>>> ListProjects(
+    public Task<ActionResult<ApiResult<PageResult<ProjectResult>>>> ListProjects(
         [FromQuery] string? role, [FromQuery] string? status, [FromQuery] string? search,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<ProjectResult>>(nameof(ListProjects));
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Execute(new ListProjectsQuery(role, status, search, page, pageSize),
+            result => new PageResult<ProjectResult>(
+                result.Items.Select(item => new ProjectResult(item.Id, item.Title, item.Description,
+                    item.Status, item.OwningEntityId?.ToString() ?? "", item.CreatedAtUtc)).ToArray(),
+                result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
     ///     Creates a personal, course or organization project.
@@ -32,8 +42,21 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("projects")]
     [EndpointSummary("Create project / Tạo dự án")]
-    public ActionResult<ApiResult<ProjectResult>> CreateProject([FromBody] ProjectRequest request) =>
-        NotImplemented<ProjectResult>(nameof(CreateProject));
+    public async Task<ActionResult<ApiResult<ProjectResult>>> CreateProject(
+        [FromBody] ProjectApiRequest request,
+        CancellationToken cancellationToken)
+    {
+        var source = request.Visibility.Equals("School", StringComparison.OrdinalIgnoreCase)
+            ? "School" : request.Visibility.Equals("Company", StringComparison.OrdinalIgnoreCase)
+            ? "Company" : "OpenSource";
+        var result = await Mediator.Send(new CreateProjectCommand(
+            new TaskMind.ApplicationLayer.Features.Projects.ProjectRequest(
+                request.Name, request.Description, source, request.CourseId, false)), cancellationToken);
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<ProjectResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
+            result.IsSuccess ? new ProjectResult(result.Data, request.Name, request.Description,
+                "InProgress", "", DateTimeOffset.UtcNow) : null));
+    }
 
     /// <summary>
     ///     Returns project metadata and current status for its details screen.
@@ -42,8 +65,12 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("projects/{projectId:guid}")]
     [EndpointSummary("Get project / Lấy thông tin dự án")]
-    public ActionResult<ApiResult<ProjectResult>> GetProject(Guid projectId) =>
-        NotImplemented<ProjectResult>(nameof(GetProject));
+    public Task<ActionResult<ApiResult<ProjectResult>>> GetProject(
+        Guid projectId,
+        CancellationToken cancellationToken) =>
+        Execute(new GetProjectQuery(projectId),
+            result => new ProjectResult(result.Id, result.Title, result.Description,
+                result.Status, result.OwningEntityId?.ToString() ?? "", result.CreatedAtUtc), cancellationToken);
 
     /// <summary>
     ///     Updates editable project details such as its name, description, visibility or course
@@ -52,8 +79,16 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("projects/{projectId:guid}")]
     [EndpointSummary("Update project / Cập nhật dự án")]
-    public ActionResult<ApiResult<ProjectResult>> UpdateProject(Guid projectId, [FromBody] ProjectRequest request) =>
-        NotImplemented<ProjectResult>(nameof(UpdateProject));
+    public async Task<ActionResult<ApiResult<ProjectResult>>> UpdateProject(
+        Guid projectId, [FromBody] ProjectApiRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new UpdateProjectCommand(projectId, request.Name, request.Description), cancellationToken);
+        if (!result.IsSuccess)
+            return StatusCode(GetStatusCode(result.Status), new ApiResult<ProjectResult>(
+                false, result.Status.ToString().ToLowerInvariant(), result.Message, null));
+        return await GetProject(projectId, cancellationToken);
+    }
 
     /// <summary>
     ///     Pauses an active project while preserving members and progress.
@@ -61,8 +96,11 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("projects/{projectId:guid}/pause")]
     [EndpointSummary("Pause project / Tạm dừng dự án")]
-    public ActionResult<ApiResult<OperationResult>> PauseProject(Guid projectId) =>
-        NotImplemented<OperationResult>(nameof(PauseProject));
+    public Task<ActionResult<ApiResult<OperationResult>>> PauseProject(
+        Guid projectId,
+        CancellationToken cancellationToken) =>
+        Execute(new ProjectStatusCommand(projectId, ProjectStatus.Paused, false, null),
+            (success, message) => new OperationResult(projectId, success ? "success" : "failed", message), cancellationToken);
 
     /// <summary>
     ///     Resumes a paused project.
@@ -70,8 +108,11 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("projects/{projectId:guid}/resume")]
     [EndpointSummary("Resume project / Tiếp tục dự án")]
-    public ActionResult<ApiResult<OperationResult>> ResumeProject(Guid projectId) =>
-        NotImplemented<OperationResult>(nameof(ResumeProject));
+    public Task<ActionResult<ApiResult<OperationResult>>> ResumeProject(
+        Guid projectId,
+        CancellationToken cancellationToken) =>
+        Execute(new ProjectStatusCommand(projectId, ProjectStatus.InProgress, false, null),
+            (success, message) => new OperationResult(projectId, success ? "success" : "failed", message), cancellationToken);
 
     /// <summary>
     ///     Marks a project complete and closes its active work items.
@@ -79,8 +120,11 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("projects/{projectId:guid}/complete")]
     [EndpointSummary("Complete project / Hoàn tất dự án")]
-    public ActionResult<ApiResult<OperationResult>> CompleteProject(Guid projectId) =>
-        NotImplemented<OperationResult>(nameof(CompleteProject));
+    public Task<ActionResult<ApiResult<OperationResult>>> CompleteProject(
+        Guid projectId,
+        CancellationToken cancellationToken) =>
+        Execute(new ProjectStatusCommand(projectId, ProjectStatus.Completed, false, null),
+            (success, message) => new OperationResult(projectId, success ? "success" : "failed", message), cancellationToken);
 
     /// <summary>
     ///     Cancels a project and records the supplied reason.
@@ -88,8 +132,11 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("projects/{projectId:guid}/cancel")]
     [EndpointSummary("Cancel project / Hủy dự án")]
-    public ActionResult<ApiResult<OperationResult>> CancelProject(Guid projectId, [FromBody] OrganizationDecisionRequest request) =>
-        NotImplemented<OperationResult>(nameof(CancelProject));
+    public Task<ActionResult<ApiResult<OperationResult>>> CancelProject(
+        Guid projectId, [FromBody] OrganizationDecisionRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new ProjectStatusCommand(projectId, ProjectStatus.Cancelled, false, request.Reason),
+            (success, message) => new OperationResult(projectId, success ? "success" : "failed", message), cancellationToken);
 
     /// <summary>
     ///     Allows an administrator to pause a project regardless of its owner.
@@ -117,8 +164,14 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("projects/{projectId:guid}/members")]
     [EndpointSummary("List project members / Liệt kê thành viên dự án")]
-    public ActionResult<ApiResult<PageResult<ProjectMemberResult>>> ListProjectMembers(Guid projectId) =>
-        NotImplemented<PageResult<ProjectMemberResult>>(nameof(ListProjectMembers));
+    public Task<ActionResult<ApiResult<PageResult<ProjectMemberResult>>>> ListProjectMembers(
+        Guid projectId,
+        CancellationToken cancellationToken) =>
+        Execute<ProjectMemberPageDto, PageResult<ProjectMemberResult>>(new ListProjectMembersQuery(projectId, null, 1, 100),
+            result => new PageResult<ProjectMemberResult>(
+                result.Items.Select(item => new ProjectMemberResult(item.AccountId, item.DisplayName,
+                    item.Role, item.IsActive ? "Active" : "Inactive")).ToArray(), 1, result.Items.Count, result.Items.Count),
+            cancellationToken);
 
     /// <summary>
     ///     Adds or invites a member to a project with the requested role.
@@ -126,8 +179,21 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("projects/{projectId:guid}/members")]
     [EndpointSummary("Add project member / Thêm thành viên dự án")]
-    public ActionResult<ApiResult<ProjectMemberResult>> AddProjectMember(Guid projectId, [FromBody] ProjectMemberRequest request) =>
-        NotImplemented<ProjectMemberResult>(nameof(AddProjectMember));
+    public async Task<ActionResult<ApiResult<ProjectMemberResult>>> AddProjectMember(
+        Guid projectId, [FromBody] ProjectApiMemberRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(
+            new AddProjectMemberCommand(projectId, request.UserId, request.Role),
+            cancellationToken);
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<ProjectMemberResult>(
+            result.IsSuccess,
+            result.Status.ToString().ToLowerInvariant(),
+            result.Message,
+            result.IsSuccess
+                ? new ProjectMemberResult(request.UserId, request.UserId.ToString(), request.Role, "Active")
+                : null));
+    }
 
     /// <summary>
     ///     Changes one member's project role.
@@ -136,7 +202,7 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     [HttpPatch("projects/{projectId:guid}/members/{memberId:guid}/role")]
     [EndpointSummary("Change project member role / Đổi vai trò thành viên dự án")]
     public ActionResult<ApiResult<ProjectMemberResult>> ChangeProjectMemberRole(
-        Guid projectId, Guid memberId, [FromBody] ProjectMemberRequest request) =>
+        Guid projectId, Guid memberId, [FromBody] ProjectApiMemberRequest request) =>
         NotImplemented<ProjectMemberResult>(nameof(ChangeProjectMemberRole));
 
     /// <summary>
@@ -145,8 +211,11 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("projects/{projectId:guid}/members/{memberId:guid}/leave")]
     [EndpointSummary("Leave project / Rời dự án")]
-    public ActionResult<ApiResult<OperationResult>> LeaveProject(Guid projectId, Guid memberId) =>
-        NotImplemented<OperationResult>(nameof(LeaveProject));
+    public Task<ActionResult<ApiResult<OperationResult>>> LeaveProject(
+        Guid projectId, Guid memberId,
+        CancellationToken cancellationToken) =>
+        Execute(new LeaveProjectCommand(projectId, memberId),
+            (success, message) => new OperationResult(memberId, success ? "success" : "failed", message), cancellationToken);
 
     /// <summary>
     ///     Allows an administrator to remove a member and record a moderation reason.
@@ -165,8 +234,15 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("projects/{projectId:guid}/progress")]
     [EndpointSummary("Get project progress / Lấy tiến độ dự án")]
-    public ActionResult<ApiResult<ProjectProgressResult>> GetProjectProgress(Guid projectId) =>
-        NotImplemented<ProjectProgressResult>(nameof(GetProjectProgress));
+    public Task<ActionResult<ApiResult<ProjectProgressResult>>> GetProjectProgress(
+        Guid projectId,
+        CancellationToken cancellationToken) =>
+        Execute(new GetProjectProgressQuery(projectId),
+            result => new ProjectProgressResult(result.ProjectId, result.ProgressPercent,
+                result.Milestones.Select(item => new ProjectMilestoneResult(item.Id, item.Title,
+                    item.DueAtUtc.HasValue ? DateOnly.FromDateTime(item.DueAtUtc.Value.UtcDateTime) : DateOnly.FromDateTime(DateTime.UtcNow),
+                    item.ProgressPercent == 100 ? "Completed" : "InProgress", item.ProgressPercent)).ToArray()),
+            cancellationToken);
 
     /// <summary>
     ///     Creates a milestone with its due date and description.
@@ -221,7 +297,7 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("projects/{projectId:guid}/repository")]
     [EndpointSummary("Create project repository / Tạo kho dự án")]
-    public ActionResult<ApiResult<OperationResult>> CreateRepository(Guid projectId, [FromBody] ProjectRequest request) =>
+    public ActionResult<ApiResult<OperationResult>> CreateRepository(Guid projectId, [FromBody] ProjectApiRequest request) =>
         NotImplemented<OperationResult>(nameof(CreateRepository));
 
     /// <summary>
@@ -386,9 +462,9 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("projects/{projectId:guid}/milestones/{milestoneId:guid}/requirements")]
     [EndpointSummary("Add milestone requirement / Thêm yêu cầu cột mốc")]
-    public ActionResult<ApiResult<ProjectMilestoneRequirementRequest>> AddMilestoneRequirement(
-        Guid projectId, Guid milestoneId, [FromBody] ProjectMilestoneRequirementRequest request) =>
-        NotImplemented<ProjectMilestoneRequirementRequest>(nameof(AddMilestoneRequirement));
+    public ActionResult<ApiResult<ProjectApiMilestoneRequirementRequest>> AddMilestoneRequirement(
+        Guid projectId, Guid milestoneId, [FromBody] ProjectApiMilestoneRequirementRequest request) =>
+        NotImplemented<ProjectApiMilestoneRequirementRequest>(nameof(AddMilestoneRequirement));
 
     /// <summary>
     ///     Removes a requirement from a project milestone.
@@ -406,9 +482,9 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("projects/{projectId:guid}/milestones/{milestoneId:guid}/requirements/{requirementId:guid}/completion")]
     [EndpointSummary("Set milestone requirement completion / Cập nhật hoàn thành yêu cầu cột mốc")]
-    public ActionResult<ApiResult<ProjectMilestoneRequirementRequest>> SetMilestoneRequirementCompletion(
-        Guid projectId, Guid milestoneId, Guid requirementId, [FromBody] ProjectMilestoneRequirementRequest request) =>
-        NotImplemented<ProjectMilestoneRequirementRequest>(nameof(SetMilestoneRequirementCompletion));
+    public ActionResult<ApiResult<ProjectApiMilestoneRequirementRequest>> SetMilestoneRequirementCompletion(
+        Guid projectId, Guid milestoneId, Guid requirementId, [FromBody] ProjectApiMilestoneRequirementRequest request) =>
+        NotImplemented<ProjectApiMilestoneRequirementRequest>(nameof(SetMilestoneRequirementCompletion));
 
     /// <summary>
     ///     Links a project to a course so teachers and students can access shared work.
@@ -417,7 +493,7 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("projects/{projectId:guid}/course-links")]
     [EndpointSummary("Link project to course / Liên kết dự án với khóa học")]
-    public ActionResult<ApiResult<OperationResult>> LinkCourse(Guid projectId, [FromBody] CourseRequest request) =>
+    public ActionResult<ApiResult<OperationResult>> LinkCourse(Guid projectId, [FromBody] TaskMind.ApplicationLayer.Models.Education.CourseRequest request) =>
         NotImplemented<OperationResult>(nameof(LinkCourse));
 
     /// <summary>

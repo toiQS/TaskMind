@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MediatR;
+using TaskMind.ApplicationLayer.Features.Communication;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -18,9 +19,16 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("conversations")]
     [EndpointSummary("List my conversations / Liệt kê hội thoại của tôi")]
-    public ActionResult<ApiResult<PageResult<ConversationResult>>> ListConversations(
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 30) =>
-        NotImplemented<PageResult<ConversationResult>>(nameof(ListConversations));
+    public Task<ActionResult<ApiResult<PageResult<ConversationResult>>>> ListConversations(
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 30,
+        CancellationToken cancellationToken = default) =>
+        Execute(
+            new ListChatGroupsQuery(page, pageSize),
+            result => new PageResult<ConversationResult>(
+                result.Items.Select(chat => new ConversationResult(chat.Id, "Hội thoại", chat.MemberAccountIds
+                    .Select(id => new ConversationParticipantResult(id, id.ToString(), "Member")).ToArray(), null)).ToArray(),
+                result.Page, result.PageSize, result.TotalCount),
+            cancellationToken);
 
     /// <summary>
     ///     Creates a conversation with the selected participants.
@@ -28,8 +36,18 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("conversations")]
     [EndpointSummary("Create conversation / Tạo hội thoại")]
-    public ActionResult<ApiResult<ConversationResult>> CreateConversation([FromBody] CreateConversationRequest request) =>
-        NotImplemented<ConversationResult>(nameof(CreateConversation));
+    public async Task<ActionResult<ApiResult<ConversationResult>>> CreateConversation(
+        [FromBody] CreateConversationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new CreateChatGroupCommand(request.ParticipantIds), cancellationToken);
+        var conversation = result.IsSuccess
+            ? new ConversationResult(result.Data, request.Title,
+                request.ParticipantIds.Select(id => new ConversationParticipantResult(id, id.ToString(), "Member")).ToArray(), null)
+            : null;
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<ConversationResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message, conversation));
+    }
 
     /// <summary>
     ///     Returns a conversation and its participant list after checking membership access.
@@ -38,8 +56,14 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("conversations/{conversationId:guid}")]
     [EndpointSummary("Get conversation / Lấy hội thoại")]
-    public ActionResult<ApiResult<ConversationResult>> GetConversation(Guid conversationId) =>
-        NotImplemented<ConversationResult>(nameof(GetConversation));
+    public Task<ActionResult<ApiResult<ConversationResult>>> GetConversation(
+        Guid conversationId,
+        CancellationToken cancellationToken) =>
+        Execute(
+            new GetChatGroupQuery(conversationId),
+            chat => new ConversationResult(chat.Id, "Hội thoại", chat.MemberAccountIds
+                .Select(id => new ConversationParticipantResult(id, id.ToString(), "Member")).ToArray(), null),
+            cancellationToken);
 
     /// <summary>
     ///     Lists messages in chronological order with cursor-based pagination.
@@ -47,9 +71,16 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("conversations/{conversationId:guid}/messages")]
     [EndpointSummary("List conversation messages / Liệt kê tin nhắn hội thoại")]
-    public ActionResult<ApiResult<PageResult<MessageResult>>> ListMessages(
-        Guid conversationId, [FromQuery] int page = 1, [FromQuery] int pageSize = 50) =>
-        NotImplemented<PageResult<MessageResult>>(nameof(ListMessages));
+    public Task<ActionResult<ApiResult<PageResult<MessageResult>>>> ListMessages(
+        Guid conversationId, [FromQuery] int page = 1, [FromQuery] int pageSize = 50,
+        CancellationToken cancellationToken = default) =>
+        Execute(
+            new ListChatMessagesQuery(conversationId, null, pageSize),
+            result => new PageResult<MessageResult>(
+                result.Items.Select(message => new MessageResult(message.Id, conversationId, message.SenderAccountId,
+                    message.Content ?? string.Empty, new DateTimeOffset(message.SentAtUtc), message.Status == "Withdrawn")).ToArray(),
+                page, pageSize, result.Items.Count),
+            cancellationToken);
 
     /// <summary>
     ///     Sends a message and optional attachment references to a conversation.
@@ -57,9 +88,17 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("conversations/{conversationId:guid}/messages")]
     [EndpointSummary("Send conversation message / Gửi tin nhắn hội thoại")]
-    public ActionResult<ApiResult<MessageResult>> SendMessage(
-        Guid conversationId, [FromBody] SendMessageRequest request) =>
-        NotImplemented<MessageResult>(nameof(SendMessage));
+    public async Task<ActionResult<ApiResult<MessageResult>>> SendMessage(
+        Guid conversationId, [FromBody] SendMessageRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new SendChatMessageCommand(conversationId, request.Content), cancellationToken);
+        var message = result.IsSuccess
+            ? new MessageResult(result.Data, conversationId, Guid.Empty, request.Content, DateTimeOffset.UtcNow, false)
+            : null;
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<MessageResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message, message));
+    }
 
     /// <summary>
     ///     Adds participants to a conversation and returns its updated membership.
@@ -68,9 +107,16 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("conversations/{conversationId:guid}/participants")]
     [EndpointSummary("Add conversation participants / Thêm người tham gia hội thoại")]
-    public ActionResult<ApiResult<ConversationResult>> AddParticipants(
-        Guid conversationId, [FromBody] CreateConversationRequest request) =>
-        NotImplemented<ConversationResult>(nameof(AddParticipants));
+    public async Task<ActionResult<ApiResult<ConversationResult>>> AddParticipants(
+        Guid conversationId, [FromBody] CreateConversationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new AddChatMembersCommand(conversationId, request.ParticipantIds), cancellationToken);
+        if (!result.IsSuccess)
+            return StatusCode(GetStatusCode(result.Status), new ApiResult<ConversationResult>(
+                false, result.Status.ToString().ToLowerInvariant(), result.Message, null));
+        return await GetConversation(conversationId, cancellationToken);
+    }
 
     /// <summary>
     ///     Withdraws one of the current user's messages from the conversation.
@@ -78,8 +124,13 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("conversations/{conversationId:guid}/messages/{messageId:guid}/withdrawal")]
     [EndpointSummary("Withdraw conversation message / Thu hồi tin nhắn hội thoại")]
-    public ActionResult<ApiResult<OperationResult>> WithdrawMessage(Guid conversationId, Guid messageId) =>
-        NotImplemented<OperationResult>(nameof(WithdrawMessage));
+    public Task<ActionResult<ApiResult<OperationResult>>> WithdrawMessage(
+        Guid conversationId, Guid messageId,
+        CancellationToken cancellationToken) =>
+        Execute(
+            new WithdrawChatMessageCommand(conversationId, messageId),
+            (success, message) => new OperationResult(messageId, success ? "success" : "failed", message),
+            cancellationToken);
 
     /// <summary>
     ///     Lists audit events for protected conversation operations.
@@ -88,10 +139,21 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
     [Authorize(Roles = "Admin")]
     [HttpGet("admin/conversation-audit-logs")]
     [EndpointSummary("List conversation audit logs / Liệt kê nhật ký hội thoại")]
-    public ActionResult<ApiResult<PageResult<AuditLogResult>>> ListConversationAuditLogs(
+    public Task<ActionResult<ApiResult<PageResult<AuditLogResult>>>> ListConversationAuditLogs(
         [FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 50) =>
-        NotImplemented<PageResult<AuditLogResult>>(nameof(ListConversationAuditLogs));
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50,
+        CancellationToken cancellationToken = default) =>
+        Execute(
+            new ListAuditLogsQuery(null, null, from, to, page, pageSize),
+            result => new PageResult<AuditLogResult>(
+                result.Items.Select(item => new AuditLogResult(
+                    item.Id,
+                    item.ActorAccountId.ToString(),
+                    item.Action,
+                    item.EntityType,
+                    new DateTimeOffset(item.CreatedAtUtc))).ToArray(),
+                result.Page, result.PageSize, result.TotalCount),
+            cancellationToken);
 
     /// <summary>
     ///     Records a privileged request to access a conversation for moderation.
@@ -102,9 +164,13 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
     [EndpointSummary(
         "Request admin conversation access / " +
         "Yêu cầu quyền quản trị truy cập hội thoại")]
-    public ActionResult<ApiResult<OperationResult>> RequestAdminAccess(
-        Guid conversationId, [FromBody] OrganizationDecisionRequest request) =>
-        NotImplemented<OperationResult>(nameof(RequestAdminAccess));
+    public Task<ActionResult<ApiResult<OperationResult>>> RequestAdminAccess(
+        Guid conversationId, [FromBody] OrganizationDecisionRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(
+            new AdminChatAccessCommand(conversationId, request.Reason, null, 50),
+            result => new OperationResult(conversationId, "success", "Đã ghi nhận yêu cầu truy cập hội thoại."),
+            cancellationToken);
 
     /// <summary>
     ///     Withdraws all messages in a conversation when required by an administrator decision.
@@ -113,7 +179,11 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
     [Authorize(Roles = "Admin")]
     [HttpPost("admin/conversations/{conversationId:guid}/message-withdrawals")]
     [EndpointSummary("Withdraw all conversation messages / Thu hồi toàn bộ tin nhắn")]
-    public ActionResult<ApiResult<OperationResult>> WithdrawAllMessages(
-        Guid conversationId, [FromBody] ModerationDecisionRequest request) =>
-        NotImplemented<OperationResult>(nameof(WithdrawAllMessages));
+    public Task<ActionResult<ApiResult<OperationResult>>> WithdrawAllMessages(
+        Guid conversationId, [FromBody] ModerationDecisionRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(
+            new WithdrawAllChatMessagesCommand(conversationId),
+            (success, message) => new OperationResult(conversationId, success ? "success" : "failed", message),
+            cancellationToken);
 }

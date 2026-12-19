@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using MediatR;
+using TaskMind.ApplicationLayer.Features.Organizations;
+using TaskMind.ApplicationLayer.Features.Projects;
+using TaskMind.ApplicationLayer.Features.Courses;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -19,8 +22,16 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("schools/{schoolId:guid}/information")]
     [EndpointSummary("Get school information / Lấy thông tin trường học")]
-    public ActionResult<ApiResult<OrganizationResult>> GetSchoolInformation(Guid schoolId) =>
-        NotImplemented<OrganizationResult>(nameof(GetSchoolInformation));
+    public async Task<ActionResult<ApiResult<OrganizationResult>>> GetSchoolInformation(
+        Guid schoolId,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new GetSchoolQuery(schoolId), cancellationToken);
+        var data = result.Data;
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<OrganizationResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
+            data is null ? null : new OrganizationResult(data.Id, data.Name, "School", data.Email, data.Phone, "Active")));
+    }
 
     /// <summary>
     ///     Updates school contact and descriptive information.
@@ -28,9 +39,18 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("schools/{schoolId:guid}/information")]
     [EndpointSummary("Update school information / Cập nhật thông tin trường học")]
-    public ActionResult<ApiResult<OrganizationResult>> UpdateSchoolInformation(
-        Guid schoolId, [FromBody] OrganizationRequest request) =>
-        NotImplemented<OrganizationResult>(nameof(UpdateSchoolInformation));
+    public async Task<ActionResult<ApiResult<OrganizationResult>>> UpdateSchoolInformation(
+        Guid schoolId, [FromBody] OrganizationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new UpdateSchoolCommand(schoolId,
+            new OrganizationUpdateDto(request.Name, string.Empty, request.Email, request.Phone,
+                new OrganizationAddressDto(request.Address, string.Empty, string.Empty))), cancellationToken);
+        if (!result.IsSuccess)
+            return StatusCode(GetStatusCode(result.Status), new ApiResult<OrganizationResult>(
+                false, result.Status.ToString().ToLowerInvariant(), result.Message, null));
+        return await GetSchoolInformation(schoolId, cancellationToken);
+    }
 
     /// <summary>
     ///     Lists academic departments managed by the school.
@@ -94,9 +114,14 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("schools/{schoolId:guid}/courses")]
     [EndpointSummary("List school courses / Liệt kê khóa học của trường")]
-    public ActionResult<ApiResult<PageResult<CourseResult>>> ListCourses(
-        Guid schoolId, [FromQuery] int page = 1, [FromQuery] int pageSize = 50) =>
-        NotImplemented<PageResult<CourseResult>>(nameof(ListCourses));
+    public Task<ActionResult<ApiResult<PageResult<CourseResult>>>> ListCourses(
+        Guid schoolId, [FromQuery] int page = 1, [FromQuery] int pageSize = 50,
+        CancellationToken cancellationToken = default) =>
+        Execute(new ListCoursesQuery(schoolId, page, pageSize),
+            result => new PageResult<CourseResult>(
+                result.Items.Select(item => new CourseResult(item.Id, item.Name, item.Id.ToString(),
+                    item.TeacherId.ToString(), item.Status)).ToArray(),
+                result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
     ///     Creates a course in the selected school.
@@ -104,8 +129,16 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("schools/{schoolId:guid}/courses")]
     [EndpointSummary("Create school course / Tạo khóa học")]
-    public ActionResult<ApiResult<CourseResult>> CreateCourse(Guid schoolId, [FromBody] CourseRequest request) =>
-        NotImplemented<CourseResult>(nameof(CreateCourse));
+    public async Task<ActionResult<ApiResult<CourseResult>>> CreateCourse(
+        Guid schoolId, [FromBody] TaskMind.ApplicationLayer.Models.Education.CourseRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new CreateCourseCommand(schoolId, request.Name, request.TeacherId ?? Guid.Empty), cancellationToken);
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<CourseResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
+            result.IsSuccess ? new CourseResult(result.Data, request.Name, request.Code,
+                request.TeacherId?.ToString() ?? string.Empty, "Active") : null));
+    }
 
     /// <summary>
     ///     Returns course details including teacher and enrollment information.
@@ -113,8 +146,12 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("courses/{courseId:guid}")]
     [EndpointSummary("Get course / Lấy khóa học")]
-    public ActionResult<ApiResult<CourseResult>> GetCourse(Guid courseId) =>
-        NotImplemented<CourseResult>(nameof(GetCourse));
+    public Task<ActionResult<ApiResult<CourseResult>>> GetCourse(
+        Guid courseId,
+        CancellationToken cancellationToken) =>
+        Execute(new GetCourseQuery(courseId),
+            result => new CourseResult(result.Id, result.Name, result.Id.ToString(),
+                result.TeacherId.ToString(), result.Status), cancellationToken);
 
     /// <summary>
     ///     Updates the name, code or description of a course.
@@ -122,8 +159,16 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("courses/{courseId:guid}")]
     [EndpointSummary("Update course / Cập nhật khóa học")]
-    public ActionResult<ApiResult<CourseResult>> UpdateCourse(Guid courseId, [FromBody] CourseRequest request) =>
-        NotImplemented<CourseResult>(nameof(UpdateCourse));
+    public async Task<ActionResult<ApiResult<CourseResult>>> UpdateCourse(
+        Guid courseId, [FromBody] TaskMind.ApplicationLayer.Models.Education.CourseRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new UpdateCourseCommand(courseId, request.Name), cancellationToken);
+        if (!result.IsSuccess)
+            return StatusCode(GetStatusCode(result.Status), new ApiResult<CourseResult>(
+                false, result.Status.ToString().ToLowerInvariant(), result.Message, null));
+        return await GetCourse(courseId, cancellationToken);
+    }
 
     /// <summary>
     ///     Assigns a teacher to a course.
@@ -131,8 +176,11 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPut("courses/{courseId:guid}/teacher")]
     [EndpointSummary("Assign course teacher / Phân công giáo viên")]
-    public ActionResult<ApiResult<OperationResult>> AssignTeacher(Guid courseId, [FromBody] CourseTeacherRequest request) =>
-        NotImplemented<OperationResult>(nameof(AssignTeacher));
+    public Task<ActionResult<ApiResult<OperationResult>>> AssignTeacher(
+        Guid courseId, [FromBody] CourseTeacherRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new AssignCourseTeacherCommand(courseId, request.TeacherId),
+            (success, message) => new OperationResult(courseId, success ? "success" : "failed", message), cancellationToken);
 
     /// <summary>
     ///     Adds a student to the course roster.
@@ -140,8 +188,11 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("courses/{courseId:guid}/students")]
     [EndpointSummary("Enroll student in course / Ghi danh học viên vào khóa học")]
-    public ActionResult<ApiResult<OperationResult>> EnrollStudent(Guid courseId, [FromBody] StudentEnrollmentRequest request) =>
-        NotImplemented<OperationResult>(nameof(EnrollStudent));
+    public Task<ActionResult<ApiResult<OperationResult>>> EnrollStudent(
+        Guid courseId, [FromBody] StudentEnrollmentRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new AddCourseStudentCommand(courseId, request.StudentId),
+            (success, message) => new OperationResult(request.StudentId, success ? "success" : "failed", message), cancellationToken);
 
     /// <summary>
     ///     Removes a student from a course roster.
@@ -149,8 +200,11 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpDelete("courses/{courseId:guid}/students/{studentId:guid}")]
     [EndpointSummary("Remove student from course / Xóa học viên khỏi khóa học")]
-    public ActionResult<ApiResult<OperationResult>> RemoveStudent(Guid courseId, Guid studentId) =>
-        NotImplemented<OperationResult>(nameof(RemoveStudent));
+    public Task<ActionResult<ApiResult<OperationResult>>> RemoveStudent(
+        Guid courseId, Guid studentId,
+        CancellationToken cancellationToken) =>
+        Execute(new RemoveCourseStudentCommand(courseId, studentId),
+            (success, message) => new OperationResult(studentId, success ? "success" : "failed", message), cancellationToken);
 
     /// <summary>
     ///     Lists course offerings and available registration windows for a school.
@@ -158,8 +212,24 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("schools/{schoolId:guid}/course-offerings")]
     [EndpointSummary("List course offerings / Liệt kê đợt mở khóa học")]
-    public ActionResult<ApiResult<PageResult<CourseOfferingResult>>> ListCourseOfferings(Guid schoolId) =>
-        NotImplemented<PageResult<CourseOfferingResult>>(nameof(ListCourseOfferings));
+    public Task<ActionResult<ApiResult<PageResult<CourseOfferingResult>>>> ListCourseOfferings(
+        Guid schoolId,
+        CancellationToken cancellationToken) =>
+        Execute(new ListCourseOfferingsQuery(schoolId),
+            result => new PageResult<CourseOfferingResult>(
+                result.Items.Select(item =>
+                {
+                    var today = DateTimeOffset.UtcNow.Date;
+                    var start = TimeOnly.TryParse(item.StartTime, out var startTime)
+                        ? new DateTimeOffset(today.Add(startTime.ToTimeSpan()), TimeSpan.Zero)
+                        : new DateTimeOffset(today, TimeSpan.Zero);
+                    var end = TimeOnly.TryParse(item.EndTime, out var endTime)
+                        ? new DateTimeOffset(today.Add(endTime.ToTimeSpan()), TimeSpan.Zero)
+                        : start;
+                    return new CourseOfferingResult(item.Id, item.CourseId, item.CourseName,
+                        item.ScheduleDays, start, end, item.Capacity, item.IsRegistrationOpen);
+                }).ToArray(),
+                1, result.Items.Count, result.Items.Count), cancellationToken);
 
     /// <summary>
     ///     Creates a scheduled offering of a course for a school term.
@@ -167,8 +237,20 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("schools/{schoolId:guid}/course-offerings")]
     [EndpointSummary("Create course offering / Tạo đợt mở khóa học")]
-    public ActionResult<ApiResult<CourseOfferingResult>> CreateCourseOffering(Guid schoolId, [FromBody] CourseOfferingRequest request) =>
-        NotImplemented<CourseOfferingResult>(nameof(CreateCourseOffering));
+    public async Task<ActionResult<ApiResult<CourseOfferingResult>>> CreateCourseOffering(
+        Guid schoolId, [FromBody] TaskMind.ApplicationLayer.Models.Education.CourseOfferingRequest request,
+        CancellationToken cancellationToken)
+    {
+        var featureRequest = new TaskMind.ApplicationLayer.Features.Courses.CourseOfferingRequest(
+            request.CourseId, Guid.Empty, request.Term,
+            request.StartsAt.ToString("HH:mm"), request.EndsAt.ToString("HH:mm"),
+            string.Empty, request.Capacity);
+        var result = await Mediator.Send(new CreateCourseOfferingCommand(schoolId, featureRequest), cancellationToken);
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<CourseOfferingResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
+            result.IsSuccess ? new CourseOfferingResult(result.Data, request.CourseId, string.Empty,
+                request.Term, request.StartsAt, request.EndsAt, request.Capacity, false) : null));
+    }
 
     /// <summary>
     ///     Updates an offering's term dates, capacity or schedule.
@@ -176,9 +258,18 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("schools/{schoolId:guid}/course-offerings/{offeringId:guid}")]
     [EndpointSummary("Update course offering / Cập nhật đợt mở khóa học")]
-    public ActionResult<ApiResult<CourseOfferingResult>> UpdateCourseOffering(
-        Guid schoolId, Guid offeringId, [FromBody] CourseOfferingRequest request) =>
-        NotImplemented<CourseOfferingResult>(nameof(UpdateCourseOffering));
+    public async Task<ActionResult<ApiResult<CourseOfferingResult>>> UpdateCourseOffering(
+        Guid schoolId, Guid offeringId, [FromBody] TaskMind.ApplicationLayer.Models.Education.CourseOfferingRequest request,
+        CancellationToken cancellationToken)
+    {
+        var featureRequest = new UpdateCourseOfferingRequest(request.Term,
+            request.StartsAt.ToString("HH:mm"), request.EndsAt.ToString("HH:mm"), string.Empty, request.Capacity);
+        var result = await Mediator.Send(new UpdateCourseOfferingCommand(schoolId, offeringId, featureRequest), cancellationToken);
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<CourseOfferingResult>(
+            result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
+            result.IsSuccess ? new CourseOfferingResult(offeringId, request.CourseId, string.Empty,
+                request.Term, request.StartsAt, request.EndsAt, request.Capacity, false) : null));
+    }
 
     /// <summary>
     ///     Opens or closes registration for a course offering.
@@ -186,9 +277,11 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("schools/{schoolId:guid}/course-offerings/{offeringId:guid}/registration")]
     [EndpointSummary("Set course registration / Đặt trạng thái đăng ký khóa học")]
-    public ActionResult<ApiResult<OperationResult>> SetCourseRegistration(
-        Guid schoolId, Guid offeringId, [FromBody] CourseRegistrationRequest request) =>
-        NotImplemented<OperationResult>(nameof(SetCourseRegistration));
+    public Task<ActionResult<ApiResult<OperationResult>>> SetCourseRegistration(
+        Guid schoolId, Guid offeringId, [FromBody] CourseRegistrationRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new SetCourseOfferingRegistrationCommand(schoolId, offeringId, request.IsOpen),
+            (success, message) => new OperationResult(offeringId, success ? "success" : "failed", message), cancellationToken);
 
     /// <summary>
     ///     Registers the current student in an offering that accepts enrollment.
@@ -196,8 +289,11 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("course-offerings/{offeringId:guid}/registration")]
     [EndpointSummary("Register for course offering / Đăng ký đợt khóa học")]
-    public ActionResult<ApiResult<OperationResult>> RegisterForCourse(Guid offeringId) =>
-        NotImplemented<OperationResult>(nameof(RegisterForCourse));
+    public Task<ActionResult<ApiResult<OperationResult>>> RegisterForCourse(
+        Guid offeringId,
+        CancellationToken cancellationToken) =>
+        Execute(new RegisterCourseOfferingCommand(offeringId),
+            (success, message) => new OperationResult(offeringId, success ? "success" : "failed", message), cancellationToken);
 
     /// <summary>
     ///     Withdraws the current student from a course offering.
@@ -205,8 +301,11 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpDelete("course-offerings/{offeringId:guid}/registration")]
     [EndpointSummary("Withdraw from course offering / Rút khỏi đợt khóa học")]
-    public ActionResult<ApiResult<OperationResult>> WithdrawFromCourse(Guid offeringId) =>
-        NotImplemented<OperationResult>(nameof(WithdrawFromCourse));
+    public Task<ActionResult<ApiResult<OperationResult>>> WithdrawFromCourse(
+        Guid offeringId,
+        CancellationToken cancellationToken) =>
+        Execute(new WithdrawCourseOfferingCommand(offeringId),
+            (success, message) => new OperationResult(offeringId, success ? "success" : "failed", message), cancellationToken);
 
     /// <summary>
     ///     Returns school, teacher or student schedule entries within an optional date range.
@@ -289,7 +388,7 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("project-topics/{topicId:guid}/teams")]
     [EndpointSummary("Submit project team / Gửi nhóm dự án")]
-    public ActionResult<ApiResult<OperationResult>> SubmitProjectTeam(Guid topicId, [FromBody] ProjectMemberRequest request) =>
+    public ActionResult<ApiResult<OperationResult>> SubmitProjectTeam(Guid topicId, [FromBody] TaskMind.ApplicationLayer.Models.Projects.ProjectMemberRequest request) =>
         NotImplemented<OperationResult>(nameof(SubmitProjectTeam));
 
     /// <summary>
