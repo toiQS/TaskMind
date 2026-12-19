@@ -12,4 +12,9 @@ public sealed record AuthenticationResult(
     DateTimeOffset ExpiresAt,
     IReadOnlyList<string> Roles,
     bool RequiresRoleSelection = false,
-    string? SelectionToken = null);
+    string? SelectionToken = null,
+    Guid? OrganizationId = null,
+    string? DepartmentRole = null,
+    bool CanManageRecruitment = false,
+    string Email = "",
+    DateTimeOffset RefreshTokenExpiresAtUtc = default);

@@ -34,8 +34,8 @@ public sealed class AdminAccountRequestsViewModel : ViewModelBase
     [
         new(null, "Mọi trạng thái"),
         new(AdminAccountRequestStatus.Pending, "Chờ xử lý"),
-        new(AdminAccountRequestStatus.Approved, "Đã duyệt"),
-        new(AdminAccountRequestStatus.Rejected, "Từ chối")
+        new(AdminAccountRequestStatus.Approved, "Đã chấp nhận"),
+        new(AdminAccountRequestStatus.Rejected, "Đã từ chối")
     ];
 
     public IEnumerable<AdminAccountRequest> FilteredRequests =>
@@ -52,7 +52,10 @@ public sealed class AdminAccountRequestsViewModel : ViewModelBase
         Requests.Count(request => request.Status == AdminAccountRequestStatus.Pending);
 
     public string DataNotice =>
-        "DỮ LIỆU MẪU · Chưa có API tiếp nhận hoặc xử lý yêu cầu tài khoản.";
+        "DỮ LIỆU MINH HỌA · Người gửi là chủ tài khoản; chưa có biểu mẫu gửi kháng nghị hoặc API kết nối máy chủ.";
+
+    public string WorkflowExplanation =>
+        "Kháng nghị tạo kênh để chủ tài khoản đề nghị rà soát nếu cho rằng quyết định tạm khóa/cấm là nhầm. Đây không phải báo cáo vi phạm; báo cáo thuộc quy trình kiểm duyệt riêng.";
 
     public AccountRequestStatusFilter SelectedStatusFilter
     {
@@ -86,8 +89,8 @@ public sealed class AdminAccountRequestsViewModel : ViewModelBase
 
     public string DecisionTitle =>
         PendingDecision == AdminAccountRequestStatus.Approved
-            ? "Duyệt yêu cầu"
-            : "Từ chối yêu cầu";
+            ? "Chấp nhận kháng nghị"
+            : "Từ chối kháng nghị";
 
     public string DecisionReason
     {
@@ -131,7 +134,7 @@ public sealed class AdminAccountRequestsViewModel : ViewModelBase
             throw new ArgumentException("Yêu cầu cần xử lý không hợp lệ.", nameof(parameter));
         if (request.Status != AdminAccountRequestStatus.Pending)
         {
-            DecisionMessage = "Yêu cầu này đã được xử lý.";
+            DecisionMessage = "Kháng nghị này đã được xử lý.";
             return;
         }
 
@@ -145,12 +148,12 @@ public sealed class AdminAccountRequestsViewModel : ViewModelBase
     private void ConfirmDecision()
     {
         if (SelectedRequest is null)
-            throw new InvalidOperationException("Chưa chọn yêu cầu cần xử lý.");
+            throw new InvalidOperationException("Chưa chọn kháng nghị cần xử lý.");
 
         var reason = DecisionReason.Trim();
         if (reason.Length == 0)
         {
-            DecisionMessage = "Vui lòng ghi lý do xử lý để làm nội dung audit.";
+            DecisionMessage = "Vui lòng ghi lý do xử lý để lưu vào nhật ký kiểm toán.";
             return;
         }
 
@@ -163,55 +166,39 @@ public sealed class AdminAccountRequestsViewModel : ViewModelBase
         var request = Requests.FirstOrDefault(item => item.Id == SelectedRequest.Id);
         if (request is null || request.Status != AdminAccountRequestStatus.Pending)
         {
-            DecisionMessage = "Yêu cầu không còn ở trạng thái chờ xử lý.";
+            DecisionMessage = "Kháng nghị không còn ở trạng thái chờ xử lý.";
             return;
         }
 
-        var account = _workspace.FindAccount(request.AccountId);
+        var account = _workspace.FindAccount(request.SubjectAccountId);
         if (account is null)
-            throw new InvalidOperationException($"Không tìm thấy tài khoản {request.AccountId}.");
+            throw new InvalidOperationException($"Không tìm thấy tài khoản {request.SubjectAccountId}.");
 
         if (PendingDecision == AdminAccountRequestStatus.Approved)
         {
-            if (request.Kind == AdminAccountRequestKind.Verification && account.IsVerified)
+            if (account.Status is not (AdminAccountStatus.Paused or AdminAccountStatus.Blocked))
             {
-                DecisionMessage = "Tài khoản đã được xác minh trước đó; yêu cầu cần được rà soát lại.";
+                DecisionMessage = "Chỉ có thể chấp nhận kháng nghị khi tài khoản hiện đang tạm khóa hoặc bị cấm.";
                 return;
             }
 
-            if (request.Kind == AdminAccountRequestKind.AccessAppeal &&
-                account.Status is AdminAccountStatus.Active or AdminAccountStatus.Deleted)
+            var updatedAccount = account with
             {
-                DecisionMessage = "Trạng thái hiện tại không cho phép duyệt kháng nghị này.";
-                return;
-            }
-
-            var updatedAccount = request.Kind switch
-            {
-                AdminAccountRequestKind.Verification => account with
-                {
-                    IsVerified = true,
-                    LastActionReason = reason
-                },
-                AdminAccountRequestKind.AccessAppeal
-                    when account.Status is AdminAccountStatus.Paused or AdminAccountStatus.Blocked =>
-                    account with
-                    {
-                        Status = AdminAccountStatus.Active,
-                        LastActionReason = reason
-                    },
-                _ => throw new ArgumentOutOfRangeException(nameof(request.Kind), request.Kind,
-                    "Loại yêu cầu không được hỗ trợ.")
+                Status = AdminAccountStatus.Active,
+                LastActionReason = reason
             };
             _workspace.UpdateAccount(updatedAccount);
         }
 
-        _workspace.UpdateRequest(request with
+        var decidedAtUtc = DateTime.UtcNow;
+        var decidedRequest = request with
         {
             Status = PendingDecision,
-            DecisionReason = reason
-        });
-        SelectedRequest = request with { Status = PendingDecision, DecisionReason = reason };
+            DecisionReason = reason,
+            DecisionAtUtc = decidedAtUtc
+        };
+        _workspace.UpdateRequest(decidedRequest);
+        SelectedRequest = decidedRequest;
         IsDecisionDialogOpen = false;
         RefreshRequests();
     }

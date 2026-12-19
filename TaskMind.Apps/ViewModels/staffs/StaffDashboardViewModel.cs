@@ -20,7 +20,8 @@ public sealed class StaffDashboardViewModel : RoleDashboardViewModel
     public StaffDashboardViewModel(
         StaffPositionLevel positionLevel = StaffPositionLevel.Staff,
         bool isTrainingAssignee = false,
-        StaffDepartmentRole? departmentRole = null) : base(
+        StaffDepartmentRole? departmentRole = null,
+        bool? canManageRecruitment = null) : base(
         GetDashboardRoleName(positionLevel, isTrainingAssignee, departmentRole),
         "Theo dõi dự án, cơ hội nghề nghiệp, hội thoại và hồ sơ cá nhân.",
         Array.Empty<string>(),
@@ -45,7 +46,8 @@ public sealed class StaffDashboardViewModel : RoleDashboardViewModel
             "Công ty GreenTech")
         {
             DepartmentRole = _departmentRole,
-            IsTrainingAssignee = _departmentRole == StaffDepartmentRole.Trainer
+            IsTrainingAssignee = _departmentRole == StaffDepartmentRole.Trainer,
+            RecruitmentPermissionGranted = canManageRecruitment
         };
         if (_departmentRole is StaffDepartmentRole.ProjectManagement or StaffDepartmentRole.Employee)
         {

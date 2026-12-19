@@ -70,6 +70,8 @@ internal sealed class ApplicationLayerTestDbContext : DbContext, IApplicationDbC
     public DbSet<CompanyFinancialEntry> CompanyFinancialEntries => Set<CompanyFinancialEntry>();
     public DbSet<AdminCategory> AdminCategories => Set<AdminCategory>();
     public DbSet<AdminWorkflow> AdminWorkflows => Set<AdminWorkflow>();
+    public DbSet<AccountAccessAppeal> AccountAccessAppeals => Set<AccountAccessAppeal>();
+    public DbSet<CompanyTrainingProgram> CompanyTrainingPrograms => Set<CompanyTrainingProgram>();
 
     public Task<IDbContextTransaction> BeginTransactionAsync(
         CancellationToken cancellationToken = default) =>

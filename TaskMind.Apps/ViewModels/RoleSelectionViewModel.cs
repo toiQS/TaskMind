@@ -61,7 +61,7 @@ public sealed class RoleSelectionViewModel : ViewModelBase
     public RelayCommand SelectScopeCommand { get; }
     public RelayCommand SelectRoleCommand { get; }
     public RelayCommand BackToScopesCommand { get; }
-    public event Action<RoleOption>? RoleSelected;
+    public event Action<RoleOption, AuthServices.LoginResultResponse?>? RoleSelected;
 
     private static ObservableCollection<RoleOption> BuildScopes(IReadOnlyCollection<string> roles)
     {
@@ -146,12 +146,13 @@ public sealed class RoleSelectionViewModel : ViewModelBase
 
     private async Task NavigateToRoleAsync(RoleOption role)
     {
+        AuthServices.LoginResultResponse? authentication = null;
         if (!string.IsNullOrWhiteSpace(_selectionToken))
         {
-            var authentication = await _authServices.SelectRoleAsync(role.Value, _selectionToken);
+            authentication = await _authServices.SelectRoleAsync(role.Value, _selectionToken);
             _authServices.SetBearerToken(authentication.AccessToken);
         }
-        RoleSelected?.Invoke(role);
+        RoleSelected?.Invoke(role, authentication);
     }
 
     private void NavigateToRole(RoleOption role) =>

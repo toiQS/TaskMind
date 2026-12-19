@@ -47,16 +47,6 @@ public sealed class AdminController : ApiScaffoldControllerBase
         Execute(new UpdateAdminAccountCommand(accountId, request), result => result, cancellationToken);
 
     /// <summary>
-    ///     Lists pending account requests for approval or rejection.
-    /// <para>VI: Liệt kê các yêu cầu tài khoản đang chờ phê duyệt hoặc từ chối.</para>
-    /// </summary>
-    [HttpGet("admin/account-requests")]
-    [EndpointSummary("List account requests / Liệt kê yêu cầu tài khoản")]
-    public ActionResult<ApiResult<PageResult<AdminAccountRequestResult>>> ListAccountRequests(
-        [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<AdminAccountRequestResult>>(nameof(ListAccountRequests));
-
-    /// <summary>
     ///     Lists company and school workspaces with filters for review and account management.
     /// <para>VI: Liệt kê không gian công ty và trường học theo bộ lọc để xem xét và quản lý
     ///     tài khoản.</para>
@@ -82,16 +72,6 @@ public sealed class AdminController : ApiScaffoldControllerBase
         CancellationToken cancellationToken) =>
         Execute(new UpdateAdminOrganizationStatusCommand(organizationId, request),
             result => result, cancellationToken);
-
-    /// <summary>
-    ///     Approves or rejects an account request and records the administrative decision.
-    /// <para>VI: Phê duyệt hoặc từ chối yêu cầu tài khoản và ghi nhận quyết định quản trị.</para>
-    /// </summary>
-    [HttpPost("admin/account-requests/{requestId:guid}/decision")]
-    [EndpointSummary("Decide account request / Xử lý yêu cầu tài khoản")]
-    public ActionResult<ApiResult<OperationResult>> DecideAccountRequest(
-        Guid requestId, [FromBody] ModerationDecisionRequest request) =>
-        NotImplemented<OperationResult>(nameof(DecideAccountRequest));
 
     /// <summary>
     ///     Returns platform-wide metrics for the administrator overview.

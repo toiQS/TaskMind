@@ -197,10 +197,20 @@ public sealed class AuthController : ApiScaffoldControllerBase
             authentication?.AccessTokenExpiresAtUtc ?? DateTimeOffset.MinValue,
             authentication is null ? step.AvailableRoles.ToArray() : [authentication.Role],
             step.RequiresRoleSelection,
-            step.SelectionToken);
+            step.SelectionToken,
+            authentication?.OrganizationId,
+            authentication?.DepartmentRole,
+            authentication?.CanManageRecruitment ?? false,
+            authentication?.Email ?? string.Empty,
+            authentication?.RefreshTokenExpiresAtUtc ?? DateTimeOffset.MinValue);
     }
 
     private static AuthenticationResult ToAuthenticationResult(LoginResultDto result) =>
         new(result.AccountId, result.FullName, result.AccessToken, result.RefreshToken,
-            result.AccessTokenExpiresAtUtc, [result.Role]);
+            result.AccessTokenExpiresAtUtc, [result.Role],
+            OrganizationId: result.OrganizationId,
+            DepartmentRole: result.DepartmentRole,
+            CanManageRecruitment: result.CanManageRecruitment,
+            Email: result.Email,
+            RefreshTokenExpiresAtUtc: result.RefreshTokenExpiresAtUtc);
 }

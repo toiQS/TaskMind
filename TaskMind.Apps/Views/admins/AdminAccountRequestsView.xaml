@@ -10,11 +10,11 @@
             <StackPanel>
                 <Grid Margin="0,0,0,14">
                     <StackPanel>
-                        <TextBlock Text="Yêu cầu tài khoản"
+                        <TextBlock Text="Kháng nghị tài khoản"
                                    Foreground="#EAF1FA"
                                    FontSize="20"
                                    FontWeight="Bold" />
-                        <TextBlock Text="Tiếp nhận yêu cầu xác minh và kháng nghị trạng thái tài khoản."
+                        <TextBlock Text="Chủ tài khoản bị tạm khóa hoặc bị cấm có thể đề nghị Admin xem xét lại quyết định."
                                    Foreground="#9AAAC2"
                                    FontSize="12"
                                    TextWrapping="Wrap"
@@ -50,12 +50,24 @@
                                FontWeight="SemiBold" />
                 </Border>
 
+                <Border Background="#14202E"
+                        BorderBrush="#293A52"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="11,9"
+                        Margin="0,0,0,14">
+                    <TextBlock Text="{Binding WorkflowExplanation}"
+                               Foreground="#D6E0EE"
+                               FontSize="10"
+                               TextWrapping="Wrap" />
+                </Border>
+
                 <Grid Margin="0,0,0,12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="190" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="Yêu cầu được sắp xếp theo thời gian gửi, yêu cầu chờ xử lý hiển thị trước."
+                    <TextBlock Text="Kháng nghị được sắp xếp theo thời gian gửi; hồ sơ chờ xử lý hiển thị trước."
                                Foreground="#8293AB"
                                FontSize="10"
                                VerticalAlignment="Center"
@@ -66,7 +78,7 @@
                               ItemsSource="{Binding StatusFilters}"
                               DisplayMemberPath="Label"
                               SelectedItem="{Binding SelectedStatusFilter}"
-                              AutomationProperties.Name="Lọc trạng thái yêu cầu" />
+                              AutomationProperties.Name="Lọc trạng thái kháng nghị" />
                 </Grid>
 
                 <ItemsControl ItemsSource="{Binding FilteredRequests}">
@@ -84,22 +96,30 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="{Binding KindLabel}"
-                                                       Foreground="#EAF1FA"
-                                                       FontSize="13"
-                                                       FontWeight="SemiBold" />
-                                            <Border Background="#142743"
-                                                    CornerRadius="8"
-                                                    Padding="8,3"
-                                                    Margin="10,0,0,0">
-                                                <TextBlock Text="{Binding StatusLabel}"
-                                                           Foreground="#78B8FF"
+                                            <Grid>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding RequestTypeLabel}"
+                                                               Foreground="#EAF1FA"
+                                                               FontSize="13"
+                                                               FontWeight="SemiBold" />
+                                                    <Border Background="#142743"
+                                                            CornerRadius="8"
+                                                            Padding="8,3"
+                                                            Margin="10,0,0,0">
+                                                        <TextBlock Text="{Binding StatusLabel}"
+                                                                   Foreground="#78B8FF"
+                                                                   FontSize="9"
+                                                                   FontWeight="SemiBold" />
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding ReferenceCode}"
+                                                           Foreground="#60728C"
                                                            FontSize="9"
-                                                           FontWeight="SemiBold" />
-                                            </Border>
-                                        </StackPanel>
-                                        <TextBlock Text="{Binding AccountName}"
+                                                           HorizontalAlignment="Right"
+                                                           VerticalAlignment="Center"
+                                                           Margin="0,0,8,0" />
+                                            </Grid>
+                                        <TextBlock Text="{Binding SubjectAccountName}"
                                                    Foreground="#D6E0EE"
                                                    FontSize="11"
                                                    FontWeight="SemiBold"
@@ -107,31 +127,149 @@
                                         <TextBlock Foreground="#8293AB"
                                                    FontSize="10"
                                                    Margin="0,3,0,0">
-                                            <Run Text="{Binding AccountEmail}" />
+                                            <Run Text="{Binding SubjectAccountEmail}" />
                                             <Run Text="  ·  " />
                                             <Run Text="{Binding RoleLabel, Mode=OneWay}" />
-                                            <Run Text="  ·  " />
-                                            <Run Text="{Binding AccountId}" />
                                         </TextBlock>
-                                        <TextBlock Text="{Binding Description}"
+                                        <TextBlock Foreground="#8293AB"
+                                                   FontSize="10"
+                                                   Margin="0,5,0,0">
+                                            <Run Text="Người gửi: " />
+                                            <Run Text="{Binding Requester.DisplayName}" />
+                                            <Run Text=" · " />
+                                            <Run Text="{Binding Requester.RelationshipLabel}" />
+                                            <Run Text=" · " />
+                                            <Run Text="{Binding Requester.Email}" />
+                                        </TextBlock>
+                                            <Border Background="#111A2A"
+                                                    CornerRadius="8"
+                                                    Padding="11,9"
+                                                    Margin="0,10,8,0">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+                                                    <StackPanel Grid.ColumnSpan="2" Margin="0,0,8,8">
+                                                        <TextBlock Text="Trạng thái lúc gửi"
+                                                                   Foreground="#60728C"
+                                                                   FontSize="9" />
+                                                        <TextBlock Text="{Binding AccountStatusAtSubmissionLabel}"
+                                                                   Foreground="#D6E0EE"
+                                                                   FontSize="10"
+                                                                   Margin="0,3,0,0" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Row="1" Margin="0,0,8,0">
+                                                        <TextBlock Text="Ngày tạo tài khoản"
+                                                                   Foreground="#60728C"
+                                                                   FontSize="9" />
+                                                        <TextBlock Text="{Binding AccountCreatedAtLabel}"
+                                                                   Foreground="#D6E0EE"
+                                                                   FontSize="10"
+                                                                   Margin="0,3,0,0" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Row="1" Grid.Column="1">
+                                                        <TextBlock Text="Tổ chức"
+                                                                   Foreground="#60728C"
+                                                                   FontSize="9" />
+                                                        <TextBlock Text="{Binding OrganizationAtSubmissionLabel}"
+                                                                   Foreground="#D6E0EE"
+                                                                   FontSize="10"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   Margin="0,3,0,0" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Row="2" Grid.ColumnSpan="2">
+                                                        <TextBlock Text="Tài khoản được kháng nghị · mã tài khoản"
+                                                                   Foreground="#60728C"
+                                                                   FontSize="9" />
+                                                        <TextBlock Text="{Binding SubjectAccountIdLabel}"
+                                                                   Foreground="#8293AB"
+                                                                   FontSize="9"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   ToolTip="{Binding SubjectAccountIdLabel}"
+                                                                   Margin="0,3,0,0" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                            <TextBlock Text="Mục đích kháng nghị"
+                                                       Foreground="#8293AB"
+                                                       FontSize="9"
+                                                       FontWeight="SemiBold"
+                                                       Margin="0,10,0,0" />
+                                        <TextBlock Text="{Binding PurposeLabel}"
+                                                   Foreground="#9AAAC2"
+                                                   FontSize="10"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,4,10,0" />
+                                        <TextBlock Text="Kết quả mong muốn"
+                                                   Foreground="#8293AB"
+                                                   FontSize="9"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,8,0,0" />
+                                        <TextBlock Text="{Binding RequestedOutcomeLabel}"
+                                                   Foreground="#78B8FF"
+                                                   FontSize="10"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,4,10,0" />
+                                        <TextBlock Text="Lý do người gửi"
+                                                   Foreground="#8293AB"
+                                                   FontSize="9"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,9,0,0" />
+                                        <TextBlock Text="{Binding Reason}"
                                                    Foreground="#9AAAC2"
                                                    FontSize="11"
                                                    TextWrapping="Wrap"
                                                    Margin="0,9,10,0" />
-                                        <TextBlock Text="{Binding SubmittedAtLabel}"
-                                                   Foreground="#60728C"
-                                                   FontSize="9"
-                                                   Margin="0,8,0,0" />
-                                        <TextBlock Text="{Binding DecisionReason}"
-                                                   Foreground="#8293AB"
-                                                   FontSize="10"
-                                                   TextWrapping="Wrap"
-                                                   Margin="0,8,10,0" />
+                                            <StackPanel Visibility="{Binding HasPreviousAction, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                        Margin="0,10,8,0">
+                                                <TextBlock Text="Ghi chú xử lý tài khoản trước đây"
+                                                           Foreground="#F4B860"
+                                                           FontSize="9"
+                                                           FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding LastActionReasonAtSubmission}"
+                                                           Foreground="#BBD9FF"
+                                                           FontSize="10"
+                                                           TextWrapping="Wrap"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                            <Grid Margin="0,10,8,0">
+                                                <TextBlock Text="{Binding SubmittedAtLabel}"
+                                                           Foreground="#60728C"
+                                                           FontSize="9" />
+                                                <TextBlock Text="{Binding DecisionAtLabel}"
+                                                           Foreground="#60728C"
+                                                           FontSize="9"
+                                                           HorizontalAlignment="Right"
+                                                           Visibility="{Binding HasDecision, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                            </Grid>
+                                            <Border Background="#14202E"
+                                                    CornerRadius="8"
+                                                    Padding="11,9"
+                                                    Margin="0,8,8,0"
+                                                    Visibility="{Binding HasDecisionReason, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                <StackPanel>
+                                                    <TextBlock Text="Kết quả xử lý"
+                                                               Foreground="#8293AB"
+                                                               FontSize="9"
+                                                               FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding DecisionReason}"
+                                                               Foreground="#D6E0EE"
+                                                               FontSize="10"
+                                                               TextWrapping="Wrap"
+                                                               Margin="0,3,0,0" />
+                                                </StackPanel>
+                                            </Border>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1"
                                                 VerticalAlignment="Center"
                                                 Visibility="{Binding IsPending, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                        <Button Content="Duyệt"
+                                        <Button Content="Chấp nhận"
                                                 Style="{StaticResource PrimaryButton}"
                                                 Command="{Binding DataContext.ApproveRequestCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
                                                 CommandParameter="{Binding}"
@@ -148,7 +286,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Text="Không có yêu cầu ở trạng thái đã chọn."
+                <TextBlock                 Text="Không có kháng nghị ở trạng thái đã chọn."
                            Foreground="#8293AB"
                            FontSize="11"
                            HorizontalAlignment="Center"
@@ -159,7 +297,7 @@
 
         <Grid Visibility="{Binding IsAnyDialogOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
             <Border Background="#C9000000" />
-            <Border Width="520"
+            <Border Width="600"
                     Background="#0F1929"
                     BorderBrush="#293A52"
                     BorderThickness="1"
@@ -175,7 +313,7 @@
                                        Foreground="#EAF1FA"
                                        FontSize="19"
                                        FontWeight="Bold" />
-                            <TextBlock Text="{Binding SelectedRequest.AccountName}"
+                            <TextBlock Text="{Binding SelectedRequest.ReferenceCode}"
                                        Foreground="#9AAAC2"
                                        FontSize="11"
                                        Margin="0,5,0,0" />
@@ -188,18 +326,93 @@
                     </Grid>
                     <Border Background="#111A2A" CornerRadius="8" Padding="12">
                         <StackPanel>
-                            <TextBlock Text="{Binding SelectedRequest.KindLabel}"
+                            <TextBlock Text="{Binding SelectedRequest.RequestTypeLabel}"
                                        Foreground="#D6E0EE"
                                        FontSize="11"
                                        FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding SelectedRequest.Description}"
+                            <TextBlock Foreground="#9AAAC2"
+                                       FontSize="10"
+                                       TextWrapping="Wrap"
+                                       Margin="0,5,0,0">
+                                <Run Text="Người gửi: " />
+                                <Run Text="{Binding SelectedRequest.Requester.DisplayName}" />
+                                <Run Text="  ·  " />
+                                <Run Text="{Binding SelectedRequest.Requester.RelationshipLabel}" />
+                                <Run Text="  ·  " />
+                                <Run Text="{Binding SelectedRequest.Requester.Email}" />
+                            </TextBlock>
+                            <TextBlock Foreground="#9AAAC2"
+                                       FontSize="10"
+                                       TextWrapping="Wrap"
+                                       Margin="0,5,0,0">
+                                <Run Text="Tài khoản được kháng nghị: " />
+                                <Run Text="{Binding SelectedRequest.SubjectAccountName}" />
+                                <Run Text="  ·  " />
+                                <Run Text="{Binding SelectedRequest.SubjectAccountEmail}" />
+                                <Run Text="  ·  " />
+                                <Run Text="{Binding SelectedRequest.RoleLabel}" />
+                            </TextBlock>
+                            <TextBlock Foreground="#8293AB"
+                                       FontSize="9"
+                                       TextWrapping="Wrap"
+                                       Margin="0,5,0,0">
+                                <Run Text="Trạng thái lúc gửi: " />
+                                <Run Text="{Binding SelectedRequest.AccountStatusAtSubmissionLabel}" />
+                                <Run Text="  ·  Tổ chức: " />
+                                <Run Text="{Binding SelectedRequest.OrganizationAtSubmissionLabel}" />
+                            </TextBlock>
+                            <TextBlock Foreground="#8293AB"
+                                       FontSize="9"
+                                       TextWrapping="Wrap"
+                                       Margin="0,5,0,0">
+                                <Run Text="Mã tài khoản: " />
+                                <Run Text="{Binding SelectedRequest.SubjectAccountIdLabel}" />
+                            </TextBlock>
+                            <TextBlock Text="Mục đích kháng nghị"
+                                       Foreground="#8293AB"
+                                       FontSize="9"
+                                       FontWeight="SemiBold"
+                                       Margin="0,8,0,0" />
+                            <TextBlock Text="{Binding SelectedRequest.PurposeLabel}"
+                                       Foreground="#D6E0EE"
+                                       FontSize="10"
+                                       TextWrapping="Wrap"
+                                       Margin="0,3,0,0" />
+                            <TextBlock Text="Kết quả mong muốn"
+                                       Foreground="#8293AB"
+                                       FontSize="9"
+                                       FontWeight="SemiBold"
+                                       Margin="0,8,0,0" />
+                            <TextBlock Text="{Binding SelectedRequest.RequestedOutcomeLabel}"
+                                       Foreground="#78B8FF"
+                                       FontSize="10"
+                                       TextWrapping="Wrap"
+                                       Margin="0,4,0,0" />
+                            <TextBlock Text="Lý do người gửi"
+                                       Foreground="#8293AB"
+                                       FontSize="9"
+                                       FontWeight="SemiBold"
+                                       Margin="0,8,0,0" />
+                            <TextBlock Text="{Binding SelectedRequest.Reason}"
                                        Foreground="#9AAAC2"
                                        FontSize="10"
                                        TextWrapping="Wrap"
-                                       Margin="0,5,0,0" />
+                                       Margin="0,3,0,0" />
+                            <StackPanel Visibility="{Binding SelectedRequest.HasPreviousAction, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                        Margin="0,8,0,0">
+                                <TextBlock Text="Ghi chú xử lý tài khoản trước đây"
+                                           Foreground="#F4B860"
+                                           FontSize="9"
+                                           FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding SelectedRequest.LastActionReasonAtSubmission}"
+                                           Foreground="#BBD9FF"
+                                           FontSize="10"
+                                           TextWrapping="Wrap"
+                                           Margin="0,3,0,0" />
+                            </StackPanel>
                         </StackPanel>
                     </Border>
-                    <TextBlock Text="Lý do xử lý (bắt buộc, tối đa 500 ký tự)"
+                    <TextBlock Text="Quyết định và lý do xử lý (bắt buộc, tối đa 500 ký tự)"
                                Foreground="#D6E0EE"
                                FontSize="11"
                                FontWeight="SemiBold"
@@ -211,7 +424,7 @@
                              AcceptsReturn="True"
                              TextWrapping="Wrap"
                              VerticalScrollBarVisibility="Auto"
-                             AutomationProperties.Name="Lý do xử lý yêu cầu tài khoản" />
+                             AutomationProperties.Name="Lý do xử lý kháng nghị tài khoản" />
                     <TextBlock Text="Bản xem trước: chưa ghi quyết định hoặc AuditLog lên máy chủ."
                                Foreground="#8293AB"
                                FontSize="10"

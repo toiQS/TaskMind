@@ -10,7 +10,7 @@ public sealed class AdminAccountWorkspace
         var pendingUserId = Guid.NewGuid();
         var pausedUserId = Guid.NewGuid();
         var blockedUserId = Guid.NewGuid();
-        var verifiedUserId = Guid.NewGuid();
+        var restoredUserId = Guid.NewGuid();
         Accounts =
         [
             new(Guid.NewGuid(), "Lê Minh Khang", "khang.le@taskmind.vn", AdminAccountRole.Admin,
@@ -31,28 +31,25 @@ public sealed class AdminAccountWorkspace
                 AdminAccountStatus.Paused, true, now.AddMonths(-6), null, null, "Tạm khóa theo yêu cầu rà soát."),
             new(blockedUserId, "Đỗ Tuấn Anh", "anh.do@example.com", AdminAccountRole.User,
                 AdminAccountStatus.Blocked, true, now.AddMonths(-9), null, null, "Tài khoản bị cấm trong bản xem trước."),
-            new(verifiedUserId, "Ngô Bảo An", "an.ngo@example.com", AdminAccountRole.User,
-                AdminAccountStatus.Active, false, now.AddDays(-2), null, null, null)
+            new(restoredUserId, "Ngô Bảo An", "an.ngo@example.com", AdminAccountRole.User,
+                AdminAccountStatus.Active, true, now.AddDays(-20), null, null,
+                "Đã khôi phục quyền truy cập sau khi chấp nhận kháng nghị.")
         ];
 
         Requests =
         [
-            new(Guid.NewGuid(), verifiedUserId, "Ngô Bảo An", "an.ngo@example.com", AdminAccountRole.User,
-                AdminAccountRequestKind.Verification,
-                "Đề nghị xác minh tài khoản sau khi bổ sung thông tin hồ sơ.",
-                now.AddHours(-2), AdminAccountRequestStatus.Pending, null),
-            new(Guid.NewGuid(), pausedUserId, "Lâm Thảo Vy", "vy.lam@example.com", AdminAccountRole.User,
-                AdminAccountRequestKind.AccessAppeal,
-                "Đề nghị xem xét mở lại tài khoản đang ở trạng thái Paused.",
+            CreateAppeal(pausedUserId,
+                "Tôi cho rằng tài khoản bị tạm khóa nhầm; xin kiểm tra lại hoạt động gần đây.",
                 now.AddHours(-5), AdminAccountRequestStatus.Pending, null),
-            new(Guid.NewGuid(), blockedUserId, "Đỗ Tuấn Anh", "anh.do@example.com", AdminAccountRole.User,
-                AdminAccountRequestKind.AccessAppeal,
-                "Gửi kháng nghị đối với trạng thái Blocked và đề nghị rà soát lại.",
+            CreateAppeal(blockedUserId,
+                "Tôi không đồng ý với quyết định cấm tài khoản và xin được giải thích, rà soát lại.",
                 now.AddDays(-1), AdminAccountRequestStatus.Pending, null),
-            new(Guid.NewGuid(), pendingUserId, "Bùi Thanh Tùng", "tung.bui@example.com", AdminAccountRole.User,
-                AdminAccountRequestKind.Verification,
-                "Yêu cầu xác minh đã được xử lý trước đó.",
-                now.AddDays(-3), AdminAccountRequestStatus.Approved, "Hồ sơ đã được rà soát.")
+            CreateAppeal(restoredUserId,
+                "Tài khoản của tôi bị tạm khóa nhầm; xin kiểm tra lại quyết định.",
+                now.AddDays(-3), AdminAccountRequestStatus.Approved,
+                "Đã rà soát và khôi phục quyền truy cập.", now.AddDays(-2),
+                statusAtSubmission: AdminAccountStatus.Paused,
+                lastActionReasonAtSubmission: "Tạm khóa để rà soát hoạt động tài khoản.")
         ];
     }
 
@@ -78,5 +75,38 @@ public sealed class AdminAccountWorkspace
             throw new InvalidOperationException($"Không tìm thấy yêu cầu {updatedRequest.Id}.");
 
         Requests[Requests.IndexOf(existingRequest)] = updatedRequest;
+    }
+
+    private AdminAccountRequest CreateAppeal(
+        Guid accountId,
+        string reason,
+        DateTime submittedAtUtc,
+        AdminAccountRequestStatus status,
+        string? decisionReason,
+        DateTime? decisionAtUtc = null,
+        AdminAccountStatus? statusAtSubmission = null,
+        string? lastActionReasonAtSubmission = null)
+    {
+        var account = FindAccount(accountId)
+            ?? throw new InvalidOperationException($"Không tìm thấy tài khoản {accountId}.");
+
+        return new AdminAccountRequest(
+            Guid.NewGuid(),
+            new AccountRequestSubmitter(account.Id, account.DisplayName, account.Email),
+            account.Id,
+            account.DisplayName,
+            account.Email,
+            account.Role,
+            reason,
+            submittedAtUtc,
+            status,
+            decisionReason)
+        {
+            AccountStatusAtSubmission = statusAtSubmission ?? account.Status,
+            AccountCreatedAtUtc = account.CreatedAtUtc,
+            OrganizationAtSubmission = account.Organization,
+            LastActionReasonAtSubmission = lastActionReasonAtSubmission ?? account.LastActionReason,
+            DecisionAtUtc = decisionAtUtc
+        };
     }
 }

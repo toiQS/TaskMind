@@ -373,8 +373,21 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
             result => new PageResult<OrganizationMemberResult>(
                 result.Items.Select(item => new OrganizationMemberResult(item.AccountId,
                     string.Join(" ", item.FirstName, item.LastName).Trim(), item.Email,
-                    "Staff", item.IsActive ? "Active" : "Inactive")).ToArray(),
+                    "Staff", item.IsActive ? "Active" : "Inactive", item.DepartmentRole)).ToArray(),
                 result.Page, result.PageSize, result.TotalCount), cancellationToken);
+
+    [HttpPatch("companies/{companyId:guid}/staff/{staffId:guid}/department-role")]
+    [EndpointSummary("Assign staff department role / Phân công bộ phận nhân sự")]
+    /// <summary>
+    ///     Assigns an active company staff member to a department. Only that company's administrator may assign roles.
+    /// <para>VI: Phân công nhân sự đang hoạt động vào một bộ phận; chỉ quản trị viên công ty đó được phép.</para>
+    /// </summary>
+    public Task<ActionResult<ApiResult<OperationResult>>> AssignStaffDepartmentRole(
+        Guid companyId, Guid staffId, [FromBody] StaffDepartmentRoleRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new AssignStaffDepartmentRoleCommand(companyId, staffId, request.DepartmentRole),
+            (success, message) => new OperationResult(staffId, success ? "success" : "failed", message),
+            cancellationToken);
 
     [HttpPatch("companies/{companyId:guid}/staff/{staffId:guid}/recruitment-permission")]
     [EndpointSummary("Set staff recruitment permission / Cập nhật quyền tuyển dụng của nhân viên")]

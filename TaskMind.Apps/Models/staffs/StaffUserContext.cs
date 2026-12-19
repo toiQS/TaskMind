@@ -12,10 +12,11 @@ public sealed record StaffUserContext(
             ? StaffDepartmentRole.HumanResources
             : StaffDepartmentRole.Employee;
     public bool IsTrainingAssignee { get; init; }
+    public bool? RecruitmentPermissionGranted { get; init; }
 
     public bool CanManageRecruitment =>
         DepartmentRole == StaffDepartmentRole.HumanResources &&
-        (int)PositionLevel >= (int)StaffPositionLevel.Manager;
+        (RecruitmentPermissionGranted ?? (int)PositionLevel >= (int)StaffPositionLevel.Manager);
     public string PositionLevelLabel => PositionLevel switch
     {
         StaffPositionLevel.Staff => "Nhân viên",

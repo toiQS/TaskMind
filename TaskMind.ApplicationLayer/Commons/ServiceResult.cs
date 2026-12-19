@@ -24,7 +24,10 @@ namespace TaskMind.ApplicationLayer.Commons
         Unauthorized,
 
         [Description("Forbidden")]
-        Forbidden
+        Forbidden,
+
+        [Description("Conflict")]
+        Conflict
     }
 
     /// <summary>Kết quả của một thao tác không trả về dữ liệu.</summary>
@@ -42,6 +45,8 @@ namespace TaskMind.ApplicationLayer.Commons
         public bool IsUnauthorized => Status == ResultStatus.Unauthorized;
         /// <summary>Cho biết tài khoản không có quyền thực hiện thao tác.</summary>
         public bool IsForbidden => Status == ResultStatus.Forbidden;
+        /// <summary>Cho biết thao tác xung đột với trạng thái hoặc dữ liệu hiện tại.</summary>
+        public bool IsConflict => Status == ResultStatus.Conflict;
 
         /// <summary>Thông điệp mô tả kết quả xử lý.</summary>
         public string Message { get; private set; } = string.Empty;
@@ -107,6 +112,16 @@ namespace TaskMind.ApplicationLayer.Commons
                 Status = ResultStatus.Forbidden
             };
         }
+
+        /// <summary>Tạo kết quả cho biết thao tác xung đột với trạng thái hoặc dữ liệu hiện tại.</summary>
+        public static ServiceResult Conflict(string message = "Conflict")
+        {
+            return new()
+            {
+                Message = message,
+                Status = ResultStatus.Conflict
+            };
+        }
     }
 
     /// <summary>Kết quả xử lý use case có thể kèm dữ liệu trả về.</summary>
@@ -124,6 +139,8 @@ namespace TaskMind.ApplicationLayer.Commons
         public bool IsUnauthorized => Status == ResultStatus.Unauthorized;
         /// <summary>Cho biết tài khoản không có quyền thực hiện thao tác.</summary>
         public bool IsForbidden => Status == ResultStatus.Forbidden;
+        /// <summary>Cho biết thao tác xung đột với trạng thái hoặc dữ liệu hiện tại.</summary>
+        public bool IsConflict => Status == ResultStatus.Conflict;
 
         /// <summary>Thông điệp mô tả kết quả xử lý.</summary>
         public string Message { get; private set; } = string.Empty;
@@ -196,6 +213,17 @@ namespace TaskMind.ApplicationLayer.Commons
                 Data = default,
                 Message = message,
                 Status = ResultStatus.Forbidden
+            };
+        }
+
+        /// <summary>Tạo kết quả cho biết thao tác xung đột với trạng thái hoặc dữ liệu hiện tại.</summary>
+        public static ServiceResult<T> Conflict(string message = "Conflict")
+        {
+            return new()
+            {
+                Data = default,
+                Message = message,
+                Status = ResultStatus.Conflict
             };
         }
     }

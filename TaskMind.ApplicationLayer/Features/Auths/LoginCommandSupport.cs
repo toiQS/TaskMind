@@ -124,6 +124,8 @@ public sealed partial class LoginHandler
         Email = account.Profile.Email,
         FullName = AuthRules.FullName(account),
         Role = account.Role.ToString(),
+        DepartmentRole = account is Staff staffAccount ? staffAccount.DepartmentRole.ToString() : null,
+        CanManageRecruitment = account is Staff { CanManageRecruitment: true },
         OrganizationId = account switch
         {
             AdminCompany admin => admin.CompanyId,

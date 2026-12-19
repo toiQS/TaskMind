@@ -83,6 +83,8 @@ namespace TaskMind.InfrastructorLayer.Datas
         public DbSet<CompanyFinancialEntry> CompanyFinancialEntries { get; set; }
         public DbSet<AdminCategory> AdminCategories { get; set; }
         public DbSet<AdminWorkflow> AdminWorkflows { get; set; }
+        public DbSet<AccountAccessAppeal> AccountAccessAppeals { get; set; }
+        public DbSet<CompanyTrainingProgram> CompanyTrainingPrograms { get; set; }
 
         public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default) =>
             Database.BeginTransactionAsync(cancellationToken);

@@ -62,6 +62,8 @@ namespace TaskMind.ApplicationLayer.Commons
         public DbSet<CompanyFinancialEntry> CompanyFinancialEntries { get; }
         public DbSet<AdminCategory> AdminCategories { get; }
         public DbSet<AdminWorkflow> AdminWorkflows { get; }
+        public DbSet<AccountAccessAppeal> AccountAccessAppeals { get; }
+        public DbSet<CompanyTrainingProgram> CompanyTrainingPrograms { get; }
 
         /// <summary>Bắt đầu giao dịch cơ sở dữ liệu bất đồng bộ.</summary>
         Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);

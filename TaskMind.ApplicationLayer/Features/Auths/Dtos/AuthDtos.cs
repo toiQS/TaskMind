@@ -11,6 +11,10 @@ public sealed class LoginResultDto
     public string FullName { get; init; } = string.Empty;
     /// <summary>Role used for this authenticated session.</summary>
     public string Role { get; init; } = string.Empty;
+    /// <summary>Department role assigned to an organization staff account.</summary>
+    public string? DepartmentRole { get; init; }
+    /// <summary>Whether the staff account may manage company recruitment.</summary>
+    public bool CanManageRecruitment { get; init; }
     /// <summary>Organization associated with the authenticated role, when applicable.</summary>
     public Guid? OrganizationId { get; init; }
     /// <summary>Bearer token used to authenticate API requests.</summary>

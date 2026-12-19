@@ -4,7 +4,7 @@ namespace TaskMind.ApplicationLayer.Features.Organizations;
 public sealed record OrganizationMemberDto(
     Guid AccountId, Guid LinkedUserId, string FirstName, string LastName,
     string NickName, string Email, bool IsActive, DateTimeOffset CreatedAtUtc, DateTimeOffset? LeftAtUtc,
-    bool CanManageRecruitment = false);
+    bool CanManageRecruitment = false, string? DepartmentRole = null);
 
 /// <summary>Represents a paginated result containing organization members records.</summary>
 public sealed record OrganizationMembersPageDto(

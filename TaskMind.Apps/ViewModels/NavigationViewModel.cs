@@ -78,14 +78,15 @@ namespace TaskMind.Apps.ViewModels
             CommandManager.InvalidateRequerySuggested();
         }
 
-        private RoleDashboardViewModel CreateDashboard(string role)
+        private RoleDashboardViewModel CreateDashboard(
+            string role, string? departmentRole = null, bool? canManageRecruitment = null)
         {
             RoleDashboardViewModel dashboard = role switch
             {
                 "Admin" => new AdminDashboardViewModel(),
                 "AdminCompany" => new CompanyDashboardViewModel(),
                 "AdminSchool" => new SchoolDashboardViewModel(),
-                "Staff" => new StaffDashboardViewModel(),
+                "Staff" => CreateStaffDashboard(departmentRole, canManageRecruitment),
                 "StaffPM" => new StaffDashboardViewModel(
                     StaffPositionLevel.Manager,
                     departmentRole: StaffDepartmentRole.ProjectManagement),
@@ -114,7 +115,10 @@ namespace TaskMind.Apps.ViewModels
         {
             if (step.Authentication is not null)
             {
-                NavigateTo(CreateDashboard(step.Authentication.Role));
+                NavigateTo(CreateDashboard(
+                    step.Authentication.Role,
+                    step.Authentication.DepartmentRole,
+                    step.Authentication.CanManageRecruitment));
                 return;
             }
 
@@ -125,8 +129,11 @@ namespace TaskMind.Apps.ViewModels
         {
             CompanyStudentNominationStore.ResetPreviewSession();
             var roleSelectionViewModel = new RoleSelectionViewModel(availableRoles, selectionToken);
-            roleSelectionViewModel.RoleSelected += role =>
-                NavigateTo(CreateDashboard(role.Value));
+            roleSelectionViewModel.RoleSelected += (role, authentication) =>
+                NavigateTo(CreateDashboard(
+                    authentication?.Role ?? role.Value,
+                    authentication?.DepartmentRole,
+                    authentication?.CanManageRecruitment));
 
             if (resetHistory)
                 ResetTo(roleSelectionViewModel);
@@ -137,6 +144,25 @@ namespace TaskMind.Apps.ViewModels
         private void Logout()
         {
             _ = LogoutAsync();
+        }
+
+        private static StaffDashboardViewModel CreateStaffDashboard(
+            string? departmentRole, bool? canManageRecruitment)
+        {
+            var role = departmentRole switch
+            {
+                nameof(StaffDepartmentRole.ProjectManagement) => StaffDepartmentRole.ProjectManagement,
+                nameof(StaffDepartmentRole.HumanResources) => StaffDepartmentRole.HumanResources,
+                nameof(StaffDepartmentRole.Trainer) => StaffDepartmentRole.Trainer,
+                _ => StaffDepartmentRole.Employee
+            };
+            var positionLevel = role is StaffDepartmentRole.ProjectManagement or StaffDepartmentRole.HumanResources
+                ? StaffPositionLevel.Manager
+                : StaffPositionLevel.Staff;
+            return new StaffDashboardViewModel(
+                positionLevel,
+                departmentRole: role,
+                canManageRecruitment: canManageRecruitment);
         }
 
         private async Task LogoutAsync()

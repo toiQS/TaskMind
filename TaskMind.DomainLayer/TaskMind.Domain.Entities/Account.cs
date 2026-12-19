@@ -50,5 +50,14 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
             IsVerified = true;
             return Result.Success();
         }
+
+        public Result RestoreAccessAfterAppeal()
+        {
+            if (Status is not (EntityStatus.Paused or EntityStatus.Blocked))
+                return Result.Failure("Only paused or blocked accounts can be restored.");
+
+            UpdateStatus(EntityStatus.Active);
+            return Result.Success();
+        }
     }
 }

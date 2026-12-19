@@ -55,7 +55,7 @@ public sealed class ListCompanyStaffHandler :
             .Select(item => new OrganizationMemberDto(
                 item.Id, item.LinkedUserId, item.Profile.FirstName, item.Profile.LastName,
                 item.Profile.NickName, item.Profile.Email, item.IsActive, item.CreatedAtUtc, item.LeftAtUtc,
-                item.CanManageRecruitment))
+                item.CanManageRecruitment, item.DepartmentRole.ToString()))
             .ToArrayAsync(ct);
         return ServiceResult<OrganizationMembersPageDto>.Success(
             new OrganizationMembersPageDto(rows, query.Page, query.PageSize, total));

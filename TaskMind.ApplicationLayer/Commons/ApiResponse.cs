@@ -48,6 +48,7 @@ namespace TaskMind.ApplicationLayer.Commons
                 ResultStatus.Error => StatusCodes.Status500InternalServerError,
                 ResultStatus.Unauthorized => StatusCodes.Status401Unauthorized,
                 ResultStatus.Forbidden => StatusCodes.Status403Forbidden,
+                ResultStatus.Conflict => StatusCodes.Status409Conflict,
                 _ => StatusCodes.Status204NoContent
             };
         }

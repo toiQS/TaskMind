@@ -10,7 +10,7 @@ public sealed class AdminAccountsViewModel : AdminCategoryViewModel
 
     public AdminAccountsViewModel() : base(
         "Quản lý tài khoản",
-        "Quản lý tài khoản hệ thống và tiếp nhận yêu cầu liên quan.",
+        "Quản lý tài khoản và rà soát kháng nghị khôi phục quyền truy cập.",
         "Danh sách tài khoản",
         Array.Empty<DashboardMetric>(),
         Array.Empty<DashboardActivity>(),

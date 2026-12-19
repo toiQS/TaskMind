@@ -1,6 +1,100 @@
-@TaskMind.APIs_HostAddress = http://localhost:5258
+@baseUrl = http://localhost:5258
+@token = replace-with-jwt
+@companyId = 11111111-1111-1111-1111-111111111111
+@appealId = 22222222-2222-2222-2222-222222222222
+@programId = 33333333-3333-3333-3333-333333333333
+@taskId = 44444444-4444-4444-4444-444444444444
+@staffId = 55555555-5555-5555-5555-555555555555
+@projectId = 66666666-6666-6666-6666-666666666666
 
-GET {{TaskMind.APIs_HostAddress}}/weatherforecast/
-Accept: application/json
+### Submit an account appeal as the signed-in account
+POST {{baseUrl}}/api/account-appeals
+Authorization: Bearer {{token}}
+Content-Type: application/json
 
-###
+{
+  "reason": "My account was restricted after an automated review. I am requesting a review of the decision."
+}
+
+### Get an appeal as its owner or a system administrator
+GET {{baseUrl}}/api/account-appeals/{{appealId}}
+Authorization: Bearer {{token}}
+
+### List appeals as a system administrator
+GET {{baseUrl}}/api/admin/account-appeals?status=Pending&page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### Accept an appeal as a system administrator (use Rejected to decline)
+POST {{baseUrl}}/api/admin/account-appeals/{{appealId}}/decision
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "decision": "Accepted",
+  "reason": "The account restriction was reviewed and access has been restored."
+}
+
+### List company training programs
+GET {{baseUrl}}/api/companies/{{companyId}}/training-programs?status=Approved&page=1&pageSize=20
+Authorization: Bearer {{token}}
+
+### Get a company training program
+GET {{baseUrl}}/api/companies/{{companyId}}/training-programs/{{programId}}
+Authorization: Bearer {{token}}
+
+### Submit a project-linked training program as a Trainer
+POST {{baseUrl}}/api/companies/{{companyId}}/training-programs
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Project onboarding",
+  "topic": "Development workflow",
+  "requirements": "Complete the onboarding tasks and review the project workflow.",
+  "tasks": [
+    {
+      "projectId": "{{projectId}}",
+      "requirement": "Review the repository structure and development guide."
+    }
+  ]
+}
+
+### Approve a training program as a company administrator
+POST {{baseUrl}}/api/companies/{{companyId}}/training-programs/{{programId}}/approve
+Authorization: Bearer {{token}}
+
+### Reject a training program as a company administrator
+POST {{baseUrl}}/api/companies/{{companyId}}/training-programs/{{programId}}/reject
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "reason": "Please link the tasks to the active onboarding project."
+}
+
+### Assign an approved training program as a Trainer
+POST {{baseUrl}}/api/companies/{{companyId}}/training-programs/{{programId}}/assignment
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "staffId": "{{staffId}}"
+}
+
+### Update assigned training-task completion
+PATCH {{baseUrl}}/api/companies/{{companyId}}/training-programs/{{programId}}/tasks/{{taskId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "isCompleted": true
+}
+
+### Assign the Trainer department role as a company administrator
+PATCH {{baseUrl}}/api/companies/{{companyId}}/staff/{{staffId}}/department-role
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "departmentRole": "Trainer"
+}

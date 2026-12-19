@@ -36,6 +36,55 @@ public sealed class ApplicationLayerFlowTests
     public void Cleanup() => _db.Dispose();
 
     [TestMethod]
+    public async Task Organization_AssignStaffDepartmentRole_RequiresCompanyAdministrator()
+    {
+        var handler = new AssignStaffDepartmentRoleHandler(
+            _db,
+            new TestSessionProvider(null));
+
+        var result = await handler.Handle(
+            new AssignStaffDepartmentRoleCommand(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                StaffDepartmentRole.ProjectManagement),
+            CancellationToken.None);
+
+        Assert.IsTrue(result.IsForbidden);
+    }
+
+    [TestMethod]
+    public async Task Organization_AssignStaffDepartmentRole_CompanyAdminAssignsHrAndGrantsRecruitmentAccess()
+    {
+        var (company, admin) = await CreateCompanyWithAdmin();
+        var user = User.CreateUser("234567890123", "staff@example.com", "password-hash").Data!;
+        await _db.Users.AddAsync(user);
+        var staff = Staff.Create(
+            "234567890123",
+            "staff@example.com",
+            "password-hash",
+            user.Id,
+            company.Id).Data!;
+        staff.Verify();
+        await _db.Staffs.AddAsync(staff);
+        await _db.SaveChangesAsync();
+
+        var handler = new AssignStaffDepartmentRoleHandler(
+            _db,
+            new TestSessionProvider(admin.Id));
+
+        var result = await handler.Handle(
+            new AssignStaffDepartmentRoleCommand(
+                company.Id,
+                staff.Id,
+                StaffDepartmentRole.HumanResources),
+            CancellationToken.None);
+
+        Assert.IsTrue(result.IsSuccess, result.Message);
+        Assert.AreEqual(StaffDepartmentRole.HumanResources, staff.DepartmentRole);
+        Assert.IsTrue(staff.CanManageRecruitment);
+    }
+
+    [TestMethod]
     public void AddTaskMindApplication_RegistersFeatureHandlers()
     {
         var services = new ServiceCollection();

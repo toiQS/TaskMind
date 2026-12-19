@@ -20,7 +20,7 @@
                                Foreground="#EAF1FA"
                                FontSize="25"
                                FontWeight="Bold" />
-                    <TextBlock Text="Quản lý tài khoản hệ thống và tiếp nhận yêu cầu liên quan."
+                    <TextBlock Text="Quản lý tài khoản và rà soát kháng nghị khôi phục quyền truy cập."
                                Foreground="#9AAAC2"
                                FontSize="13"
                                TextWrapping="Wrap"
@@ -43,7 +43,7 @@
                             <StaticResource ResourceKey="AdminAccountsViewResource002" />
                         </Button.Style>
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Yêu cầu tài khoản" />
+                            <TextBlock Text="Kháng nghị truy cập" />
                             <Border Background="#142743"
                                     CornerRadius="9"
                                     Padding="7,2"

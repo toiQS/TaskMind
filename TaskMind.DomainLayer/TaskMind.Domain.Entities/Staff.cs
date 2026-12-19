@@ -35,6 +35,9 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
         public virtual Company Company { get; private set; } = default!;
         public bool IsActive { get; private set; } = true;
         public bool CanManageRecruitment { get; private set; }
+        public StaffDepartmentRole DepartmentRole { get; private set; } = StaffDepartmentRole.Employee;
+        public bool IsTrainingAssignee =>
+            IsActive && DepartmentRole == StaffDepartmentRole.Trainer;
 
         /// <summary>Thời điểm rời công ty — đóng băng vĩnh viễn bản ghi này (mục 2.1.1). [MỚI - v2.1]</summary>
         public DateTimeOffset? LeftAtUtc { get; private set; }
@@ -107,8 +110,22 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
         {
             if (!IsActive && canManageRecruitment)
                 return Result.Failure("Không thể cấp quyền tuyển dụng cho nhân sự đã ngừng hoạt động.");
+            if (canManageRecruitment && DepartmentRole != StaffDepartmentRole.HumanResources)
+                return Result.Failure("Chỉ nhân sự thuộc bộ phận HR mới được quản lý tuyển dụng.");
 
             CanManageRecruitment = canManageRecruitment;
+            return Result.Success();
+        }
+
+        public Result AssignDepartmentRole(StaffDepartmentRole departmentRole)
+        {
+            if (!Enum.IsDefined(departmentRole))
+                return Result.Failure("Vai trò bộ phận không hợp lệ.");
+            if (!IsActive)
+                return Result.Failure("Không thể gán vai trò cho nhân sự đã ngừng hoạt động.");
+
+            DepartmentRole = departmentRole;
+            CanManageRecruitment = departmentRole == StaffDepartmentRole.HumanResources;
             return Result.Success();
         }
     }
