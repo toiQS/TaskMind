@@ -13,10 +13,12 @@ public sealed class GetCompanyFinancialReportHandler
     : IRequestHandler<GetCompanyFinancialReportQuery, ServiceResult<ReportResult>>
 {
     private readonly IApplicationDbContext _dbContext;
+    private readonly ICurrentSessionProvider _session;
 
-    public GetCompanyFinancialReportHandler(IApplicationDbContext dbContext)
+    public GetCompanyFinancialReportHandler(IApplicationDbContext dbContext, ICurrentSessionProvider session)
     {
         _dbContext = dbContext;
+        _session = session;
     }
 
     public async Task<ServiceResult<ReportResult>> Handle(
@@ -25,13 +27,22 @@ public sealed class GetCompanyFinancialReportHandler
     {
         if (query.From > query.To)
             return ServiceResult<ReportResult>.Failure("Khoảng thời gian báo cáo không hợp lệ.");
+        var accountId = _session.GetUserId();
+        if (!accountId.HasValue || accountId.Value == Guid.Empty)
+            return ServiceResult<ReportResult>.Unauthorized();
+        if (!await _dbContext.Companies.AnyAsync(item => item.Id == query.CompanyId, cancellationToken))
+            return ServiceResult<ReportResult>.NotFound("Không tìm thấy công ty.");
+        if (!await _dbContext.AdminCompanies.AnyAsync(
+                item => item.Id == accountId.Value && item.CompanyId == query.CompanyId, cancellationToken) &&
+            !await _dbContext.Admins.AnyAsync(item => item.Id == accountId.Value, cancellationToken))
+            return ServiceResult<ReportResult>.Forbidden();
 
         var invoices = await _dbContext.Invoices.AsNoTracking()
             .Where(invoice => invoice.SourceType == InvoiceSourceType.CompanySubscription &&
                               invoice.SourceRefId == query.CompanyId)
             .ToArrayAsync(cancellationToken);
 
-        var rows = invoices
+        var invoiceRows = invoices
             .Where(invoice => !invoice.PaidAtUtc.HasValue ||
                               DateOnly.FromDateTime(invoice.PaidAtUtc.Value) >= query.From &&
                               DateOnly.FromDateTime(invoice.PaidAtUtc.Value) <= query.To)
@@ -41,8 +52,17 @@ public sealed class GetCompanyFinancialReportHandler
                 invoice.Amount.Amount,
                 invoice.PaidAtUtc.HasValue
                     ? DateOnly.FromDateTime(invoice.PaidAtUtc.Value)
-                    : DateOnly.FromDateTime(DateTime.UtcNow)))
-            .ToArray();
+                    : DateOnly.FromDateTime(DateTime.UtcNow)));
+        var entryRows = await _dbContext.CompanyFinancialEntries.AsNoTracking()
+            .Where(entry => entry.CompanyId == query.CompanyId &&
+                entry.OccurredAtUtc >= new DateTimeOffset(query.From.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) &&
+                entry.OccurredAtUtc < new DateTimeOffset(query.To.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) &&
+                (string.IsNullOrWhiteSpace(query.Category) || entry.Category == query.Category))
+            .Select(entry => new ReportRowResult(entry.Description, entry.Category,
+                entry.EntryType == FinancialEntryType.Expense ? -entry.Amount.Amount : entry.Amount.Amount,
+                DateOnly.FromDateTime(entry.OccurredAtUtc.UtcDateTime)))
+            .ToArrayAsync(cancellationToken);
+        var rows = invoiceRows.Concat(entryRows).ToArray();
 
         return ServiceResult<ReportResult>.Success(new ReportResult(
             "Báo cáo tài chính công ty",

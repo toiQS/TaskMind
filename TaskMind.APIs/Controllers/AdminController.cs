@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using MediatR;
 using TaskMind.ApplicationLayer.Features.Billing;
 using TaskMind.ApplicationLayer.Features.Dashboards;
+using TaskMind.ApplicationLayer.Features.Administration;
 using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.APIs.Controllers;
@@ -330,9 +331,10 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("admin/workflows")]
     [EndpointSummary("List admin workflows / Liệt kê quy trình quản trị")]
-    public ActionResult<ApiResult<PageResult<WorkflowResult>>> ListWorkflows(
-        [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<WorkflowResult>>(nameof(ListWorkflows));
+    public Task<ActionResult<ApiResult<PageResult<WorkflowResult>>>> ListWorkflows(
+        [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Execute(new ListAdminWorkflowsQuery(status, page, pageSize), result => result, cancellationToken);
 
     /// <summary>
     ///     Creates a workflow item for tracking an administrative action or follow-up.
@@ -341,8 +343,16 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("admin/workflows")]
     [EndpointSummary("Create admin workflow / Tạo quy trình quản trị")]
-    public ActionResult<ApiResult<WorkflowResult>> CreateWorkflow([FromBody] WorkflowRequest request) =>
-        NotImplemented<WorkflowResult>(nameof(CreateWorkflow));
+    public Task<ActionResult<ApiResult<WorkflowResult>>> CreateWorkflow(
+        [FromBody] WorkflowRequest request, CancellationToken cancellationToken) =>
+        Execute(new CreateAdminWorkflowCommand(request), result => result, cancellationToken);
+
+    [HttpPost("admin/workflows/{workflowId:guid}/decision")]
+    [EndpointSummary("Process admin workflow / Xử lý quy trình quản trị")]
+    public Task<ActionResult<ApiResult<WorkflowResult>>> ProcessWorkflow(
+        Guid workflowId, [FromBody] AdminWorkflowDecisionRequest request, CancellationToken cancellationToken) =>
+        Execute(new ProcessAdminWorkflowCommand(workflowId, request.Status, request.Reason),
+            result => result, cancellationToken);
 
     /// <summary>
     ///     Lists skill and category proposals awaiting moderation.
@@ -370,8 +380,9 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("admin/categories")]
     [EndpointSummary("List admin categories / Liệt kê danh mục quản trị")]
-    public ActionResult<ApiResult<PageResult<AdminCategoryResult>>> ListCategories() =>
-        NotImplemented<PageResult<AdminCategoryResult>>(nameof(ListCategories));
+    public Task<ActionResult<ApiResult<PageResult<AdminCategoryResult>>>> ListCategories(
+        CancellationToken cancellationToken) =>
+        Execute(new ListAdminCategoriesQuery(), result => result, cancellationToken);
 
     /// <summary>
     ///     Creates a category used by skill, course or administration screens.
@@ -379,8 +390,9 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("admin/categories")]
     [EndpointSummary("Create admin category / Tạo danh mục quản trị")]
-    public ActionResult<ApiResult<AdminCategoryResult>> CreateCategory([FromBody] AdminCategoryRequest request) =>
-        NotImplemented<AdminCategoryResult>(nameof(CreateCategory));
+    public Task<ActionResult<ApiResult<AdminCategoryResult>>> CreateCategory(
+        [FromBody] AdminCategoryRequest request, CancellationToken cancellationToken) =>
+        Execute(new CreateAdminCategoryCommand(request), result => result, cancellationToken);
 
     /// <summary>
     ///     Updates category label and description.
@@ -388,9 +400,9 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("admin/categories/{categoryId:guid}")]
     [EndpointSummary("Update admin category / Cập nhật danh mục quản trị")]
-    public ActionResult<ApiResult<AdminCategoryResult>> UpdateCategory(
-        Guid categoryId, [FromBody] AdminCategoryRequest request) =>
-        NotImplemented<AdminCategoryResult>(nameof(UpdateCategory));
+    public Task<ActionResult<ApiResult<AdminCategoryResult>>> UpdateCategory(
+        Guid categoryId, [FromBody] AdminCategoryRequest request, CancellationToken cancellationToken) =>
+        Execute(new UpdateAdminCategoryCommand(categoryId, request), result => result, cancellationToken);
 
     /// <summary>
     ///     Lists audit events for administrative review.

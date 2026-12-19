@@ -100,7 +100,7 @@ public sealed class CompaniesController : ApiScaffoldControllerBase
     [HttpPost("companies/{companyId:guid}/financials")]
     [EndpointSummary("Create company financial entry / Tạo khoản mục tài chính công ty")]
     public Task<ActionResult<ApiResult<ReportRowResult>>> CreateFinancialEntry(
-        Guid companyId, [FromBody] ReportRowResult request,
+        Guid companyId, [FromBody] TaskMind.ApplicationLayer.Models.Companies.CreateCompanyFinancialEntryRequest request,
         CancellationToken cancellationToken) =>
         Execute(new CreateCompanyFinancialEntryCommand(companyId, request), result => result, cancellationToken);
 

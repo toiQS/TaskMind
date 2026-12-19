@@ -3,6 +3,7 @@ using MediatR;
 using TaskMind.ApplicationLayer.Features.Organizations;
 using TaskMind.ApplicationLayer.Features.Projects;
 using TaskMind.ApplicationLayer.Features.Courses;
+using TaskMind.ApplicationLayer.Features.Education;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -58,8 +59,9 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("schools/{schoolId:guid}/departments")]
     [EndpointSummary("List school departments / Liệt kê khoa bộ môn")]
-    public ActionResult<ApiResult<PageResult<AdminCategoryResult>>> ListDepartments(Guid schoolId) =>
-        NotImplemented<PageResult<AdminCategoryResult>>(nameof(ListDepartments));
+    public Task<ActionResult<ApiResult<PageResult<TaskMind.ApplicationLayer.Models.Education.SchoolDepartmentResult>>>> ListDepartments(
+        Guid schoolId, CancellationToken cancellationToken) =>
+        Execute(new ListSchoolDepartmentsQuery(schoolId), result => result, cancellationToken);
 
     /// <summary>
     ///     Creates a school department used to organize courses and staff.
@@ -67,9 +69,9 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("schools/{schoolId:guid}/departments")]
     [EndpointSummary("Create school department / Tạo khoa bộ môn")]
-    public ActionResult<ApiResult<AdminCategoryResult>> CreateDepartment(
-        Guid schoolId, [FromBody] AdminCategoryRequest request) =>
-        NotImplemented<AdminCategoryResult>(nameof(CreateDepartment));
+    public Task<ActionResult<ApiResult<TaskMind.ApplicationLayer.Models.Education.SchoolDepartmentResult>>> CreateDepartment(
+        Guid schoolId, [FromBody] AdminCategoryRequest request, CancellationToken cancellationToken) =>
+        Execute(new CreateSchoolDepartmentCommand(schoolId, request), result => result, cancellationToken);
 
     /// <summary>
     ///     Returns school management records and the latest administrative changes.
@@ -86,9 +88,10 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("schools/{schoolId:guid}/classes")]
     [EndpointSummary("List school classes / Liệt kê lớp học")]
-    public ActionResult<ApiResult<PageResult<ClassResult>>> ListClasses(
-        Guid schoolId, [FromQuery] int page = 1, [FromQuery] int pageSize = 50) =>
-        NotImplemented<PageResult<ClassResult>>(nameof(ListClasses));
+    public Task<ActionResult<ApiResult<PageResult<ClassResult>>>> ListClasses(
+        Guid schoolId, [FromQuery] int page = 1, [FromQuery] int pageSize = 50,
+        CancellationToken cancellationToken = default) =>
+        Execute(new ListSchoolClassesQuery(schoolId, page, pageSize), result => result, cancellationToken);
 
     /// <summary>
     ///     Creates a class and optionally assigns its teacher.
@@ -96,8 +99,9 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("schools/{schoolId:guid}/classes")]
     [EndpointSummary("Create school class / Tạo lớp học")]
-    public ActionResult<ApiResult<ClassResult>> CreateClass(Guid schoolId, [FromBody] ClassRequest request) =>
-        NotImplemented<ClassResult>(nameof(CreateClass));
+    public Task<ActionResult<ApiResult<ClassResult>>> CreateClass(
+        Guid schoolId, [FromBody] ClassRequest request, CancellationToken cancellationToken) =>
+        Execute(new CreateSchoolClassCommand(schoolId, request), result => result, cancellationToken);
 
     /// <summary>
     ///     Updates class metadata or its assigned teacher.
@@ -105,8 +109,9 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("schools/{schoolId:guid}/classes/{classId:guid}")]
     [EndpointSummary("Update school class / Cập nhật lớp học")]
-    public ActionResult<ApiResult<ClassResult>> UpdateClass(Guid schoolId, Guid classId, [FromBody] ClassRequest request) =>
-        NotImplemented<ClassResult>(nameof(UpdateClass));
+    public Task<ActionResult<ApiResult<ClassResult>>> UpdateClass(
+        Guid schoolId, Guid classId, [FromBody] ClassRequest request, CancellationToken cancellationToken) =>
+        Execute(new UpdateSchoolClassCommand(schoolId, classId, request), result => result, cancellationToken);
 
     /// <summary>
     ///     Lists school courses and their assigned teachers.
@@ -313,9 +318,9 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("me/schedule")]
     [EndpointSummary("Get my schedule / Lấy lịch của tôi")]
-    public ActionResult<ApiResult<PageResult<ScheduleEntryResult>>> GetMySchedule(
-        [FromQuery] DateOnly? from, [FromQuery] DateOnly? to) =>
-        NotImplemented<PageResult<ScheduleEntryResult>>(nameof(GetMySchedule));
+    public Task<ActionResult<ApiResult<PageResult<ScheduleEntryResult>>>> GetMySchedule(
+        [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken cancellationToken) =>
+        Execute(new GetMyScheduleQuery(from, to), result => result, cancellationToken);
 
     /// <summary>
     ///     Creates or updates a schedule entry such as a class session, appointment or
@@ -324,8 +329,9 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("me/schedule")]
     [EndpointSummary("Create schedule entry / Tạo sự kiện lịch")]
-    public ActionResult<ApiResult<ScheduleEntryResult>> CreateScheduleEntry([FromBody] ScheduleEntryRequest request) =>
-        NotImplemented<ScheduleEntryResult>(nameof(CreateScheduleEntry));
+    public Task<ActionResult<ApiResult<ScheduleEntryResult>>> CreateScheduleEntry(
+        [FromBody] ScheduleEntryRequest request, CancellationToken cancellationToken) =>
+        Execute(new CreateScheduleEntryCommand(request), result => result, cancellationToken);
 
     /// <summary>
     ///     Lists teacher evaluations for students.
@@ -333,8 +339,9 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("students/{studentId:guid}/evaluations")]
     [EndpointSummary("List student evaluations / Liệt kê đánh giá học viên")]
-    public ActionResult<ApiResult<PageResult<StudentEvaluationResult>>> ListStudentEvaluations(Guid studentId) =>
-        NotImplemented<PageResult<StudentEvaluationResult>>(nameof(ListStudentEvaluations));
+    public Task<ActionResult<ApiResult<PageResult<StudentEvaluationResult>>>> ListStudentEvaluations(
+        Guid studentId, CancellationToken cancellationToken) =>
+        Execute(new ListStudentEvaluationsQuery(studentId), result => result, cancellationToken);
 
     /// <summary>
     ///     Records a teacher's score and feedback for a student.
@@ -342,9 +349,9 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("students/{studentId:guid}/evaluations")]
     [EndpointSummary("Evaluate student / Đánh giá học viên")]
-    public ActionResult<ApiResult<StudentEvaluationResult>> EvaluateStudent(
-        Guid studentId, [FromBody] StudentEvaluationRequest request) =>
-        NotImplemented<StudentEvaluationResult>(nameof(EvaluateStudent));
+    public Task<ActionResult<ApiResult<StudentEvaluationResult>>> EvaluateStudent(
+        Guid studentId, [FromBody] StudentEvaluationRequest request, CancellationToken cancellationToken) =>
+        Execute(new EvaluateStudentCommand(studentId, request), result => result, cancellationToken);
 
     /// <summary>
     ///     Imports students, subjects or schedule rows from a validated upload reference.

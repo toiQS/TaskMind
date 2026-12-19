@@ -8,6 +8,8 @@ using TaskMind.ApplicationLayer.Features.Auths;
 using TaskMind.ApplicationLayer.Features.Billing;
 using TaskMind.ApplicationLayer.Features.Communication;
 using TaskMind.ApplicationLayer.Features.Organizations;
+using TaskMind.ApplicationLayer.Models.Companies;
+using TaskMind.ApplicationLayer.Models.Education;
 using TaskMind.ApplicationLayer.Features.Projects;
 using TaskMind.ApplicationLayer.Features.Recruitment;
 using TaskMind.ApplicationLayer.Features.Skills;
@@ -326,6 +328,49 @@ public sealed class ApplicationLayerFlowTests
 
         Assert.IsTrue(result.IsForbidden);
         Assert.AreEqual("Acme", (await _db.Companies.SingleAsync(item => item.Id == company.Id)).CompanyName);
+    }
+
+    [TestMethod]
+    public async Task CompanyFinancialEntry_IsPersistedAndIncludedInReport()
+    {
+        var (company, admin) = await CreateCompanyWithAdmin();
+        var occurredAt = DateTimeOffset.UtcNow;
+        var handler = new CreateCompanyFinancialEntryHandler(_db, new TestSessionProvider(admin.Id));
+        var created = await handler.Handle(new CreateCompanyFinancialEntryCommand(company.Id,
+            new CreateCompanyFinancialEntryRequest(FinancialEntryType.Expense, "Operations",
+                "Cloud hosting", 125m, "VND", occurredAt)), CancellationToken.None);
+
+        Assert.IsTrue(created.IsSuccess, created.Message);
+        Assert.AreEqual(1, await _db.CompanyFinancialEntries.CountAsync());
+        var reportHandler = new GetCompanyFinancialReportHandler(_db, new TestSessionProvider(admin.Id));
+        var reportDate = DateOnly.FromDateTime(occurredAt.UtcDateTime);
+        var report = await reportHandler.Handle(new GetCompanyFinancialReportQuery(
+            company.Id, reportDate, reportDate, "Operations"), CancellationToken.None);
+
+        Assert.IsTrue(report.IsSuccess, report.Message);
+        Assert.AreEqual(-125m, report.Data!.Total);
+        Assert.AreEqual("Cloud hosting", report.Data.Rows.Single().Label);
+    }
+
+    [TestMethod]
+    public async Task CompanyAppointment_IsPersistedAndListedForItsCompany()
+    {
+        var (company, admin) = await CreateCompanyWithAdmin();
+        var startsAt = DateTimeOffset.UtcNow.AddDays(1);
+        var handler = new CreateCompanyAppointmentHandler(_db, new TestSessionProvider(admin.Id));
+        var created = await handler.Handle(new CreateCompanyAppointmentCommand(company.Id,
+            new ScheduleEntryRequest("Interview", startsAt, startsAt.AddHours(1), "Online", "Interview", null)),
+            CancellationToken.None);
+
+        Assert.IsTrue(created.IsSuccess, created.Message);
+        Assert.AreEqual(1, await _db.ScheduleEntries.CountAsync());
+        var listHandler = new ListCompanyAppointmentsHandler(_db, new TestSessionProvider(admin.Id));
+        var day = DateOnly.FromDateTime(startsAt.UtcDateTime);
+        var appointments = await listHandler.Handle(
+            new ListCompanyAppointmentsQuery(company.Id, day, day), CancellationToken.None);
+
+        Assert.IsTrue(appointments.IsSuccess, appointments.Message);
+        Assert.AreEqual(created.Data!.Id, appointments.Data!.Items.Single().Id);
     }
 
     private async Task<(TaskMind.DomainLayer.TaskMind.Domain.Entities.Company Company, AdminCompany Admin)>
