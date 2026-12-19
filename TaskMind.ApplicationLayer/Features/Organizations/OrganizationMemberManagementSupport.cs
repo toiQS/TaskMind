@@ -3,7 +3,7 @@ namespace TaskMind.ApplicationLayer.Features.Organizations;
 /// <summary>Carries organization member data returned by application operations.</summary>
 public sealed record OrganizationMemberDto(
     Guid AccountId, Guid LinkedUserId, string FirstName, string LastName,
-    string NickName, bool IsActive, DateTimeOffset CreatedAtUtc, DateTimeOffset? LeftAtUtc,
+    string NickName, string Email, bool IsActive, DateTimeOffset CreatedAtUtc, DateTimeOffset? LeftAtUtc,
     bool CanManageRecruitment = false);
 
 /// <summary>Represents a paginated result containing organization members records.</summary>

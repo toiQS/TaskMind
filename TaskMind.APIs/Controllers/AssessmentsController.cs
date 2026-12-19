@@ -180,9 +180,17 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("assessments/{assessmentId:guid}/submissions")]
     [EndpointSummary("List assessment submissions / Liệt kê bài nộp đánh giá")]
-    public ActionResult<ApiResult<PageResult<AssessmentSubmissionResult>>> ListSubmissions(
-        Guid assessmentId, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<AssessmentSubmissionResult>>(nameof(ListSubmissions));
+    public Task<ActionResult<ApiResult<PageResult<AssessmentSubmissionResult>>>> ListSubmissions(
+        Guid assessmentId, [FromQuery] string? status, [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default) =>
+        Execute(new ListTestPaperSubmissionsQuery(assessmentId, status, page, pageSize),
+            result => new PageResult<AssessmentSubmissionResult>(
+                result.Items.Select(item => new AssessmentSubmissionResult(item.Id, assessmentId,
+                    item.Status, item.Score,
+                    item.SubmittedAtUtc.HasValue
+                        ? new DateTimeOffset(DateTime.SpecifyKind(item.SubmittedAtUtc.Value, DateTimeKind.Utc))
+                        : null)).ToArray(),
+                result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
     ///     Creates a new submission for the current user's assessment attempt.
@@ -299,8 +307,16 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("me/certificates")]
     [EndpointSummary("List my certificates / Liệt kê chứng chỉ của tôi")]
-    public ActionResult<ApiResult<PageResult<CertificateResult>>> ListCertificates() =>
-        NotImplemented<PageResult<CertificateResult>>(nameof(ListCertificates));
+    public Task<ActionResult<ApiResult<PageResult<CertificateResult>>>> ListCertificates(
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Execute(new ListMyCertificatesQuery(page, pageSize),
+            result => new PageResult<CertificateResult>(
+                result.Items.Select(item => new CertificateResult(item.Id, "Assessment certificate",
+                    item.VerificationCode,
+                    new DateTimeOffset(DateTime.SpecifyKind(item.IssuedAtUtc, DateTimeKind.Utc)),
+                    "Issued")).ToArray(),
+                result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
     ///     Verifies a certificate code and returns its validity and issuer details.

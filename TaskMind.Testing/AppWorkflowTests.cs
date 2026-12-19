@@ -143,7 +143,7 @@ public sealed class AppWorkflowTests
         var added = await handler.Handle(
             new AddProjectMilestoneRequirementCommand(
                 project.Id, created.Data!,
-                new AddProjectMilestoneRequirementRequest("Implementation", 3)),
+                new AddProjectMilestoneRequirementRequest("Implementation", 3, null, true)),
             CancellationToken.None);
 
         Assert.IsTrue(added.IsSuccess, added.Message);
@@ -152,6 +152,8 @@ public sealed class AppWorkflowTests
             .ThenInclude(item => item.Requirements)
             .SingleAsync(item => item.Id == project.Id);
         Assert.HasCount(2, savedProject.Milestones.Single().Requirements);
+        Assert.IsTrue(savedProject.Milestones.Single().Requirements
+            .Single(item => item.Title == "Implementation").IsCompleted);
     }
 
     [TestMethod]

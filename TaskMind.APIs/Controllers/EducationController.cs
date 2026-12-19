@@ -368,8 +368,13 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("schools/{schoolId:guid}/project-topics")]
     [EndpointSummary("List school project topics / Liệt kê chủ đề dự án")]
-    public ActionResult<ApiResult<PageResult<ProjectTopicResult>>> ListProjectTopics(Guid schoolId) =>
-        NotImplemented<PageResult<ProjectTopicResult>>(nameof(ListProjectTopics));
+    public Task<ActionResult<ApiResult<PageResult<ProjectTopicResult>>>> ListProjectTopics(
+        Guid schoolId, CancellationToken cancellationToken) =>
+        Execute(new ListSchoolProjectTopicsQuery(schoolId),
+            result => new PageResult<ProjectTopicResult>(
+                result.Items.Select(item => new ProjectTopicResult(
+                    item.Id, item.Title, item.Description, item.DueDate, item.IsOpen)).ToArray(),
+                1, result.Items.Count, result.Items.Count), cancellationToken);
 
     /// <summary>
     ///     Creates a project topic with a description, deadline and enrollment state.
@@ -395,8 +400,11 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("project-topics/{topicId:guid}/teams")]
     [EndpointSummary("Submit project team / Gửi nhóm dự án")]
-    public ActionResult<ApiResult<OperationResult>> SubmitProjectTeam(Guid topicId, [FromBody] TaskMind.ApplicationLayer.Models.Projects.ProjectMemberRequest request) =>
-        NotImplemented<OperationResult>(nameof(SubmitProjectTeam));
+    public Task<ActionResult<ApiResult<OperationResult>>> SubmitProjectTeam(
+        Guid topicId, [FromBody] SubmitSchoolProjectTeamRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new SubmitSchoolProjectTeamCommand(topicId, request),
+            id => new OperationResult(id, "Submitted", "Đã gửi nhóm cho giảng viên duyệt."), cancellationToken);
 
     /// <summary>
     ///     Records a teacher's review decision for a submitted project team.
@@ -404,7 +412,11 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("project-topics/{topicId:guid}/teams/{teamId:guid}/review")]
     [EndpointSummary("Review project team / Đánh giá nhóm dự án")]
-    public ActionResult<ApiResult<OperationResult>> ReviewProjectTeam(
-        Guid topicId, Guid teamId, [FromBody] NominationDecisionRequest request) =>
-        NotImplemented<OperationResult>(nameof(ReviewProjectTeam));
+    public Task<ActionResult<ApiResult<OperationResult>>> ReviewProjectTeam(
+        Guid topicId, Guid teamId, [FromBody] NominationDecisionRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new ReviewSchoolProjectTeamCommand(topicId, teamId,
+                new ReviewSchoolProjectTeamRequest(request.Decision, request.Note)),
+            (success, message) => new OperationResult(teamId, success ? "success" : "failed", message),
+            cancellationToken);
 }

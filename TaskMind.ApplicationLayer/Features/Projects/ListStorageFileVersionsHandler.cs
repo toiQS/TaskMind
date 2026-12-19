@@ -42,8 +42,18 @@ public sealed class ListStorageFileVersionsHandler
 
         var filesQuery = _db.StorageFiles.AsNoTracking()
             .Where(item => item.RepositoryId == repository.Id &&
-                           item.Environment == environment.Value)
-            .OrderByDescending(item => item.CreatedAtUtc)
+                           item.Environment == environment.Value);
+        if (!string.IsNullOrWhiteSpace(query.Path))
+        {
+            var normalizedPath = TaskMind.DomainLayer.TaskMind.Domain.Entities.StorageFile
+                .NormalizeTargetPath(query.Path);
+            if (!normalizedPath.IsSuccess || normalizedPath.Data is null)
+                return ServiceResult<StorageFileVersionPageDto>.Failure(normalizedPath.Message);
+            var localFileId = TaskMind.DomainLayer.TaskMind.Domain.Entities.StorageFile
+                .GetLocalFileId(normalizedPath.Data);
+            filesQuery = filesQuery.Where(item => item.LocalFileId == localFileId);
+        }
+        filesQuery = filesQuery.OrderByDescending(item => item.CreatedAtUtc)
             .ThenByDescending(item => item.Id);
         var totalCount = await filesQuery.CountAsync(ct);
         var files = await filesQuery.Skip(skip).Take(query.PageSize).ToArrayAsync(ct);

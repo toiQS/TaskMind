@@ -47,7 +47,8 @@ public sealed record UpdateProjectMilestoneRequest(string Title, DateTimeOffset?
 public sealed record AddProjectMilestoneRequirementRequest(
     string Title,
     int Weight,
-    Guid? AssigneeAccountId = null);
+    Guid? AssigneeAccountId = null,
+    bool IsCompleted = false);
 
 /// <summary>Carries the fields required to set project milestone requirement completion.</summary>
 public sealed record SetProjectMilestoneRequirementCompletionRequest(bool IsCompleted);

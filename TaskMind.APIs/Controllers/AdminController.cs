@@ -2,8 +2,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MediatR;
 using TaskMind.ApplicationLayer.Features.Billing;
+using TaskMind.ApplicationLayer.Features.Auths;
 using TaskMind.ApplicationLayer.Features.Dashboards;
 using TaskMind.ApplicationLayer.Features.Administration;
+using TaskMind.ApplicationLayer.Features.Communication;
+using TaskMind.ApplicationLayer.Features.Skills;
+using TaskMind.ApplicationLayer.Features.Skills.Dtos;
 using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.APIs.Controllers;
@@ -156,9 +160,17 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("admin/dashboard/revenue")]
     [EndpointSummary("Get revenue dashboard / Lấy tổng quan doanh thu")]
-    public ActionResult<ApiResult<ReportResult>> GetRevenueDashboard(
-        [FromQuery] DateOnly from, [FromQuery] DateOnly to) =>
-        NotImplemented<ReportResult>(nameof(GetRevenueDashboard));
+    public Task<ActionResult<ApiResult<ReportResult>>> GetRevenueDashboard(
+        [FromQuery] DateOnly from, [FromQuery] DateOnly to,
+        [FromQuery] string groupBy = "month", CancellationToken cancellationToken = default) =>
+        Execute(new GetAdminRevenueDashboardQuery(from, to, groupBy),
+            result => new ReportResult("Platform revenue", result.From, result.To,
+                result.Items.Sum(item => item.Amount),
+                result.Items.Select(item => new ReportRowResult(
+                    item.Period ?? item.SourceType ?? "Total", item.SourceType ?? item.Currency,
+                    item.Amount,
+                    DateOnly.TryParse(item.Period + "-01", out var date) ? date : result.From))
+                    .ToArray()), cancellationToken);
 
     /// <summary>
     ///     Lists service packages available for organization subscriptions.
@@ -181,9 +193,18 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("admin/service-package-assignments")]
     [EndpointSummary("List organization package assignments / Liệt kê gói dịch vụ của tổ chức")]
-    public ActionResult<ApiResult<PageResult<OrganizationManagementResult>>> ListPackageAssignments(
-        [FromQuery] string? organizationType, [FromQuery] int page = 1, [FromQuery] int pageSize = 50) =>
-        NotImplemented<PageResult<OrganizationManagementResult>>(nameof(ListPackageAssignments));
+    public Task<ActionResult<ApiResult<PageResult<OrganizationPackageAssignmentDto>>>> ListPackageAssignments(
+        [FromQuery] string? organizationType, [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 50, CancellationToken cancellationToken = default) =>
+        Execute(new ListOrganizationPackageAssignmentsQuery(), result =>
+        {
+            var items = result.Items.Where(item => string.IsNullOrWhiteSpace(organizationType) ||
+                    item.OrganizationType.Equals(organizationType, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            var validPaging = page >= 1 && pageSize is >= 1 and <= 100;
+            var pageItems = validPaging ? items.Skip((page - 1) * pageSize).Take(pageSize).ToArray() : Array.Empty<OrganizationPackageAssignmentDto>();
+            return new PageResult<OrganizationPackageAssignmentDto>(pageItems, page, pageSize, items.Length);
+        }, cancellationToken);
 
     /// <summary>
     ///     Creates a subscription package with price and billing period.
@@ -291,18 +312,17 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("admin/invoices/{invoiceId:guid}/status")]
     [EndpointSummary("Update invoice status / Cập nhật trạng thái hóa đơn")]
-    public async Task<ActionResult<ApiResult<InvoiceResult>>> UpdateInvoiceStatus(
+    public async Task<ActionResult<ApiResult<InvoiceDto>>> UpdateInvoiceStatus(
         Guid invoiceId, [FromBody] TaskMind.ApplicationLayer.Models.Admin.InvoiceStatusRequest request,
         CancellationToken cancellationToken)
     {
         if (!Enum.TryParse<InvoiceStatusAction>(request.Status, true, out var action))
             return StatusCode(StatusCodes.Status400BadRequest,
-                new ApiResult<InvoiceResult>(false, "failed", "Trạng thái hóa đơn không hợp lệ.", null));
+                new ApiResult<InvoiceDto>(false, "failed", "Trạng thái hóa đơn không hợp lệ.", null));
         var result = await Mediator.Send(new SetInvoiceStatusCommand(invoiceId, action, null), cancellationToken);
-        return StatusCode(GetStatusCode(result.Status), new ApiResult<InvoiceResult>(
+        return StatusCode(GetStatusCode(result.Status), new ApiResult<InvoiceDto>(
             result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
-            result.IsSuccess ? new InvoiceResult(invoiceId, invoiceId.ToString("N"), "", 0,
-                action.ToString(), DateOnly.FromDateTime(DateTime.UtcNow)) : null));
+            result.IsSuccess ? result.Data : null));
     }
 
     /// <summary>
@@ -312,9 +332,12 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("me/invoices")]
     [EndpointSummary("List my invoices / Liệt kê hóa đơn của tôi")]
-    public ActionResult<ApiResult<PageResult<InvoiceResult>>> ListMyInvoices(
-        [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<InvoiceResult>>(nameof(ListMyInvoices));
+    public Task<ActionResult<ApiResult<PageResult<InvoiceDto>>>> ListMyInvoices(
+        [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Execute(new ListMyInvoicesQuery(status, page, pageSize),
+            result => new PageResult<InvoiceDto>(
+                result.Items.ToArray(), result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
     ///     Issues a prepared invoice and records its issue date.
@@ -322,8 +345,10 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("admin/invoices/{invoiceId:guid}/issue")]
     [EndpointSummary("Issue invoice / Phát hành hóa đơn")]
-    public ActionResult<ApiResult<InvoiceResult>> IssueInvoice(Guid invoiceId) =>
-        NotImplemented<InvoiceResult>(nameof(IssueInvoice));
+    public Task<ActionResult<ApiResult<InvoiceDto>>> IssueInvoice(
+        Guid invoiceId, CancellationToken cancellationToken) =>
+        Execute(new SetInvoiceStatusCommand(invoiceId, InvoiceStatusAction.Issue, null),
+            result => result, cancellationToken);
 
     /// <summary>
     ///     Lists workflow items for operational administration.
@@ -355,14 +380,23 @@ public sealed class AdminController : ApiScaffoldControllerBase
             result => result, cancellationToken);
 
     /// <summary>
-    ///     Lists skill and category proposals awaiting moderation.
-    /// <para>VI: Liệt kê đề xuất kỹ năng và danh mục đang chờ kiểm duyệt.</para>
+    ///     Lists skill proposals awaiting moderation.
+    /// <para>VI: Liệt kê đề xuất kỹ năng đang chờ kiểm duyệt.</para>
     /// </summary>
     [HttpGet("admin/moderation")]
     [EndpointSummary("List moderation queue / Liệt kê hàng đợi kiểm duyệt")]
-    public ActionResult<ApiResult<PageResult<AdminCategoryResult>>> ListModerationQueue(
-        [FromQuery] string? type, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<AdminCategoryResult>>(nameof(ListModerationQueue));
+    public async Task<ActionResult<ApiResult<PageResult<SkillProposalItemDto>>>> ListModerationQueue(
+        [FromQuery] string? type, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        if (!string.IsNullOrWhiteSpace(type) &&
+            !string.Equals(type, "Skill", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(new { message = "Chỉ hỗ trợ kiểm duyệt đề xuất kỹ năng." });
+
+        return await Execute(new ListSkillProposalsQuery("Pending", page, pageSize),
+            result => new PageResult<SkillProposalItemDto>(
+                result.Items.ToArray(), result.Page, result.PageSize, result.TotalCount), cancellationToken);
+    }
 
     /// <summary>
     ///     Records an approval or rejection decision for a moderation item.
@@ -370,9 +404,21 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("admin/moderation/{itemId:guid}/decision")]
     [EndpointSummary("Decide moderation item / Xử lý mục kiểm duyệt")]
-    public ActionResult<ApiResult<OperationResult>> DecideModerationItem(
-        Guid itemId, [FromBody] ModerationDecisionRequest request) =>
-        NotImplemented<OperationResult>(nameof(DecideModerationItem));
+    public Task<ActionResult<ApiResult<OperationResult>>> DecideModerationItem(
+        Guid itemId, [FromBody] ModerationDecisionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var approve = request.Decision.Equals("approve", StringComparison.OrdinalIgnoreCase) ||
+                      request.Decision.Equals("approved", StringComparison.OrdinalIgnoreCase);
+        var reject = request.Decision.Equals("reject", StringComparison.OrdinalIgnoreCase) ||
+                     request.Decision.Equals("rejected", StringComparison.OrdinalIgnoreCase);
+        if (!approve && !reject)
+            return Task.FromResult<ActionResult<ApiResult<OperationResult>>>(BadRequest(
+                new ApiResult<OperationResult>(false, "failed", "Quyết định kiểm duyệt không hợp lệ.", null)));
+        return Execute(new DecideSkillProposalCommand(itemId, approve, request.Reason),
+            (success, message) => new OperationResult(itemId, success ? "success" : "failed", message),
+            cancellationToken);
+    }
 
     /// <summary>
     ///     Lists category records used to organize skills and moderation queues.
@@ -410,10 +456,18 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("admin/audit-logs")]
     [EndpointSummary("List audit logs / Liệt kê nhật ký kiểm toán")]
-    public ActionResult<ApiResult<PageResult<AuditLogResult>>> ListAuditLogs(
+    public Task<ActionResult<ApiResult<PageResult<AuditLogResult>>>> ListAuditLogs(
         [FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 50) =>
-        NotImplemented<PageResult<AuditLogResult>>(nameof(ListAuditLogs));
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50,
+        CancellationToken cancellationToken = default) =>
+        Execute(new ListAuditLogsQuery(null, null, from, to, page, pageSize),
+            result => new PageResult<AuditLogResult>(
+                result.Items.Select(item => new AuditLogResult(item.Id,
+                    item.ActorAccountId.ToString(), item.Action,
+                    $"{item.EntityType}:{item.EntityId}",
+                    new DateTimeOffset(DateTime.SpecifyKind(item.CreatedAtUtc, DateTimeKind.Utc))))
+                    .ToArray(),
+                result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
     ///     Creates a system administrator account with the supplied email and credentials.
@@ -422,8 +476,11 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("admin/system-administrators")]
     [EndpointSummary("Create system administrator / Tạo quản trị viên hệ thống")]
-    public ActionResult<ApiResult<AccountResult>> CreateSystemAdministrator([FromBody] RegisterRequest request) =>
-        NotImplemented<AccountResult>(nameof(CreateSystemAdministrator));
+    public Task<ActionResult<ApiResult<SystemAdminDto>>> CreateSystemAdministrator(
+        [FromBody] RegisterRequest request, CancellationToken cancellationToken) =>
+        Execute(new CreateSystemAdminCommand(new CreateSystemAdminRequest(
+                request.Email, request.Password, request.CitizenId)),
+            result => result, cancellationToken);
 
     /// <summary>
     ///     Lists conversations available to administrators for moderation.

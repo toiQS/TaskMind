@@ -34,6 +34,13 @@ public sealed partial class ProjectProgressHandlers : IRequestHandler<AddProject
             command.Request.AssigneeAccountId);
         if (!result.IsSuccess || result.Data is null)
             return ServiceResult<Guid>.Failure(result.Message);
+        if (command.Request.IsCompleted)
+        {
+            var completion = project.SetMilestoneRequirementCompletion(
+                actor!.Id, command.MilestoneId, result.Data.Id, true);
+            if (!completion.IsSuccess)
+                return ServiceResult<Guid>.Failure(completion.Message);
+        }
         _db.Entry(result.Data).State = EntityState.Added;
         await _db.SaveChangesAsync(ct);
         return ServiceResult<Guid>.Success(result.Data.Id, "Đã thêm yêu cầu vào giai đoạn.");

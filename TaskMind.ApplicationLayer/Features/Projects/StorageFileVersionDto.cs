@@ -4,6 +4,7 @@ namespace TaskMind.ApplicationLayer.Features.Projects;
 
 /// <summary>Matches the file metadata displayed by TaskMind.Apps; content is fetched from the storage provider.</summary>
 public sealed record StorageFileVersionDto(
+    Guid Id,
     string FileName,
     string TargetPath,
     string Version,
@@ -16,7 +17,8 @@ public sealed record StorageFileVersionDto(
     string? StorageObjectId)
 {
     public static StorageFileVersionDto FromEntity(
-        StorageFile file, string? uploadedBy, bool isGoogleDriveStorage) => new(
+        StorageFile file, string? uploadedBy,        bool isGoogleDriveStorage) => new(
+        file.Id,
         System.IO.Path.GetFileName(file.Path),
         file.Path,
         file.Version,
