@@ -9,8 +9,14 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities;
 public sealed class ScheduleEntry : AggregateRoot
 {
     public Guid OwnerAccountId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(OwnerAccountId))]
+    public Account OwnerAccount { get; private set; } = null!;
     public Guid? SchoolId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SchoolId))]
+    public School? School { get; private set; }
     public Guid? CompanyId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(CompanyId))]
+    public Company? Company { get; private set; }
     public Guid? RelatedEntityId { get; private set; }
     public DateTimeOffset StartsAtUtc { get; private set; }
     public DateTimeOffset EndsAtUtc { get; private set; }

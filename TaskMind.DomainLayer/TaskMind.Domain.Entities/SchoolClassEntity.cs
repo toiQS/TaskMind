@@ -9,7 +9,11 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities;
 public sealed class SchoolClassEntity : AggregateRoot
 {
     public Guid SchoolId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SchoolId))]
+    public School School { get; private set; } = null!;
     public Guid? TeacherId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(TeacherId))]
+    public Teacher? Teacher { get; private set; }
     public string Description { get; private set; } = string.Empty;
     public string ScheduleDays { get; private set; } = string.Empty;
     public string ScheduleTime { get; private set; } = string.Empty;
@@ -83,7 +87,12 @@ public sealed class SchoolClassMember
 {
     [Key]
     public Guid Id { get; private set; } = Guid.NewGuid();
+    public Guid SchoolClassEntityId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SchoolClassEntityId))]
+    public SchoolClassEntity SchoolClass { get; private set; } = null!;
     public Guid StudentId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(StudentId))]
+    public Student Student { get; private set; } = null!;
 
     private SchoolClassMember() { }
 

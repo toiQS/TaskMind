@@ -15,6 +15,8 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     public class SkillProfile : AggregateRoot
     {
         public Guid UserId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(UserId))]
+        public User User { get; private set; } = null!;
 
         private readonly List<UserSkillRecord> _records = new();
         public IReadOnlyCollection<UserSkillRecord> Records => _records.AsReadOnly();
@@ -173,8 +175,14 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     /// <summary>Một dòng kỹ năng trong hồ sơ cá nhân của User.</summary>
     public class UserSkillRecord
     {
+        [System.ComponentModel.DataAnnotations.Key]
         public Guid Id { get; private set; } = Guid.NewGuid();
+        public Guid SkillProfileId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SkillProfileId))]
+        public SkillProfile SkillProfile { get; private set; } = null!;
         public Guid SkillId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SkillId))]
+        public Skill Skill { get; private set; } = null!;
         public SkillLevel Level { get; private set; }
 
         private readonly List<SkillEndorsement> _endorsements = new();
@@ -214,7 +222,11 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
 
     public sealed class SkillEndorsement
     {
+        public Guid SkillProfileId { get; private set; }
+        public Guid UserSkillRecordId { get; private set; }
         public Guid AccountId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(AccountId))]
+        public Account Account { get; private set; } = null!;
 
         private SkillEndorsement() { }
 

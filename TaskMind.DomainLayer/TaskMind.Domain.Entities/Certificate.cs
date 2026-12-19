@@ -11,9 +11,13 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     public class Certificate : AggregateRoot
     {
         public Guid UserId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(UserId))]
+        public Account User { get; private set; } = null!;
 
         /// <summary>Liên kết tuỳ chọn tới Submission làm bằng chứng đánh giá.</summary>
         public Guid? SubmissionId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SubmissionId))]
+        public Submission? Submission { get; private set; }
         public string VerificationCode { get; private set; } = string.Empty;
         public DateTime IssuedAtUtc { get; private set; } = DateTime.UtcNow;
 

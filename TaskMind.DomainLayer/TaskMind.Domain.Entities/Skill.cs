@@ -82,10 +82,15 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
             return Result.Success();
         }
 
+        [Microsoft.EntityFrameworkCore.PrimaryKey(nameof(SkillOwnerId), nameof(SkillId))]
         public sealed class RelatedSkill
         {
             public Guid SkillOwnerId { get; private set; }
+            [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SkillOwnerId))]
+            public Skill SkillOwner { get; private set; } = null!;
             public Guid SkillId { get; private set; }
+            [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SkillId))]
+            public Skill SkillReference { get; private set; } = null!;
 
             private RelatedSkill() { }
 

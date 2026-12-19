@@ -20,7 +20,10 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     public class Teacher : Account
     {
         public Guid LinkedUserId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(LinkedUserId))]
+        public User LinkedUser { get; private set; } = null!;
         public Guid SchoolId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SchoolId))]
         public virtual School School { get; private set; } = default!;
         public bool IsActive { get; private set; } = true;
 

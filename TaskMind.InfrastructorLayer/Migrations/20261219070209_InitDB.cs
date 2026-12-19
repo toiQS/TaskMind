@@ -12,6 +12,42 @@ namespace TaskMind.InfrastructorLayer.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
+                name: "AdminCategories",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    Description = table.Column<string>(type: "text", nullable: false),
+                    Name = table.Column<string>(type: "text", nullable: false),
+                    CreateAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    UpdateAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    Status = table.Column<int>(type: "integer", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_AdminCategories", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "AdminWorkflows",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    OwnerAccountId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Category = table.Column<string>(type: "text", nullable: false),
+                    Description = table.Column<string>(type: "text", nullable: false),
+                    Status = table.Column<int>(type: "integer", nullable: false),
+                    ActionReason = table.Column<string>(type: "text", nullable: true),
+                    DueAtUtc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    Name = table.Column<string>(type: "text", nullable: false),
+                    CreateAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    UpdateAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_AdminWorkflows", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "Chats",
                 columns: table => new
                 {
@@ -24,6 +60,28 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Chats", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "CompanyFinancialEntries",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    CompanyId = table.Column<Guid>(type: "uuid", nullable: false),
+                    EntryType = table.Column<int>(type: "integer", nullable: false),
+                    Category = table.Column<string>(type: "text", nullable: false),
+                    Description = table.Column<string>(type: "text", nullable: false),
+                    Amount_Amount = table.Column<decimal>(type: "numeric", nullable: false),
+                    Amount_Currency = table.Column<string>(type: "text", nullable: false),
+                    OccurredAtUtc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    Name = table.Column<string>(type: "text", nullable: false),
+                    CreateAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    UpdateAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    Status = table.Column<int>(type: "integer", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_CompanyFinancialEntries", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -142,6 +200,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     ProjectId = table.Column<Guid>(type: "uuid", nullable: false),
+                    ProjectId1 = table.Column<Guid>(type: "uuid", nullable: false),
                     Title = table.Column<string>(type: "text", nullable: false),
                     DueAtUtc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
                 },
@@ -151,6 +210,12 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     table.ForeignKey(
                         name: "FK_ProjectMilestone_Projects_ProjectId",
                         column: x => x.ProjectId,
+                        principalTable: "Projects",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_ProjectMilestone_Projects_ProjectId1",
+                        column: x => x.ProjectId1,
                         principalTable: "Projects",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
@@ -177,7 +242,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.ProjectId,
                         principalTable: "Projects",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -200,74 +265,59 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "RelatedSkills",
+                name: "RelatedSkill",
                 columns: table => new
                 {
                     SkillOwnerId = table.Column<Guid>(type: "uuid", nullable: false),
-                    SkillId = table.Column<Guid>(type: "uuid", nullable: false)
+                    SkillId = table.Column<Guid>(type: "uuid", nullable: false),
+                    SkillOwnerId1 = table.Column<Guid>(type: "uuid", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_RelatedSkills", x => new { x.SkillOwnerId, x.SkillId });
+                    table.PrimaryKey("PK_RelatedSkill", x => new { x.SkillOwnerId, x.SkillId });
                     table.ForeignKey(
-                        name: "FK_RelatedSkills_Skills_SkillId",
+                        name: "FK_RelatedSkill_Skills_SkillId",
                         column: x => x.SkillId,
                         principalTable: "Skills",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_RelatedSkills_Skills_SkillOwnerId",
+                        name: "FK_RelatedSkill_Skills_SkillOwnerId",
                         column: x => x.SkillOwnerId,
+                        principalTable: "Skills",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_RelatedSkill_Skills_SkillOwnerId1",
+                        column: x => x.SkillOwnerId1,
                         principalTable: "Skills",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
-                name: "TestQuestions",
+                name: "TestQuestion",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    TestPaperId = table.Column<Guid>(type: "uuid", nullable: false),
                     Prompt = table.Column<string>(type: "text", nullable: false),
                     Option0 = table.Column<string>(type: "text", nullable: false),
                     Option1 = table.Column<string>(type: "text", nullable: false),
                     Option2 = table.Column<string>(type: "text", nullable: false),
                     Option3 = table.Column<string>(type: "text", nullable: false),
                     CorrectOptionIndex = table.Column<int>(type: "integer", nullable: false),
-                    Points = table.Column<decimal>(type: "numeric", nullable: false),
-                    TestPaperId = table.Column<Guid>(type: "uuid", nullable: true)
+                    Points = table.Column<decimal>(type: "numeric", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_TestQuestions", x => x.Id);
+                    table.PrimaryKey("PK_TestQuestion", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_TestQuestions_TestPapers_TestPaperId",
+                        name: "FK_TestQuestion_TestPapers_TestPaperId",
                         column: x => x.TestPaperId,
                         principalTable: "TestPapers",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "ProjectMilestoneRequirement",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    MilestoneId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Title = table.Column<string>(type: "text", nullable: false),
-                    Weight = table.Column<int>(type: "integer", nullable: false),
-                    AssigneeAccountId = table.Column<Guid>(type: "uuid", nullable: true),
-                    IsCompleted = table.Column<bool>(type: "boolean", nullable: false),
-                    ProjectMilestoneId = table.Column<Guid>(type: "uuid", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_ProjectMilestoneRequirement", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_ProjectMilestoneRequirement_ProjectMilestone_ProjectMilesto~",
-                        column: x => x.ProjectMilestoneId,
-                        principalTable: "ProjectMilestone",
-                        principalColumn: "Id");
                 });
 
             migrationBuilder.CreateTable(
@@ -299,7 +349,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     Profile_Address_Country = table.Column<string>(type: "text", nullable: true),
                     Profile_GitHubUrl = table.Column<string>(type: "text", nullable: true),
                     Profile_LinkedInUrl = table.Column<string>(type: "text", nullable: true),
-                    Profile_IsPublic = table.Column<bool>(type: "boolean", nullable: true, defaultValue: true),
+                    Profile_IsPublic = table.Column<bool>(type: "boolean", nullable: true),
                     Profile_EducationJson = table.Column<string>(type: "text", nullable: true),
                     CompanyId = table.Column<Guid>(type: "uuid", nullable: true),
                     LinkedUserId = table.Column<Guid>(type: "uuid", nullable: true),
@@ -316,7 +366,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     Address_Profile_Address_Country = table.Column<string>(type: "text", nullable: true),
                     Profile_GitHubUrl1 = table.Column<string>(type: "text", nullable: true),
                     Profile_LinkedInUrl1 = table.Column<string>(type: "text", nullable: true),
-                    Profile_IsPublic1 = table.Column<bool>(type: "boolean", nullable: true, defaultValue: true),
+                    Profile_IsPublic1 = table.Column<bool>(type: "boolean", nullable: true),
                     Profile_EducationJson1 = table.Column<string>(type: "text", nullable: true),
                     SchoolId = table.Column<Guid>(type: "uuid", nullable: true),
                     AdminSchool_LinkedUserId = table.Column<Guid>(type: "uuid", nullable: true),
@@ -333,7 +383,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     Address_Profile_Address_Country1 = table.Column<string>(type: "text", nullable: true),
                     Profile_GitHubUrl2 = table.Column<string>(type: "text", nullable: true),
                     Profile_LinkedInUrl2 = table.Column<string>(type: "text", nullable: true),
-                    Profile_IsPublic2 = table.Column<bool>(type: "boolean", nullable: true, defaultValue: true),
+                    Profile_IsPublic2 = table.Column<bool>(type: "boolean", nullable: true),
                     Profile_EducationJson2 = table.Column<string>(type: "text", nullable: true),
                     Staff_LinkedUserId = table.Column<Guid>(type: "uuid", nullable: true),
                     Staff_CompanyId = table.Column<Guid>(type: "uuid", nullable: true),
@@ -353,7 +403,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     Address_Profile_Address_Country2 = table.Column<string>(type: "text", nullable: true),
                     Profile_GitHubUrl3 = table.Column<string>(type: "text", nullable: true),
                     Profile_LinkedInUrl3 = table.Column<string>(type: "text", nullable: true),
-                    Profile_IsPublic3 = table.Column<bool>(type: "boolean", nullable: true, defaultValue: true),
+                    Profile_IsPublic3 = table.Column<bool>(type: "boolean", nullable: true),
                     Profile_EducationJson3 = table.Column<string>(type: "text", nullable: true),
                     Student_SchoolId = table.Column<Guid>(type: "uuid", nullable: true),
                     Student_LinkedUserId = table.Column<Guid>(type: "uuid", nullable: true),
@@ -372,7 +422,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     Address_Profile_Address_Country3 = table.Column<string>(type: "text", nullable: true),
                     Profile_GitHubUrl4 = table.Column<string>(type: "text", nullable: true),
                     Profile_LinkedInUrl4 = table.Column<string>(type: "text", nullable: true),
-                    Profile_IsPublic4 = table.Column<bool>(type: "boolean", nullable: true, defaultValue: true),
+                    Profile_IsPublic4 = table.Column<bool>(type: "boolean", nullable: true),
                     Profile_EducationJson4 = table.Column<string>(type: "text", nullable: true),
                     Teacher_LinkedUserId = table.Column<Guid>(type: "uuid", nullable: true),
                     Teacher_SchoolId = table.Column<Guid>(type: "uuid", nullable: true),
@@ -391,7 +441,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     Address_Profile_Address_Country4 = table.Column<string>(type: "text", nullable: true),
                     Profile_GitHubUrl5 = table.Column<string>(type: "text", nullable: true),
                     Profile_LinkedInUrl5 = table.Column<string>(type: "text", nullable: true),
-                    Profile_IsPublic5 = table.Column<bool>(type: "boolean", nullable: true, defaultValue: true),
+                    Profile_IsPublic5 = table.Column<bool>(type: "boolean", nullable: true),
                     Profile_EducationJson5 = table.Column<string>(type: "text", nullable: true),
                     Profile_FirstName6 = table.Column<string>(type: "text", nullable: true),
                     Profile_LastName6 = table.Column<string>(type: "text", nullable: true),
@@ -406,7 +456,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     Address_Profile_Address_Country5 = table.Column<string>(type: "text", nullable: true),
                     Profile_GitHubUrl6 = table.Column<string>(type: "text", nullable: true),
                     Profile_LinkedInUrl6 = table.Column<string>(type: "text", nullable: true),
-                    Profile_IsPublic6 = table.Column<bool>(type: "boolean", nullable: true, defaultValue: true),
+                    Profile_IsPublic6 = table.Column<bool>(type: "boolean", nullable: true),
                     Profile_EducationJson6 = table.Column<string>(type: "text", nullable: true),
                     Name = table.Column<string>(type: "text", nullable: false),
                     CreateAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
@@ -425,31 +475,31 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.AdminSchool_LinkedUserId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_Accounts_Accounts_LinkedUserId",
                         column: x => x.LinkedUserId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_Accounts_Accounts_Staff_LinkedUserId",
                         column: x => x.Staff_LinkedUserId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_Accounts_Accounts_Student_LinkedUserId",
                         column: x => x.Student_LinkedUserId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_Accounts_Accounts_Teacher_LinkedUserId",
                         column: x => x.Teacher_LinkedUserId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -458,8 +508,9 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     UserId = table.Column<Guid>(type: "uuid", nullable: true),
-                    EntityName = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    PrimaryKey = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
+                    UserId1 = table.Column<Guid>(type: "uuid", nullable: true),
+                    EntityName = table.Column<string>(type: "text", nullable: false),
+                    PrimaryKey = table.Column<string>(type: "text", nullable: true),
                     TrailType = table.Column<string>(type: "text", nullable: false),
                     DateUtc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     OldValues = table.Column<string>(type: "jsonb", nullable: false),
@@ -475,6 +526,11 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         principalTable: "Accounts",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_audit_trails_Accounts_UserId1",
+                        column: x => x.UserId1,
+                        principalTable: "Accounts",
+                        principalColumn: "Id");
                 });
 
             migrationBuilder.CreateTable(
@@ -500,15 +556,16 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.ActorAccountId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
                 name: "ChatMembers",
                 columns: table => new
                 {
+                    ChatId = table.Column<Guid>(type: "uuid", nullable: false),
                     AccountId = table.Column<Guid>(type: "uuid", nullable: false),
-                    ChatId = table.Column<Guid>(type: "uuid", nullable: false)
+                    AccountId1 = table.Column<Guid>(type: "uuid", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -519,6 +576,12 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         principalTable: "Accounts",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_ChatMembers_Accounts_AccountId1",
+                        column: x => x.AccountId1,
+                        principalTable: "Accounts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_ChatMembers_Chats_ChatId",
                         column: x => x.ChatId,
@@ -561,7 +624,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.RequestedByUserId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -594,19 +657,19 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.PartyAAccountId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_ExchangeContracts_Accounts_PartyBAccountId",
                         column: x => x.PartyBAccountId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_ExchangeContracts_Projects_ProjectId",
                         column: x => x.ProjectId,
                         principalTable: "Projects",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -628,7 +691,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.SenderAccountId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_Messages_Chats_ChatId",
                         column: x => x.ChatId,
@@ -691,7 +754,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.InvitedByAccountId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_OrganizationInvitations_Accounts_InvitedUserId",
                         column: x => x.InvitedUserId,
@@ -705,11 +768,12 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    ProjectId = table.Column<Guid>(type: "uuid", nullable: false),
+                    ProjectId1 = table.Column<Guid>(type: "uuid", nullable: false),
                     AccountId = table.Column<Guid>(type: "uuid", nullable: false),
                     Role = table.Column<int>(type: "integer", nullable: false),
                     JoinedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    LeftAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    ProjectId = table.Column<Guid>(type: "uuid", nullable: true)
+                    LeftAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -719,13 +783,53 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.AccountId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_ProjectMembers_Projects_ProjectId",
                         column: x => x.ProjectId,
                         principalTable: "Projects",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_ProjectMembers_Projects_ProjectId1",
+                        column: x => x.ProjectId1,
+                        principalTable: "Projects",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "ProjectMilestoneRequirement",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    MilestoneId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Title = table.Column<string>(type: "text", nullable: false),
+                    Weight = table.Column<int>(type: "integer", nullable: false),
+                    AssigneeAccountId = table.Column<Guid>(type: "uuid", nullable: true),
+                    AssigneeAccountId1 = table.Column<Guid>(type: "uuid", nullable: true),
+                    IsCompleted = table.Column<bool>(type: "boolean", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ProjectMilestoneRequirement", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_ProjectMilestoneRequirement_Accounts_AssigneeAccountId",
+                        column: x => x.AssigneeAccountId,
+                        principalTable: "Accounts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_ProjectMilestoneRequirement_Accounts_AssigneeAccountId1",
+                        column: x => x.AssigneeAccountId1,
+                        principalTable: "Accounts",
+                        principalColumn: "Id");
+                    table.ForeignKey(
+                        name: "FK_ProjectMilestoneRequirement_ProjectMilestone_MilestoneId",
+                        column: x => x.MilestoneId,
+                        principalTable: "ProjectMilestone",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -756,31 +860,29 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.AuthorAccountId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_ProjectRevisions_Accounts_RedactedByAccountId",
                         column: x => x.RedactedByAccountId,
                         principalTable: "Accounts",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        principalColumn: "Id");
                     table.ForeignKey(
                         name: "FK_ProjectRevisions_ProjectRepositories_RepositoryId",
                         column: x => x.RepositoryId,
                         principalTable: "ProjectRepositories",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_ProjectRevisions_ProjectRevisions_ParentRevisionId",
                         column: x => x.ParentRevisionId,
                         principalTable: "ProjectRevisions",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        principalColumn: "Id");
                     table.ForeignKey(
                         name: "FK_ProjectRevisions_Projects_ProjectId",
                         column: x => x.ProjectId,
                         principalTable: "Projects",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -807,7 +909,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.ReviewerAccountId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -843,7 +945,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.RequestedByUserId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -873,13 +975,13 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    LocalFileId = table.Column<string>(type: "character varying(2048)", maxLength: 2048, nullable: false),
-                    StorageObjectRef = table.Column<string>(type: "character varying(2048)", maxLength: 2048, nullable: false),
-                    Path = table.Column<string>(type: "character varying(2048)", maxLength: 2048, nullable: false),
-                    OldFileId = table.Column<string>(type: "character varying(2048)", maxLength: 2048, nullable: true),
-                    Version = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    Description = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: false, defaultValue: ""),
-                    Environment = table.Column<int>(type: "integer", nullable: false, defaultValue: 0),
+                    LocalFileId = table.Column<string>(type: "text", nullable: false),
+                    StorageObjectRef = table.Column<string>(type: "text", nullable: false),
+                    Path = table.Column<string>(type: "text", nullable: false),
+                    OldFileId = table.Column<string>(type: "text", nullable: true),
+                    Version = table.Column<string>(type: "text", nullable: false),
+                    Description = table.Column<string>(type: "text", nullable: false),
+                    Environment = table.Column<int>(type: "integer", nullable: false),
                     UploadedByAccountId = table.Column<Guid>(type: "uuid", nullable: true),
                     RepositoryId = table.Column<Guid>(type: "uuid", nullable: false),
                     IsHidden = table.Column<bool>(type: "boolean", nullable: false),
@@ -892,14 +994,47 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         name: "FK_StorageFiles_Accounts_UploadedByAccountId",
                         column: x => x.UploadedByAccountId,
                         principalTable: "Accounts",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        principalColumn: "Id");
                     table.ForeignKey(
                         name: "FK_StorageFiles_ProjectRepositories_RepositoryId",
                         column: x => x.RepositoryId,
                         principalTable: "ProjectRepositories",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "StudentEvaluations",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    StudentId = table.Column<Guid>(type: "uuid", nullable: false),
+                    EvaluatorAccountId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Title = table.Column<string>(type: "text", nullable: false),
+                    Score = table.Column<decimal>(type: "numeric", nullable: false),
+                    Comment = table.Column<string>(type: "text", nullable: false),
+                    EvaluationStatus = table.Column<int>(type: "integer", nullable: false),
+                    EvaluatedAtUtc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    Name = table.Column<string>(type: "text", nullable: false),
+                    CreateAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    UpdateAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    Status = table.Column<int>(type: "integer", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_StudentEvaluations", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_StudentEvaluations_Accounts_EvaluatorAccountId",
+                        column: x => x.EvaluatorAccountId,
+                        principalTable: "Accounts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_StudentEvaluations_Accounts_StudentId",
+                        column: x => x.StudentId,
+                        principalTable: "Accounts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -924,13 +1059,13 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.UserId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_Submissions_TestPapers_TestPaperId",
                         column: x => x.TestPaperId,
                         principalTable: "TestPapers",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -960,19 +1095,18 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.RecipientCompanyId,
                         principalTable: "Companies",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_CompanyCollaborationRequests_Companies_SenderCompanyId",
                         column: x => x.SenderCompanyId,
                         principalTable: "Companies",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_CompanyCollaborationRequests_Projects_ProjectId",
                         column: x => x.ProjectId,
                         principalTable: "Projects",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        principalColumn: "Id");
                 });
 
             migrationBuilder.CreateTable(
@@ -1005,7 +1139,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.CompanyId,
                         principalTable: "Companies",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -1033,45 +1167,57 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.AccountId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_LocalProjectWorkspaces_ProjectRepositories_RepositoryId",
                         column: x => x.RepositoryId,
                         principalTable: "ProjectRepositories",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_LocalProjectWorkspaces_ProjectRevisions_BaseRevisionId",
                         column: x => x.BaseRevisionId,
                         principalTable: "ProjectRevisions",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        principalColumn: "Id");
                 });
 
             migrationBuilder.CreateTable(
-                name: "ProjectEnvironments",
+                name: "ProjectEnvironment",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    RepositoryId = table.Column<Guid>(type: "uuid", nullable: false),
+                    RepositoryId1 = table.Column<Guid>(type: "uuid", nullable: false),
                     Environment = table.Column<int>(type: "integer", nullable: false),
                     CurrentRevisionId = table.Column<Guid>(type: "uuid", nullable: true),
-                    RepositoryId = table.Column<Guid>(type: "uuid", nullable: false)
+                    CurrentRevisionId1 = table.Column<Guid>(type: "uuid", nullable: true)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_ProjectEnvironments", x => x.Id);
+                    table.PrimaryKey("PK_ProjectEnvironment", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_ProjectEnvironments_ProjectRepositories_RepositoryId",
+                        name: "FK_ProjectEnvironment_ProjectRepositories_RepositoryId",
                         column: x => x.RepositoryId,
                         principalTable: "ProjectRepositories",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_ProjectEnvironments_ProjectRevisions_CurrentRevisionId",
+                        name: "FK_ProjectEnvironment_ProjectRepositories_RepositoryId1",
+                        column: x => x.RepositoryId1,
+                        principalTable: "ProjectRepositories",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_ProjectEnvironment_ProjectRevisions_CurrentRevisionId",
                         column: x => x.CurrentRevisionId,
                         principalTable: "ProjectRevisions",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_ProjectEnvironment_ProjectRevisions_CurrentRevisionId1",
+                        column: x => x.CurrentRevisionId1,
+                        principalTable: "ProjectRevisions",
+                        principalColumn: "Id");
                 });
 
             migrationBuilder.CreateTable(
@@ -1119,19 +1265,19 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.ResponsibleAccountId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_RevisionPromotions_ProjectRepositories_RepositoryId",
                         column: x => x.RepositoryId,
                         principalTable: "ProjectRepositories",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_RevisionPromotions_ProjectRevisions_RevisionId",
                         column: x => x.RevisionId,
                         principalTable: "ProjectRevisions",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -1183,13 +1329,107 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.TeacherId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_Courses_Schools_SchoolId",
                         column: x => x.SchoolId,
                         principalTable: "Schools",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "ScheduleEntries",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    OwnerAccountId = table.Column<Guid>(type: "uuid", nullable: false),
+                    SchoolId = table.Column<Guid>(type: "uuid", nullable: true),
+                    CompanyId = table.Column<Guid>(type: "uuid", nullable: true),
+                    RelatedEntityId = table.Column<Guid>(type: "uuid", nullable: true),
+                    StartsAtUtc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    EndsAtUtc = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    Location = table.Column<string>(type: "text", nullable: false),
+                    Category = table.Column<int>(type: "integer", nullable: false),
+                    Name = table.Column<string>(type: "text", nullable: false),
+                    CreateAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    UpdateAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    Status = table.Column<int>(type: "integer", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ScheduleEntries", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_ScheduleEntries_Accounts_OwnerAccountId",
+                        column: x => x.OwnerAccountId,
+                        principalTable: "Accounts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_ScheduleEntries_Companies_CompanyId",
+                        column: x => x.CompanyId,
+                        principalTable: "Companies",
+                        principalColumn: "Id");
+                    table.ForeignKey(
+                        name: "FK_ScheduleEntries_Schools_SchoolId",
+                        column: x => x.SchoolId,
+                        principalTable: "Schools",
+                        principalColumn: "Id");
+                });
+
+            migrationBuilder.CreateTable(
+                name: "SchoolClasses",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    SchoolId = table.Column<Guid>(type: "uuid", nullable: false),
+                    TeacherId = table.Column<Guid>(type: "uuid", nullable: true),
+                    Description = table.Column<string>(type: "text", nullable: false),
+                    ScheduleDays = table.Column<string>(type: "text", nullable: false),
+                    ScheduleTime = table.Column<string>(type: "text", nullable: false),
+                    ScheduleLocation = table.Column<string>(type: "text", nullable: false),
+                    Name = table.Column<string>(type: "text", nullable: false),
+                    CreateAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    UpdateAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    Status = table.Column<int>(type: "integer", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_SchoolClasses", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_SchoolClasses_Accounts_TeacherId",
+                        column: x => x.TeacherId,
+                        principalTable: "Accounts",
+                        principalColumn: "Id");
+                    table.ForeignKey(
+                        name: "FK_SchoolClasses_Schools_SchoolId",
+                        column: x => x.SchoolId,
+                        principalTable: "Schools",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "SchoolDepartments",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    SchoolId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Description = table.Column<string>(type: "text", nullable: false),
+                    Name = table.Column<string>(type: "text", nullable: false),
+                    CreateAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    UpdateAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    Status = table.Column<int>(type: "integer", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_SchoolDepartments", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_SchoolDepartments_Schools_SchoolId",
+                        column: x => x.SchoolId,
+                        principalTable: "Schools",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -1223,31 +1463,29 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.CreatedByAccountId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_StudentNominations_Accounts_StudentId",
                         column: x => x.StudentId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_StudentNominations_Accounts_TeacherId",
                         column: x => x.TeacherId,
                         principalTable: "Accounts",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        principalColumn: "Id");
                     table.ForeignKey(
                         name: "FK_StudentNominations_Companies_TargetCompanyId",
                         column: x => x.TargetCompanyId,
                         principalTable: "Companies",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        principalColumn: "Id");
                     table.ForeignKey(
                         name: "FK_StudentNominations_Schools_SchoolId",
                         column: x => x.SchoolId,
                         principalTable: "Schools",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -1256,7 +1494,9 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     SkillProfileId = table.Column<Guid>(type: "uuid", nullable: false),
+                    SkillProfileId1 = table.Column<Guid>(type: "uuid", nullable: false),
                     SkillId = table.Column<Guid>(type: "uuid", nullable: false),
+                    SkillId1 = table.Column<Guid>(type: "uuid", nullable: false),
                     Level = table.Column<int>(type: "integer", nullable: false)
                 },
                 constraints: table =>
@@ -1269,11 +1509,23 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
+                        name: "FK_UserSkillRecords_SkillProfiles_SkillProfileId1",
+                        column: x => x.SkillProfileId1,
+                        principalTable: "SkillProfiles",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
                         name: "FK_UserSkillRecords_Skills_SkillId",
                         column: x => x.SkillId,
                         principalTable: "Skills",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_UserSkillRecords_Skills_SkillId1",
+                        column: x => x.SkillId1,
+                        principalTable: "Skills",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -1298,13 +1550,12 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.UserId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_Certificates_Submissions_SubmissionId",
                         column: x => x.SubmissionId,
                         principalTable: "Submissions",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        principalColumn: "Id");
                 });
 
             migrationBuilder.CreateTable(
@@ -1343,49 +1594,46 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.ResponsibleAccountId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_CompanySkillReflectionRequests_Accounts_StaffAccountId",
                         column: x => x.StaffAccountId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_CompanySkillReflectionRequests_Accounts_UserId",
                         column: x => x.UserId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_CompanySkillReflectionRequests_Companies_CompanyId",
                         column: x => x.CompanyId,
                         principalTable: "Companies",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_CompanySkillReflectionRequests_Projects_ProjectId",
                         column: x => x.ProjectId,
                         principalTable: "Projects",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        principalColumn: "Id");
                     table.ForeignKey(
                         name: "FK_CompanySkillReflectionRequests_Skills_SkillId",
                         column: x => x.SkillId,
                         principalTable: "Skills",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_CompanySkillReflectionRequests_Submissions_VerificationSubm~",
                         column: x => x.VerificationSubmissionId,
                         principalTable: "Submissions",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        principalColumn: "Id");
                     table.ForeignKey(
                         name: "FK_CompanySkillReflectionRequests_TestPapers_AssignedTestPaper~",
                         column: x => x.AssignedTestPaperId,
                         principalTable: "TestPapers",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        principalColumn: "Id");
                 });
 
             migrationBuilder.CreateTable(
@@ -1423,37 +1671,34 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.ResponsibleAccountId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_SkillHistoryEntries_Accounts_UserId",
                         column: x => x.UserId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_SkillHistoryEntries_Companies_CompanyId",
                         column: x => x.CompanyId,
                         principalTable: "Companies",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        principalColumn: "Id");
                     table.ForeignKey(
                         name: "FK_SkillHistoryEntries_Projects_ProjectId",
                         column: x => x.ProjectId,
                         principalTable: "Projects",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        principalColumn: "Id");
                     table.ForeignKey(
                         name: "FK_SkillHistoryEntries_Skills_SkillId",
                         column: x => x.SkillId,
                         principalTable: "Skills",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_SkillHistoryEntries_Submissions_RelatedSubmissionId",
                         column: x => x.RelatedSubmissionId,
                         principalTable: "Submissions",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        principalColumn: "Id");
                 });
 
             migrationBuilder.CreateTable(
@@ -1464,7 +1709,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     UserId = table.Column<Guid>(type: "uuid", nullable: false),
                     SkillId = table.Column<Guid>(type: "uuid", nullable: false),
                     CurrentLevel = table.Column<int>(type: "integer", nullable: false),
-                    ApproverAccountId = table.Column<Guid>(type: "uuid", nullable: false),
+                    ApproverAccountId = table.Column<Guid>(type: "uuid", nullable: true),
                     RequestType = table.Column<int>(type: "integer", nullable: false),
                     SubmissionId = table.Column<Guid>(type: "uuid", nullable: true),
                     RequestStatus = table.Column<int>(type: "integer", nullable: false),
@@ -1481,26 +1726,24 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         name: "FK_SkillLevelUpRequests_Accounts_ApproverAccountId",
                         column: x => x.ApproverAccountId,
                         principalTable: "Accounts",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        principalColumn: "Id");
                     table.ForeignKey(
                         name: "FK_SkillLevelUpRequests_Accounts_UserId",
                         column: x => x.UserId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_SkillLevelUpRequests_Skills_SkillId",
                         column: x => x.SkillId,
                         principalTable: "Skills",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_SkillLevelUpRequests_Submissions_SubmissionId",
                         column: x => x.SubmissionId,
                         principalTable: "Submissions",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        principalColumn: "Id");
                 });
 
             migrationBuilder.CreateTable(
@@ -1508,9 +1751,11 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    SubmissionId = table.Column<Guid>(type: "uuid", nullable: false),
+                    SubmissionId1 = table.Column<Guid>(type: "uuid", nullable: false),
                     QuestionId = table.Column<Guid>(type: "uuid", nullable: false),
-                    SelectedOptionIndex = table.Column<int>(type: "integer", nullable: false),
-                    SubmissionId = table.Column<Guid>(type: "uuid", nullable: false)
+                    QuestionId1 = table.Column<Guid>(type: "uuid", nullable: false),
+                    SelectedOptionIndex = table.Column<int>(type: "integer", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -1522,11 +1767,23 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_SubmissionAnswer_TestQuestions_QuestionId",
+                        name: "FK_SubmissionAnswer_Submissions_SubmissionId1",
+                        column: x => x.SubmissionId1,
+                        principalTable: "Submissions",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_SubmissionAnswer_TestQuestion_QuestionId",
                         column: x => x.QuestionId,
-                        principalTable: "TestQuestions",
+                        principalTable: "TestQuestion",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_SubmissionAnswer_TestQuestion_QuestionId1",
+                        column: x => x.QuestionId1,
+                        principalTable: "TestQuestion",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -1553,21 +1810,22 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.UserId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_JobApplications_JobPostings_JobPostingId",
                         column: x => x.JobPostingId,
                         principalTable: "JobPostings",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
                 name: "JobPostingSkills",
                 columns: table => new
                 {
+                    JobPostingId = table.Column<Guid>(type: "uuid", nullable: false),
                     SkillId = table.Column<Guid>(type: "uuid", nullable: false),
-                    JobPostingId = table.Column<Guid>(type: "uuid", nullable: false)
+                    SkillId1 = table.Column<Guid>(type: "uuid", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -1584,6 +1842,12 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         principalTable: "Skills",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_JobPostingSkills_Skills_SkillId1",
+                        column: x => x.SkillId1,
+                        principalTable: "Skills",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -1613,19 +1877,19 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.TeacherId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_CourseOfferings_Courses_CourseId",
                         column: x => x.CourseId,
                         principalTable: "Courses",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_CourseOfferings_Schools_SchoolId",
                         column: x => x.SchoolId,
                         principalTable: "Schools",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -1633,7 +1897,8 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 columns: table => new
                 {
                     StudentId = table.Column<Guid>(type: "uuid", nullable: false),
-                    CourseId = table.Column<Guid>(type: "uuid", nullable: false)
+                    CourseId = table.Column<Guid>(type: "uuid", nullable: false),
+                    StudentId1 = table.Column<Guid>(type: "uuid", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -1645,6 +1910,12 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
+                        name: "FK_CourseStudents_Accounts_StudentId1",
+                        column: x => x.StudentId1,
+                        principalTable: "Accounts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
                         name: "FK_CourseStudents_Courses_CourseId",
                         column: x => x.CourseId,
                         principalTable: "Courses",
@@ -1653,27 +1924,34 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "ProjectCourses",
+                name: "ProjectCourse",
                 columns: table => new
                 {
                     ProjectId = table.Column<Guid>(type: "uuid", nullable: false),
-                    CourseId = table.Column<Guid>(type: "uuid", nullable: false)
+                    CourseId = table.Column<Guid>(type: "uuid", nullable: false),
+                    ProjectId1 = table.Column<Guid>(type: "uuid", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_ProjectCourses", x => new { x.ProjectId, x.CourseId });
+                    table.PrimaryKey("PK_ProjectCourse", x => new { x.ProjectId, x.CourseId });
                     table.ForeignKey(
-                        name: "FK_ProjectCourses_Courses_CourseId",
+                        name: "FK_ProjectCourse_Courses_CourseId",
                         column: x => x.CourseId,
                         principalTable: "Courses",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_ProjectCourses_Projects_ProjectId",
+                        name: "FK_ProjectCourse_Projects_ProjectId",
                         column: x => x.ProjectId,
                         principalTable: "Projects",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_ProjectCourse_Projects_ProjectId1",
+                        column: x => x.ProjectId1,
+                        principalTable: "Projects",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -1702,28 +1980,68 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         column: x => x.TeacherId,
                         principalTable: "Accounts",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_SchoolProjectTopics_Courses_CourseId",
                         column: x => x.CourseId,
                         principalTable: "Courses",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_SchoolProjectTopics_Schools_SchoolId",
                         column: x => x.SchoolId,
                         principalTable: "Schools",
                         principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "SchoolClassMember",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    SchoolClassEntityId = table.Column<Guid>(type: "uuid", nullable: false),
+                    SchoolClassId = table.Column<Guid>(type: "uuid", nullable: false),
+                    StudentId = table.Column<Guid>(type: "uuid", nullable: false),
+                    StudentId1 = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_SchoolClassMember", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_SchoolClassMember_Accounts_StudentId",
+                        column: x => x.StudentId,
+                        principalTable: "Accounts",
+                        principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_SchoolClassMember_Accounts_StudentId1",
+                        column: x => x.StudentId1,
+                        principalTable: "Accounts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_SchoolClassMember_SchoolClasses_SchoolClassEntityId",
+                        column: x => x.SchoolClassEntityId,
+                        principalTable: "SchoolClasses",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_SchoolClassMember_SchoolClasses_SchoolClassId",
+                        column: x => x.SchoolClassId,
+                        principalTable: "SchoolClasses",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
                 name: "UserSkillEndorsements",
                 columns: table => new
                 {
-                    AccountId = table.Column<Guid>(type: "uuid", nullable: false),
                     SkillProfileId = table.Column<Guid>(type: "uuid", nullable: false),
-                    UserSkillRecordId = table.Column<Guid>(type: "uuid", nullable: false)
+                    UserSkillRecordId = table.Column<Guid>(type: "uuid", nullable: false),
+                    AccountId = table.Column<Guid>(type: "uuid", nullable: false),
+                    AccountId1 = table.Column<Guid>(type: "uuid", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -1734,6 +2052,12 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         principalTable: "Accounts",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_UserSkillEndorsements_Accounts_AccountId1",
+                        column: x => x.AccountId1,
+                        principalTable: "Accounts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_UserSkillEndorsements_UserSkillRecords_SkillProfileId_UserS~",
                         columns: x => new { x.SkillProfileId, x.UserSkillRecordId },
@@ -1748,7 +2072,8 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     CourseOfferingId = table.Column<Guid>(type: "uuid", nullable: false),
-                    StudentId = table.Column<Guid>(type: "uuid", nullable: false)
+                    StudentId = table.Column<Guid>(type: "uuid", nullable: false),
+                    StudentId1 = table.Column<Guid>(type: "uuid", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -1759,6 +2084,12 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         principalTable: "Accounts",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_CourseOfferingEnrollments_Accounts_StudentId1",
+                        column: x => x.StudentId1,
+                        principalTable: "Accounts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_CourseOfferingEnrollments_CourseOfferings_CourseOfferingId",
                         column: x => x.CourseOfferingId,
@@ -1784,6 +2115,12 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 {
                     table.PrimaryKey("PK_SchoolProjectTeams", x => x.Id);
                     table.ForeignKey(
+                        name: "FK_SchoolProjectTeams_Accounts_LeaderStudentId",
+                        column: x => x.LeaderStudentId,
+                        principalTable: "Accounts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
                         name: "FK_SchoolProjectTeams_SchoolProjectTopics_TopicId",
                         column: x => x.TopicId,
                         principalTable: "SchoolProjectTopics",
@@ -1797,6 +2134,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     StudentId = table.Column<Guid>(type: "uuid", nullable: false),
+                    StudentId1 = table.Column<Guid>(type: "uuid", nullable: false),
                     IsLeader = table.Column<bool>(type: "boolean", nullable: false),
                     SchoolProjectTeamId = table.Column<Guid>(type: "uuid", nullable: false)
                 },
@@ -1809,6 +2147,12 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         principalTable: "Accounts",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_SchoolProjectTeamMembers_Accounts_StudentId1",
+                        column: x => x.StudentId1,
+                        principalTable: "Accounts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_SchoolProjectTeamMembers_SchoolProjectTeams_SchoolProjectTe~",
                         column: x => x.SchoolProjectTeamId,
@@ -1850,13 +2194,6 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 columns: new[] { "Staff_CompanyId", "IsActive" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_Accounts_Staff_LinkedUserId",
-                table: "Accounts",
-                column: "Staff_LinkedUserId",
-                unique: true,
-                filter: "(\"Discriminator\" IN ('Staff', 'Student', 'Teacher') AND \"IsActive\" = TRUE) OR (\"Discriminator\" IN ('AdminCompany', 'AdminSchool') AND \"Status\" = 0)");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_Accounts_Staff_LinkedUserId_IsActive",
                 table: "Accounts",
                 columns: new[] { "Staff_LinkedUserId", "IsActive" });
@@ -1882,16 +2219,15 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 columns: new[] { "Teacher_SchoolId", "Teacher_IsActive" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_Accounts_User_Email",
-                table: "Accounts",
-                column: "Profile_Email6",
-                unique: true,
-                filter: "\"Discriminator\" = 'User'");
+                name: "IX_AdminCategories_Name",
+                table: "AdminCategories",
+                column: "Name",
+                unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_audit_trails_EntityName",
-                table: "audit_trails",
-                column: "EntityName");
+                name: "IX_AdminWorkflows_Category_Status_DueAtUtc",
+                table: "AdminWorkflows",
+                columns: new[] { "Category", "Status", "DueAtUtc" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_audit_trails_EntityName_PrimaryKey",
@@ -1902,6 +2238,11 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 name: "IX_audit_trails_UserId_DateUtc",
                 table: "audit_trails",
                 columns: new[] { "UserId", "DateUtc" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_audit_trails_UserId1",
+                table: "audit_trails",
+                column: "UserId1");
 
             migrationBuilder.CreateIndex(
                 name: "IX_AuditLogs_ActorAccountId_CreatedAtUtc",
@@ -1933,6 +2274,11 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 name: "IX_ChatMembers_AccountId",
                 table: "ChatMembers",
                 column: "AccountId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ChatMembers_AccountId1",
+                table: "ChatMembers",
+                column: "AccountId1");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Companies_Email",
@@ -1972,6 +2318,11 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 column: "SenderCompanyId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_CompanyFinancialEntries_CompanyId_EntryType_OccurredAtUtc",
+                table: "CompanyFinancialEntries",
+                columns: new[] { "CompanyId", "EntryType", "OccurredAtUtc" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_CompanySkillReflectionRequests_AssignedTestPaperId",
                 table: "CompanySkillReflectionRequests",
                 column: "AssignedTestPaperId");
@@ -1980,13 +2331,6 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 name: "IX_CompanySkillReflectionRequests_CompanyId_RequestStatus",
                 table: "CompanySkillReflectionRequests",
                 columns: new[] { "CompanyId", "RequestStatus" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_CompanySkillReflectionRequests_CompanyId_StaffAccountId_Ski~",
-                table: "CompanySkillReflectionRequests",
-                columns: new[] { "CompanyId", "StaffAccountId", "SkillId" },
-                unique: true,
-                filter: "\"RequestStatus\" IN (0, 1)");
 
             migrationBuilder.CreateIndex(
                 name: "IX_CompanySkillReflectionRequests_ProjectId",
@@ -2019,10 +2363,9 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 column: "VerificationSubmissionId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_CourseOfferingEnrollments_CourseOfferingId_StudentId",
+                name: "IX_CourseOfferingEnrollments_CourseOfferingId",
                 table: "CourseOfferingEnrollments",
-                columns: new[] { "CourseOfferingId", "StudentId" },
-                unique: true);
+                column: "CourseOfferingId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_CourseOfferingEnrollments_StudentId",
@@ -2030,14 +2373,19 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 column: "StudentId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_CourseOfferingEnrollments_StudentId1",
+                table: "CourseOfferingEnrollments",
+                column: "StudentId1");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_CourseOfferings_CourseId",
                 table: "CourseOfferings",
                 column: "CourseId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_CourseOfferings_SchoolId_TeacherId",
+                name: "IX_CourseOfferings_SchoolId",
                 table: "CourseOfferings",
-                columns: new[] { "SchoolId", "TeacherId" });
+                column: "SchoolId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_CourseOfferings_TeacherId",
@@ -2060,6 +2408,11 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 column: "StudentId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_CourseStudents_StudentId1",
+                table: "CourseStudents",
+                column: "StudentId1");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_ExchangeContracts_PartyAAccountId_PartyBAccountId",
                 table: "ExchangeContracts",
                 columns: new[] { "PartyAAccountId", "PartyBAccountId" });
@@ -2073,13 +2426,6 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 name: "IX_ExchangeContracts_ProjectId_ContractStatus",
                 table: "ExchangeContracts",
                 columns: new[] { "ProjectId", "ContractStatus" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Invoices_ExchangeFee_SourceRefId",
-                table: "Invoices",
-                column: "SourceRefId",
-                unique: true,
-                filter: "\"SourceType\" = 0");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Invoices_SourceRefId_InvoiceStatus",
@@ -2111,6 +2457,11 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 name: "IX_JobPostingSkills_SkillId",
                 table: "JobPostingSkills",
                 column: "SkillId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_JobPostingSkills_SkillId1",
+                table: "JobPostingSkills",
+                column: "SkillId1");
 
             migrationBuilder.CreateIndex(
                 name: "IX_LocalProjectWorkspaces_AccountId",
@@ -2170,20 +2521,34 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_ProjectCourses_CourseId",
-                table: "ProjectCourses",
+                name: "IX_ProjectCourse_CourseId",
+                table: "ProjectCourse",
                 column: "CourseId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ProjectEnvironments_CurrentRevisionId",
-                table: "ProjectEnvironments",
+                name: "IX_ProjectCourse_ProjectId1",
+                table: "ProjectCourse",
+                column: "ProjectId1");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ProjectEnvironment_CurrentRevisionId",
+                table: "ProjectEnvironment",
                 column: "CurrentRevisionId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ProjectEnvironments_RepositoryId_Environment",
-                table: "ProjectEnvironments",
-                columns: new[] { "RepositoryId", "Environment" },
-                unique: true);
+                name: "IX_ProjectEnvironment_CurrentRevisionId1",
+                table: "ProjectEnvironment",
+                column: "CurrentRevisionId1");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ProjectEnvironment_RepositoryId",
+                table: "ProjectEnvironment",
+                column: "RepositoryId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ProjectEnvironment_RepositoryId1",
+                table: "ProjectEnvironment",
+                column: "RepositoryId1");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ProjectMembers_AccountId",
@@ -2191,11 +2556,14 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 column: "AccountId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ProjectMembers_ActiveProject_Account",
+                name: "IX_ProjectMembers_ProjectId",
                 table: "ProjectMembers",
-                columns: new[] { "ProjectId", "AccountId" },
-                unique: true,
-                filter: "\"LeftAt\" IS NULL");
+                column: "ProjectId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ProjectMembers_ProjectId1",
+                table: "ProjectMembers",
+                column: "ProjectId1");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ProjectMilestone_ProjectId",
@@ -2203,9 +2571,24 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 column: "ProjectId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ProjectMilestoneRequirement_ProjectMilestoneId",
+                name: "IX_ProjectMilestone_ProjectId1",
+                table: "ProjectMilestone",
+                column: "ProjectId1");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ProjectMilestoneRequirement_AssigneeAccountId",
                 table: "ProjectMilestoneRequirement",
-                column: "ProjectMilestoneId");
+                column: "AssigneeAccountId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ProjectMilestoneRequirement_AssigneeAccountId1",
+                table: "ProjectMilestoneRequirement",
+                column: "AssigneeAccountId1");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ProjectMilestoneRequirement_MilestoneId",
+                table: "ProjectMilestoneRequirement",
+                column: "MilestoneId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_ProjectRepositories_ProjectId",
@@ -2249,9 +2632,14 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 columns: new[] { "OwningEntityId", "SourceType", "ProjectStatus" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_RelatedSkills_SkillId",
-                table: "RelatedSkills",
+                name: "IX_RelatedSkill_SkillId",
+                table: "RelatedSkill",
                 column: "SkillId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_RelatedSkill_SkillOwnerId1",
+                table: "RelatedSkill",
+                column: "SkillOwnerId1");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Reviews_ReviewerAccountId",
@@ -2264,10 +2652,9 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 columns: new[] { "TargetType", "TargetRefId" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_RevisionFileEntries_RevisionId_Path",
+                name: "IX_RevisionFileEntries_RevisionId",
                 table: "RevisionFileEntries",
-                columns: new[] { "RevisionId", "Path" },
-                unique: true);
+                column: "RevisionId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_RevisionPromotions_RepositoryId",
@@ -2290,9 +2677,59 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 column: "ReviewerAccountId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_RevisionReviews_RevisionId_ReviewerAccountId",
+                name: "IX_RevisionReviews_RevisionId",
                 table: "RevisionReviews",
-                columns: new[] { "RevisionId", "ReviewerAccountId" },
+                column: "RevisionId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ScheduleEntries_CompanyId",
+                table: "ScheduleEntries",
+                column: "CompanyId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ScheduleEntries_OwnerAccountId_StartsAtUtc_EndsAtUtc",
+                table: "ScheduleEntries",
+                columns: new[] { "OwnerAccountId", "StartsAtUtc", "EndsAtUtc" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ScheduleEntries_SchoolId",
+                table: "ScheduleEntries",
+                column: "SchoolId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SchoolClasses_SchoolId_Name",
+                table: "SchoolClasses",
+                columns: new[] { "SchoolId", "Name" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SchoolClasses_TeacherId",
+                table: "SchoolClasses",
+                column: "TeacherId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SchoolClassMember_SchoolClassEntityId",
+                table: "SchoolClassMember",
+                column: "SchoolClassEntityId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SchoolClassMember_SchoolClassId",
+                table: "SchoolClassMember",
+                column: "SchoolClassId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SchoolClassMember_StudentId",
+                table: "SchoolClassMember",
+                column: "StudentId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SchoolClassMember_StudentId1",
+                table: "SchoolClassMember",
+                column: "StudentId1");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SchoolDepartments_SchoolId_Name",
+                table: "SchoolDepartments",
+                columns: new[] { "SchoolId", "Name" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
@@ -2304,6 +2741,16 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 name: "IX_SchoolProjectTeamMembers_StudentId",
                 table: "SchoolProjectTeamMembers",
                 column: "StudentId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SchoolProjectTeamMembers_StudentId1",
+                table: "SchoolProjectTeamMembers",
+                column: "StudentId1");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SchoolProjectTeams_LeaderStudentId",
+                table: "SchoolProjectTeams",
+                column: "LeaderStudentId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_SchoolProjectTeams_TopicId",
@@ -2420,22 +2867,24 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_StorageFiles_CurrentVersion",
+                name: "IX_StorageFiles_RepositoryId",
                 table: "StorageFiles",
-                columns: new[] { "RepositoryId", "Environment", "LocalFileId" },
-                unique: true,
-                filter: "\"IsHidden\" = FALSE");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_StorageFiles_RepositoryId_Environment_LocalFileId_Version",
-                table: "StorageFiles",
-                columns: new[] { "RepositoryId", "Environment", "LocalFileId", "Version" },
-                unique: true);
+                column: "RepositoryId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_StorageFiles_UploadedByAccountId",
                 table: "StorageFiles",
                 column: "UploadedByAccountId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_StudentEvaluations_EvaluatorAccountId",
+                table: "StudentEvaluations",
+                column: "EvaluatorAccountId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_StudentEvaluations_StudentId_EvaluatorAccountId_EvaluatedAt~",
+                table: "StudentEvaluations",
+                columns: new[] { "StudentId", "EvaluatorAccountId", "EvaluatedAtUtc" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_StudentNominations_CreatedByAccountId",
@@ -2468,9 +2917,19 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 column: "QuestionId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_SubmissionAnswer_QuestionId1",
+                table: "SubmissionAnswer",
+                column: "QuestionId1");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_SubmissionAnswer_SubmissionId",
                 table: "SubmissionAnswer",
                 column: "SubmissionId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_SubmissionAnswer_SubmissionId1",
+                table: "SubmissionAnswer",
+                column: "SubmissionId1");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Submissions_TestPaperId_UserId",
@@ -2488,8 +2947,8 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 columns: new[] { "OwnerType", "OwnerId" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_TestQuestions_TestPaperId",
-                table: "TestQuestions",
+                name: "IX_TestQuestion_TestPaperId",
+                table: "TestQuestion",
                 column: "TestPaperId");
 
             migrationBuilder.CreateIndex(
@@ -2498,9 +2957,24 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 column: "AccountId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_UserSkillEndorsements_AccountId1",
+                table: "UserSkillEndorsements",
+                column: "AccountId1");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_UserSkillRecords_SkillId",
                 table: "UserSkillRecords",
                 column: "SkillId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_UserSkillRecords_SkillId1",
+                table: "UserSkillRecords",
+                column: "SkillId1");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_UserSkillRecords_SkillProfileId1",
+                table: "UserSkillRecords",
+                column: "SkillProfileId1");
 
             migrationBuilder.AddForeignKey(
                 name: "FK_Accounts_Companies_CompanyId",
@@ -2508,7 +2982,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 column: "CompanyId",
                 principalTable: "Companies",
                 principalColumn: "Id",
-                onDelete: ReferentialAction.Restrict);
+                onDelete: ReferentialAction.Cascade);
 
             migrationBuilder.AddForeignKey(
                 name: "FK_Accounts_Companies_Staff_CompanyId",
@@ -2516,7 +2990,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 column: "Staff_CompanyId",
                 principalTable: "Companies",
                 principalColumn: "Id",
-                onDelete: ReferentialAction.Restrict);
+                onDelete: ReferentialAction.Cascade);
 
             migrationBuilder.AddForeignKey(
                 name: "FK_Accounts_Schools_SchoolId",
@@ -2524,7 +2998,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 column: "SchoolId",
                 principalTable: "Schools",
                 principalColumn: "Id",
-                onDelete: ReferentialAction.Restrict);
+                onDelete: ReferentialAction.Cascade);
 
             migrationBuilder.AddForeignKey(
                 name: "FK_Accounts_Schools_Student_SchoolId",
@@ -2532,7 +3006,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 column: "Student_SchoolId",
                 principalTable: "Schools",
                 principalColumn: "Id",
-                onDelete: ReferentialAction.Restrict);
+                onDelete: ReferentialAction.Cascade);
 
             migrationBuilder.AddForeignKey(
                 name: "FK_Accounts_Schools_Teacher_SchoolId",
@@ -2540,7 +3014,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 column: "Teacher_SchoolId",
                 principalTable: "Schools",
                 principalColumn: "Id",
-                onDelete: ReferentialAction.Restrict);
+                onDelete: ReferentialAction.Cascade);
         }
 
         /// <inheritdoc />
@@ -2567,6 +3041,12 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 table: "Accounts");
 
             migrationBuilder.DropTable(
+                name: "AdminCategories");
+
+            migrationBuilder.DropTable(
+                name: "AdminWorkflows");
+
+            migrationBuilder.DropTable(
                 name: "audit_trails");
 
             migrationBuilder.DropTable(
@@ -2580,6 +3060,9 @@ namespace TaskMind.InfrastructorLayer.Migrations
 
             migrationBuilder.DropTable(
                 name: "CompanyCollaborationRequests");
+
+            migrationBuilder.DropTable(
+                name: "CompanyFinancialEntries");
 
             migrationBuilder.DropTable(
                 name: "CompanySkillReflectionRequests");
@@ -2615,10 +3098,10 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 name: "OrganizationInvitations");
 
             migrationBuilder.DropTable(
-                name: "ProjectCourses");
+                name: "ProjectCourse");
 
             migrationBuilder.DropTable(
-                name: "ProjectEnvironments");
+                name: "ProjectEnvironment");
 
             migrationBuilder.DropTable(
                 name: "ProjectMembers");
@@ -2627,7 +3110,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 name: "ProjectMilestoneRequirement");
 
             migrationBuilder.DropTable(
-                name: "RelatedSkills");
+                name: "RelatedSkill");
 
             migrationBuilder.DropTable(
                 name: "Reviews");
@@ -2640,6 +3123,15 @@ namespace TaskMind.InfrastructorLayer.Migrations
 
             migrationBuilder.DropTable(
                 name: "RevisionReviews");
+
+            migrationBuilder.DropTable(
+                name: "ScheduleEntries");
+
+            migrationBuilder.DropTable(
+                name: "SchoolClassMember");
+
+            migrationBuilder.DropTable(
+                name: "SchoolDepartments");
 
             migrationBuilder.DropTable(
                 name: "SchoolProjectTeamMembers");
@@ -2655,6 +3147,9 @@ namespace TaskMind.InfrastructorLayer.Migrations
 
             migrationBuilder.DropTable(
                 name: "StorageFiles");
+
+            migrationBuilder.DropTable(
+                name: "StudentEvaluations");
 
             migrationBuilder.DropTable(
                 name: "StudentNominations");
@@ -2681,6 +3176,9 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 name: "ProjectRevisions");
 
             migrationBuilder.DropTable(
+                name: "SchoolClasses");
+
+            migrationBuilder.DropTable(
                 name: "SchoolProjectTeams");
 
             migrationBuilder.DropTable(
@@ -2690,7 +3188,7 @@ namespace TaskMind.InfrastructorLayer.Migrations
                 name: "Submissions");
 
             migrationBuilder.DropTable(
-                name: "TestQuestions");
+                name: "TestQuestion");
 
             migrationBuilder.DropTable(
                 name: "UserSkillRecords");

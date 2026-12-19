@@ -15,6 +15,8 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     public class AuditLog : AggregateRoot
     {
         public Guid ActorAccountId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(ActorAccountId))]
+        public Account ActorAccount { get; private set; } = null!;
 
         /// <summary>Ví dụ: RoleChanged, Approved, PaymentIssued.</summary>
         public string Action { get; private set; } = string.Empty;

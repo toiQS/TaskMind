@@ -8,6 +8,8 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities;
 public sealed class SchoolDepartment : AggregateRoot
 {
     public Guid SchoolId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SchoolId))]
+    public School School { get; private set; } = null!;
     public string Description { get; private set; } = string.Empty;
 
     private SchoolDepartment() { }

@@ -106,7 +106,11 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
 
     public class TestQuestion
     {
+        [System.ComponentModel.DataAnnotations.Key]
         public Guid Id { get; private set; } = Guid.NewGuid();
+        public Guid TestPaperId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(TestPaperId))]
+        public TestPaper TestPaper { get; private set; } = null!;
         public string Prompt { get; private set; } = string.Empty;
         public string Option0 { get; private set; } = string.Empty;
         public string Option1 { get; private set; } = string.Empty;
@@ -115,6 +119,7 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
         public int CorrectOptionIndex { get; private set; }
         public decimal Points { get; private set; }
 
+        [System.ComponentModel.DataAnnotations.Schema.NotMapped]
         public IReadOnlyCollection<string> Options =>
             new[] { Option0, Option1, Option2, Option3 };
 

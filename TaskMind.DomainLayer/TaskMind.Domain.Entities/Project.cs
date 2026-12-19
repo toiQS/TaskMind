@@ -327,10 +327,15 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
             accountId != Guid.Empty && _members.Any(member => member.AccountId == accountId && member.IsActive);
     }
 
+    [Microsoft.EntityFrameworkCore.PrimaryKey(nameof(ProjectId), nameof(CourseId))]
     public sealed class ProjectCourse
     {
         public Guid ProjectId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(ProjectId))]
+        public Project Project { get; private set; } = null!;
         public Guid CourseId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(CourseId))]
+        public Course Course { get; private set; } = null!;
 
         private ProjectCourse() { }
 

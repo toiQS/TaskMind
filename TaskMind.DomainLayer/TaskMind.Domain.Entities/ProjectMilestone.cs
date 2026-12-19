@@ -4,8 +4,11 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
 public sealed class ProjectMilestone
 {
+    [System.ComponentModel.DataAnnotations.Key]
     public Guid Id { get; private set; } = Guid.NewGuid();
     public Guid ProjectId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(ProjectId))]
+    public Project Project { get; private set; } = null!;
     public string Title { get; private set; } = string.Empty;
     public DateTimeOffset? DueAtUtc { get; private set; }
 
@@ -98,11 +101,14 @@ public sealed record ProjectMilestoneRequirementInput(
 
 public sealed class ProjectMilestoneRequirement
 {
+    [System.ComponentModel.DataAnnotations.Key]
     public Guid Id { get; private set; } = Guid.NewGuid();
     public Guid MilestoneId { get; private set; }
     public string Title { get; private set; } = string.Empty;
     public int Weight { get; private set; }
     public Guid? AssigneeAccountId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(AssigneeAccountId))]
+    public Account? AssigneeAccount { get; private set; }
     public bool IsCompleted { get; private set; }
 
     private ProjectMilestoneRequirement() { }

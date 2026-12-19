@@ -28,7 +28,10 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     public class Staff : Account
     {
         public Guid LinkedUserId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(LinkedUserId))]
+        public User LinkedUser { get; private set; } = null!;
         public Guid CompanyId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(CompanyId))]
         public virtual Company Company { get; private set; } = default!;
         public bool IsActive { get; private set; } = true;
         public bool CanManageRecruitment { get; private set; }

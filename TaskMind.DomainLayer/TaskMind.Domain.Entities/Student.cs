@@ -20,9 +20,12 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     public class Student : Account
     {
         public Guid SchoolId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SchoolId))]
         public virtual School School { get; private set; } = default!;
 
         public Guid LinkedUserId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(LinkedUserId))]
+        public User LinkedUser { get; private set; } = null!;
         public bool IsActive { get; private set; } = true;
 
         /// <summary>Thời điểm rời cơ sở đào tạo — đóng băng vĩnh viễn bản ghi này (mục 2.1.1). [MỚI - v2.1]</summary>

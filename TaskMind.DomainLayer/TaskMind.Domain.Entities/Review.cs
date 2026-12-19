@@ -14,6 +14,8 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
         public ReviewTargetType TargetType { get; private set; }
         public Guid TargetRefId { get; private set; }
         public Guid ReviewerAccountId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(ReviewerAccountId))]
+        public Account ReviewerAccount { get; private set; } = null!;
         public int Rating { get; private set; }
         public string Comment { get; private set; } = string.Empty;
         public DateTime CreatedAtUtc { get; private set; } = DateTime.UtcNow;

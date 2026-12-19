@@ -83,9 +83,13 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
             return messageResult;
         }
 
+        [Microsoft.EntityFrameworkCore.PrimaryKey(nameof(ChatId), nameof(AccountId))]
         public sealed class ChatMember
         {
+            public Guid ChatId { get; private set; }
             public Guid AccountId { get; private set; }
+            [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(AccountId))]
+            public Account Account { get; private set; } = null!;
 
             private ChatMember() { }
 

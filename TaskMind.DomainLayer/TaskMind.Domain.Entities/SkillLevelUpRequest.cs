@@ -18,15 +18,23 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     public class SkillLevelUpRequest : AggregateRoot
     {
         public Guid UserId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(UserId))]
+        public User User { get; private set; } = null!;
         public Guid SkillId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SkillId))]
+        public Skill Skill { get; private set; } = null!;
         public SkillLevel CurrentLevel { get; private set; }
         public Guid? ApproverAccountId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(ApproverAccountId))]
+        public Account? ApproverAccount { get; private set; }
 
         /// <summary>Phương thức nâng cấp: Endorsement hay Assessment (mục 4.3.1). [MỚI]</summary>
         public SkillLevelUpMethod RequestType { get; private set; } = SkillLevelUpMethod.Endorsement;
 
         /// <summary>Liên kết tuỳ chọn tới Submission làm bằng chứng, chỉ áp dụng khi RequestType = Assessment. [MỚI]</summary>
         public Guid? SubmissionId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SubmissionId))]
+        public Submission? Submission { get; private set; }
 
         /// <summary>Đặt tên khác "Status" để không che khuất EntityBase.Status (EntityStatus).</summary>
         public SkillLevelUpRequestStatus RequestStatus { get; private set; } = SkillLevelUpRequestStatus.PendingEndorsement;

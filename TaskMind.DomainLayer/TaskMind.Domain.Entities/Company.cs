@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations.Schema;
 using TaskMind.DomainLayer.TaskMind.Domain.Commons.Cores;
 using TaskMind.DomainLayer.TaskMind.Domain.Commons.ObjectValues;
 using TaskMind.DomainLayer.TaskMind.Domain.Commons.Result;
@@ -33,6 +34,8 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
         /// nào biết phải cấp tài khoản AdminCompany cho User nào — dẫn tới luồng 7.3.1 bị đứt đoạn.
         /// </summary>
         public Guid RequestedByUserId { get; private set; }
+        [ForeignKey(nameof(RequestedByUserId))]
+        public User RequestedByUser { get; private set; } = null!;
 
         private Company() { }
 

@@ -9,10 +9,13 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     public class AdminCompany : Account
     {
         public Guid CompanyId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(CompanyId))]
         public virtual Company Company { get; private set; } = default!;
 
         /// <summary>Trỏ về tài khoản User gốc đã đăng ký thành lập công ty (mục 2.1, 4.1.1).</summary>
         public Guid LinkedUserId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(LinkedUserId))]
+        public User LinkedUser { get; private set; } = null!;
 
         private AdminCompany(Guid companyId, Guid linkedUserId) : base()
         {

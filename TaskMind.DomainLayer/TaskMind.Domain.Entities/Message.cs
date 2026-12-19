@@ -11,7 +11,11 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     {
         public Guid Id { get; private set; } = Guid.NewGuid();
         public Guid ChatId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(ChatId))]
+        public Chat Chat { get; private set; } = null!;
         public Guid SenderAccountId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SenderAccountId))]
+        public Account SenderAccount { get; private set; } = null!;
         public string Content { get; private set; } = string.Empty;
 
         /// <summary>Active = đã gửi bình thường; Deleted = đã thu hồi.</summary>

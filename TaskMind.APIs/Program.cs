@@ -42,7 +42,7 @@ jwtOptions.Validate();
 builder.Services.AddDataProtection()
     .SetApplicationName("TaskMind");
 
-builder.Services.Handler();
+//builder.Services.Handler();
 
 builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<IApplicationDbContext>(

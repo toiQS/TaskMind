@@ -9,10 +9,20 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities;
 public sealed class StudentNomination : AggregateRoot
 {
     public Guid SchoolId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SchoolId))]
+    public School School { get; private set; } = null!;
     public Guid StudentId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(StudentId))]
+    public Student Student { get; private set; } = null!;
     public Guid? TeacherId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(TeacherId))]
+    public Teacher? Teacher { get; private set; }
     public Guid? TargetCompanyId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(TargetCompanyId))]
+    public Company? TargetCompany { get; private set; }
     public Guid CreatedByAccountId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(CreatedByAccountId))]
+    public Account CreatedByAccount { get; private set; } = null!;
     public string TargetPosition { get; private set; } = string.Empty;
     public string Skills { get; private set; } = string.Empty;
     public string Achievement { get; private set; } = string.Empty;
@@ -114,8 +124,14 @@ public sealed class StudentNomination : AggregateRoot
 public sealed class CompanyCollaborationRequest : AggregateRoot
 {
     public Guid SenderCompanyId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SenderCompanyId))]
+    public Company SenderCompany { get; private set; } = null!;
     public Guid RecipientCompanyId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(RecipientCompanyId))]
+    public Company RecipientCompany { get; private set; } = null!;
     public Guid? ProjectId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(ProjectId))]
+    public Project? Project { get; private set; }
     public CompanyCollaborationType Type { get; private set; }
     public CompanyCollaborationStatus WorkflowStatus { get; private set; }
     public string Title { get; private set; } = string.Empty;

@@ -7,8 +7,14 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities;
 public sealed class CourseOffering : AggregateRoot
 {
     public Guid CourseId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(CourseId))]
+    public Course Course { get; private set; } = null!;
     public Guid SchoolId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SchoolId))]
+    public School School { get; private set; } = null!;
     public Guid TeacherId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(TeacherId))]
+    public Teacher Teacher { get; private set; } = null!;
     public CourseScheduleDays ScheduleDays { get; private set; }
     public TimeOnly StartTime { get; private set; }
     public TimeOnly EndTime { get; private set; }
@@ -145,6 +151,8 @@ public sealed class CourseOfferingEnrollment
     public Guid Id { get; private set; } = Guid.NewGuid();
     public Guid CourseOfferingId { get; private set; }
     public Guid StudentId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(StudentId))]
+    public Student Student { get; private set; } = null!;
 
     private CourseOfferingEnrollment() { }
 

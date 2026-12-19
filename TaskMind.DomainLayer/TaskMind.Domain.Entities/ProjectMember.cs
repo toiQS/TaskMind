@@ -10,7 +10,12 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     public class ProjectMember
     {
         public Guid Id { get; private set; } = Guid.NewGuid();
+        public Guid ProjectId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(ProjectId))]
+        public Project Project { get; private set; } = null!;
         public Guid AccountId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(AccountId))]
+        public Account Account { get; private set; } = null!;
         public ProjectRole Role { get; private set; }
         public DateTime JoinedAt { get; private set; }
         public DateTime? LeftAt { get; private set; }

@@ -23,6 +23,8 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     public class JobPosting : AggregateRoot
     {
         public Guid CompanyId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(CompanyId))]
+        public Company Company { get; private set; } = null!;
         public string Title { get; private set; } = string.Empty;
         public string Description { get; private set; } = string.Empty;
         public string Location { get; private set; } = string.Empty;
@@ -201,9 +203,13 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
         private static bool IsValidSalary(decimal amount) =>
             amount > 0 && amount == decimal.Truncate(amount);
 
+        [Microsoft.EntityFrameworkCore.PrimaryKey(nameof(JobPostingId), nameof(SkillId))]
         public sealed class JobPostingSkill
         {
+            public Guid JobPostingId { get; private set; }
             public Guid SkillId { get; private set; }
+            [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SkillId))]
+            public Skill Skill { get; private set; } = null!;
 
             private JobPostingSkill() { }
 

@@ -10,7 +10,11 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     public class Submission : AggregateRoot
     {
         public Guid TestPaperId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(TestPaperId))]
+        public TestPaper TestPaper { get; private set; } = null!;
         public Guid UserId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(UserId))]
+        public Account User { get; private set; } = null!;
         public decimal? Score { get; private set; }
         public DateTime? SubmittedAtUtc { get; private set; }
         public bool IsGraded => Score.HasValue;
@@ -113,8 +117,14 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
 
     public class SubmissionAnswer
     {
+        [System.ComponentModel.DataAnnotations.Key]
         public Guid Id { get; private set; } = Guid.NewGuid();
+        public Guid SubmissionId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SubmissionId))]
+        public Submission Submission { get; private set; } = null!;
         public Guid QuestionId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(QuestionId))]
+        public TestQuestion Question { get; private set; } = null!;
         public int SelectedOptionIndex { get; private set; }
 
         private SubmissionAnswer() { }

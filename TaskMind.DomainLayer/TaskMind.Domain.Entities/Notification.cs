@@ -12,6 +12,8 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     public class Notification : AggregateRoot
     {
         public Guid RecipientAccountId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(RecipientAccountId))]
+        public Account RecipientAccount { get; private set; } = null!;
         public string Title { get; private set; } = string.Empty;
         public string Message { get; private set; } = string.Empty;
         public NotificationType Type { get; private set; } = NotificationType.System;

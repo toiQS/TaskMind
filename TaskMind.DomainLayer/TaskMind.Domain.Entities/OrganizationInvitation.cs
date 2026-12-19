@@ -11,7 +11,11 @@ public sealed class OrganizationInvitation : AggregateRoot
 {
     public Guid OrganizationId { get; private set; }
     public Guid InvitedUserId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(InvitedUserId))]
+    public Account InvitedUser { get; private set; } = null!;
     public Guid InvitedByAccountId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(InvitedByAccountId))]
+    public Account InvitedByAccount { get; private set; } = null!;
     public string Email { get; private set; } = string.Empty;
     public string TokenHash { get; private set; } = string.Empty;
     public OrganizationMemberType MemberType { get; private set; }

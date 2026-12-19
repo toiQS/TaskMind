@@ -20,6 +20,8 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities;
 public sealed class ProjectRepository : AggregateRoot
 {
     public Guid ProjectId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(ProjectId))]
+    public Project Project { get; private set; } = null!;
     public ProjectStorageProvider StorageProvider { get; private set; }
     public string StorageRootRef { get; private set; } = string.Empty;
     private readonly List<ProjectEnvironment> _environments = new();
@@ -91,8 +93,13 @@ public sealed class ProjectRepository : AggregateRoot
 public sealed class ProjectEnvironment
 {
     public Guid Id { get; private set; } = Guid.NewGuid();
+    public Guid RepositoryId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(RepositoryId))]
+    public ProjectRepository Repository { get; private set; } = null!;
     public ProjectEnvironmentType Environment { get; private set; }
     public Guid? CurrentRevisionId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(CurrentRevisionId))]
+    public ProjectRevision? CurrentRevision { get; private set; }
 
     private ProjectEnvironment() { }
     private ProjectEnvironment(ProjectEnvironmentType environment) => Environment = environment;
@@ -110,14 +117,24 @@ public sealed class ProjectEnvironment
 public sealed class ProjectRevision : AggregateRoot
 {
     public Guid RepositoryId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(RepositoryId))]
+    public ProjectRepository Repository { get; private set; } = null!;
     public Guid ProjectId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(ProjectId))]
+    public Project Project { get; private set; } = null!;
     public Guid? ParentRevisionId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(ParentRevisionId))]
+    public ProjectRevision? ParentRevision { get; private set; }
     public string ManifestHash { get; private set; } = string.Empty;
     public string Message { get; private set; } = string.Empty;
     public Guid AuthorAccountId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(AuthorAccountId))]
+    public Account AuthorAccount { get; private set; } = null!;
     public bool IsRedacted { get; private set; }
     public string? RedactionReason { get; private set; }
     public Guid? RedactedByAccountId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(RedactedByAccountId))]
+    public Account? RedactedByAccount { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; private set; } = DateTimeOffset.UtcNow;
 
     private readonly List<RevisionFileEntry> _files = new();
@@ -306,10 +323,16 @@ public sealed class RevisionReview
 public sealed class LocalProjectWorkspace : AggregateRoot
 {
     public Guid RepositoryId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(RepositoryId))]
+    public ProjectRepository Repository { get; private set; } = null!;
     public Guid AccountId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(AccountId))]
+    public Account Account { get; private set; } = null!;
     public string DeviceName { get; private set; } = string.Empty;
     public ProjectEnvironmentType Environment { get; private set; }
     public Guid? BaseRevisionId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(BaseRevisionId))]
+    public ProjectRevision? BaseRevision { get; private set; }
     public LocalWorkspaceStatus WorkspaceStatus { get; private set; }
     public DateTimeOffset LastSyncedAtUtc { get; private set; }
 
@@ -394,7 +417,11 @@ public class StorageFile
     public string Description { get; private set; } = string.Empty;
     public ProjectEnvironmentType Environment { get; private set; }
     public Guid? UploadedByAccountId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(UploadedByAccountId))]
+    public Account? UploadedByAccount { get; private set; }
     public Guid RepositoryId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(RepositoryId))]
+    public ProjectRepository Repository { get; private set; } = null!;
     public bool IsHidden { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; private set; } = DateTimeOffset.UtcNow;
 
@@ -506,8 +533,14 @@ public class StorageFile
 public sealed class RevisionPromotion : AggregateRoot
 {
     public Guid RepositoryId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(RepositoryId))]
+    public ProjectRepository Repository { get; private set; } = null!;
     public Guid RevisionId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(RevisionId))]
+    public ProjectRevision Revision { get; private set; } = null!;
     public Guid ResponsibleAccountId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(ResponsibleAccountId))]
+    public Account ResponsibleAccount { get; private set; } = null!;
     public ProjectEnvironmentType Environment { get; private set; }
     public DateTimeOffset PromotedAtUtc { get; private set; } = DateTimeOffset.UtcNow;
 

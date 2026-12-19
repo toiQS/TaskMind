@@ -14,7 +14,11 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     public class Course : AggregateRoot
     {
         public Guid TeacherId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(TeacherId))]
+        public Teacher Teacher { get; private set; } = null!;
         public Guid SchoolId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SchoolId))]
+        public School School { get; private set; } = null!;
 
         private readonly List<CourseStudent> _students = new();
         public IReadOnlyCollection<CourseStudent> Students => _students.AsReadOnly();
@@ -86,6 +90,8 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     public sealed class CourseStudent
     {
         public Guid StudentId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(StudentId))]
+        public Student Student { get; private set; } = null!;
 
         private CourseStudent() { }
 

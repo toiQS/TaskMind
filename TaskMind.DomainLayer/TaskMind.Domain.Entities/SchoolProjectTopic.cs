@@ -9,8 +9,14 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities;
 public sealed class SchoolProjectTopic : AggregateRoot
 {
     public Guid SchoolId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SchoolId))]
+    public School School { get; private set; } = null!;
     public Guid CourseId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(CourseId))]
+    public Course Course { get; private set; } = null!;
     public Guid TeacherId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(TeacherId))]
+    public Teacher Teacher { get; private set; } = null!;
     public string Title { get; private set; } = string.Empty;
     public string Description { get; private set; } = string.Empty;
     public int MaxTeamSize { get; private set; }
@@ -125,6 +131,8 @@ public sealed class SchoolProjectTeam
     public Guid Id { get; private set; } = Guid.NewGuid();
     public Guid TopicId { get; private set; }
     public Guid LeaderStudentId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(LeaderStudentId))]
+    public Student LeaderStudent { get; private set; } = null!;
     public string LeaderCode { get; private set; } = string.Empty;
     public string LeaderName { get; private set; } = string.Empty;
     public DateTimeOffset SubmittedAtUtc { get; private set; }
@@ -177,6 +185,8 @@ public sealed class SchoolProjectTeamMember
 {
     public Guid Id { get; private set; } = Guid.NewGuid();
     public Guid StudentId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(StudentId))]
+    public Student Student { get; private set; } = null!;
     public bool IsLeader { get; private set; }
 
     private SchoolProjectTeamMember() { }

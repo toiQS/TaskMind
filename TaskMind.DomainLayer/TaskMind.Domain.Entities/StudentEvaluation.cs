@@ -9,7 +9,11 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities;
 public sealed class StudentEvaluation : AggregateRoot
 {
     public Guid StudentId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(StudentId))]
+    public Student Student { get; private set; } = null!;
     public Guid EvaluatorAccountId { get; private set; }
+    [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(EvaluatorAccountId))]
+    public Account EvaluatorAccount { get; private set; } = null!;
     public string Title { get; private set; } = string.Empty;
     public decimal Score { get; private set; }
     public string Comment { get; private set; } = string.Empty;

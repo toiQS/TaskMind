@@ -18,7 +18,11 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     public class SkillHistoryEntry : AggregateRoot
     {
         public Guid UserId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(UserId))]
+        public User User { get; private set; } = null!;
         public Guid SkillId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SkillId))]
+        public Skill Skill { get; private set; } = null!;
         public SkillChangeSource ChangeSource { get; private set; }
 
         public SkillLevel? LevelBefore { get; private set; }
@@ -27,10 +31,16 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
 
         /// <summary>Tài khoản đứng tên chịu trách nhiệm (User tự yêu cầu, Approver, Project Manager, hoặc Admin company/Admin hệ thống).</summary>
         public Guid ResponsibleAccountId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(ResponsibleAccountId))]
+        public Account ResponsibleAccount { get; private set; } = null!;
 
         /// <summary>Công ty liên quan tại thời điểm đó — null nếu ChangeSource = UserInitiated không gắn công ty cụ thể.</summary>
         public Guid? CompanyId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(CompanyId))]
+        public Company? Company { get; private set; }
         public Guid? ProjectId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(ProjectId))]
+        public Project? Project { get; private set; }
 
         /// <summary>Khoảng thời gian nhân sự thực sự thuộc công ty đó, theo vòng đời tài khoản liên kết (mục 2.1.1).</summary>
         public DateTimeOffset? TenureStartUtc { get; private set; }
@@ -39,6 +49,8 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
         /// <summary>Mô tả/liên kết tham chiếu bằng chứng và kết quả bài kiểm tra xác minh liên quan (nếu có).</summary>
         public string EvidenceDescription { get; private set; } = string.Empty;
         public Guid? RelatedSubmissionId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(RelatedSubmissionId))]
+        public Submission? RelatedSubmission { get; private set; }
 
         /// <summary>SkillLevelUpRequest.Id (mục 4.3.1) hoặc CompanySkillReflectionRequest.Id (mục 4.3.2) đã dẫn tới mục lịch sử này.</summary>
         public Guid? RelatedRequestId { get; private set; }

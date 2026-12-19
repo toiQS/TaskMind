@@ -17,8 +17,14 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     public class ExchangeContract : AuditableAggregateRoot
     {
         public Guid ProjectId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(ProjectId))]
+        public Project Project { get; private set; } = null!;
         public Guid PartyAAccountId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(PartyAAccountId))]
+        public Account PartyAAccount { get; private set; } = null!;
         public Guid PartyBAccountId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(PartyBAccountId))]
+        public Account PartyBAccount { get; private set; } = null!;
         public Money ContractValue { get; private set; } = Money.Of(0);
 
         /// <summary>Hình thức thanh toán: theo cột mốc (Milestone) hoặc trọn gói (FullPackage) - mục 4.15. [MỚI]</summary>

@@ -9,6 +9,8 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     {
         public Guid Id { get; set; }
         public Guid? UserId { get; set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(UserId))]
+        public Account? User { get; set; }
         public string EntityName { get; set; } = null!;
         public string? PrimaryKey { get; set; }
         public TrailType TrailType { get; set; } = default!;

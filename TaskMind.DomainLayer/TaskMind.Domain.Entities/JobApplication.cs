@@ -12,7 +12,11 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     public class JobApplication : AggregateRoot
     {
         public Guid JobPostingId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(JobPostingId))]
+        public JobPosting JobPosting { get; private set; } = null!;
         public Guid UserId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(UserId))]
+        public Account User { get; private set; } = null!;
         public string ResumeReference { get; private set; } = string.Empty;
         public string? CoverLetter { get; private set; }
 

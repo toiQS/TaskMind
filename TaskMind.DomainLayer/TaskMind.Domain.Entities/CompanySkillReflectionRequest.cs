@@ -20,13 +20,21 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     public class CompanySkillReflectionRequest : AggregateRoot
     {
         public Guid CompanyId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(CompanyId))]
+        public Company Company { get; private set; } = null!;
 
         /// <summary>User gốc bị ảnh hưởng — SkillProfile gắn với User, không gắn với từng bản ghi Staff riêng lẻ.</summary>
         public Guid UserId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(UserId))]
+        public User User { get; private set; } = null!;
 
         /// <summary>Bản ghi Staff cụ thể tại thời điểm đề xuất, dùng để xác định chính xác khoảng thời gian công tác (mục 2.1.1, 4.3.3).</summary>
         public Guid StaffAccountId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(StaffAccountId))]
+        public Staff Staff { get; private set; } = null!;
         public Guid SkillId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SkillId))]
+        public Skill Skill { get; private set; } = null!;
         public SkillReflectionType ReflectionType { get; private set; }
 
         /// <summary>Level đề xuất — bắt buộc với Up/Add; null với Down (level mới chỉ xác định sau khi xác minh không đạt).</summary>
@@ -37,6 +45,8 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
 
         /// <summary>Dự án làm căn cứ (công cụ/thư viện đã dùng, hoặc sự việc phát sinh) — tuỳ chọn.</summary>
         public Guid? ProjectId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(ProjectId))]
+        public Project? Project { get; private set; }
 
         /// <summary>
         /// Mô tả/liên kết tham chiếu bằng chứng. (mục 8 - vấn đề mở: hiện chỉ lưu mô tả/link tới nguồn
@@ -49,10 +59,16 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
 
         /// <summary>Người đứng tên chịu trách nhiệm đề xuất: PM của dự án liên quan, hoặc Admin company (mục 4.3.2).</summary>
         public Guid ResponsibleAccountId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(ResponsibleAccountId))]
+        public Account ResponsibleAccount { get; private set; } = null!;
 
         public SkillReflectionStatus RequestStatus { get; private set; }
         public Guid? AssignedTestPaperId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(AssignedTestPaperId))]
+        public TestPaper? AssignedTestPaper { get; private set; }
         public Guid? VerificationSubmissionId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(VerificationSubmissionId))]
+        public Submission? VerificationSubmission { get; private set; }
 
         /// <summary>Level thực tế được áp dụng sau xác minh (Up/Add: = ProposedLevel; Down khi không đạt: thấp hơn một bậc).</summary>
         public SkillLevel? ResultLevel { get; private set; }

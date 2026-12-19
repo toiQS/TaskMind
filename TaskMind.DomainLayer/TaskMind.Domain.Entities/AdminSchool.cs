@@ -9,10 +9,13 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
     public class AdminSchool : Account
     {
         public Guid SchoolId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(SchoolId))]
         public virtual School School { get; private set; } = default!;
 
         /// <summary>Trỏ về tài khoản User gốc đã đăng ký thành lập cơ sở đào tạo (mục 2.1, 4.1.1).</summary>
         public Guid LinkedUserId { get; private set; }
+        [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(LinkedUserId))]
+        public User LinkedUser { get; private set; } = null!;
 
         private AdminSchool(Guid schoolId, Guid linkedUserId) : base()
         {
