@@ -264,23 +264,56 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
             cancellationToken);
 
     /// <summary>
-    ///     Creates a milestone with its due date and description.
-    /// <para>VI: Tạo cột mốc cùng mô tả và hạn hoàn thành.</para>
+    ///     Creates a milestone with its due date. Non-empty descriptions are unsupported by the
+    ///     current project model.
+    /// <para>VI: Tạo cột mốc cùng hạn hoàn thành. Mô hình dự án hiện tại chưa hỗ trợ mô tả.</para>
     /// </summary>
     [HttpPost("projects/{projectId:guid}/milestones")]
     [EndpointSummary("Create project milestone / Tạo cột mốc dự án")]
-    public ActionResult<ApiResult<ProjectMilestoneResult>> CreateMilestone(Guid projectId, [FromBody] ProjectMilestoneRequest request) =>
-        NotImplemented<ProjectMilestoneResult>(nameof(CreateMilestone));
+    public async Task<ActionResult<ApiResult<ProjectMilestoneResult>>> CreateMilestone(
+        Guid projectId, [FromBody] ProjectMilestoneRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(request.Description))
+            return UnsupportedMilestoneDescription();
+
+        var result = await Mediator.Send(new CreateProjectMilestoneCommand(projectId,
+            new CreateProjectMilestoneRequest(request.Name,
+                new DateTimeOffset(request.DueDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)))),
+            cancellationToken);
+        if (!result.IsSuccess)
+            return StatusCode(GetStatusCode(result.Status), new ApiResult<ProjectMilestoneResult>(
+                false, result.Status.ToString().ToLowerInvariant(), result.Message, null));
+
+        return await GetMilestoneResult(projectId, result.Data, request.DueDate, result.Message,
+            cancellationToken);
+    }
 
     /// <summary>
-    ///     Updates a milestone's name, description or due date.
-    /// <para>VI: Cập nhật tên, mô tả hoặc hạn hoàn thành của cột mốc.</para>
+    ///     Updates a milestone's name and due date. Non-empty descriptions are unsupported by the
+    ///     current project model.
+    /// <para>VI: Cập nhật tên và hạn hoàn thành. Mô hình dự án hiện tại chưa hỗ trợ mô tả.</para>
     /// </summary>
     [HttpPatch("projects/{projectId:guid}/milestones/{milestoneId:guid}")]
     [EndpointSummary("Update project milestone / Cập nhật cột mốc dự án")]
-    public ActionResult<ApiResult<ProjectMilestoneResult>> UpdateMilestone(
-        Guid projectId, Guid milestoneId, [FromBody] ProjectMilestoneRequest request) =>
-        NotImplemented<ProjectMilestoneResult>(nameof(UpdateMilestone));
+    public async Task<ActionResult<ApiResult<ProjectMilestoneResult>>> UpdateMilestone(
+        Guid projectId, Guid milestoneId, [FromBody] ProjectMilestoneRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(request.Description))
+            return UnsupportedMilestoneDescription();
+
+        var result = await Mediator.Send(new UpdateProjectMilestoneCommand(projectId, milestoneId,
+            new UpdateProjectMilestoneRequest(request.Name,
+                new DateTimeOffset(request.DueDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)))),
+            cancellationToken);
+        if (!result.IsSuccess)
+            return StatusCode(GetStatusCode(result.Status), new ApiResult<ProjectMilestoneResult>(
+                false, result.Status.ToString().ToLowerInvariant(), result.Message, null));
+
+        return await GetMilestoneResult(projectId, milestoneId, request.DueDate, result.Message,
+            cancellationToken);
+    }
 
     /// <summary>
     ///     Deletes a milestone from the project plan.
@@ -348,7 +381,7 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
         {
             var environments = result.Environments.ToArray();
             return new PageResult<ProjectEnvironmentDto>(
-                environments, 1, environments.Length, environments.Length);
+                environments, 1, Math.Max(1, environments.Length), environments.Length);
         }, cancellationToken);
 
     /// <summary>
@@ -592,4 +625,31 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
         Execute(new UnlinkCourseCommand(projectId, courseId),
             (success, message) => new OperationResult(projectId, success ? "success" : "failed", message),
             cancellationToken);
+
+    private async Task<ActionResult<ApiResult<ProjectMilestoneResult>>> GetMilestoneResult(
+        Guid projectId, Guid milestoneId, DateOnly requestedDueDate, string message,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new GetProjectProgressQuery(projectId), cancellationToken);
+        if (!result.IsSuccess || result.Data is null)
+            return StatusCode(GetStatusCode(result.Status), new ApiResult<ProjectMilestoneResult>(
+                false, result.Status.ToString().ToLowerInvariant(), result.Message, null));
+
+        var milestone = result.Data.Milestones.SingleOrDefault(item => item.Id == milestoneId);
+        if (milestone is null)
+            return NotFound(new ApiResult<ProjectMilestoneResult>(
+                false, "not_found", "Không tìm thấy cột mốc dự án.", null));
+
+        return Ok(new ApiResult<ProjectMilestoneResult>(true, "success", message,
+            new ProjectMilestoneResult(milestone.Id, milestone.Title,
+                milestone.DueAtUtc.HasValue
+                    ? DateOnly.FromDateTime(milestone.DueAtUtc.Value.UtcDateTime)
+                    : requestedDueDate,
+                milestone.ProgressPercent == 100 ? "Completed" : "InProgress",
+                milestone.ProgressPercent)));
+    }
+
+    private ActionResult<ApiResult<ProjectMilestoneResult>> UnsupportedMilestoneDescription() =>
+        BadRequest(new ApiResult<ProjectMilestoneResult>(false, "failed",
+            "Milestone descriptions are not supported by the current project model.", null));
 }

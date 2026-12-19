@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using MediatR;
 using TaskMind.ApplicationLayer.Features.Organizations;
 using TaskMind.ApplicationLayer.Features.Projects;
+using TaskMind.ApplicationLayer.Features.Communication;
 using TaskMind.ApplicationLayer.Features.Courses;
 using TaskMind.ApplicationLayer.Features.Education;
 
@@ -79,8 +80,12 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("schools/{schoolId:guid}/management")]
     [EndpointSummary("Get school management records / Lấy hồ sơ quản lý trường")]
-    public ActionResult<ApiResult<PageResult<OrganizationManagementResult>>> GetSchoolManagement(Guid schoolId) =>
-        NotImplemented<PageResult<OrganizationManagementResult>>(nameof(GetSchoolManagement));
+    public Task<ActionResult<ApiResult<PageResult<AuditLogItemDto>>>> GetSchoolManagement(
+        Guid schoolId, [FromQuery] int page = 1, [FromQuery] int pageSize = 50,
+        CancellationToken cancellationToken = default) =>
+        Execute(new ListSchoolManagementAuditQuery(schoolId, page, pageSize),
+            result => new PageResult<AuditLogItemDto>(
+                result.Items.ToArray(), result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
     ///     Lists classes and enrollment counts for a school.
@@ -382,8 +387,12 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("schools/{schoolId:guid}/project-topics")]
     [EndpointSummary("Create school project topic / Tạo chủ đề dự án")]
-    public ActionResult<ApiResult<ProjectTopicResult>> CreateProjectTopic(Guid schoolId, [FromBody] ProjectTopicRequest request) =>
-        NotImplemented<ProjectTopicResult>(nameof(CreateProjectTopic));
+    public Task<ActionResult<ApiResult<ProjectTopicResult>>> CreateProjectTopic(
+        Guid schoolId, [FromBody] CreateSchoolProjectTopicRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new CreateSchoolProjectTopicCommand(schoolId, request),
+            id => new ProjectTopicResult(id, request.Title, request.Description,
+                request.DueDate, true), cancellationToken);
 
     /// <summary>
     ///     Opens or closes a project topic so teams can submit or update proposals.
@@ -391,8 +400,12 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("project-topics/{topicId:guid}")]
     [EndpointSummary("Update project topic / Cập nhật chủ đề dự án")]
-    public ActionResult<ApiResult<ProjectTopicResult>> UpdateProjectTopic(Guid topicId, [FromBody] ProjectTopicRequest request) =>
-        NotImplemented<ProjectTopicResult>(nameof(UpdateProjectTopic));
+    public Task<ActionResult<ApiResult<OperationResult>>> UpdateProjectTopic(
+        Guid topicId, [FromBody] SetSchoolProjectTopicOpenRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new SetSchoolProjectTopicOpenCommand(topicId, request.IsOpen),
+            (success, message) => new OperationResult(topicId,
+                request.IsOpen ? "Open" : "Closed", message), cancellationToken);
 
     /// <summary>
     ///     Submits a project team for a teacher's review under a school topic.

@@ -27,10 +27,13 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("admin/accounts")]
     [EndpointSummary("List accounts / Liệt kê tài khoản")]
-    public ActionResult<ApiResult<PageResult<AdminAccountResult>>> ListAccounts(
+    public Task<ActionResult<ApiResult<PageResult<AdminAccountResult>>>> ListAccounts(
         [FromQuery] string? role, [FromQuery] string? status, [FromQuery] string? search,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<AdminAccountResult>>(nameof(ListAccounts));
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Execute(new ListAdminAccountsQuery(role, status, search, page, pageSize),
+            result => new PageResult<AdminAccountResult>(
+                result.Items.ToArray(), result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
     ///     Updates an account's active status, roles or recorded administrative reason.
@@ -38,8 +41,10 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("admin/accounts/{accountId:guid}")]
     [EndpointSummary("Update account / Cập nhật tài khoản")]
-    public ActionResult<ApiResult<AdminAccountResult>> UpdateAccount(Guid accountId, [FromBody] AdminAccountUpdateRequest request) =>
-        NotImplemented<AdminAccountResult>(nameof(UpdateAccount));
+    public Task<ActionResult<ApiResult<AdminAccountResult>>> UpdateAccount(
+        Guid accountId, [FromBody] AdminAccountUpdateRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new UpdateAdminAccountCommand(accountId, request), result => result, cancellationToken);
 
     /// <summary>
     ///     Lists pending account requests for approval or rejection.
@@ -58,10 +63,13 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("admin/organizations")]
     [EndpointSummary("List organizations / Liệt kê tổ chức")]
-    public ActionResult<ApiResult<PageResult<OrganizationManagementResult>>> ListOrganizations(
+    public Task<ActionResult<ApiResult<PageResult<OrganizationManagementResult>>>> ListOrganizations(
         [FromQuery] string? type, [FromQuery] string? status,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<OrganizationManagementResult>>(nameof(ListOrganizations));
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Execute(new ListAdminOrganizationsQuery(type, status, page, pageSize),
+            result => new PageResult<OrganizationManagementResult>(
+                result.Items.ToArray(), result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
     ///     Changes an organization's active or suspended status and records the reason.
@@ -69,9 +77,11 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("admin/organizations/{organizationId:guid}/status")]
     [EndpointSummary("Update organization status / Cập nhật trạng thái tổ chức")]
-    public ActionResult<ApiResult<OrganizationManagementResult>> UpdateOrganizationStatus(
-        Guid organizationId, [FromBody] OrganizationStatusRequest request) =>
-        NotImplemented<OrganizationManagementResult>(nameof(UpdateOrganizationStatus));
+    public Task<ActionResult<ApiResult<OrganizationManagementResult>>> UpdateOrganizationStatus(
+        Guid organizationId, [FromBody] OrganizationStatusRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new UpdateAdminOrganizationStatusCommand(organizationId, request),
+            result => result, cancellationToken);
 
     /// <summary>
     ///     Approves or rejects an account request and records the administrative decision.
@@ -488,9 +498,12 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("admin/conversations")]
     [EndpointSummary("List conversations for moderation / Liệt kê hội thoại cần kiểm duyệt")]
-    public ActionResult<ApiResult<PageResult<ConversationResult>>> ListConversations(
-        [FromQuery] string? search, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        NotImplemented<PageResult<ConversationResult>>(nameof(ListConversations));
+    public Task<ActionResult<ApiResult<PageResult<AdminChatGroupDto>>>> ListConversations(
+        [FromQuery] string? search, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default) =>
+        Execute(new ListAdminChatGroupsQuery(search, page, pageSize),
+            result => new PageResult<AdminChatGroupDto>(
+                result.Items.ToArray(), result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
     ///     Deletes a conversation after an administrator moderation decision.
@@ -498,7 +511,10 @@ public sealed class AdminController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("admin/conversations/{conversationId:guid}/deletion")]
     [EndpointSummary("Delete moderated conversation / Xóa hội thoại đã kiểm duyệt")]
-    public ActionResult<ApiResult<OperationResult>> DeleteConversation(
-        Guid conversationId, [FromBody] ModerationDecisionRequest request) =>
-        NotImplemented<OperationResult>(nameof(DeleteConversation));
+    public Task<ActionResult<ApiResult<OperationResult>>> DeleteConversation(
+        Guid conversationId, [FromBody] ModerationDecisionRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new DeleteChatGroupCommand(conversationId, request.Reason),
+            (success, message) => new OperationResult(conversationId,
+                success ? "Deleted" : "Failed", message), cancellationToken);
 }

@@ -592,20 +592,26 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     [HttpGet("companies/{companyId:guid}/collaboration-requests")]
     [EndpointSummary("List company collaboration requests / Liệt kê yêu cầu hợp tác công ty")]
     /// <summary>
-    ///     Lists collaboration proposals received by a company from schools.
-    /// <para>VI: Liệt kê đề xuất hợp tác công ty nhận được từ các trường.</para>
+    ///     Lists collaboration proposals received by a company from other companies.
+    /// <para>VI: Liệt kê đề xuất hợp tác công ty nhận được từ các công ty khác.</para>
     /// </summary>
-    public ActionResult<ApiResult<PageResult<CollaborationResult>>> ListCompanyCollaborationRequests(Guid companyId) =>
-        NotImplemented<PageResult<CollaborationResult>>(nameof(ListCompanyCollaborationRequests));
+    public Task<ActionResult<ApiResult<PageResult<CompanyCollaborationRequestDto>>>> ListCompanyCollaborationRequests(
+        Guid companyId, CancellationToken cancellationToken) =>
+        Execute(new ListCompanyCollaborationRequestsQuery(companyId),
+            result => new PageResult<CompanyCollaborationRequestDto>(
+                result.Items.ToArray(), 1, Math.Max(1, result.Items.Count), result.Items.Count), cancellationToken);
 
     [HttpPost("companies/{companyId:guid}/collaboration-requests")]
     [EndpointSummary("Create company collaboration request / Tạo yêu cầu hợp tác công ty")]
     /// <summary>
-    ///     Creates a collaboration proposal from a company to a school.
-    /// <para>VI: Tạo đề xuất hợp tác từ công ty gửi đến trường học.</para>
+    ///     Creates a collaboration proposal from the current company to the recipient company.
+    /// <para>VI: Tạo đề xuất hợp tác từ công ty hiện tại đến công ty nhận.</para>
     /// </summary>
-    public ActionResult<ApiResult<CollaborationResult>> CreateCompanyCollaborationRequest(Guid companyId, [FromBody] CollaborationRequest request) =>
-        NotImplemented<CollaborationResult>(nameof(CreateCompanyCollaborationRequest));
+    public Task<ActionResult<ApiResult<OperationResult>>> CreateCompanyCollaborationRequest(
+        Guid companyId, [FromBody] CreateCompanyCollaborationRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new CreateCompanyCollaborationRequestCommand(companyId, request),
+            id => new OperationResult(id, "Pending", "Đã gửi yêu cầu hợp tác."), cancellationToken);
 
     [HttpPatch("companies/{companyId:guid}/collaboration-requests/{requestId:guid}/decision")]
     [EndpointSummary("Decide collaboration request / Xử lý yêu cầu hợp tác")]
@@ -613,9 +619,14 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Accepts or declines a collaboration proposal and records the response.
     /// <para>VI: Chấp nhận hoặc từ chối đề xuất hợp tác và ghi nhận phản hồi.</para>
     /// </summary>
-    public ActionResult<ApiResult<CollaborationResult>> DecideCompanyCollaborationRequest(
-        Guid companyId, Guid requestId, [FromBody] NominationDecisionRequest request) =>
-        NotImplemented<CollaborationResult>(nameof(DecideCompanyCollaborationRequest));
+    public Task<ActionResult<ApiResult<OperationResult>>> DecideCompanyCollaborationRequest(
+        Guid companyId, Guid requestId, [FromBody] NominationDecisionRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new DecideCompanyCollaborationRequestCommand(companyId, requestId,
+                new TaskMind.ApplicationLayer.Features.Organizations.DecideCompanyCollaborationRequest(
+                    request.Decision, request.Note)),
+            (success, message) => new OperationResult(requestId,
+                request.Decision, message), cancellationToken);
 
     [HttpPost("companies/{companyId:guid}/staff/{staffId:guid}/deactivation")]
     [EndpointSummary("Deactivate company staff / Vô hiệu hóa nhân viên công ty")]
