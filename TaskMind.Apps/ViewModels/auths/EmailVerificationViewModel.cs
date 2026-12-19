@@ -1,10 +1,13 @@
+using System.Net.Http;
 using TaskMind.Apps.Models.Auths;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Auths;
 
 public sealed class EmailVerificationViewModel : AuthViewModel
 {
+    private readonly AuthServices _authServices = new();
     public EmailVerificationViewModel(AuthModel model) : base(model)
     {
         RequestVerificationCommand = new RelayCommand(_ => RequestVerification());
@@ -28,15 +31,57 @@ public sealed class EmailVerificationViewModel : AuthViewModel
 
     private void RequestVerification()
     {
-        StatusMessage = string.IsNullOrWhiteSpace(Email)
-            ? "Vui lòng nhập email."
-            : "Giao diện gửi yêu cầu xác minh chưa được kết nối với API.";
+        if (string.IsNullOrWhiteSpace(Email))
+        {
+            StatusMessage = "Vui lòng nhập email.";
+            return;
+        }
+
+        _ = RequestVerificationAsync();
     }
 
     private void ConfirmVerification()
     {
-        StatusMessage = string.IsNullOrWhiteSpace(Email) || string.IsNullOrWhiteSpace(VerificationToken)
-            ? "Vui lòng nhập email và mã xác minh."
-            : "Giao diện xác minh email chưa được kết nối với API.";
+        if (string.IsNullOrWhiteSpace(Email) || string.IsNullOrWhiteSpace(VerificationToken))
+        {
+            StatusMessage = "Vui lòng nhập email và mã xác minh.";
+            return;
+        }
+
+        _ = ConfirmVerificationAsync();
+    }
+
+    private async Task RequestVerificationAsync()
+    {
+        try
+        {
+            await _authServices.RequestEmailVerificationAsync(Email);
+            StatusMessage = "Đã gửi yêu cầu xác minh email.";
+        }
+        catch (HttpRequestException)
+        {
+            StatusMessage = "Không thể kết nối máy chủ API.";
+        }
+        catch (AuthServices.ApiException exception)
+        {
+            StatusMessage = exception.Message;
+        }
+    }
+
+    private async Task ConfirmVerificationAsync()
+    {
+        try
+        {
+            await _authServices.ConfirmEmailVerificationAsync(Email, VerificationToken);
+            StatusMessage = "Xác minh email thành công.";
+        }
+        catch (HttpRequestException)
+        {
+            StatusMessage = "Không thể kết nối máy chủ API.";
+        }
+        catch (AuthServices.ApiException exception)
+        {
+            StatusMessage = exception.Message;
+        }
     }
 }

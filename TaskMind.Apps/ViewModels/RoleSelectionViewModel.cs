@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels;
@@ -8,16 +9,23 @@ public sealed class RoleSelectionViewModel : ViewModelBase
     private RoleOption? _selectedScope;
     private string _headerTitle = "Chọn phạm vi";
     private string _headerDescription = "Chọn khu vực bạn muốn truy cập.";
+    private readonly IReadOnlyCollection<string>? _availableRoles;
+    private readonly string? _selectionToken;
+    private readonly AuthServices _authServices = new();
 
-    public RoleSelectionViewModel()
+    public RoleSelectionViewModel(IEnumerable<string>? availableRoles = null, string? selectionToken = null)
     {
-        Scopes =
-        [
-            new("System", "Hệ thống", "Quản trị và cấu hình nền tảng TaskMind.", "HT"),
-            new("Company", "Công ty", "Quản lý doanh nghiệp, nhân sự và dự án.", "CT"),
-            new("School", "Trường học", "Quản lý hoạt động giảng dạy và học tập.", "TH"),
-            new("Personal", "Cá nhân", "Truy cập không gian và hoạt động cá nhân.", "CN")
-        ];
+        _availableRoles = availableRoles?.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        _selectionToken = selectionToken;
+        Scopes = _availableRoles is null
+            ?
+            [
+                new("System", "Hệ thống", "Quản trị và cấu hình nền tảng TaskMind.", "HT"),
+                new("Company", "Công ty", "Quản lý doanh nghiệp, nhân sự và dự án.", "CT"),
+                new("School", "Trường học", "Quản lý hoạt động giảng dạy và học tập.", "TH"),
+                new("Personal", "Cá nhân", "Truy cập không gian và hoạt động cá nhân.", "CN")
+            ]
+            : BuildScopes(_availableRoles);
 
         SelectScopeCommand = new RelayCommand(SelectScope);
         SelectRoleCommand = new RelayCommand(SelectRole);
@@ -55,6 +63,23 @@ public sealed class RoleSelectionViewModel : ViewModelBase
     public RelayCommand BackToScopesCommand { get; }
     public event Action<RoleOption>? RoleSelected;
 
+    private static ObservableCollection<RoleOption> BuildScopes(IReadOnlyCollection<string> roles)
+    {
+        var scopes = new ObservableCollection<RoleOption>();
+        if (roles.Contains("Admin", StringComparer.OrdinalIgnoreCase))
+            scopes.Add(new("System", "Hệ thống", "Quản trị và cấu hình nền tảng TaskMind.", "HT"));
+        if (roles.Any(role => role is "AdminCompany" or "Staff" or "StaffPM" or "StaffHR" or "StaffManager" or "Trainer"))
+            scopes.Add(new("Company", "Công ty", "Quản lý doanh nghiệp, nhân sự và dự án.", "CT"));
+        if (roles.Any(role => role is "AdminSchool" or "Teacher" or "Student"))
+            scopes.Add(new("School", "Trường học", "Quản lý hoạt động giảng dạy và học tập.", "TH"));
+        if (roles.Contains("User", StringComparer.OrdinalIgnoreCase))
+            scopes.Add(new("Personal", "Cá nhân", "Truy cập không gian và hoạt động cá nhân.", "CN"));
+        return scopes;
+    }
+
+    private bool IsRoleAvailable(string role) =>
+        _availableRoles is null || _availableRoles.Contains(role, StringComparer.OrdinalIgnoreCase);
+
     private void SelectScope(object? parameter)
     {
         if (parameter is not RoleOption scope || !Scopes.Contains(scope))
@@ -63,10 +88,12 @@ public sealed class RoleSelectionViewModel : ViewModelBase
         switch (scope.Value)
         {
             case "System":
-                NavigateToRole(new("Admin", "Quản trị hệ thống", "Quản lý và cấu hình nền tảng TaskMind.", "HT"));
+                if (IsRoleAvailable("Admin"))
+                    NavigateToRole(new("Admin", "Quản trị hệ thống", "Quản lý và cấu hình nền tảng TaskMind.", "HT"));
                 return;
             case "Personal":
-                NavigateToRole(new("User", "Cá nhân", "Truy cập không gian và hoạt động cá nhân.", "CN"));
+                if (IsRoleAvailable("User"))
+                    NavigateToRole(new("User", "Cá nhân", "Truy cập không gian và hoạt động cá nhân.", "CN"));
                 return;
             case "Company":
                 ShowRoles(scope,
@@ -95,7 +122,7 @@ public sealed class RoleSelectionViewModel : ViewModelBase
     {
         SelectedScope = scope;
         AvailableRoles.Clear();
-        foreach (var role in roles)
+        foreach (var role in roles.Where(role => IsRoleAvailable(role.Value)))
             AvailableRoles.Add(role);
         HeaderTitle = $"Chọn vai trò · {scope.Title}";
         HeaderDescription = $"Chọn vai trò bạn muốn sử dụng trong phạm vi {scope.Title.ToLowerInvariant()}.";
@@ -106,7 +133,7 @@ public sealed class RoleSelectionViewModel : ViewModelBase
         if (parameter is not RoleOption role || !AvailableRoles.Contains(role))
             throw new ArgumentException("Vai trò không hợp lệ trong phạm vi đã chọn.", nameof(parameter));
 
-        NavigateToRole(role);
+        _ = NavigateToRoleAsync(role);
     }
 
     private void BackToScopes()
@@ -117,6 +144,16 @@ public sealed class RoleSelectionViewModel : ViewModelBase
         HeaderDescription = "Chọn khu vực bạn muốn truy cập.";
     }
 
-    private void NavigateToRole(RoleOption role) =>
+    private async Task NavigateToRoleAsync(RoleOption role)
+    {
+        if (!string.IsNullOrWhiteSpace(_selectionToken))
+        {
+            var authentication = await _authServices.SelectRoleAsync(role.Value, _selectionToken);
+            _authServices.SetBearerToken(authentication.AccessToken);
+        }
         RoleSelected?.Invoke(role);
+    }
+
+    private void NavigateToRole(RoleOption role) =>
+        _ = NavigateToRoleAsync(role);
 }

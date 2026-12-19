@@ -1,10 +1,13 @@
+using System.Net.Http;
 using TaskMind.Apps.Models.Auths;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Auths;
 
 public sealed class RegisterViewModel : AuthViewModel
 {
+    private readonly AuthServices _authServices = new();
     public RegisterViewModel(AuthModel model) : base(model)
     {
         RegisterCommand = new RelayCommand(_ => Register());
@@ -36,6 +39,25 @@ public sealed class RegisterViewModel : AuthViewModel
             return;
         }
 
-        StatusMessage = "Giao diện đăng ký chưa được kết nối với API.";
+        _ = RegisterAsync();
+    }
+
+    private async Task RegisterAsync()
+    {
+        StatusMessage = "Đang tạo tài khoản...";
+        try
+        {
+            var account = await _authServices.RegisterAsync(Email, Password, CitizenId, Email);
+            StatusMessage = $"Đã tạo tài khoản {account.Email}. Vui lòng xác minh email.";
+            Password = string.Empty;
+        }
+        catch (HttpRequestException)
+        {
+            StatusMessage = "Không thể kết nối máy chủ API.";
+        }
+        catch (AuthServices.ApiException exception)
+        {
+            StatusMessage = exception.Message;
+        }
     }
 }

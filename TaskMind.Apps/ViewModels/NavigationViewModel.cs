@@ -1,8 +1,10 @@
+using System.Net.Http;
 using System.Windows.Input;
 using TaskMind.Apps.Models.Auths;
 using TaskMind.Apps.Models.Companies;
 using TaskMind.Apps.Models.Staffs;
 using TaskMind.Apps.Models.locals;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 using TaskMind.Apps.ViewModels.Admins;
 using TaskMind.Apps.ViewModels.Auths;
@@ -31,8 +33,8 @@ namespace TaskMind.Apps.ViewModels
 
             var loginViewModel = CreateLoginViewModel();
             loginViewModel.NavigationRequested += NavigateAuth;
-            loginViewModel.LoginSucceeded += (_, _) =>
-                ShowRoleSelection();
+            loginViewModel.LoginSucceeded += (_, eventArgs) =>
+                HandleLoginResult(eventArgs.Step);
 
             _currentView = loginViewModel;
             GoBackCommand = new RelayCommand(_ => GoBack(), _ => CanGoBack);
@@ -101,15 +103,28 @@ namespace TaskMind.Apps.ViewModels
                 _ => throw new ArgumentOutOfRangeException(nameof(role), role, "Vai trò không được hỗ trợ.")
             };
 
+            _ = dashboard.LoadDashboardAsync(role);
+            _ = dashboard.LoadDashboardAsync(role);
             dashboard.SwitchRoleRequested += () => ShowRoleSelection(resetHistory: true);
             dashboard.LogoutRequested += Logout;
             return dashboard;
         }
 
-        private void ShowRoleSelection(bool resetHistory = false)
+        private void HandleLoginResult(AuthServices.LoginStepResponse step)
+        {
+            if (step.Authentication is not null)
+            {
+                NavigateTo(CreateDashboard(step.Authentication.Role));
+                return;
+            }
+
+            ShowRoleSelection(resetHistory: false, step.AvailableRoles, step.SelectionToken);
+        }
+
+        private void ShowRoleSelection(bool resetHistory = false, IEnumerable<string>? availableRoles = null, string? selectionToken = null)
         {
             CompanyStudentNominationStore.ResetPreviewSession();
-            var roleSelectionViewModel = new RoleSelectionViewModel();
+            var roleSelectionViewModel = new RoleSelectionViewModel(availableRoles, selectionToken);
             roleSelectionViewModel.RoleSelected += role =>
                 NavigateTo(CreateDashboard(role.Value));
 
@@ -121,6 +136,28 @@ namespace TaskMind.Apps.ViewModels
 
         private void Logout()
         {
+            _ = LogoutAsync();
+        }
+
+        private async Task LogoutAsync()
+        {
+            try
+            {
+                await new AuthServices().LogoutAsync();
+            }
+            catch (HttpRequestException)
+            {
+                ApiServices.SetBearerToken(null);
+            }
+            catch (AuthServices.ApiException)
+            {
+                ApiServices.SetBearerToken(null);
+            }
+            catch (TaskCanceledException)
+            {
+                ApiServices.SetBearerToken(null);
+            }
+
             CompanyStudentNominationStore.ResetPreviewSession();
             ResetTo(CreateLoginViewModel());
         }
@@ -129,7 +166,7 @@ namespace TaskMind.Apps.ViewModels
         {
             var loginViewModel = new LoginViewModel(_authModel);
             loginViewModel.NavigationRequested += NavigateAuth;
-            loginViewModel.LoginSucceeded += (_, _) => ShowRoleSelection();
+            loginViewModel.LoginSucceeded += (_, eventArgs) => HandleLoginResult(eventArgs.Step);
             return loginViewModel;
         }
 

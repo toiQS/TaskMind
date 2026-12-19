@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Windows.Data;
 using System.Windows.Input;
 using TaskMind.Apps.Models.Users;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Users;
@@ -21,8 +22,32 @@ public sealed class UserExperienceViewModel : ViewModelBase
             new("Junior Developer", "TaskMind Studio", "Nhân viên bán thời gian", "07/2026", "nay",
                 "Xây dựng ứng dụng WPF, tối ưu nghiệp vụ và phối hợp thành viên.", false)
         ];
+        _ = LoadAsync();
     }
 
     public ObservableCollection<UserExperience> Experiences { get; }
+
+    public sealed record ExperiencePage(IReadOnlyList<ExperienceResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record ExperienceResponse(Guid Id, string Title, string Organization, DateOnly StartedOn, DateOnly? EndedOn, string Description);
+
+    private async Task LoadAsync()
+    {
+        var response = await ApiServices.Shared.GetAsync<ExperiencePage>("me/experiences?page=1&pageSize=50");
+        if (!response.Succeeded || response.Data is null)
+            return;
+
+        Experiences.Clear();
+        foreach (var experience in response.Data.Items)
+        {
+            Experiences.Add(new UserExperience(
+                experience.Title,
+                experience.Organization,
+                "",
+                experience.StartedOn.ToString("MM/yyyy"),
+                experience.EndedOn?.ToString("MM/yyyy") ?? "nay",
+                experience.Description,
+                false));
+        }
+    }
 }
 

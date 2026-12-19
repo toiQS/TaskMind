@@ -20,7 +20,8 @@
                     </StackPanel>
                 </Grid>
             </Border>
-            <Button Content="Lưu thông tin" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Padding="16,8" Margin="0,14,0,0"/>
+            <TextBlock Text="{Binding StatusMessage}" Foreground="#78B8FF" FontSize="11" Margin="0,10,0,0" TextWrapping="Wrap" />
+            <Button Content="Lưu thông tin" Command="{Binding SaveCommand}" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Padding="16,8" Margin="0,14,0,0"/>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

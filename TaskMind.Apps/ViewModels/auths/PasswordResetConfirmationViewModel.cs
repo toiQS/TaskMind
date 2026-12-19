@@ -1,10 +1,13 @@
+using System.Net.Http;
 using TaskMind.Apps.Models.Auths;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Auths;
 
 public sealed class PasswordResetConfirmationViewModel : AuthViewModel
 {
+    private readonly AuthServices _authServices = new();
     public PasswordResetConfirmationViewModel(AuthModel model) : base(model)
     {
         ConfirmResetCommand = new RelayCommand(_ => ConfirmReset());
@@ -38,10 +41,32 @@ public sealed class PasswordResetConfirmationViewModel : AuthViewModel
 
     private void ConfirmReset()
     {
-        StatusMessage = string.IsNullOrWhiteSpace(Email)
+        if (string.IsNullOrWhiteSpace(Email)
             || string.IsNullOrWhiteSpace(ResetToken)
-            || string.IsNullOrWhiteSpace(NewPassword)
-            ? "Vui lòng nhập email, mã đặt lại và mật khẩu mới."
-            : "Giao diện xác nhận đặt lại mật khẩu chưa được kết nối với API.";
+            || string.IsNullOrWhiteSpace(NewPassword))
+        {
+            StatusMessage = "Vui lòng nhập email, mã đặt lại và mật khẩu mới.";
+            return;
+        }
+
+        _ = ConfirmResetAsync();
+    }
+
+    private async Task ConfirmResetAsync()
+    {
+        try
+        {
+            await _authServices.ConfirmPasswordResetAsync(Email, ResetToken, NewPassword);
+            StatusMessage = "Đặt lại mật khẩu thành công.";
+            NewPassword = string.Empty;
+        }
+        catch (HttpRequestException)
+        {
+            StatusMessage = "Không thể kết nối máy chủ API.";
+        }
+        catch (AuthServices.ApiException exception)
+        {
+            StatusMessage = exception.Message;
+        }
     }
 }

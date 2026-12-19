@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Windows.Data;
 using System.Windows.Input;
 using TaskMind.Apps.Models.Users;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Users;
@@ -43,6 +44,7 @@ public sealed class UserSkillsViewModel : ViewModelBase
         UserSkillAssessmentStore.Submissions.CollectionChanged += OnAssessmentSubmissionsChanged;
         foreach (var submission in UserSkillAssessmentStore.Submissions)
             ObserveAssessmentSubmission(submission);
+        _ = LoadAsync();
     }
 
     public ObservableCollection<UserSkill> Skills { get; }
@@ -53,6 +55,37 @@ public sealed class UserSkillsViewModel : ViewModelBase
     public RelayCommand RequestExamCommand { get; }
     public RelayCommand RequestNewSkillCommand { get; }
     public RelayCommand RequestReassessmentCommand { get; }
+
+    public sealed record SkillPage(IReadOnlyList<SkillResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record SkillResponse(Guid Id, string Name, string Level, string Category);
+
+    private async Task LoadAsync()
+    {
+        var response = await ApiServices.Shared.GetAsync<SkillPage>("me/skills?page=1&pageSize=50");
+        if (!response.Succeeded || response.Data is null)
+            return;
+
+        var skills = response.Data.Items.Select(skill => new UserSkill(skill.Name, skill.Category, ParseLevel(skill.Level))).ToList();
+        if (skills.Count == 0)
+            return;
+
+        Skills.Clear();
+        foreach (var skill in skills)
+            Skills.Add(skill);
+        RefreshKnowledgeTree();
+        _selectedSkillName = Skills[0].Name;
+        OnPropertyChanged(nameof(SelectedSkillName));
+    }
+
+    private static int ParseLevel(string level) => level switch
+    {
+        "Beginner" or "Mới bắt đầu" => 1,
+        "Basic" or "Cơ bản" => 2,
+        "Intermediate" or "Trung cấp" => 3,
+        "Advanced" or "Nâng cao" => 4,
+        "Expert" or "Chuyên gia" => 5,
+        _ => 1
+    };
     public bool HasIndependentRequests => IndependentRequests.Count > 0;
     public bool HasNoIndependentRequests => !HasIndependentRequests;
     public string SelectedSkillName

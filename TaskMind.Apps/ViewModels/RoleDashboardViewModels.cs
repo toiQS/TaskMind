@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using TaskMind.Apps.Models;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels;
@@ -26,7 +27,13 @@ public abstract class RoleDashboardViewModel : ViewModelBase
 
     public string RoleName { get; }
     public string Description { get; }
-    public string DataNotice => "DỮ LIỆU MINH HỌA · CHƯA KẾT NỐI API";
+    private string _dataNotice = "Đang tải dữ liệu API...";
+
+    public string DataNotice
+    {
+        get => _dataNotice;
+        protected set => SetProperty(ref _dataNotice, value);
+    }
     public ObservableCollection<string> MenuItems { get; }
     public ObservableCollection<DashboardMetric> Metrics { get; }
     public ObservableCollection<DashboardActivity> Activities { get; }
@@ -36,5 +43,39 @@ public abstract class RoleDashboardViewModel : ViewModelBase
 
     public event Action? SwitchRoleRequested;
     public event Action? LogoutRequested;
+
+    public async Task LoadDashboardAsync(string role)
+    {
+        var response = await ApiServices.Shared.GetAsync<DashboardResponse>("dashboards/" + Uri.EscapeDataString(role));
+        if (!response.Succeeded || response.Data is null)
+        {
+            DataNotice = response.Message;
+            return;
+        }
+
+        Metrics.Clear();
+        foreach (var metric in response.Data.Metrics)
+            Metrics.Add(new DashboardMetric(metric.Label, metric.Value, metric.Trend, ""));
+
+        Activities.Clear();
+        foreach (var activity in response.Data.Activities)
+            Activities.Add(new DashboardActivity(activity.Title, activity.Description, "", activity.OccurredAt.ToString("g")));
+
+        Shortcuts.Clear();
+        foreach (var shortcut in response.Data.Shortcuts)
+            Shortcuts.Add(new DashboardShortcut(shortcut.Label, shortcut.Route, "→"));
+
+        DataNotice = "DỮ LIỆU TỪ API";
+    }
+
+    public sealed record DashboardResponse(
+        string Role,
+        IReadOnlyList<DashboardMetricResponse> Metrics,
+        IReadOnlyList<DashboardActivityResponse> Activities,
+        IReadOnlyList<DashboardShortcutResponse> Shortcuts);
+
+    public sealed record DashboardMetricResponse(string Label, string Value, string Trend);
+    public sealed record DashboardActivityResponse(string Title, string Description, DateTimeOffset OccurredAt);
+    public sealed record DashboardShortcutResponse(string Label, string Route);
 }
 
