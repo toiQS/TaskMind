@@ -1,15 +1,19 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MediatR;
+using System.Text.RegularExpressions;
 using TaskMind.ApplicationLayer.Commons;
 using TaskMind.ApplicationLayer.Features.Assessments;
 using TaskMind.ApplicationLayer.Features.Assessments.Dtos;
 using TaskMind.ApplicationLayer.Features.Auths;
+using TaskMind.ApplicationLayer.Features.Administration;
 using TaskMind.ApplicationLayer.Features.Billing;
 using TaskMind.ApplicationLayer.Features.Communication;
 using TaskMind.ApplicationLayer.Features.Organizations;
 using TaskMind.ApplicationLayer.Models.Companies;
 using TaskMind.ApplicationLayer.Models.Education;
+using TaskMind.ApplicationLayer.Models.Admin;
+using TaskMind.ApplicationLayer.Models.Organizations;
 using TaskMind.ApplicationLayer.Features.Projects;
 using TaskMind.ApplicationLayer.Features.Recruitment;
 using TaskMind.ApplicationLayer.Features.Skills;
@@ -116,6 +120,42 @@ public sealed class ApplicationLayerFlowTests
     }
 
     [TestMethod]
+    public async Task Assessment_PlatformPaperRequiresAdminAndAppearsInAvailableLists()
+    {
+        var admin = Admin.Create("890123456789", "platform-admin@example.com", "hash").Data!;
+        admin.Verify();
+        await _db.Admins.AddAsync(admin);
+        await _db.SaveChangesAsync();
+        var dueAt = DateTimeOffset.UtcNow.AddDays(1);
+        var create = await new CreateTestPaperHandler(_db, new TestSessionProvider(admin.Id))
+            .Handle(new CreateTestPaperCommand(TestOwnerType.Platform, Guid.Empty,
+                "Platform paper", 60, "Instructions", "Safety", dueAt), CancellationToken.None);
+        Assert.IsTrue(create.IsSuccess, create.Message);
+        Assert.AreEqual("Safety", create.Data!.Category);
+        Assert.AreEqual("Instructions", create.Data.Description);
+        Assert.AreEqual(dueAt, create.Data.DueAtUtc);
+
+        var platformList = await new ListPlatformTestPapersHandler(
+                _db, new TestSessionProvider(admin.Id))
+            .Handle(new ListPlatformTestPapersQuery("Active"), CancellationToken.None);
+        var available = await new ListAvailableTestPapersHandler(_db)
+            .Handle(new ListAvailableTestPapersQuery(Category: "Safety"), CancellationToken.None);
+        Assert.IsTrue(platformList.IsSuccess, platformList.Message);
+        Assert.IsTrue(available.IsSuccess, available.Message);
+        Assert.AreEqual(create.Data.Id, platformList.Data!.Items.Single().Id);
+        Assert.AreEqual(create.Data.Id, available.Data!.Items.Single().Id);
+
+        var user = User.CreateUser("901234567890", "learner@example.com", "hash").Data!;
+        user.Verify();
+        await _db.Users.AddAsync(user);
+        await _db.SaveChangesAsync();
+        var denied = await new CreateTestPaperHandler(_db, new TestSessionProvider(user.Id))
+            .Handle(new CreateTestPaperCommand(TestOwnerType.Platform, Guid.Empty,
+                "Not allowed", 30), CancellationToken.None);
+        Assert.IsTrue(denied.IsForbidden);
+    }
+
+    [TestMethod]
     public async Task Assessment_Update_WithUnknownPaper_ReturnsNotFound()
     {
         var handler = new UpdateTestPaperHandler(
@@ -183,6 +223,140 @@ public sealed class ApplicationLayerFlowTests
             CancellationToken.None);
 
         Assert.IsTrue(result.IsFailed);
+    }
+
+    [TestMethod]
+    public async Task ProjectTask_CreateAndUpdate_RequiresProjectLeadAndActiveAssignees()
+    {
+        var owner = User.CreateUser("234567890123", "project-owner@example.com", "hash").Data!;
+        owner.Verify();
+        await _db.Users.AddAsync(owner);
+        var project = Project.Create("Task API", "", ProjectSourceType.OpenSource, owner.Id).Data!;
+        await _db.Projects.AddAsync(project);
+        await _db.SaveChangesAsync();
+
+        var handlers = new ManageProjectTaskHandlers(_db, new TestSessionProvider(owner.Id));
+        var created = await handlers.Handle(new CreateProjectTaskCommand(project.Id,
+            new TaskMind.ApplicationLayer.Models.Projects.ProjectTaskRequest(
+                "First task", "Description", owner.Id, new DateOnly(2027, 1, 1), "InProgress")),
+            CancellationToken.None);
+
+        Assert.IsTrue(created.IsSuccess, created.Message);
+        Assert.AreEqual("InProgress", created.Data!.Status);
+        var updated = await handlers.Handle(new UpdateProjectTaskCommand(project.Id, created.Data.Id,
+            new TaskMind.ApplicationLayer.Models.Projects.ProjectTaskRequest(
+                "Updated task", "", null, null, "Completed")),
+            CancellationToken.None);
+        Assert.IsTrue(updated.IsSuccess, updated.Message);
+        Assert.AreEqual("Completed", updated.Data!.Status);
+
+        var outsider = User.CreateUser("345678901234", "outsider@example.com", "hash").Data!;
+        outsider.Verify();
+        await _db.Users.AddAsync(outsider);
+        await _db.SaveChangesAsync();
+        var invalidAssignee = await handlers.Handle(new CreateProjectTaskCommand(project.Id,
+            new TaskMind.ApplicationLayer.Models.Projects.ProjectTaskRequest(
+                "Invalid assignment", "", outsider.Id, null, "Pending")),
+            CancellationToken.None);
+        Assert.IsTrue(invalidAssignee.IsFailed);
+    }
+
+    [TestMethod]
+    public async Task ProjectEnvironment_ManageCommandsConfigureFixedEnvironmentMetadata()
+    {
+        var owner = User.CreateUser("456789012345", "environment-owner@example.com", "hash").Data!;
+        owner.Verify();
+        await _db.Users.AddAsync(owner);
+        var project = Project.Create("Environment API", "", ProjectSourceType.OpenSource, owner.Id).Data!;
+        await _db.Projects.AddAsync(project);
+        var repository = ProjectRepository.Create(project.Id, ProjectStorageProvider.Local, "root").Data!;
+        await _db.ProjectRepositories.AddAsync(repository);
+        await _db.SaveChangesAsync();
+
+        var handlers = new ManageProjectEnvironmentHandlers(_db, new TestSessionProvider(owner.Id));
+        var created = await handlers.Handle(new CreateProjectEnvironmentCommand(project.Id,
+            new TaskMind.ApplicationLayer.Models.Projects.ProjectEnvironmentRequest(
+                "Dev", "src/api", "main")), CancellationToken.None);
+
+        Assert.IsTrue(created.IsSuccess, created.Message);
+        Assert.AreEqual("src/api", created.Data!.RepositoryPath);
+        Assert.AreEqual("main", created.Data.Branch);
+        var updated = await handlers.Handle(new UpdateProjectEnvironmentCommand(
+            project.Id, created.Data.Id,
+            new TaskMind.ApplicationLayer.Models.Projects.ProjectEnvironmentRequest(
+                "Dev", "src/server", "release")),
+            CancellationToken.None);
+        Assert.IsTrue(updated.IsSuccess, updated.Message);
+        Assert.AreEqual("release", updated.Data!.Branch);
+
+        var removed = await handlers.Handle(
+            new DeleteProjectEnvironmentCommand(project.Id, created.Data.Id), CancellationToken.None);
+        Assert.IsTrue(removed.IsSuccess, removed.Message);
+        Assert.IsFalse(repository.GetEnvironment(ProjectEnvironmentType.Dev)!.IsConfigured);
+    }
+
+    [TestMethod]
+    public async Task ProjectInvitation_SendsTokenAndAddsOnlyTheInvitedAccount()
+    {
+        var owner = User.CreateUser("567890123456", "invite-owner@example.com", "hash").Data!;
+        owner.Verify();
+        var invited = User.CreateUser("678901234567", "invitee@example.com", "hash").Data!;
+        invited.Verify();
+        await _db.Users.AddRangeAsync(owner, invited);
+        var project = Project.Create("Invitation API", "", ProjectSourceType.OpenSource, owner.Id).Data!;
+        await _db.Projects.AddAsync(project);
+        await _db.SaveChangesAsync();
+
+        var emailSender = new RecordingEmailSender();
+        var handlers = new ProjectInvitationHandlers(_db, new TestSessionProvider(owner.Id), emailSender);
+        var invitation = await handlers.Handle(new InviteProjectCollaboratorCommand(project.Id,
+            new TaskMind.ApplicationLayer.Models.Projects.ProjectInvitationRequest(
+                invited.Profile.Email, "Developer", "Join this project")),
+            CancellationToken.None);
+        var match = Regex.Match(emailSender.LastBody, "<p><strong>([A-F0-9]{64})</strong></p>$");
+        Assert.IsTrue(invitation.IsSuccess, invitation.Message);
+        Assert.IsTrue(match.Success);
+
+        _db.ChangeTracker.Clear();
+        var accepted = await new ProjectInvitationHandlers(
+                _db, new TestSessionProvider(invited.Id), emailSender)
+            .Handle(new AcceptProjectInvitationCommand(match.Groups[1].Value), CancellationToken.None);
+        Assert.IsTrue(accepted.IsSuccess, accepted.Message);
+        Assert.AreEqual(invited.Id, accepted.Data!.UserId);
+        Assert.IsTrue(await _db.ProjectMembers.AnyAsync(item =>
+            EF.Property<Guid>(item, "ProjectId") == project.Id &&
+            item.AccountId == invited.Id && item.LeftAt == null));
+    }
+
+    [TestMethod]
+    public async Task ProjectRevision_SubmitUsesWorkspaceMetadataAndCanBeReadBack()
+    {
+        var owner = User.CreateUser("789012345678", "revision-owner@example.com", "hash").Data!;
+        owner.Verify();
+        await _db.Users.AddAsync(owner);
+        var project = Project.Create("Revision API", "", ProjectSourceType.OpenSource, owner.Id).Data!;
+        await _db.Projects.AddAsync(project);
+        var repository = ProjectRepository.Create(project.Id, ProjectStorageProvider.Local, "root").Data!;
+        await _db.ProjectRepositories.AddAsync(repository);
+        var workspace = LocalProjectWorkspace.Create(
+            repository.Id, owner.Id, "dev machine", ProjectEnvironmentType.Dev, null).Data!;
+        await _db.LocalProjectWorkspaces.AddAsync(workspace);
+        await _db.SaveChangesAsync();
+
+        var pushed = await new PushProjectRevisionHandler(_db, new TestSessionProvider(owner.Id))
+            .Handle(new PushProjectRevisionCommand(project.Id,
+                new PushProjectRevisionRequest(workspace.Id, null, "Initial snapshot",
+                    [new RevisionFileEntryInput("src/app.cs", "storage-object-1",
+                        new string('A', 64), 100)])),
+                CancellationToken.None);
+        Assert.IsTrue(pushed.IsSuccess, pushed.Message);
+
+        var loaded = await new GetProjectRevisionHandler(_db, new TestSessionProvider(owner.Id))
+            .Handle(new GetProjectRevisionQuery(project.Id, pushed.Data!), CancellationToken.None);
+        Assert.IsTrue(loaded.IsSuccess, loaded.Message);
+        Assert.AreEqual("Initial snapshot", loaded.Data!.Message);
+        Assert.AreEqual(owner.Id, loaded.Data.AuthorAccountId);
+        Assert.AreEqual("src/app.cs", loaded.Data.Files.Single().Path);
     }
 
     [TestMethod]
@@ -422,6 +596,182 @@ public sealed class ApplicationLayerFlowTests
         Assert.AreEqual(created.Data!.Id, appointments.Data!.Items.Single().Id);
     }
 
+    [TestMethod]
+    public async Task CompanyProject_PmCanCreateAndManageProjectsButHrCannotCreate()
+    {
+        var (company, admin) = await CreateCompanyWithAdmin();
+        var pm = await CreateStaffForCompany(company.Id, StaffDepartmentRole.ProjectManagement);
+        var hr = await CreateStaffForCompany(company.Id, StaffDepartmentRole.HumanResources);
+        var project = Project.Create(
+            "Existing project", "Company work", ProjectSourceType.Company, admin.Id, company.Id).Data!;
+        await _db.Projects.AddAsync(project);
+        await _db.SaveChangesAsync();
+
+        var createHandler = new CreateProjectHandler(_db, new TestSessionProvider(pm.Id));
+        var created = await createHandler.Handle(new CreateProjectCommand(
+            new ProjectRequest("PM project", "Managed by PM", "Company", company.Id)), CancellationToken.None);
+        var updateHandler = new UpdateProjectHandler(_db, new TestSessionProvider(pm.Id));
+        var updated = await updateHandler.Handle(
+            new UpdateProjectCommand(project.Id, "Updated by PM", "Updated description"),
+            CancellationToken.None);
+        var hrCreateHandler = new CreateProjectHandler(_db, new TestSessionProvider(hr.Id));
+        var hrCreated = await hrCreateHandler.Handle(new CreateProjectCommand(
+            new ProjectRequest("HR project", "Not allowed", "Company", company.Id)), CancellationToken.None);
+
+        Assert.IsTrue(created.IsSuccess, created.Message);
+        Assert.IsTrue(updated.IsSuccess, updated.Message);
+        Assert.IsTrue(hrCreated.IsForbidden);
+    }
+
+    [TestMethod]
+    public async Task CompanyHrCanManageStaffAndCompanyNominations()
+    {
+        var (company, _) = await CreateCompanyWithAdmin();
+        var hr = await CreateStaffForCompany(company.Id, StaffDepartmentRole.HumanResources);
+        var employee = await CreateStaffForCompany(company.Id, StaffDepartmentRole.Employee);
+
+        var staffHandler = new ListCompanyStaffHandler(_db, new TestSessionProvider(hr.Id));
+        var staff = await staffHandler.Handle(
+            new ListCompanyStaffQuery(company.Id, null, 1, 20), CancellationToken.None);
+        var deactivateHandler = new DeactivateOrganizationMemberHandler(
+            _db, new TestSessionProvider(hr.Id));
+        var deactivated = await deactivateHandler.Handle(
+            new DeactivateOrganizationMemberCommand(company.Id, employee.Id, "Staff"),
+            CancellationToken.None);
+        var nominationHandlers = new StudentNominationHandlers(_db, new TestSessionProvider(hr.Id));
+        var nominations = await nominationHandlers.Handle(
+            new ListCompanyStudentNominationsQuery(company.Id), CancellationToken.None);
+        var missingDecision = await nominationHandlers.Handle(
+            new DecideStudentNominationCommand(
+                company.Id,
+                Guid.NewGuid(),
+                new DecideStudentNominationRequest("InterviewInvited", null)),
+            CancellationToken.None);
+
+        Assert.IsTrue(staff.IsSuccess, staff.Message);
+        Assert.IsTrue(deactivated.IsSuccess, deactivated.Message);
+        Assert.IsFalse(employee.IsActive);
+        Assert.IsTrue(nominations.IsSuccess, nominations.Message);
+        Assert.IsTrue(missingDecision.IsNotFound);
+    }
+
+    [TestMethod]
+    public async Task StaffAppointmentAccessIsRoleScopedAndStatusCanOnlyChangeOnce()
+    {
+        var (company, _) = await CreateCompanyWithAdmin();
+        var pm = await CreateStaffForCompany(company.Id, StaffDepartmentRole.ProjectManagement);
+        var startsAt = DateTimeOffset.UtcNow.AddDays(1);
+        var createHandler = new CreateCompanyAppointmentHandler(_db, new TestSessionProvider(pm.Id));
+        var appointment = await createHandler.Handle(
+            new CreateCompanyAppointmentCommand(company.Id,
+                new ScheduleEntryRequest("Project sync", startsAt, startsAt.AddHours(1),
+                    "Online", "Appointment", null)),
+            CancellationToken.None);
+        var interview = await createHandler.Handle(
+            new CreateCompanyAppointmentCommand(company.Id,
+                new ScheduleEntryRequest("Interview", startsAt, startsAt.AddHours(1),
+                    "Online", "Interview", null)),
+            CancellationToken.None);
+        var listHandler = new ListCompanyAppointmentsHandler(_db, new TestSessionProvider(pm.Id));
+        var listed = await listHandler.Handle(
+            new ListCompanyAppointmentsQuery(company.Id, null, null), CancellationToken.None);
+        var statusHandler = new UpdateCompanyAppointmentStatusHandler(
+            _db, new TestSessionProvider(pm.Id));
+        var completed = await statusHandler.Handle(
+            new UpdateCompanyAppointmentStatusCommand(
+                company.Id, appointment.Data!.Id,
+                new CompanyAppointmentStatusRequest { Status = "Completed" }),
+            CancellationToken.None);
+        var changedAgain = await statusHandler.Handle(
+            new UpdateCompanyAppointmentStatusCommand(
+                company.Id, appointment.Data.Id,
+                new CompanyAppointmentStatusRequest { Status = "Cancelled" }),
+            CancellationToken.None);
+
+        Assert.IsTrue(appointment.IsSuccess, appointment.Message);
+        Assert.IsTrue(interview.IsForbidden || interview.IsFailed);
+        Assert.IsTrue(listed.IsSuccess, listed.Message);
+        Assert.AreEqual(1, listed.Data!.Items.Count);
+        Assert.AreEqual("Completed", completed.Data!.Status);
+        Assert.IsTrue(changedAgain.IsFailed);
+    }
+
+    [TestMethod]
+    public async Task CompanyHrCanOnlyManageInterviewAppointments()
+    {
+        var (company, _) = await CreateCompanyWithAdmin();
+        var hr = await CreateStaffForCompany(company.Id, StaffDepartmentRole.HumanResources);
+        var startsAt = DateTimeOffset.UtcNow.AddDays(1);
+        var createHandler = new CreateCompanyAppointmentHandler(_db, new TestSessionProvider(hr.Id));
+        var interview = await createHandler.Handle(
+            new CreateCompanyAppointmentCommand(company.Id,
+                new ScheduleEntryRequest("Candidate interview", startsAt, startsAt.AddHours(1),
+                    "Online", "Interview", null)),
+            CancellationToken.None);
+        var projectAppointment = await createHandler.Handle(
+            new CreateCompanyAppointmentCommand(company.Id,
+                new ScheduleEntryRequest("Project sync", startsAt, startsAt.AddHours(1),
+                    "Online", "Appointment", null)),
+            CancellationToken.None);
+        var listHandler = new ListCompanyAppointmentsHandler(_db, new TestSessionProvider(hr.Id));
+        var listed = await listHandler.Handle(
+            new ListCompanyAppointmentsQuery(company.Id, null, null), CancellationToken.None);
+
+        Assert.IsTrue(interview.IsSuccess, interview.Message);
+        Assert.IsTrue(projectAppointment.IsFailed);
+        Assert.IsTrue(listed.IsSuccess, listed.Message);
+        Assert.AreEqual("Interview", listed.Data!.Items.Single().Category);
+    }
+
+    [TestMethod]
+    public async Task RestrictedAccountCanSubmitAppealWithCredentialsWithoutAnActiveSession()
+    {
+        const string password = "appeal-password-123";
+        var user = User.CreateUser(
+            "123456789012",
+            $"appeal-{Guid.NewGuid():N}@example.com",
+            BCrypt.Net.BCrypt.HashPassword(password)).Data!;
+        Assert.IsTrue(user.Verify().IsSuccess);
+        user.UpdateStatus(EntityStatus.Blocked);
+        await _db.Users.AddAsync(user);
+        await _db.SaveChangesAsync();
+
+        var handler = new AccountAccessAppealHandlers(_db, new TestSessionProvider(null));
+        var submitted = await handler.Handle(
+            new SubmitRestrictedAccountAccessAppealCommand(
+                new SubmitRestrictedAccountAccessAppealRequest
+                {
+                    Email = user.Profile.Email,
+                    Password = password,
+                    Reason = "Please review the account restriction."
+                }),
+            CancellationToken.None);
+        var invalidCredentials = await handler.Handle(
+            new SubmitRestrictedAccountAccessAppealCommand(
+                new SubmitRestrictedAccountAccessAppealRequest
+                {
+                    Email = user.Profile.Email,
+                    Password = "incorrect-password",
+                    Reason = "Please review the account restriction."
+                }),
+            CancellationToken.None);
+        var status = await handler.Handle(
+            new GetRestrictedAccountAccessAppealQuery(
+                submitted.Data!.Id,
+                new AccountAccessAppealCredentialRequest
+                {
+                    Email = user.Profile.Email,
+                    Password = password
+                }),
+            CancellationToken.None);
+
+        Assert.IsTrue(submitted.IsSuccess, submitted.Message);
+        Assert.AreEqual(user.Id, submitted.Data!.SubjectAccountId);
+        Assert.IsTrue(invalidCredentials.IsUnauthorized);
+        Assert.IsTrue(status.IsSuccess, status.Message);
+        Assert.AreEqual("Pending", status.Data!.Status);
+    }
+
     private async Task<(TaskMind.DomainLayer.TaskMind.Domain.Entities.Company Company, AdminCompany Admin)>
         CreateCompanyWithAdmin()
     {
@@ -443,6 +793,20 @@ public sealed class ApplicationLayerFlowTests
         await _db.AdminCompanies.AddAsync(admin);
         await _db.SaveChangesAsync();
         return (company, admin);
+    }
+
+    private async Task<Staff> CreateStaffForCompany(Guid companyId, StaffDepartmentRole role)
+    {
+        var email = $"staff-{Guid.NewGuid():N}@example.com";
+        var user = User.CreateUser("234567890123", email, "password-hash").Data!;
+        await _db.Users.AddAsync(user);
+        var staff = Staff.Create(
+            "234567890123", email, "password-hash", user.Id, companyId).Data!;
+        Assert.IsTrue(staff.Verify().IsSuccess);
+        Assert.IsTrue(staff.AssignDepartmentRole(role).IsSuccess);
+        await _db.Staffs.AddAsync(staff);
+        await _db.SaveChangesAsync();
+        return staff;
     }
 
     [TestMethod]
@@ -575,5 +939,18 @@ public sealed class ApplicationLayerFlowTests
 
         public string CreateOpaqueToken() => "opaque";
         public string HashToken(string token) => $"hash:{token}";
+    }
+
+    private sealed class RecordingEmailSender : IEmailSender
+    {
+        public string LastBody { get; private set; } = string.Empty;
+
+        public Task<bool> SendAsync(
+            string to, string subject, string htmlBody,
+            CancellationToken cancellationToken = default)
+        {
+            LastBody = htmlBody;
+            return Task.FromResult(true);
+        }
     }
 }

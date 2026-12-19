@@ -20,6 +20,8 @@ namespace TaskMind.ApplicationLayer.Commons
         public DbSet<Invoice> Invoices { get; }
         public DbSet<Notification> Notifications { get; }
         public DbSet<Project> Projects { get; }
+        public DbSet<ProjectInvitation> ProjectInvitations { get; }
+        public DbSet<ProjectTask> ProjectTasks { get; }
         public DbSet<ProjectMember> ProjectMembers { get; }
         public DbSet<ProjectRepository> ProjectRepositories { get; }
         public DbSet<ProjectRevision> ProjectRevisions { get; }

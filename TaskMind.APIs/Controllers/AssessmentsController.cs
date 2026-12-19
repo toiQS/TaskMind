@@ -27,10 +27,10 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     public Task<ActionResult<ApiResult<PageResult<AssessmentResult>>>> ListAvailable(
         [FromQuery] string? category, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default) =>
-        Execute(new ListAvailableTestPapersQuery(page, pageSize),
+        Execute(new ListAvailableTestPapersQuery(page, pageSize, category),
             result => new PageResult<AssessmentResult>(
-                result.Items.Select(item => new AssessmentResult(item.Id, item.Title, item.OwnerType,
-                    item.Questions.Count, null, "Active")).ToArray(),
+                result.Items.Select(item => new AssessmentResult(item.Id, item.Title, item.Category,
+                    item.QuestionCount, item.DueAtUtc, item.Status, item.Description)).ToArray(),
                 result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
@@ -44,8 +44,8 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
         CancellationToken cancellationToken = default) =>
         Execute(new ListManagedTestPapersQuery(page, pageSize),
             result => new PageResult<AssessmentResult>(
-                result.Items.Select(item => new AssessmentResult(item.Id, item.Title, item.OwnerType,
-                    item.Questions.Count, null, "Active")).ToArray(),
+                result.Items.Select(item => new AssessmentResult(item.Id, item.Title, item.Category,
+                    item.QuestionCount, item.DueAtUtc, item.Status, item.Description)).ToArray(),
                 result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
@@ -58,10 +58,10 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     public Task<ActionResult<ApiResult<PageResult<AssessmentResult>>>> ListPlatformAssessments(
         [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default) =>
-        Execute(new ListManagedTestPapersQuery(page, pageSize),
+        Execute(new ListPlatformTestPapersQuery(status, page, pageSize),
             result => new PageResult<AssessmentResult>(
-                result.Items.Select(item => new AssessmentResult(item.Id, item.Title, item.OwnerType,
-                    item.Questions.Count, null, status ?? "Active")).ToArray(),
+                result.Items.Select(item => new AssessmentResult(item.Id, item.Title, item.Category,
+                    item.QuestionCount, item.DueAtUtc, item.Status, item.Description)).ToArray(),
                 result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
@@ -71,10 +71,12 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     [Authorize(Roles = "Admin")]
     [HttpPost("admin/assessments")]
     [EndpointSummary("Create platform assessment / Tạo bài đánh giá toàn nền tảng")]
-    public ActionResult<ApiResult<AssessmentResult>> CreatePlatformAssessment([FromBody] AssessmentRequest request) =>
-        StatusCode(StatusCodes.Status501NotImplemented,
-            new ApiResult<AssessmentResult>(false, "not_implemented",
-                "Bài đánh giá toàn nền tảng cần owner Company hoặc School hợp lệ.", null));
+    public Task<ActionResult<ApiResult<AssessmentResult>>> CreatePlatformAssessment(
+        [FromBody] AssessmentRequest request, CancellationToken cancellationToken) =>
+        Execute(new CreateTestPaperCommand(TestOwnerType.Platform, Guid.Empty,
+                request.Title, 60, request.Description, request.Category, request.DueAt),
+            paper => new AssessmentResult(paper.Id, paper.Title, paper.Category,
+                paper.QuestionCount, paper.DueAtUtc, paper.Status, paper.Description), cancellationToken);
 
     /// <summary>
     ///     Lists assessment papers managed by a company for recruitment or staff skill
@@ -89,8 +91,8 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
         CancellationToken cancellationToken) =>
         Execute(new ListTestPapersQuery(TestOwnerType.Company, companyId),
             result => new PageResult<AssessmentResult>(
-                result.Items.Select(item => new AssessmentResult(item.Id, item.Title, "Company",
-                    item.OwnerId == Guid.Empty ? 0 : 0, null, "Active")).ToArray(),
+                result.Items.Select(item => new AssessmentResult(item.Id, item.Title, item.Category,
+                    item.QuestionCount, item.DueAtUtc, item.Status, item.Description)).ToArray(),
                 result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
@@ -104,8 +106,8 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
         CancellationToken cancellationToken) =>
         Execute(new ListTestPapersQuery(TestOwnerType.School, schoolId),
             result => new PageResult<AssessmentResult>(
-                result.Items.Select(item => new AssessmentResult(item.Id, item.Title, "School",
-                    0, null, "Active")).ToArray(),
+                result.Items.Select(item => new AssessmentResult(item.Id, item.Title, item.Category,
+                    item.QuestionCount, item.DueAtUtc, item.Status, item.Description)).ToArray(),
                 result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     /// <summary>
@@ -117,9 +119,10 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     public Task<ActionResult<ApiResult<AssessmentResult>>> CreateCompanyAssessment(
         Guid companyId, [FromBody] AssessmentRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new CreateTestPaperCommand(TestOwnerType.Company, companyId, request.Title, 60),
-            paper => new AssessmentResult(paper.Id, paper.Title, "Company", paper.Questions.Count,
-                request.DueAt, "Active"), cancellationToken);
+        Execute(new CreateTestPaperCommand(TestOwnerType.Company, companyId, request.Title, 60,
+                request.Description, request.Category, request.DueAt),
+            paper => new AssessmentResult(paper.Id, paper.Title, paper.Category,
+                paper.QuestionCount, paper.DueAtUtc, paper.Status, paper.Description), cancellationToken);
 
     /// <summary>
     ///     Creates an assessment paper for a school course or class.
@@ -130,9 +133,10 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     public Task<ActionResult<ApiResult<AssessmentResult>>> CreateSchoolAssessment(
         Guid schoolId, [FromBody] AssessmentRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new CreateTestPaperCommand(TestOwnerType.School, schoolId, request.Title, 60),
-            paper => new AssessmentResult(paper.Id, paper.Title, "School", paper.Questions.Count,
-                request.DueAt, "Active"), cancellationToken);
+        Execute(new CreateTestPaperCommand(TestOwnerType.School, schoolId, request.Title, 60,
+                request.Description, request.Category, request.DueAt),
+            paper => new AssessmentResult(paper.Id, paper.Title, paper.Category,
+                paper.QuestionCount, paper.DueAtUtc, paper.Status, paper.Description), cancellationToken);
 
     /// <summary>
     ///     Returns assessment instructions, questions and availability settings.
@@ -144,8 +148,8 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
         Guid assessmentId,
         CancellationToken cancellationToken) =>
         Execute(new GetTestPaperQuery(assessmentId),
-            paper => new AssessmentResult(paper.Id, paper.Title, paper.OwnerType,
-                paper.Questions.Count, null, "Active"), cancellationToken);
+            paper => new AssessmentResult(paper.Id, paper.Title, paper.Category,
+                paper.QuestionCount, paper.DueAtUtc, paper.Status, paper.Description), cancellationToken);
 
     /// <summary>
     ///     Updates an assessment's instructions, category or due date.
@@ -156,9 +160,10 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     public Task<ActionResult<ApiResult<AssessmentResult>>> UpdateAssessment(
         Guid assessmentId, [FromBody] AssessmentRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new UpdateTestPaperCommand(assessmentId, request.Title, 60),
-            paper => new AssessmentResult(paper.Id, paper.Title, paper.OwnerType,
-                paper.Questions.Count, request.DueAt, "Active"), cancellationToken);
+        Execute(new UpdateTestPaperCommand(assessmentId, request.Title, 60,
+                request.Description, request.Category, request.DueAt),
+            paper => new AssessmentResult(paper.Id, paper.Title, paper.Category,
+                paper.QuestionCount, paper.DueAtUtc, paper.Status, paper.Description), cancellationToken);
 
     /// <summary>
     ///     Adds a multiple-choice question and answer options to an assessment.

@@ -44,6 +44,8 @@ namespace TaskMind.InfrastructorLayer.Datas
         public DbSet<Invoice> Invoices { get; set; }
         public DbSet<Notification> Notifications { get; set; }
         public DbSet<Project> Projects { get; set; }
+        public DbSet<ProjectInvitation> ProjectInvitations { get; set; }
+        public DbSet<ProjectTask> ProjectTasks { get; set; }
         public DbSet<ProjectMember> ProjectMembers { get; set; }
         public DbSet<ProjectRepository> ProjectRepositories { get; set; }
         public DbSet<ProjectRevision> ProjectRevisions { get; set; }

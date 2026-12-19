@@ -4,7 +4,8 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Enums
     public enum TestOwnerType
     {
         Company,
-        School
+        School,
+        Platform
     }
 
     /// <summary>

@@ -31,6 +31,8 @@ internal sealed class ApplicationLayerTestDbContext : DbContext, IApplicationDbC
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<Project> Projects => Set<Project>();
+    public DbSet<ProjectInvitation> ProjectInvitations => Set<ProjectInvitation>();
+    public DbSet<ProjectTask> ProjectTasks => Set<ProjectTask>();
     public DbSet<ProjectMember> ProjectMembers => Set<ProjectMember>();
     public DbSet<ProjectRepository> ProjectRepositories => Set<ProjectRepository>();
     public DbSet<ProjectRevision> ProjectRevisions => Set<ProjectRevision>();

@@ -5,30 +5,45 @@ using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
 {
-    /// <summary>Aggregate Root TestPaper [MỚI] — bài kiểm tra dùng chung cho công ty và cơ sở đào tạo (mục 4.6, 4.11).</summary>
+    /// <summary>Aggregate Root TestPaper — bài kiểm tra do công ty, trường hoặc nền tảng quản lý.</summary>
     [Index(nameof(OwnerType), nameof(OwnerId))]
     public class TestPaper : AggregateRoot
     {
         public TestOwnerType OwnerType { get; private set; }
 
-        /// <summary>Company.Id nếu OwnerType = Company, School.Id nếu OwnerType = School.</summary>
+        /// <summary>Owner ID của Company, School hoặc Admin tạo bài kiểm tra toàn nền tảng.</summary>
         public Guid OwnerId { get; private set; }
         public string Title { get; private set; } = string.Empty;
+        public string Description { get; private set; } = string.Empty;
+        public string Category { get; private set; } = string.Empty;
         public int DurationMinutes { get; private set; }
+        public DateTimeOffset? DueAtUtc { get; private set; }
         private readonly List<TestQuestion> _questions = new();
         public IReadOnlyCollection<TestQuestion> Questions => _questions.AsReadOnly();
 
         private TestPaper() { }
 
-        private TestPaper(TestOwnerType ownerType, Guid ownerId, string title, int durationMinutes)
+        private TestPaper(
+            TestOwnerType ownerType, Guid ownerId, string title, int durationMinutes,
+            string description, string category, DateTimeOffset? dueAtUtc)
         {
             OwnerType = ownerType;
             OwnerId = ownerId;
             Title = title;
+            Description = description;
+            Category = category;
             DurationMinutes = durationMinutes;
+            DueAtUtc = dueAtUtc?.ToUniversalTime();
         }
 
-        public static Result<TestPaper> Create(TestOwnerType ownerType, Guid ownerId, string title, int durationMinutes)
+        public static Result<TestPaper> Create(
+            TestOwnerType ownerType,
+            Guid ownerId,
+            string title,
+            int durationMinutes,
+            string? description = null,
+            string? category = null,
+            DateTimeOffset? dueAtUtc = null)
         {
             if (!Enum.IsDefined(ownerType))
                 return Result<TestPaper>.Failure("Loại chủ sở hữu bài kiểm tra không hợp lệ.");
@@ -38,8 +53,14 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
                 return Result<TestPaper>.Failure("Tiêu đề bài kiểm tra không được để trống.");
             if (durationMinutes <= 0)
                 return Result<TestPaper>.Failure("Thời gian làm bài phải lớn hơn 0.");
+            if ((description?.Length ?? 0) > 4000 ||
+                (category?.Length ?? 0) > 100 ||
+                dueAtUtc <= DateTimeOffset.UtcNow)
+                return Result<TestPaper>.Failure("Mô tả, danh mục hoặc thời hạn bài kiểm tra không hợp lệ.");
 
-            return Result<TestPaper>.Success(new TestPaper(ownerType, ownerId, title.Trim(), durationMinutes));
+            return Result<TestPaper>.Success(new TestPaper(
+                ownerType, ownerId, title.Trim(), durationMinutes,
+                description?.Trim() ?? string.Empty, category?.Trim() ?? string.Empty, dueAtUtc));
         }
 
         public Result UpdateDuration(int durationMinutes)
@@ -49,15 +70,24 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
             return Result.Success();
         }
 
-        public Result UpdateDetails(string title, int durationMinutes)
+        public Result UpdateDetails(
+            string title, int durationMinutes, string? description = null,
+            string? category = null, DateTimeOffset? dueAtUtc = null)
         {
             if (string.IsNullOrWhiteSpace(title))
                 return Result.Failure("Tiêu đề bài kiểm tra không được để trống.");
             if (durationMinutes <= 0)
                 return Result.Failure("Thời gian làm bài phải lớn hơn 0.");
+            if ((description?.Length ?? 0) > 4000 ||
+                (category?.Length ?? 0) > 100 ||
+                dueAtUtc <= DateTimeOffset.UtcNow)
+                return Result.Failure("Mô tả, danh mục hoặc thời hạn bài kiểm tra không hợp lệ.");
 
             Title = title.Trim();
+            Description = description?.Trim() ?? string.Empty;
+            Category = category?.Trim() ?? string.Empty;
             DurationMinutes = durationMinutes;
+            DueAtUtc = dueAtUtc?.ToUniversalTime();
             return Result.Success();
         }
 

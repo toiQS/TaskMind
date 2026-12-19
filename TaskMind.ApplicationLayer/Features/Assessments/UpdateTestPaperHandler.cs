@@ -44,7 +44,9 @@ public sealed class UpdateTestPaperHandler :
             return ServiceResult<TestPaperDto>.Failure(
                 "Không thể sửa bài kiểm tra sau khi đã có bài nộp.");
 
-        var updateResult = paper.UpdateDetails(command.Title, command.DurationMinutes);
+        var updateResult = paper.UpdateDetails(
+            command.Title, command.DurationMinutes, command.Description,
+            command.Category, command.DueAtUtc);
         if (!updateResult.IsSuccess)
             return ServiceResult<TestPaperDto>.Failure(updateResult.Message);
 

@@ -1352,6 +1352,68 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     b.ToTable("ProjectCourse");
                 });
 
+            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("AcceptedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreateAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("InvitationStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("InvitedAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("InvitedByAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdateAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("ProjectId", "InvitedAccountId", "InvitationStatus");
+
+                    b.ToTable("ProjectInvitations");
+                });
+
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectMember", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1518,6 +1580,54 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     b.ToTable("ProjectRevisions");
                 });
 
+            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectTask", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AssigneeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreateAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdateAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("WorkflowStatus")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssigneeId");
+
+                    b.HasIndex("ProjectId", "WorkflowStatus");
+
+                    b.ToTable("ProjectTasks");
+                });
+
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.Review", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1653,6 +1763,9 @@ namespace TaskMind.InfrastructorLayer.Migrations
 
                     b.Property<DateTime>("UpdateAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("WorkflowStatus")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -2386,7 +2499,18 @@ namespace TaskMind.InfrastructorLayer.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("CreateAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("DueAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("DurationMinutes")
@@ -3360,6 +3484,17 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     b.Navigation("Project");
                 });
 
+            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectInvitation", b =>
+                {
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Project");
+                });
+
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectMember", b =>
                 {
                     b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account", "Account")
@@ -3468,6 +3603,10 @@ namespace TaskMind.InfrastructorLayer.Migrations
                                 .ValueGeneratedOnAdd()
                                 .HasColumnType("uuid");
 
+                            b1.Property<string>("Branch")
+                                .IsRequired()
+                                .HasColumnType("text");
+
                             b1.Property<Guid?>("CurrentRevisionId")
                                 .HasColumnType("uuid");
 
@@ -3482,6 +3621,10 @@ namespace TaskMind.InfrastructorLayer.Migrations
 
                             b1.Property<Guid>("RepositoryId1")
                                 .HasColumnType("uuid");
+
+                            b1.Property<string>("RepositoryPath")
+                                .IsRequired()
+                                .HasColumnType("text");
 
                             b1.HasKey("Id");
 
@@ -3641,6 +3784,23 @@ namespace TaskMind.InfrastructorLayer.Migrations
                     b.Navigation("Repository");
 
                     b.Navigation("Reviews");
+                });
+
+            modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.ProjectTask", b =>
+                {
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Account", "Assignee")
+                        .WithMany()
+                        .HasForeignKey("AssigneeId");
+
+                    b.HasOne("TaskMind.DomainLayer.TaskMind.Domain.Entities.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Assignee");
+
+                    b.Navigation("Project");
                 });
 
             modelBuilder.Entity("TaskMind.DomainLayer.TaskMind.Domain.Entities.Review", b =>

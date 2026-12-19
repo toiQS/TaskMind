@@ -100,6 +100,17 @@ internal static class SkillWorkflowRules
         if (actor is AdminCompany adminCompany && adminCompany.CompanyId == companyId)
             return await db.Companies.AnyAsync(item => item.Id == companyId &&
                 item.IsVerified && item.Status == EntityStatus.Active, ct);
+        if (actor is Staff
+            {
+                IsActive: true,
+                IsVerified: true,
+                Status: EntityStatus.Active,
+                DepartmentRole: StaffDepartmentRole.ProjectManagement
+            } staff &&
+            staff.CompanyId == companyId &&
+            !await db.Companies.AnyAsync(item => item.Id == companyId &&
+                item.IsVerified && item.Status == EntityStatus.Active, ct))
+            return false;
         if (!projectId.HasValue) return false;
         var project = await db.Projects.SingleOrDefaultAsync(item =>
             item.Id == projectId && item.SourceType == ProjectSourceType.Company &&

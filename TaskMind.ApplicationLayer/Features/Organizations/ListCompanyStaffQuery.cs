@@ -34,12 +34,10 @@ public sealed class ListCompanyStaffHandler :
             !status.Equals("Active", StringComparison.OrdinalIgnoreCase) &&
             !status.Equals("Inactive", StringComparison.OrdinalIgnoreCase))
             return ServiceResult<OrganizationMembersPageDto>.Failure("Trạng thái nhân sự không hợp lệ.");
-        var admin = await OrganizationRules.GetCurrentAccount(_db, _session, ct) as AdminCompany;
-        if (admin is not { IsVerified: true, Status: EntityStatus.Active } ||
-            admin.CompanyId != query.CompanyId ||
-            !await _db.Companies.AnyAsync(item => item.Id == query.CompanyId &&
-                item.IsVerified && item.Status == EntityStatus.Active, ct))
-            return ServiceResult<OrganizationMembersPageDto>.Forbidden("Chỉ Admin của công ty mới có quyền xem danh sách nhân sự.");
+        var actor = await OrganizationRules.GetCurrentAccount(_db, _session, ct);
+        if (!await OrganizationRules.CanManageCompanyStaff(_db, actor, query.CompanyId, ct))
+            return ServiceResult<OrganizationMembersPageDto>.Forbidden(
+                "Chỉ Admin công ty hoặc nhân sự HR đang hoạt động mới có quyền xem danh sách nhân sự.");
 
         var staff = _db.Staffs.AsNoTracking().Where(item => item.CompanyId == query.CompanyId);
         if (string.Equals(status, "Active", StringComparison.OrdinalIgnoreCase))
@@ -47,10 +45,8 @@ public sealed class ListCompanyStaffHandler :
         else if (string.Equals(status, "Inactive", StringComparison.OrdinalIgnoreCase))
             staff = staff.Where(item => !item.IsActive);
         var total = await staff.CountAsync(ct);
-        var rows = await staff.Include(item => item.Profile)
-            .OrderByDescending(item => item.IsActive)
-            .ThenBy(item => item.Profile.LastName)
-            .ThenBy(item => item.Profile.FirstName)
+        var rows = await staff.OrderByDescending(item => item.IsActive)
+            .ThenBy(item => item.Id)
             .Skip(skip).Take(query.PageSize)
             .Select(item => new OrganizationMemberDto(
                 item.Id, item.LinkedUserId, item.Profile.FirstName, item.Profile.LastName,

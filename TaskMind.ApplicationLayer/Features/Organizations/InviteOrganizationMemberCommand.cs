@@ -54,6 +54,7 @@ public sealed class InviteOrganizationMemberHandler :
                 (actor is Staff recruiter &&
                  recruiter.CompanyId == command.OrganizationId &&
                  recruiter.IsActive &&
+                 recruiter.DepartmentRole == StaffDepartmentRole.HumanResources &&
                  recruiter.CanManageRecruitment &&
                  await _db.Companies.AnyAsync(item => item.Id == command.OrganizationId &&
                      item.IsVerified && item.Status == EntityStatus.Active, ct)),

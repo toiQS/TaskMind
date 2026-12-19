@@ -10,4 +10,7 @@ public sealed record CreateTestPaperCommand(
     TestOwnerType OwnerType,
     Guid OwnerId,
     string Title,
-    int DurationMinutes) : IRequest<ServiceResult<TestPaperDto>>;
+    int DurationMinutes,
+    string Description = "",
+    string Category = "",
+    DateTimeOffset? DueAtUtc = null) : IRequest<ServiceResult<TestPaperDto>>;

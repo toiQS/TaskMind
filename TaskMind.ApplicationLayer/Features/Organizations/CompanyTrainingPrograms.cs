@@ -35,7 +35,7 @@ public sealed record UpdateCompanyTrainingTaskCommand(
     Guid CompanyId, Guid ProgramId, Guid TaskId, UpdateCompanyTrainingTaskRequest Request)
     : IRequest<ServiceResult<CompanyTrainingProgramResponse>>;
 
-public sealed class CompanyTrainingProgramHandlers :
+public sealed partial class CompanyTrainingProgramHandlers :
     IRequestHandler<ListCompanyTrainingProgramsQuery, ServiceResult<PageResult<CompanyTrainingProgramResponse>>>,
     IRequestHandler<GetCompanyTrainingProgramQuery, ServiceResult<CompanyTrainingProgramResponse>>,
     IRequestHandler<SubmitCompanyTrainingProgramCommand, ServiceResult<CompanyTrainingProgramResponse>>,
@@ -116,148 +116,6 @@ public sealed class CompanyTrainingProgramHandlers :
         return ServiceResult<CompanyTrainingProgramResponse>.Success(ToResponse(program));
     }
 
-    public async Task<ServiceResult<CompanyTrainingProgramResponse>> Handle(
-        SubmitCompanyTrainingProgramCommand command, CancellationToken ct)
-    {
-        var trainer = await GetActiveTrainer(command.CompanyId, ct);
-        if (trainer is null)
-            return ServiceResult<CompanyTrainingProgramResponse>.Forbidden(
-                "Chỉ nhân sự đào tạo đang hoạt động của công ty mới có thể gửi chương trình.");
-        if (!await IsActiveCompany(command.CompanyId, ct))
-            return ServiceResult<CompanyTrainingProgramResponse>.Forbidden(
-                "Công ty không ở trạng thái hoạt động.");
-
-        var projectIds = command.Request.Tasks.Select(task => task.ProjectId).Distinct().ToArray();
-        var projects = await _db.Projects
-            .Where(item => projectIds.Contains(item.Id) && item.OwningEntityId == command.CompanyId)
-            .ToDictionaryAsync(item => item.Id, ct);
-        if (projects.Count != projectIds.Length)
-            return ServiceResult<CompanyTrainingProgramResponse>.Failure(
-                "Một hoặc nhiều dự án không thuộc công ty hoặc không tồn tại.");
-
-        var inputs = command.Request.Tasks
-            .Select(task => new CompanyTrainingTaskInput(projects[task.ProjectId], task.Requirement))
-            .ToArray();
-        var submitted = CompanyTrainingProgram.Submit(
-            await _db.Companies.SingleAsync(item => item.Id == command.CompanyId, ct),
-            trainer,
-            command.Request.Title,
-            command.Request.Topic,
-            command.Request.Requirements,
-            inputs);
-        if (!submitted.IsSuccess || submitted.Data is null)
-            return ServiceResult<CompanyTrainingProgramResponse>.Failure(submitted.Message);
-
-        var audit = AuditLog.Record(
-            trainer.Id, "CompanyTrainingProgramSubmitted",
-            nameof(CompanyTrainingProgram), submitted.Data.Id);
-        if (!audit.IsSuccess || audit.Data is null)
-            return ServiceResult<CompanyTrainingProgramResponse>.Error(audit.Message);
-
-        _db.CompanyTrainingPrograms.Add(submitted.Data);
-        _db.AuditLogs.Add(audit.Data);
-        await _db.SaveChangesAsync(ct);
-        return ServiceResult<CompanyTrainingProgramResponse>.Success(ToResponse(submitted.Data));
-    }
-
-    public async Task<ServiceResult<CompanyTrainingProgramResponse>> Handle(
-        ApproveCompanyTrainingProgramCommand command, CancellationToken ct)
-    {
-        var reviewer = await GetCompanyAdmin(command.CompanyId, ct);
-        if (reviewer is null)
-            return ServiceResult<CompanyTrainingProgramResponse>.Forbidden();
-
-        var program = await LoadTrackedProgram(command.CompanyId, command.ProgramId, ct);
-        if (program is null)
-            return ServiceResult<CompanyTrainingProgramResponse>.NotFound(
-                "Không tìm thấy chương trình đào tạo.");
-
-        var maxSequence = await _db.CompanyTrainingPrograms
-            .Where(item => item.CompanyId == command.CompanyId && item.SequenceNumber.HasValue)
-            .MaxAsync(item => (int?)item.SequenceNumber, ct) ?? 0;
-        if (maxSequence == int.MaxValue)
-            return ServiceResult<CompanyTrainingProgramResponse>.Conflict(
-                "Không thể cấp thêm số thứ tự cho chương trình của công ty.");
-
-        var approved = program.Approve(reviewer, maxSequence + 1, DateTimeOffset.UtcNow);
-        if (!approved.IsSuccess)
-            return ServiceResult<CompanyTrainingProgramResponse>.Failure(approved.Message);
-
-        return await SaveDecision(
-            program, reviewer.Id, "CompanyTrainingProgramApproved", ct);
-    }
-
-    public async Task<ServiceResult<CompanyTrainingProgramResponse>> Handle(
-        RejectCompanyTrainingProgramCommand command, CancellationToken ct)
-    {
-        var reviewer = await GetCompanyAdmin(command.CompanyId, ct);
-        if (reviewer is null)
-            return ServiceResult<CompanyTrainingProgramResponse>.Forbidden();
-
-        var program = await LoadTrackedProgram(command.CompanyId, command.ProgramId, ct);
-        if (program is null)
-            return ServiceResult<CompanyTrainingProgramResponse>.NotFound(
-                "Không tìm thấy chương trình đào tạo.");
-
-        var rejected = program.Reject(
-            reviewer, command.Request.Reason, DateTimeOffset.UtcNow);
-        if (!rejected.IsSuccess)
-            return ServiceResult<CompanyTrainingProgramResponse>.Failure(rejected.Message);
-
-        return await SaveDecision(
-            program, reviewer.Id, "CompanyTrainingProgramRejected", ct);
-    }
-
-    public async Task<ServiceResult<CompanyTrainingProgramResponse>> Handle(
-        AssignCompanyTrainingProgramCommand command, CancellationToken ct)
-    {
-        var trainer = await GetActiveTrainer(command.CompanyId, ct);
-        if (trainer is null)
-            return ServiceResult<CompanyTrainingProgramResponse>.Forbidden();
-
-        var program = await LoadTrackedProgram(command.CompanyId, command.ProgramId, ct);
-        if (program is null)
-            return ServiceResult<CompanyTrainingProgramResponse>.NotFound(
-                "Không tìm thấy chương trình đào tạo.");
-        var newHire = await _db.Staffs.SingleOrDefaultAsync(item =>
-            item.Id == command.Request.StaffId && item.CompanyId == command.CompanyId, ct);
-        if (newHire is null)
-            return ServiceResult<CompanyTrainingProgramResponse>.NotFound(
-                "Không tìm thấy nhân sự được giao.");
-
-        var assigned = program.AssignToNewHire(newHire, trainer, DateTimeOffset.UtcNow);
-        if (!assigned.IsSuccess)
-            return ServiceResult<CompanyTrainingProgramResponse>.Failure(assigned.Message);
-
-        return await SaveDecision(
-            program, trainer.Id, "CompanyTrainingProgramAssigned", ct);
-    }
-
-    public async Task<ServiceResult<CompanyTrainingProgramResponse>> Handle(
-        UpdateCompanyTrainingTaskCommand command, CancellationToken ct)
-    {
-        var account = await OrganizationRules.GetCurrentAccount(_db, _session, ct);
-        if (account is not Staff staff ||
-            !staff.IsVerified ||
-            staff.Status != EntityStatus.Active ||
-            !staff.IsActive ||
-            staff.CompanyId != command.CompanyId)
-            return ServiceResult<CompanyTrainingProgramResponse>.Forbidden();
-
-        var program = await LoadTrackedProgram(command.CompanyId, command.ProgramId, ct);
-        if (program is null)
-            return ServiceResult<CompanyTrainingProgramResponse>.NotFound(
-                "Không tìm thấy chương trình đào tạo.");
-
-        var changed = program.SetTaskCompletion(
-            command.TaskId, staff.Id, command.Request.IsCompleted, DateTimeOffset.UtcNow);
-        if (!changed.IsSuccess)
-            return ServiceResult<CompanyTrainingProgramResponse>.Failure(changed.Message);
-
-        return await SaveDecision(
-            program, staff.Id, "CompanyTrainingTaskProgressUpdated", ct);
-    }
-
     private async Task<ServiceResult<CompanyTrainingProgramResponse>> SaveDecision(
         CompanyTrainingProgram program, Guid actorId, string action, CancellationToken ct)
     {
@@ -306,7 +164,6 @@ public sealed class CompanyTrainingProgramHandlers :
             !await IsActiveCompany(companyId, ct))
             return null;
         var staff = await _db.Staffs
-            .Include(item => item.Profile)
             .SingleOrDefaultAsync(item =>
                 item.Id == accountId && item.CompanyId == companyId, ct);
         return staff is
@@ -340,9 +197,9 @@ public sealed class CompanyTrainingProgramHandlers :
     private static IQueryable<CompanyTrainingProgram> IncludeResponseData(
         IQueryable<CompanyTrainingProgram> programs) =>
         programs
-            .Include(item => item.CreatedByStaff).ThenInclude(item => item.Profile)
-            .Include(item => item.ReviewedByAdmin).ThenInclude(item => item!.Profile)
-            .Include(item => item.AssignedStaff).ThenInclude(item => item!.Profile)
+            .Include(item => item.CreatedByStaff)
+            .Include(item => item.ReviewedByAdmin)
+            .Include(item => item.AssignedStaff)
             .Include(item => item.Tasks).ThenInclude(item => item.Project);
 
     private static CompanyTrainingProgramResponse ToResponse(CompanyTrainingProgram program) =>

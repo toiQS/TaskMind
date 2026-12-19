@@ -15,6 +15,10 @@ internal static class AssessmentAuthorization
         Guid ownerId,
         CancellationToken cancellationToken)
     {
+        if (ownerType == TestOwnerType.Platform)
+            return assessmentAccount.Account is Admin &&
+                   await IsOwnerActiveAsync(dbContext, ownerType, ownerId, cancellationToken);
+
         if (assessmentAccount.Account.Role == AccountRole.Admin)
             return await IsOwnerActiveAsync(dbContext, ownerType, ownerId, cancellationToken);
 
@@ -48,6 +52,11 @@ internal static class AssessmentAuthorization
                 school => school.Id == ownerId &&
                           school.IsVerified &&
                           school.Status == EntityStatus.Active,
+                cancellationToken),
+            TestOwnerType.Platform => await dbContext.Admins.AnyAsync(
+                admin => admin.Id == ownerId &&
+                         admin.IsVerified &&
+                         admin.Status == EntityStatus.Active,
                 cancellationToken),
             _ => false
         };

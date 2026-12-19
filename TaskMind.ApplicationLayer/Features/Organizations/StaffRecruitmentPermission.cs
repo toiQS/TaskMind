@@ -111,7 +111,10 @@ public sealed class GetRecruitmentAccessHandler
                 company.IsVerified &&
                 company.Status == EntityStatus.Active, ct))
             return ServiceResult<RecruitmentAccessDto>.Success(
-                new RecruitmentAccessDto(staff.CompanyId, staff.CanManageRecruitment));
+                new RecruitmentAccessDto(
+                    staff.CompanyId,
+                    staff.DepartmentRole == StaffDepartmentRole.HumanResources &&
+                    staff.CanManageRecruitment));
 
         return ServiceResult<RecruitmentAccessDto>.Success(
             new RecruitmentAccessDto(null, false));

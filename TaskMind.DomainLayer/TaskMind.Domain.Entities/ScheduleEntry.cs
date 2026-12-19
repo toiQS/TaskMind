@@ -22,6 +22,7 @@ public sealed class ScheduleEntry : AggregateRoot
     public DateTimeOffset EndsAtUtc { get; private set; }
     public string Location { get; private set; } = string.Empty;
     public ScheduleEntryCategory Category { get; private set; }
+    public ScheduleEntryStatus WorkflowStatus { get; private set; } = ScheduleEntryStatus.Scheduled;
 
     private ScheduleEntry() { }
 
@@ -62,6 +63,8 @@ public sealed class ScheduleEntry : AggregateRoot
 
     public Result Update(string title, DateTimeOffset startsAtUtc, DateTimeOffset endsAtUtc, string location)
     {
+        if (WorkflowStatus != ScheduleEntryStatus.Scheduled)
+            return Result.Failure("Không thể cập nhật lịch hẹn đã hoàn tất hoặc đã hủy.");
         if (string.IsNullOrWhiteSpace(title) || title.Trim().Length > 200)
             return Result.Failure("Tên sự kiện không hợp lệ.");
         if (endsAtUtc <= startsAtUtc)
@@ -70,6 +73,17 @@ public sealed class ScheduleEntry : AggregateRoot
         StartsAtUtc = startsAtUtc;
         EndsAtUtc = endsAtUtc;
         Location = location?.Trim() ?? string.Empty;
+        return Result.Success();
+    }
+
+    public Result SetStatus(ScheduleEntryStatus status)
+    {
+        if (status is not (ScheduleEntryStatus.Completed or ScheduleEntryStatus.Cancelled))
+            return Result.Failure("Trạng thái lịch hẹn không hợp lệ.");
+        if (WorkflowStatus != ScheduleEntryStatus.Scheduled)
+            return Result.Failure("Chỉ lịch hẹn đang diễn ra mới có thể được hoàn tất hoặc hủy.");
+
+        WorkflowStatus = status;
         return Result.Success();
     }
 }

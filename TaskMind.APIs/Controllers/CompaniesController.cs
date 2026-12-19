@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using MediatR;
 using TaskMind.ApplicationLayer.Features.Dashboards;
 using TaskMind.ApplicationLayer.Features.Organizations;
+using TaskMind.ApplicationLayer.Models.Organizations;
 using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.APIs.Controllers;
@@ -169,4 +170,18 @@ public sealed class CompaniesController : ApiScaffoldControllerBase
         Guid companyId, [FromBody] ScheduleEntryRequest request,
         CancellationToken cancellationToken) =>
         Execute(new CreateCompanyAppointmentCommand(companyId, request), result => result, cancellationToken);
+
+    /// <summary>
+    ///     Completes or cancels an appointment visible to the authenticated PM or HR member.
+    /// <para>VI: Hoàn tất hoặc hủy lịch hẹn theo phạm vi của nhân sự PM hoặc HR đang đăng nhập.</para>
+    /// </summary>
+    [HttpPatch("companies/{companyId:guid}/appointments/{appointmentId:guid}/status")]
+    [EndpointSummary("Update company appointment status / Cập nhật trạng thái lịch hẹn")]
+    public Task<ActionResult<ApiResult<ScheduleEntryResult>>> UpdateAppointmentStatus(
+        Guid companyId,
+        Guid appointmentId,
+        [FromBody] CompanyAppointmentStatusRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new UpdateCompanyAppointmentStatusCommand(companyId, appointmentId, request),
+            result => result, cancellationToken);
 }

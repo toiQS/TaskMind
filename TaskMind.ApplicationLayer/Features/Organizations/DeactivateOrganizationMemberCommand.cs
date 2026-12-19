@@ -34,11 +34,10 @@ public sealed class DeactivateOrganizationMemberHandler :
 
         if (command.MemberType == "Staff")
         {
-            if (actor is not AdminCompany companyAdmin || companyAdmin.CompanyId != command.OrganizationId)
-                return ServiceResult.Forbidden("Chỉ Admin công ty mới có quyền ngừng hoạt động nhân sự.");
-            if (!await _db.Companies.AnyAsync(item => item.Id == command.OrganizationId &&
-                    item.IsVerified && item.Status == EntityStatus.Active, ct))
-                return ServiceResult.Forbidden("Công ty không ở trạng thái hoạt động.");
+            if (!await OrganizationRules.CanManageCompanyStaff(
+                    _db, actor, command.OrganizationId, ct))
+                return ServiceResult.Forbidden(
+                    "Chỉ Admin công ty hoặc nhân sự HR đang hoạt động mới có quyền ngừng hoạt động nhân sự.");
             var staff = await _db.Staffs.SingleOrDefaultAsync(item =>
                 item.Id == command.MemberId && item.CompanyId == command.OrganizationId, ct);
             if (staff is null) return ServiceResult.NotFound("Không tìm thấy nhân sự của công ty.");

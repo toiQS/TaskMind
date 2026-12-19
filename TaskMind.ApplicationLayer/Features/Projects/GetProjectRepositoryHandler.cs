@@ -40,6 +40,7 @@ public sealed class GetProjectRepositoryHandler
             repository.StorageRootRef,
             repository.GetTotalSize(revisions),
             repository.Environments.Select(item =>
-                new ProjectEnvironmentDto(item.Environment.ToString(), item.CurrentRevisionId)).ToArray()));
+                new ProjectEnvironmentDto(item.Id, item.Environment.ToString(),
+                    item.RepositoryPath, item.Branch, item.CurrentRevisionId, item.IsConfigured)).ToArray()));
     }
 }

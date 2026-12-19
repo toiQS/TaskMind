@@ -333,8 +333,9 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("projects/{projectId:guid}/tasks")]
     [EndpointSummary("Create project task / Tạo công việc dự án")]
-    public ActionResult<ApiResult<ProjectTaskResult>> CreateTask(Guid projectId, [FromBody] ProjectTaskRequest request) =>
-        NotImplemented<ProjectTaskResult>(nameof(CreateTask));
+    public Task<ActionResult<ApiResult<ProjectTaskResult>>> CreateTask(
+        Guid projectId, [FromBody] ProjectTaskRequest request, CancellationToken cancellationToken) =>
+        Execute(new CreateProjectTaskCommand(projectId, request), result => result, cancellationToken);
 
     /// <summary>
     ///     Updates a task's status, assignee, title or due date.
@@ -343,8 +344,10 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("projects/{projectId:guid}/tasks/{taskId:guid}")]
     [EndpointSummary("Update project task / Cập nhật công việc dự án")]
-    public ActionResult<ApiResult<ProjectTaskResult>> UpdateTask(Guid projectId, Guid taskId, [FromBody] ProjectTaskRequest request) =>
-        NotImplemented<ProjectTaskResult>(nameof(UpdateTask));
+    public Task<ActionResult<ApiResult<ProjectTaskResult>>> UpdateTask(
+        Guid projectId, Guid taskId, [FromBody] ProjectTaskRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new UpdateProjectTaskCommand(projectId, taskId, request), result => result, cancellationToken);
 
     /// <summary>
     ///     Creates a source repository for project files and version history.
@@ -391,9 +394,9 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("projects/{projectId:guid}/environments")]
     [EndpointSummary("Create project environment / Tạo môi trường dự án")]
-    public ActionResult<ApiResult<ProjectEnvironmentResult>> CreateEnvironment(
-        Guid projectId, [FromBody] ProjectEnvironmentRequest request) =>
-        NotImplemented<ProjectEnvironmentResult>(nameof(CreateEnvironment));
+    public Task<ActionResult<ApiResult<ProjectEnvironmentResult>>> CreateEnvironment(
+        Guid projectId, [FromBody] ProjectEnvironmentRequest request, CancellationToken cancellationToken) =>
+        Execute(new CreateProjectEnvironmentCommand(projectId, request), result => result, cancellationToken);
 
     /// <summary>
     ///     Updates the branch or repository path for a project source environment.
@@ -401,9 +404,11 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("projects/{projectId:guid}/environments/{environmentId:guid}")]
     [EndpointSummary("Update project environment / Cập nhật môi trường dự án")]
-    public ActionResult<ApiResult<ProjectEnvironmentResult>> UpdateEnvironment(
-        Guid projectId, Guid environmentId, [FromBody] ProjectEnvironmentRequest request) =>
-        NotImplemented<ProjectEnvironmentResult>(nameof(UpdateEnvironment));
+    public Task<ActionResult<ApiResult<ProjectEnvironmentResult>>> UpdateEnvironment(
+        Guid projectId, Guid environmentId, [FromBody] ProjectEnvironmentRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new UpdateProjectEnvironmentCommand(projectId, environmentId, request),
+            result => result, cancellationToken);
 
     /// <summary>
     ///     Removes a source environment from the project.
@@ -411,8 +416,11 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpDelete("projects/{projectId:guid}/environments/{environmentId:guid}")]
     [EndpointSummary("Delete project environment / Xóa môi trường dự án")]
-    public ActionResult<ApiResult<OperationResult>> DeleteEnvironment(Guid projectId, Guid environmentId) =>
-        NotImplemented<OperationResult>(nameof(DeleteEnvironment));
+    public Task<ActionResult<ApiResult<OperationResult>>> DeleteEnvironment(
+        Guid projectId, Guid environmentId, CancellationToken cancellationToken) =>
+        Execute(new DeleteProjectEnvironmentCommand(projectId, environmentId),
+            (success, message) => new OperationResult(environmentId,
+                success ? "success" : "failed", message), cancellationToken);
 
     /// <summary>
     ///     Saves a file version so collaborators can review project source changes.
@@ -455,9 +463,12 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("projects/{projectId:guid}/invitations")]
     [EndpointSummary("Invite project collaborator / Mời cộng tác viên dự án")]
-    public ActionResult<ApiResult<OperationResult>> InviteCollaborator(
-        Guid projectId, [FromBody] ProjectInvitationRequest request) =>
-        NotImplemented<OperationResult>(nameof(InviteCollaborator));
+    public Task<ActionResult<ApiResult<OperationResult>>> InviteCollaborator(
+        Guid projectId, [FromBody] ProjectInvitationRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new InviteProjectCollaboratorCommand(projectId, request),
+            id => new OperationResult(id, "success", "Đã gửi lời mời cộng tác."),
+            cancellationToken);
 
     /// <summary>
     ///     Accepts a project invitation and creates the user's project membership.
@@ -465,8 +476,9 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("project-invitations/{invitationToken}/accept")]
     [EndpointSummary("Accept project invitation / Chấp nhận lời mời dự án")]
-    public ActionResult<ApiResult<ProjectMemberResult>> AcceptInvitation(string invitationToken) =>
-        NotImplemented<ProjectMemberResult>(nameof(AcceptInvitation));
+    public Task<ActionResult<ApiResult<ProjectMemberResult>>> AcceptInvitation(
+        string invitationToken, CancellationToken cancellationToken) =>
+        Execute(new AcceptProjectInvitationCommand(invitationToken), result => result, cancellationToken);
 
     /// <summary>
     ///     Registers a client workspace so project files can be synchronized to the API.
@@ -511,9 +523,27 @@ public sealed class ProjectsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("projects/{projectId:guid}/repository/revisions")]
     [EndpointSummary("Submit project revision / Gửi bản sửa đổi dự án")]
-    public ActionResult<ApiResult<ProjectRevisionResult>> SubmitRevision(
-        Guid projectId, [FromBody] ProjectRevisionRequest request) =>
-        NotImplemented<ProjectRevisionResult>(nameof(SubmitRevision));
+    public async Task<ActionResult<ApiResult<ProjectRevisionResult>>> SubmitRevision(
+        Guid projectId, [FromBody] ProjectRevisionRequest request, CancellationToken cancellationToken)
+    {
+        var pushed = await Mediator.Send(new PushProjectRevisionCommand(projectId,
+            new PushProjectRevisionRequest(request.WorkspaceId, request.BaseRevisionId,
+                request.Message, request.Files)), cancellationToken);
+        if (!pushed.IsSuccess)
+            return StatusCode(GetStatusCode(pushed.Status), new ApiResult<ProjectRevisionResult>(
+                false, pushed.Status.ToString().ToLowerInvariant(), pushed.Message, null));
+
+        var revisionId = pushed.Data;
+        var revision = await Mediator.Send(
+            new GetProjectRevisionQuery(projectId, revisionId), cancellationToken);
+        if (!revision.IsSuccess || revision.Data is null)
+            return StatusCode(GetStatusCode(revision.Status), new ApiResult<ProjectRevisionResult>(
+                false, revision.Status.ToString().ToLowerInvariant(), revision.Message, null));
+        return StatusCode(StatusCodes.Status201Created, new ApiResult<ProjectRevisionResult>(
+            true, "success", pushed.Message,
+            new ProjectRevisionResult(revision.Data.Id, revision.Data.ManifestHash,
+                revision.Data.AuthorAccountId.ToString(), "Submitted", revision.Data.CreatedAtUtc)));
+    }
 
     /// <summary>
     ///     Reviews a submitted revision and records approval or requested changes.

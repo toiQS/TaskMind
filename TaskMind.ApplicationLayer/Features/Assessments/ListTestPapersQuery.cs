@@ -53,7 +53,12 @@ public sealed class ListTestPapersHandler :
                 OwnerType = item.OwnerType.ToString(),
                 OwnerId = item.OwnerId,
                 Title = item.Title,
-                DurationMinutes = item.DurationMinutes
+                Description = item.Description,
+                Category = item.Category,
+                DurationMinutes = item.DurationMinutes,
+                DueAtUtc = item.DueAtUtc,
+                QuestionCount = item.Questions.Count,
+                Status = item.Status.ToString()
             })
             .ToListAsync(cancellationToken);
 

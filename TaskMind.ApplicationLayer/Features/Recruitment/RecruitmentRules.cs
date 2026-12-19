@@ -56,6 +56,7 @@ internal static class RecruitmentRules
             Staff staff => staff.IsVerified &&
                            staff.Status == EntityStatus.Active &&
                            staff.IsActive &&
+                           staff.DepartmentRole == StaffDepartmentRole.HumanResources &&
                            staff.CanManageRecruitment &&
                            staff.CompanyId == companyId,
             _ => false

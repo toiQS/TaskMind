@@ -12,7 +12,12 @@ internal static class AssessmentMappings
         OwnerType = paper.OwnerType.ToString(),
         OwnerId = paper.OwnerId,
         Title = paper.Title,
+        Description = paper.Description,
+        Category = paper.Category,
         DurationMinutes = paper.DurationMinutes,
+        DueAtUtc = paper.DueAtUtc,
+        QuestionCount = paper.Questions.Count,
+        Status = paper.Status.ToString(),
         Questions = paper.Questions.Select(ToDto).ToArray()
     };
 

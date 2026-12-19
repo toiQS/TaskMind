@@ -9,6 +9,29 @@ public sealed record SubmitAccountAccessAppealRequest
     public required string Reason { get; init; }
 }
 
+/// <summary>Credentials and reason used to submit an appeal without an active account session.</summary>
+public sealed record SubmitRestrictedAccountAccessAppealRequest
+{
+    [Required, EmailAddress, StringLength(254)]
+    public required string Email { get; init; }
+
+    [Required]
+    public required string Password { get; init; }
+
+    [Required, StringLength(4000, MinimumLength = 1)]
+    public required string Reason { get; init; }
+}
+
+/// <summary>Account credentials used to read an appeal without an authenticated session.</summary>
+public sealed record AccountAccessAppealCredentialRequest
+{
+    [Required, EmailAddress, StringLength(254)]
+    public required string Email { get; init; }
+
+    [Required]
+    public required string Password { get; init; }
+}
+
 /// <summary>Administrator decision and required explanation for an account access appeal.</summary>
 public sealed record DecideAccountAccessAppealRequest
 {

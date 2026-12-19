@@ -1,11 +1,37 @@
 @baseUrl = http://localhost:5258
 @token = replace-with-jwt
+@appealEmail = restricted-account@example.com
+@appealPassword = replace-with-account-password
 @companyId = 11111111-1111-1111-1111-111111111111
 @appealId = 22222222-2222-2222-2222-222222222222
 @programId = 33333333-3333-3333-3333-333333333333
 @taskId = 44444444-4444-4444-4444-444444444444
 @staffId = 55555555-5555-5555-5555-555555555555
 @projectId = 66666666-6666-6666-6666-666666666666
+@appointmentId = 77777777-7777-7777-7777-777777777777
+@environmentId = 88888888-8888-8888-8888-888888888888
+@projectTaskId = 99999999-9999-9999-9999-999999999999
+@workspaceId = aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
+@invitationToken = replace-with-token-from-email
+
+### Submit an appeal without a session using the restricted account's credentials
+POST {{baseUrl}}/api/auth/account-appeals
+Content-Type: application/json
+
+{
+  "email": "{{appealEmail}}",
+  "password": "{{appealPassword}}",
+  "reason": "I believe the account restriction was made in error. Please review the decision."
+}
+
+### Check an appeal without a session using the restricted account's credentials
+POST {{baseUrl}}/api/auth/account-appeals/{{appealId}}/status
+Content-Type: application/json
+
+{
+  "email": "{{appealEmail}}",
+  "password": "{{appealPassword}}"
+}
 
 ### Submit an account appeal as the signed-in account
 POST {{baseUrl}}/api/account-appeals
@@ -97,4 +123,111 @@ Content-Type: application/json
 
 {
   "departmentRole": "Trainer"
+}
+
+### Complete or cancel a project appointment as a PM (HR can manage interviews)
+PATCH {{baseUrl}}/api/companies/{{companyId}}/appointments/{{appointmentId}}/status
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "status": "Completed"
+}
+
+### Create a project task as a project lead
+POST {{baseUrl}}/api/projects/{{projectId}}/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Review the implementation",
+  "description": "Check the change against the project requirements.",
+  "assigneeId": null,
+  "dueDate": "2027-01-31",
+  "status": "Pending"
+}
+
+### Update a project task
+PATCH {{baseUrl}}/api/projects/{{projectId}}/tasks/{{projectTaskId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Review the implementation",
+  "description": "Review complete.",
+  "assigneeId": null,
+  "dueDate": "2027-01-31",
+  "status": "Completed"
+}
+
+### Configure the fixed Dev project environment
+POST {{baseUrl}}/api/projects/{{projectId}}/environments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Dev",
+  "repositoryPath": "src",
+  "branch": "main"
+}
+
+### Update an existing project environment configuration
+PATCH {{baseUrl}}/api/projects/{{projectId}}/environments/{{environmentId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Dev",
+  "repositoryPath": "src",
+  "branch": "develop"
+}
+
+### Remove a project environment configuration without deleting its revision history
+DELETE {{baseUrl}}/api/projects/{{projectId}}/environments/{{environmentId}}
+Authorization: Bearer {{token}}
+
+### Invite a registered account to a project
+POST {{baseUrl}}/api/projects/{{projectId}}/invitations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "email": "collaborator@example.com",
+  "role": "Developer",
+  "message": "Please join the project."
+}
+
+### Accept a project invitation using the token received by email
+POST {{baseUrl}}/api/project-invitations/{{invitationToken}}/accept
+Authorization: Bearer {{token}}
+
+### Submit a project revision from a registered Dev workspace
+POST {{baseUrl}}/api/projects/{{projectId}}/repository/revisions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "workspaceId": "{{workspaceId}}",
+  "baseRevisionId": null,
+  "message": "Initial project snapshot",
+  "files": [
+    {
+      "path": "src/app.cs",
+      "storageObjectRef": "replace-with-storage-object-reference",
+      "contentHash": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "size": 1024
+    }
+  ]
+}
+
+### Create a platform assessment as a system administrator
+POST {{baseUrl}}/api/admin/assessments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Security fundamentals",
+  "description": "Core security knowledge assessment.",
+  "category": "Security",
+  "dueAt": "2027-01-31T23:59:00Z"
 }

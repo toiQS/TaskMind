@@ -28,11 +28,12 @@ public sealed class ListCompanyAppointmentsHandler
             return ServiceResult<PageResult<ScheduleEntryResult>>.Unauthorized();
         if (query.From.HasValue && query.To.HasValue && query.From > query.To)
             return ServiceResult<PageResult<ScheduleEntryResult>>.Failure("Khoảng thời gian không hợp lệ.");
-        if (!await _db.AdminCompanies.AnyAsync(
-                item => item.Id == accountId.Value && item.CompanyId == query.CompanyId, cancellationToken) &&
-            !await _db.Admins.AnyAsync(item => item.Id == accountId.Value, cancellationToken))
+        var scope = await CompanyAppointmentRules.GetScope(
+            _db, _session, query.CompanyId, cancellationToken);
+        if (scope is null)
             return ServiceResult<PageResult<ScheduleEntryResult>>.Forbidden();
-        var entries = _db.ScheduleEntries.AsNoTracking().Where(item => item.CompanyId == query.CompanyId);
+        var entries = _db.ScheduleEntries.AsNoTracking()
+            .Where(item => item.CompanyId == query.CompanyId && scope.Categories.Contains(item.Category));
         if (query.From.HasValue)
         {
             var fromUtc = new DateTimeOffset(query.From.Value.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
@@ -45,7 +46,7 @@ public sealed class ListCompanyAppointmentsHandler
         }
         var rows = await entries.OrderBy(item => item.StartsAtUtc)
             .Select(item => new ScheduleEntryResult(item.Id, item.Name, item.StartsAtUtc,
-                item.EndsAtUtc, item.Location, item.Category.ToString()))
+                item.EndsAtUtc, item.Location, item.Category.ToString(), item.WorkflowStatus.ToString()))
             .ToArrayAsync(cancellationToken);
         return ServiceResult<PageResult<ScheduleEntryResult>>.Success(
             new PageResult<ScheduleEntryResult>(rows, 1, rows.Length, rows.Length));

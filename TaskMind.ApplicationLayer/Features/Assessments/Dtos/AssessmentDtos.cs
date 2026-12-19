@@ -7,7 +7,12 @@ public sealed class TestPaperDto
     public string OwnerType { get; init; } = string.Empty;
     public Guid OwnerId { get; init; }
     public string Title { get; init; } = string.Empty;
+    public string Description { get; init; } = string.Empty;
+    public string Category { get; init; } = string.Empty;
     public int DurationMinutes { get; init; }
+    public DateTimeOffset? DueAtUtc { get; init; }
+    public int QuestionCount { get; init; }
+    public string Status { get; init; } = string.Empty;
     public IReadOnlyCollection<TestQuestionDto> Questions { get; init; } = Array.Empty<TestQuestionDto>();
 }
 

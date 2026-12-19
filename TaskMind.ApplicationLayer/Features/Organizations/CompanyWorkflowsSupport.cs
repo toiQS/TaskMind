@@ -103,7 +103,7 @@ public sealed partial class StudentNominationHandlers
         var schoolIds = nominations.Select(item => item.SchoolId).Distinct().ToArray();
         var companyIds = nominations.Where(item => item.TargetCompanyId.HasValue)
             .Select(item => item.TargetCompanyId!.Value).Distinct().ToArray();
-        var students = await _db.Students.AsNoTracking().Include(item => item.Profile)
+        var students = await _db.Students.AsNoTracking()
             .Where(item => studentIds.Contains(item.Id)).ToDictionaryAsync(item => item.Id, ct);
         var schools = await _db.Schools.AsNoTracking().Where(item => schoolIds.Contains(item.Id))
             .ToDictionaryAsync(item => item.Id, ct);

@@ -2,8 +2,8 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using TaskMind.ApplicationLayer.Commons;
 using TaskMind.ApplicationLayer.Models.Education;
-using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 using TaskMind.DomainLayer.TaskMind.Domain.Enums;
+using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
 namespace TaskMind.ApplicationLayer.Features.Organizations;
 
@@ -25,20 +25,21 @@ public sealed class CreateCompanyAppointmentHandler
     public async Task<ServiceResult<ScheduleEntryResult>> Handle(
         CreateCompanyAppointmentCommand command, CancellationToken cancellationToken)
     {
-        var accountId = _session.GetUserId();
-        if (!accountId.HasValue || accountId.Value == Guid.Empty)
-            return ServiceResult<ScheduleEntryResult>.Unauthorized();
-        if (!await _db.Companies.AnyAsync(item => item.Id == command.CompanyId, cancellationToken))
+        if (!await _db.Companies.AnyAsync(item =>
+                item.Id == command.CompanyId &&
+                item.IsVerified &&
+                item.Status == EntityStatus.Active, cancellationToken))
             return ServiceResult<ScheduleEntryResult>.NotFound("Không tìm thấy công ty.");
-        if (!await _db.AdminCompanies.AnyAsync(
-                item => item.Id == accountId.Value && item.CompanyId == command.CompanyId, cancellationToken) &&
-            !await _db.Admins.AnyAsync(item => item.Id == accountId.Value, cancellationToken))
+        var scope = await CompanyAppointmentRules.GetScope(
+            _db, _session, command.CompanyId, cancellationToken);
+        if (scope is null)
             return ServiceResult<ScheduleEntryResult>.Forbidden();
         if (!Enum.TryParse<ScheduleEntryCategory>(command.Request.Category, true, out var category) ||
-            category is not (ScheduleEntryCategory.Appointment or ScheduleEntryCategory.Interview))
+            !Enum.IsDefined(category) ||
+            !scope.Categories.Contains(category))
             return ServiceResult<ScheduleEntryResult>.Failure("Loại lịch hẹn không hợp lệ.");
 
-        var created = ScheduleEntry.Create(accountId.Value, command.Request.Title,
+        var created = ScheduleEntry.Create(scope.ActorId, command.Request.Title,
             command.Request.StartsAt, command.Request.EndsAt, command.Request.Location,
             category, companyId: command.CompanyId, relatedEntityId: command.Request.RelatedEntityId);
         if (!created.IsSuccess || created.Data is null)
@@ -47,6 +48,7 @@ public sealed class CreateCompanyAppointmentHandler
         await _db.SaveChangesAsync(cancellationToken);
         return ServiceResult<ScheduleEntryResult>.Success(new ScheduleEntryResult(
             created.Data.Id, created.Data.Name, created.Data.StartsAtUtc, created.Data.EndsAtUtc,
-            created.Data.Location, created.Data.Category.ToString()), "Đã tạo lịch hẹn.");
+            created.Data.Location, created.Data.Category.ToString(), created.Data.WorkflowStatus.ToString()),
+            "Đã tạo lịch hẹn.");
     }
 }

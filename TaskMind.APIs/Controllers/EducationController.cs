@@ -364,6 +364,7 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("schools/{schoolId:guid}/imports")]
     [EndpointSummary("Import school data / Nhập dữ liệu trường học")]
+    // TODO: Connect the configured external storage resolver before reading upload references.
     public ActionResult<ApiResult<ImportResult>> ImportSchoolData(Guid schoolId, [FromBody] ImportRequest request) =>
         NotImplemented<ImportResult>(nameof(ImportSchoolData));
 

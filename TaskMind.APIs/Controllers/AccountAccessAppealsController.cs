@@ -1,7 +1,9 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using TaskMind.ApplicationLayer.Features.Administration;
+using TaskMind.ApplicationLayer.Models.Admin;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -10,6 +12,45 @@ namespace TaskMind.APIs.Controllers;
 public sealed class AccountAccessAppealsController : ApiScaffoldControllerBase
 {
     public AccountAccessAppealsController(IMediator mediator) : base(mediator) { }
+
+    /// <summary>Submits an appeal using the account owner's credentials when login is unavailable.</summary>
+    [AllowAnonymous]
+    [EnableRateLimiting("auth")]
+    [HttpPost("auth/account-appeals")]
+    [EndpointSummary("Submit appeal without a session / Gửi kháng nghị khi không đăng nhập được")]
+    [ProducesResponseType(typeof(ApiResult<AccountAccessAppealResponse>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResult<AccountAccessAppealResponse>), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<ApiResult<AccountAccessAppealResponse>>> SubmitRestrictedAccountAppeal(
+        [FromBody] SubmitRestrictedAccountAccessAppealRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(
+            new SubmitRestrictedAccountAccessAppealCommand(request), cancellationToken);
+        var response = new ApiResult<AccountAccessAppealResponse>(
+            result.IsSuccess,
+            result.Status.ToString().ToLowerInvariant(),
+            result.Message,
+            result.Data);
+        if (!result.IsSuccess || result.Data is null)
+            return StatusCode(GetStatusCode(result.Status), response);
+
+        return CreatedAtAction(
+            nameof(GetAccountAppeal),
+            new { appealId = result.Data.Id },
+            response);
+    }
+
+    /// <summary>Checks an appeal's status using the account owner's credentials.</summary>
+    [AllowAnonymous]
+    [EnableRateLimiting("auth")]
+    [HttpPost("auth/account-appeals/{appealId:guid}/status")]
+    [EndpointSummary("Check appeal status without a session / Kiểm tra kháng nghị khi không đăng nhập được")]
+    public Task<ActionResult<ApiResult<AccountAccessAppealResponse>>> GetRestrictedAccountAppeal(
+        Guid appealId,
+        [FromBody] AccountAccessAppealCredentialRequest request,
+        CancellationToken cancellationToken) =>
+        Execute(new GetRestrictedAccountAccessAppealQuery(appealId, request),
+            result => result, cancellationToken);
 
     /// <summary>Submits an appeal for the authenticated account's paused or blocked status.</summary>
     [HttpPost("account-appeals")]

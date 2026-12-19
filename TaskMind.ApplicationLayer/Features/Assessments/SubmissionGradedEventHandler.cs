@@ -9,7 +9,7 @@ using TaskMind.DomainLayer.TaskMind.Domain.Events;
 namespace TaskMind.ApplicationLayer.Features.Assessments;
 
 /// <summary>Handles post-grading actions for a completed assessment submission.</summary>
-public sealed class SubmissionGradedEventHandler : INotificationHandler<SubmissionGradedEvent>
+public sealed partial class SubmissionGradedEventHandler : INotificationHandler<SubmissionGradedEvent>
 {
     private readonly IApplicationDbContext _dbContext;
     private readonly ILogger<SubmissionGradedEventHandler> _logger;
@@ -61,130 +61,6 @@ public sealed class SubmissionGradedEventHandler : INotificationHandler<Submissi
         await CreateGradeNotificationAsync(submission, testPaper, cancellationToken);
     }
 
-    private async Task ApplySkillLevelUpAssessmentAsync(
-        Submission submission,
-        CancellationToken cancellationToken)
-    {
-        var request = await _dbContext.SkillLevelUpRequests.SingleOrDefaultAsync(
-            item => item.SubmissionId == submission.Id &&
-                    item.RequestType == SkillLevelUpMethod.Assessment &&
-                    item.RequestStatus == SkillLevelUpRequestStatus.PendingAssessment,
-            cancellationToken);
-        if (request is null)
-        {
-            if (await _dbContext.SkillLevelUpRequests.AnyAsync(
-                    item => item.SubmissionId == submission.Id,
-                    cancellationToken))
-                _logger.LogWarning(
-                    "Submission {SubmissionId} is linked to a skill level-up request that is no longer pending",
-                    submission.Id);
-            return;
-        }
-
-        var result = request.ApplyAssessmentResult(submission);
-        if (!result.IsSuccess)
-            throw new InvalidOperationException(
-                $"Could not apply assessment result to skill level-up request {request.Id}: {result.Message}");
-
-        SkillLevel? levelAfter = null;
-        SkillLevel? levelBefore = request.CurrentLevel;
-        if (request.RequestStatus == SkillLevelUpRequestStatus.Approved)
-        {
-            var profile = await _dbContext.SkillProfiles
-                .Include(item => item.Records)
-                .ThenInclude(record => record.Endorsements)
-                .SingleOrDefaultAsync(item => item.UserId == request.UserId, cancellationToken);
-            if (profile is null)
-                throw new InvalidOperationException(
-                    $"Skill profile for assessed User {request.UserId} was not found.");
-
-            var levelUpResult = profile.ApplyLevelUp(request);
-            if (!levelUpResult.IsSuccess)
-                throw new InvalidOperationException(
-                    $"Could not apply approved skill level-up request {request.Id}: {levelUpResult.Message}");
-
-            levelAfter = request.CurrentLevel.Next();
-        }
-
-        AddSkillHistory(
-            userId: request.UserId,
-            skillId: request.SkillId,
-            changeSource: SkillChangeSource.UserInitiated,
-            responsibleAccountId: request.UserId,
-            outcome: request.RequestStatus == SkillLevelUpRequestStatus.Approved
-                ? SkillHistoryOutcome.Applied
-                : SkillHistoryOutcome.Rejected,
-            levelBefore: levelBefore,
-            levelAfter: levelAfter,
-            isNewlyAdded: false,
-            relatedSubmissionId: submission.Id,
-            relatedRequestId: request.Id,
-            rejectionReason: request.RejectionReason);
-    }
-
-    private async Task ApplyCompanySkillReflectionAsync(
-        Submission submission,
-        CancellationToken cancellationToken)
-    {
-        var request = await _dbContext.CompanySkillReflectionRequests.SingleOrDefaultAsync(
-            item => item.VerificationSubmissionId == submission.Id &&
-                    item.RequestStatus == SkillReflectionStatus.PendingVerification,
-            cancellationToken);
-        if (request is null)
-        {
-            if (await _dbContext.CompanySkillReflectionRequests.AnyAsync(
-                    item => item.VerificationSubmissionId == submission.Id,
-                    cancellationToken))
-                _logger.LogWarning(
-                    "Submission {SubmissionId} is linked to a company skill reflection request that is no longer pending",
-                    submission.Id);
-            return;
-        }
-
-        var profile = await _dbContext.SkillProfiles
-            .Include(item => item.Records)
-            .ThenInclude(record => record.Endorsements)
-            .SingleOrDefaultAsync(item => item.UserId == request.UserId, cancellationToken);
-        if (profile is null)
-        {
-            var profileResult = SkillProfile.Create(request.UserId);
-            if (!profileResult.IsSuccess || profileResult.Data is null)
-                throw new InvalidOperationException(
-                    $"Could not create SkillProfile for reflected User {request.UserId}: {profileResult.Message}");
-            profile = profileResult.Data;
-            _dbContext.SkillProfiles.Add(profile);
-        }
-
-        var result = request.ApplyVerificationResult(submission, profile);
-        if (!result.IsSuccess)
-            throw new InvalidOperationException(
-                $"Could not apply company skill reflection {request.Id} for submission {submission.Id}: {result.Message}");
-
-        var outcome = request.RequestStatus == SkillReflectionStatus.Applied
-            ? SkillHistoryOutcome.Applied
-            : SkillHistoryOutcome.Rejected;
-        var historyResult = SkillHistoryEntry.Record(
-            userId: request.UserId,
-            skillId: request.SkillId,
-            changeSource: SkillChangeSource.CompanyReflection,
-            responsibleAccountId: request.ResponsibleAccountId,
-            outcome: outcome,
-            levelBefore: request.CurrentLevelAtRequest,
-            levelAfter: outcome == SkillHistoryOutcome.Applied ? request.ResultLevel : null,
-            isNewlyAdded: request.ReflectionType == SkillReflectionType.Add,
-            companyId: request.CompanyId,
-            projectId: request.ProjectId,
-            evidenceDescription: request.EvidenceDescription,
-            relatedSubmissionId: submission.Id,
-            relatedRequestId: request.Id,
-            rejectionReason: request.RejectionReason);
-        if (!historyResult.IsSuccess || historyResult.Data is null)
-            throw new InvalidOperationException(
-                $"Could not record history for company skill reflection {request.Id}: {historyResult.Message}");
-
-        _dbContext.SkillHistoryEntries.Add(historyResult.Data);
-    }
-
     private async Task CreateGradeNotificationAsync(
         Submission submission,
         TestPaper testPaper,
@@ -209,35 +85,4 @@ public sealed class SubmissionGradedEventHandler : INotificationHandler<Submissi
         _dbContext.Notifications.Add(notificationResult.Data);
     }
 
-    private void AddSkillHistory(
-        Guid userId,
-        Guid skillId,
-        SkillChangeSource changeSource,
-        Guid responsibleAccountId,
-        SkillHistoryOutcome outcome,
-        SkillLevel? levelBefore,
-        SkillLevel? levelAfter,
-        bool isNewlyAdded,
-        Guid? relatedSubmissionId,
-        Guid? relatedRequestId,
-        string? rejectionReason)
-    {
-        var historyResult = SkillHistoryEntry.Record(
-            userId: userId,
-            skillId: skillId,
-            changeSource: changeSource,
-            responsibleAccountId: responsibleAccountId,
-            outcome: outcome,
-            levelBefore: levelBefore,
-            levelAfter: levelAfter,
-            isNewlyAdded: isNewlyAdded,
-            relatedSubmissionId: relatedSubmissionId,
-            relatedRequestId: relatedRequestId,
-            rejectionReason: rejectionReason);
-        if (!historyResult.IsSuccess || historyResult.Data is null)
-            throw new InvalidOperationException(
-                $"Could not record skill assessment history for User {userId}, Skill {skillId}: " +
-                historyResult.Message);
-        _dbContext.SkillHistoryEntries.Add(historyResult.Data);
-    }
 }

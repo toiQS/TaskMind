@@ -19,9 +19,8 @@ public sealed partial class StudentNominationHandlers : IRequestHandler<ListComp
         CancellationToken ct)
     {
         var actor = await CurrentAccount(ct);
-        if (actor is not AdminCompany admin || admin.CompanyId != query.CompanyId ||
-            !await _db.Companies.AnyAsync(item =>
-                item.Id == query.CompanyId && item.IsVerified && item.Status == EntityStatus.Active, ct))
+        if (!await OrganizationRules.CanManageCompanyRecruitment(
+                _db, actor, query.CompanyId, ct))
             return ServiceResult<StudentNominationListDto>.Forbidden();
         var nominations = await _db.StudentNominations.AsNoTracking()
             .Where(item => item.TargetCompanyId == query.CompanyId &&

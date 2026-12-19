@@ -23,11 +23,8 @@ public sealed partial class StudentNominationHandlers : IRequestHandler<DecideSt
             !Enum.IsDefined(status))
             return ServiceResult.Failure("Trạng thái xử lý đề cử không hợp lệ.");
         var actor = await CurrentAccount(ct);
-        if (actor is not AdminCompany admin || admin.CompanyId != command.CompanyId)
-            return ServiceResult.Forbidden();
-        if (!await _db.Companies.AnyAsync(item =>
-                item.Id == command.CompanyId &&
-                item.IsVerified && item.Status == EntityStatus.Active, ct))
+        if (!await OrganizationRules.CanManageCompanyRecruitment(
+                _db, actor, command.CompanyId, ct))
             return ServiceResult.Forbidden();
         var nomination = await _db.StudentNominations.SingleOrDefaultAsync(item =>
             item.Id == command.NominationId &&

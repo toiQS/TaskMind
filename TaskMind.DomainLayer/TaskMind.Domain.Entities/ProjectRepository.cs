@@ -97,6 +97,8 @@ public sealed class ProjectEnvironment
     [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(RepositoryId))]
     public ProjectRepository Repository { get; private set; } = null!;
     public ProjectEnvironmentType Environment { get; private set; }
+    public string RepositoryPath { get; private set; } = string.Empty;
+    public string Branch { get; private set; } = string.Empty;
     public Guid? CurrentRevisionId { get; private set; }
     [System.ComponentModel.DataAnnotations.Schema.ForeignKey(nameof(CurrentRevisionId))]
     public ProjectRevision? CurrentRevision { get; private set; }
@@ -105,6 +107,35 @@ public sealed class ProjectEnvironment
     private ProjectEnvironment(ProjectEnvironmentType environment) => Environment = environment;
 
     internal static ProjectEnvironment Create(ProjectEnvironmentType environment) => new(environment);
+
+    public bool IsConfigured => RepositoryPath.Length > 0 && Branch.Length > 0;
+
+    public Result Configure(string repositoryPath, string branch)
+    {
+        var path = repositoryPath?.Trim().Replace('\\', '/') ?? string.Empty;
+        var pathSegments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (path.Length is 0 or > 2048 ||
+            path.StartsWith('/') ||
+            pathSegments.Any(segment => segment is "." or "..") ||
+            path.Any(char.IsControl))
+            return Result.Failure("Đường dẫn kho không hợp lệ.");
+        var branchName = branch?.Trim() ?? string.Empty;
+        if (branchName.Length is 0 or > 255 ||
+            branchName.StartsWith('-') ||
+            branchName.Contains("..", StringComparison.Ordinal) ||
+            branchName.Any(character => char.IsControl(character) || char.IsWhiteSpace(character) ||
+                character is '~' or '^' or ':' or '?' or '*' or '[' or '\\'))
+            return Result.Failure("Tên nhánh không hợp lệ.");
+        RepositoryPath = path;
+        Branch = branchName;
+        return Result.Success();
+    }
+
+    public void ClearConfiguration()
+    {
+        RepositoryPath = string.Empty;
+        Branch = string.Empty;
+    }
 
     internal void SetCurrentRevision(Guid revisionId)
     {
