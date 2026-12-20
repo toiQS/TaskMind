@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Collections.Specialized;
 using System.Globalization;
 using TaskMind.Apps.Models.Users;
 using TaskMind.Apps.Utilities;
@@ -11,7 +10,7 @@ public sealed class AdminAssessmentsViewModel : ViewModelBase
     private bool _isCreateDialogOpen;
     private bool _isGradeDialogOpen;
     private string _newAssessmentTitle = string.Empty;
-    private string _newAssessmentDuration = "45";
+    private string _newAssessmentDuration = "60";
     private string _selectedSkill = string.Empty;
     private string _selectedSkillLevel = string.Empty;
     private string _newQuestionPrompt = string.Empty;
@@ -26,127 +25,18 @@ public sealed class AdminAssessmentsViewModel : ViewModelBase
     private AdminAssessmentSubmission? _selectedSubmission;
     private UserSkillAssessmentSubmission? _selectedSkillSubmission;
     private AdminAssessmentFile? _selectedSubmissionFile;
+    private string _dataNotice = "Đang tải bài đánh giá từ máy chủ…";
+    private readonly ObservableCollection<UserSkillAssessmentSubmission> _userSkillSubmissions = [];
 
     public AdminAssessmentsViewModel()
     {
-        Skills = ["C#", ".NET", "SQL", "Python", "Giao tiếp"];
-        SkillLevels = ["Mới bắt đầu", "Cơ bản", "Trung cấp", "Nâng cao", "Chuyên gia"];
-        QuestionTypes = ["Đúng / Sai", "Tự luận", "Tệp mã nguồn", "Trắc nghiệm"];
-        _selectedSkill = Skills[0];
-        _selectedSkillLevel = SkillLevels[1];
+        Skills = [];
+        SkillLevels = ["Không có dữ liệu cấp độ từ API"];
+        QuestionTypes = ["Đúng / Sai", "Trắc nghiệm"];
+        Papers = [];
+        Submissions = [];
+        _selectedSkillLevel = SkillLevels[0];
         _selectedQuestionType = QuestionTypes[0];
-        Papers =
-        [
-            new(Guid.NewGuid(), "C# căn bản", "C#", "Cơ bản", 45,
-                [
-                    new("Đúng / Sai", "C# là ngôn ngữ có kiểu dữ liệu tĩnh.", "Đúng; Sai", 2, "Đúng"),
-                    new("Tự luận", "Giải thích sự khác nhau giữa interface và abstract class.", "", 3),
-                    new("Tệp mã nguồn", "Viết hàm kiểm tra chuỗi đối xứng.", "Tệp .cs, .py, .js, .ts, .java, .cpp hoặc .zip", 5)
-                ], true),
-            new(Guid.NewGuid(), "Truy vấn SQL", "SQL", "Trung cấp", 30,
-                [
-                    new("Đúng / Sai", "WHERE lọc dòng trước khi GROUP BY.", "Đúng; Sai", 3),
-                    new("Tự luận", "Nêu cách xử lý bản ghi trùng trong kết quả truy vấn.", "", 7)
-                ], true),
-            new(Guid.NewGuid(), "Lập trình .NET", ".NET", "Nâng cao", 60,
-                [
-                    new("Tệp mã nguồn", "Cài đặt API truy vấn danh sách theo từ khóa.", "Tệp mã nguồn; chấm thủ công", 10)
-                ], true),
-            new(Guid.NewGuid(), "C# chuyên gia", "C#", "Chuyên gia", 60,
-                [
-                    new("Trắc nghiệm", "Vì sao nên dùng CancellationToken trong thao tác async có thể hủy?",
-                        "Truyền tín hiệu hủy qua các lớp; Tự động tạo transaction; Thay thế exception", 5,
-                        "Truyền tín hiệu hủy qua các lớp"),
-                    new("Tự luận", "Giải thích lợi ích của immutable data trong thiết kế ứng dụng.", "", 5)
-                ], true),
-            new(Guid.NewGuid(), ".NET chuyên gia", ".NET", "Chuyên gia", 60,
-                [
-                    new("Trắc nghiệm", "DI lifetime Scoped thường phù hợp với phạm vi nào?",
-                        "Một request/đơn vị công việc; Toàn thời gian chạy; Mỗi lần gọi property", 5,
-                        "Một request/đơn vị công việc"),
-                    new("Tự luận", "Trình bày cách xử lý exception ở ranh giới phù hợp.", "", 5)
-                ], true),
-            new(Guid.NewGuid(), "SQL nâng cao", "SQL", "Nâng cao", 45,
-                [
-                    new("Trắc nghiệm", "Index có thể gây đánh đổi nào?",
-                        "Tăng chi phí ghi và dung lượng; Luôn tăng tốc mọi truy vấn; Loại bỏ khóa ngoại", 5,
-                        "Tăng chi phí ghi và dung lượng"),
-                    new("Tự luận", "Nêu cách dùng transaction để đảm bảo tính nhất quán dữ liệu.", "", 5)
-                ], true)
-        ];
-        Submissions =
-        [
-            new(Guid.NewGuid(), "Nguyễn Minh Anh", "C# căn bản", "C#", "Cơ bản", "04/12/2026 · 09:15",
-                "Đã trả lời câu đúng/sai và tự luận. Tệp đính kèm: palindrome.cs",
-                AttachedFiles:
-                [
-                    new("palindrome.cs", """
-                        public static bool IsPalindrome(string value)
-                        {
-                            if (value is null)
-                                return false;
-
-                            var normalized = value
-                                .Where(char.IsLetterOrDigit)
-                                .Select(char.ToLowerInvariant)
-                                .ToArray();
-
-                            return normalized.SequenceEqual(normalized.Reverse());
-                        }
-                        """)
-                ],
-                RequiresFileReview: true),
-            new(Guid.NewGuid(), "Trần Quốc Bảo", "Lập trình .NET", ".NET", "Nâng cao", "04/12/2026 · 10:02",
-                "Tệp mã nguồn đã nộp: search-api.zip · 4 tệp",
-                AttachedFiles:
-                [
-                    new("src/SearchApi/Program.cs", """
-                        var builder = WebApplication.CreateBuilder(args);
-                        builder.Services.AddScoped<ISearchService, SearchService>();
-
-                        var app = builder.Build();
-                        app.MapGet("/search", async (
-                            string query,
-                            ISearchService search,
-                            CancellationToken cancellationToken) =>
-                            Results.Ok(await search.FindAsync(query, cancellationToken)));
-                        app.Run();
-                        """),
-                    new("src/SearchApi/Services/SearchService.cs", """
-                        public sealed class SearchService(ISearchRepository repository)
-                            : ISearchService
-                        {
-                            public Task<IReadOnlyList<SearchResult>> FindAsync(
-                                string query,
-                                CancellationToken cancellationToken)
-                            {
-                                if (string.IsNullOrWhiteSpace(query))
-                                    return Task.FromResult<IReadOnlyList<SearchResult>>([]);
-
-                                return repository.FindAsync(query.Trim(), cancellationToken);
-                            }
-                        }
-                        """),
-                    new("src/SearchApi/Models/SearchResult.cs", """
-                        public sealed record SearchResult(
-                            int Id,
-                            string Title,
-                            string Url);
-                        """),
-                    new("README.md", """
-                        # Search API
-
-                        Endpoint: GET /search?query={text}
-                        Empty queries return an empty result set.
-                        """)
-                ],
-                RequiresFileReview: true),
-            new(Guid.NewGuid(), "Lê Thu Hà", "Truy vấn SQL", "SQL", "Trung cấp", "03/12/2026 · 16:40",
-                "Đã trả lời các câu hỏi.", 8.5m, "Phân tích rõ ràng, truy vấn đúng.")
-        ];
-        UserSkillAssessmentStore.Submissions.CollectionChanged += OnUserSkillSubmissionsChanged;
-        foreach (var submission in UserSkillAssessmentStore.Submissions)
-            submission.PropertyChanged += OnUserSkillSubmissionChanged;
 
         OpenCreateDialogCommand = new RelayCommand(_ => OpenCreateDialog());
         CloseCreateDialogCommand = new RelayCommand(_ => IsCreateDialogOpen = false);
@@ -163,6 +53,7 @@ public sealed class AdminAssessmentsViewModel : ViewModelBase
         OpenSkillGradeDialogCommand = new RelayCommand(OpenSkillGradeDialog,
             parameter => parameter is UserSkillAssessmentSubmission { IsGraded: false });
         GradeSkillSubmissionCommand = new RelayCommand(_ => GradeSkillSubmission());
+        _ = LoadAssessmentsAsync();
     }
 
     public ObservableCollection<string> Skills { get; }
@@ -176,17 +67,16 @@ public sealed class AdminAssessmentsViewModel : ViewModelBase
         Submissions.OrderBy(item => item.IsGraded)
             .ThenByDescending(item => item.SubmittedAt, StringComparer.Ordinal).ToArray();
     public ObservableCollection<UserSkillAssessmentSubmission> UserSkillSubmissions =>
-        UserSkillAssessmentStore.Submissions;
+        _userSkillSubmissions;
     public int PendingCount => Submissions.Count(item => !item.IsGraded) +
                                UserSkillSubmissions.Count(item => !item.IsGraded);
     public int PaperCount => Papers.Count;
     public bool HasNoQuestions => NewQuestions.Count == 0;
     public bool HasNoSubmissions => Submissions.Count == 0 && UserSkillSubmissions.Count == 0;
     public bool IsAnyDialogOpen => IsCreateDialogOpen || IsGradeDialogOpen;
-    public string DataNotice =>
-        "DỮ LIỆU XEM TRƯỚC · Chưa kết nối API/database. Chỉ Admin hệ thống quản lý ngân hàng và chấm bài.";
+    public string DataNotice => _dataNotice;
     public string AssignmentNotice =>
-        "Chọn kỹ năng và cấp độ để xem trước một bài đang mở phù hợp. Đây chỉ là mô phỏng, chưa giao bài thật cho người dùng.";
+        "API hiện không có thao tác giao bài ngẫu nhiên hoặc danh sách yêu cầu đánh giá kỹ năng dành cho Admin.";
     public string StatusMessage
     {
         get => _statusMessage;
@@ -359,9 +249,9 @@ public sealed class AdminAssessmentsViewModel : ViewModelBase
     private void OpenCreateDialog()
     {
         NewAssessmentTitle = string.Empty;
-        NewAssessmentDuration = "45";
-        SelectedSkill = Skills[0];
-        SelectedSkillLevel = SkillLevels[1];
+        NewAssessmentDuration = "60";
+        SelectedSkill = Skills.FirstOrDefault() ?? string.Empty;
+        SelectedSkillLevel = SkillLevels.FirstOrDefault() ?? string.Empty;
         NewQuestions.Clear();
         NewQuestionPrompt = string.Empty;
         NewQuestionOptions = string.Empty;
@@ -434,7 +324,7 @@ public sealed class AdminAssessmentsViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasNoQuestions));
     }
 
-    private void SaveAssessment()
+    private async void SaveAssessment()
     {
         var title = NewAssessmentTitle.Trim();
         if (title.Length == 0)
@@ -444,9 +334,9 @@ public sealed class AdminAssessmentsViewModel : ViewModelBase
         }
         if (!Skills.Contains(SelectedSkill, StringComparer.Ordinal) ||
             !SkillLevels.Contains(SelectedSkillLevel, StringComparer.Ordinal) ||
-            !int.TryParse(NewAssessmentDuration, out var duration) || duration is < 1 or > 240)
+            !int.TryParse(NewAssessmentDuration, out var duration) || duration != 60)
         {
-            StatusMessage = "Chọn kỹ năng, cấp độ hợp lệ và thời lượng từ 1 đến 240 phút.";
+            StatusMessage = "Chọn kỹ năng có trong API. API hiện tạo bài với thời lượng cố định 60 phút.";
             return;
         }
         if (NewQuestions.Count == 0)
@@ -455,51 +345,58 @@ public sealed class AdminAssessmentsViewModel : ViewModelBase
             return;
         }
 
-        var paper = new AdminAssessmentPaper(
-            Guid.NewGuid(),
-            title,
-            SelectedSkill,
-            SelectedSkillLevel,
-            duration,
-            NewQuestions.ToArray(),
-            true);
-        Papers.Insert(0, paper);
-        IsCreateDialogOpen = false;
-        StatusMessage = $"Đã lưu “{title}” vào ngân hàng xem trước; bài được bật giao ngẫu nhiên cho {SelectedSkill} · {SelectedSkillLevel}.";
-        OnPropertyChanged(nameof(PaperCount));
+        if (NewQuestions.Any(question =>
+                !decimal.Truncate(question.Points).Equals(question.Points) ||
+                question.Type is not ("Đúng / Sai" or "Trắc nghiệm")))
+        {
+            StatusMessage = "API chỉ hỗ trợ câu hỏi trắc nghiệm/đúng-sai có điểm nguyên; không thể lưu câu tự luận hoặc tệp.";
+            return;
+        }
+
+        try
+        {
+            var created = await AdminApiSupport.PostDataAsync<AdminApiSupport.AssessmentDto>(
+                "admin/assessments",
+                new { Title = title, Description = string.Empty, Category = SelectedSkill, DueAt = (DateTimeOffset?)null });
+            foreach (var question in NewQuestions)
+            {
+                var options = question.Options.Split(
+                    ';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                var correctIndex = Array.FindIndex(options,
+                    option => option.Equals(question.CorrectAnswer, StringComparison.OrdinalIgnoreCase));
+                if (correctIndex < 0)
+                    throw new InvalidOperationException($"Không tìm thấy đáp án đúng của câu hỏi “{question.Prompt}”.");
+                await AdminApiSupport.PostDataAsync<AdminApiSupport.AssessmentQuestionDto>(
+                    $"assessments/{created.Id}/questions",
+                    new
+                    {
+                        Prompt = question.Prompt,
+                        Options = options,
+                        CorrectOptionIndex = correctIndex,
+                        Points = decimal.ToInt32(question.Points)
+                    });
+            }
+            IsCreateDialogOpen = false;
+            StatusMessage = $"Đã tạo “{title}” và lưu câu hỏi qua API. API cố định thời lượng 60 phút.";
+            await LoadAssessmentsAsync();
+        }
+        catch (Exception exception)
+        {
+            await LoadAssessmentsAsync();
+            StatusMessage = $"Không thể lưu bài đánh giá qua API: {exception.Message}";
+        }
     }
 
     private void PreviewRandomAssignment()
     {
-        var activePapers = Papers.Where(paper =>
-            paper.IsActive &&
-            string.Equals(paper.Skill, SelectedSkill, StringComparison.Ordinal) &&
-            string.Equals(paper.SkillLevel, SelectedSkillLevel, StringComparison.Ordinal)).ToArray();
-        if (activePapers.Length == 0)
-        {
-            RandomAssignmentStatus =
-                $"Không tìm thấy bài đang mở cho {SelectedSkill} · {SelectedSkillLevel}. Hãy tạo hoặc mở bài đúng tiêu chí.";
-            return;
-        }
-
-        var selected = activePapers[Random.Shared.Next(activePapers.Length)];
-        RandomAssignmentStatus =
-            $"Xem trước kết quả: “{selected.Title}” phù hợp với {SelectedSkill} · {SelectedSkillLevel}. Chưa giao bài cho người dùng.";
+        RandomAssignmentStatus = "API hiện không cung cấp thao tác giao bài ngẫu nhiên.";
     }
 
     private void TogglePaperStatus(object? parameter)
     {
         if (parameter is not AdminAssessmentPaper paper)
             throw new ArgumentException("Bài kiểm tra cần cập nhật không hợp lệ.", nameof(parameter));
-
-        var index = Papers.IndexOf(paper);
-        if (index < 0)
-            throw new InvalidOperationException("Không tìm thấy bài kiểm tra trong ngân hàng.");
-
-        Papers[index] = paper with { IsActive = !paper.IsActive };
-        StatusMessage = Papers[index].IsActive
-            ? $"Đã mở lại bài “{paper.Title}” cho giao bài tự động."
-            : $"Đã tạm đóng bài “{paper.Title}”; bài sẽ không được chọn khi giao ngẫu nhiên.";
+        StatusMessage = $"API hiện không có endpoint bật/tắt bài đánh giá “{paper.Title}”.";
     }
 
     private void OpenGradeDialog(object? parameter)
@@ -559,35 +456,10 @@ public sealed class AdminAssessmentsViewModel : ViewModelBase
             return;
         }
 
-        submission.Grade(score, GradeFeedback);
-        IsGradeDialogOpen = false;
-        StatusMessage = $"Đã chấm bài kỹ năng {submission.SkillName}: {submission.Status}.";
-        OnPropertyChanged(nameof(PendingCount));
-        OnPropertyChanged(nameof(HasNoSubmissions));
+        StatusMessage = "API hiện không có danh sách hoặc thao tác Admin cho các yêu cầu kiểm tra kỹ năng này.";
     }
 
-    private void OnUserSkillSubmissionsChanged(object? sender, NotifyCollectionChangedEventArgs args)
-    {
-        if (args.NewItems is not null)
-        {
-            foreach (UserSkillAssessmentSubmission submission in args.NewItems)
-                submission.PropertyChanged += OnUserSkillSubmissionChanged;
-        }
-        OnPropertyChanged(nameof(PendingCount));
-        OnPropertyChanged(nameof(HasNoSubmissions));
-    }
-
-    private void OnUserSkillSubmissionChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
-    {
-        if (args.PropertyName is nameof(UserSkillAssessmentSubmission.IsGraded) or
-            nameof(UserSkillAssessmentSubmission.Status))
-        {
-            OnPropertyChanged(nameof(PendingCount));
-            OnPropertyChanged(nameof(SubmittedWork));
-        }
-    }
-
-    private void GradeSubmission()
+    private async void GradeSubmission()
     {
         if (SelectedSubmission is not { IsGraded: false } submission)
             throw new InvalidOperationException("Không có bài nộp đang chờ chấm.");
@@ -608,15 +480,88 @@ public sealed class AdminAssessmentsViewModel : ViewModelBase
             return;
         }
 
-        var index = Submissions.IndexOf(submission);
-        if (index < 0)
-            throw new InvalidOperationException("Không tìm thấy bài nộp trong danh sách.");
-        var graded = submission with { Score = score, Feedback = GradeFeedback.Trim() };
-        Submissions[index] = graded;
-        SelectedSubmission = graded;
-        IsGradeDialogOpen = false;
-        StatusMessage = $"Đã chấm bài của {submission.UserName} và trả kết quả {score:0.##}/10 trong bản xem trước.";
-        OnPropertyChanged(nameof(SubmittedWork));
-        OnPropertyChanged(nameof(PendingCount));
+        try
+        {
+            var graded = await AdminApiSupport.PostDataAsync<AdminApiSupport.AssessmentSubmissionDto>(
+                $"assessment-submissions/{submission.Id}/grades",
+                new { Score = score, Feedback = GradeFeedback.Trim() });
+            await LoadAssessmentsAsync();
+            SelectedSubmission = Submissions.FirstOrDefault(item => item.Id == graded.Id);
+            IsGradeDialogOpen = false;
+            StatusMessage = $"Đã gửi điểm {graded.Score:0.##}/10 qua API. Endpoint không lưu nhận xét hoặc tệp đính kèm.";
+        }
+        catch (Exception exception)
+        {
+            StatusMessage = $"Không thể chấm bài qua API: {exception.Message}";
+        }
+    }
+
+    private async Task LoadAssessmentsAsync()
+    {
+        try
+        {
+            var assessmentsTask = AdminApiSupport.GetDataAsync<AdminApiSupport.Page<AdminApiSupport.AssessmentDto>>(
+                "admin/assessments?page=1&pageSize=100");
+            var skillsTask = AdminApiSupport.GetDataAsync<AdminApiSupport.Page<AdminApiSupport.SkillDto>>(
+                "skills?page=1&pageSize=100");
+            await Task.WhenAll(assessmentsTask, skillsTask);
+            Skills.Clear();
+            foreach (var skill in skillsTask.Result.Items)
+                Skills.Add(skill.Name);
+
+            var assessmentDtos = assessmentsTask.Result.Items;
+            var submissionTasks = assessmentDtos.Select(async assessment =>
+                (AssessmentId: assessment.Id, Page: await AdminApiSupport.GetDataAsync<AdminApiSupport.Page<AdminApiSupport.AssessmentSubmissionDto>>(
+                    $"assessments/{assessment.Id}/submissions?page=1&pageSize=100")));
+            var submissions = await Task.WhenAll(submissionTasks);
+
+            Papers.Clear();
+            foreach (var assessment in assessmentDtos)
+            {
+                Papers.Add(new AdminAssessmentPaper(
+                    assessment.Id, assessment.Title, assessment.Category,
+                    "Không có dữ liệu cấp độ", 60, Array.Empty<AdminAssessmentQuestion>(),
+                    assessment.Status.Equals("Open", StringComparison.OrdinalIgnoreCase))
+                {
+                    ApiQuestionCount = assessment.QuestionCount
+                });
+            }
+            Submissions.Clear();
+            foreach (var result in submissions)
+            {
+                var paper = assessmentDtos.First(item => item.Id == result.AssessmentId);
+                foreach (var item in result.Page.Items)
+                {
+                    Submissions.Add(new AdminAssessmentSubmission(
+                        item.Id,
+                        "Không có trong DTO API",
+                        paper.Title,
+                        paper.Category,
+                        "Không có dữ liệu cấp độ",
+                        item.SubmittedAt?.ToLocalTime().ToString("g") ?? "Chưa nộp",
+                        $"Trạng thái API: {item.Status}",
+                        item.Score));
+                }
+            }
+            _dataNotice =
+                $"Đã tải {Papers.Count} bài và {Submissions.Count} bài nộp. API không trả câu hỏi, danh tính người nộp, tệp đính kèm hoặc nhận xét chấm.";
+            OnPropertyChanged(nameof(DataNotice));
+            OnPropertyChanged(nameof(PaperCount));
+            OnPropertyChanged(nameof(SubmittedWork));
+            OnPropertyChanged(nameof(PendingCount));
+            OnPropertyChanged(nameof(HasNoSubmissions));
+        }
+        catch (Exception exception)
+        {
+            Papers.Clear();
+            Submissions.Clear();
+            Skills.Clear();
+            _dataNotice = $"Không thể tải bài đánh giá từ API: {exception.Message}";
+            OnPropertyChanged(nameof(DataNotice));
+            OnPropertyChanged(nameof(PaperCount));
+            OnPropertyChanged(nameof(SubmittedWork));
+            OnPropertyChanged(nameof(PendingCount));
+            OnPropertyChanged(nameof(HasNoSubmissions));
+        }
     }
 }

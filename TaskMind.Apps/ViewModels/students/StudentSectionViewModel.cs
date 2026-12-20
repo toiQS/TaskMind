@@ -7,6 +7,7 @@ using System.Windows.Threading;
 using TaskMind.Apps.Models;
 using TaskMind.Apps.Models.Students;
 using TaskMind.Apps.Models.Teachers;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Students;
@@ -31,8 +32,9 @@ public sealed class StudentSectionViewModel : ViewModelBase
     private StudentJob? _selectedJob;
     private ICollectionView _jobsView = null!;
     private StudentConversation? _selectedConversation;
-    private readonly HashSet<TeacherAssessment> _observedAssignedAssessments = [];
-    private readonly HashSet<TeacherProjectTopic> _observedProjectTopics = [];
+    private string _dataNotice;
+    private string _resumeReference = string.Empty;
+    private string _coverLetter = string.Empty;
 
     public StudentSectionViewModel(
         string title,
@@ -52,7 +54,7 @@ public sealed class StudentSectionViewModel : ViewModelBase
     {
         Title = title;
         Description = description;
-        DataNotice = dataNotice;
+        _dataNotice = dataNotice;
         Metrics = new ObservableCollection<StudentSectionMetric>(metrics ?? Array.Empty<StudentSectionMetric>());
         Items = new ObservableCollection<StudentSectionItem>(items ?? Array.Empty<StudentSectionItem>());
         IsSchedule = isSchedule;
@@ -83,12 +85,6 @@ public sealed class StudentSectionViewModel : ViewModelBase
         _jobsView = CollectionViewSource.GetDefaultView(Jobs);
         _jobsView.Filter = FilterJobs;
         ScheduleDays = [];
-        if (IsSchedule)
-        {
-            TeacherAssessmentStore.AssignedAssessments.CollectionChanged += OnAssignedAssessmentsChanged;
-            TeacherProjectTopicStore.Topics.CollectionChanged += OnProjectTopicsChanged;
-            SyncObservedScheduleItems();
-        }
         ItemActionCommand = new RelayCommand(
             parameter =>
             {
@@ -108,18 +104,39 @@ public sealed class StudentSectionViewModel : ViewModelBase
         SelectConversationCommand = new RelayCommand(parameter =>
         {
             if (parameter is StudentConversation conversation && Conversations.Contains(conversation))
+            {
                 SelectedConversation = conversation;
+                _ = LoadMessagesAsync(conversation);
+            }
         });
         ViewJobDetailsCommand = new RelayCommand(parameter =>
         {
             if (parameter is StudentJob job && Jobs.Contains(job))
                 OpenJobDetails(job);
         });
+        if (IsRecruitment)
+            _ = LoadRecruitmentAsync();
+        if (IsConversation)
+            _ = LoadConversationsAsync();
     }
 
     public string Title { get; }
     public string Description { get; }
-    public string DataNotice { get; }
+    public string DataNotice
+    {
+        get => _dataNotice;
+        private set => SetProperty(ref _dataNotice, value);
+    }
+    public string ResumeReference
+    {
+        get => _resumeReference;
+        set => SetProperty(ref _resumeReference, value);
+    }
+    public string CoverLetter
+    {
+        get => _coverLetter;
+        set => SetProperty(ref _coverLetter, value);
+    }
     public ObservableCollection<StudentSectionMetric> Metrics { get; }
     public ObservableCollection<StudentCourseGroup> CourseGroups { get; }
     public ObservableCollection<StudentSectionItem> Items { get; }
@@ -289,8 +306,8 @@ public sealed class StudentSectionViewModel : ViewModelBase
     {
         if (item is not StudentJob job)
             return false;
-        return (SelectedJobDepartment == "Tất cả phòng ban" || job.Department == SelectedJobDepartment) &&
-               (SelectedJobMajor == "Tất cả chuyên ngành" || job.Major == SelectedJobMajor) &&
+        return (SelectedJobDepartment == "Tất cả phòng ban" || string.IsNullOrEmpty(job.Department) || job.Department == SelectedJobDepartment) &&
+               (SelectedJobMajor == "Tất cả chuyên ngành" || string.IsNullOrEmpty(job.Major) || job.Major == SelectedJobMajor) &&
                (SelectedJobType == "Tất cả hình thức" || job.JobType == SelectedJobType) &&
                (SelectedJobLocation == "Tất cả địa điểm" || job.Location == SelectedJobLocation) &&
                (string.IsNullOrWhiteSpace(JobSearchText) ||
@@ -316,13 +333,89 @@ public sealed class StudentSectionViewModel : ViewModelBase
 
     public void OpenProjectDetails(StudentProject project) => ProjectDetailsRequested?.Invoke(project);
 
-    private void ApplyToSelectedJob()
+    private async void ApplyToSelectedJob()
     {
         if (SelectedJob is not { IsEligible: true, IsApplied: false } job)
             return;
-        job.IsApplied = true;
-        CommandManager.InvalidateRequerySuggested();
+        if (job.Id is not { } jobId)
+            return;
+        if (string.IsNullOrWhiteSpace(ResumeReference))
+        {
+            DataNotice = "API yêu cầu ResumeReference để ứng tuyển; màn hình chưa cung cấp hồ sơ ứng tuyển.";
+            return;
+        }
+
+        try
+        {
+            var response = await ApiServices.Shared.PostAsync<JobApplicationResponse>(
+                $"job-postings/{jobId:D}/applications",
+                new { resumeReference = ResumeReference.Trim(), coverLetter = CoverLetter });
+            if (!response.Succeeded)
+            {
+                DataNotice = response.Message;
+                return;
+            }
+
+            job.IsApplied = true;
+            DataNotice = response.Message;
+            CommandManager.InvalidateRequerySuggested();
+        }
+        catch (HttpRequestException exception)
+        {
+            DataNotice = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            DataNotice = "Yêu cầu ứng tuyển đã hết thời gian chờ.";
+        }
     }
+
+    private async Task LoadRecruitmentAsync()
+    {
+        try
+        {
+            var response = await ApiServices.Shared.GetAsync<JobPage>("job-postings?page=1&pageSize=50");
+            if (!response.Succeeded || response.Data is null)
+            {
+                DataNotice = response.Message;
+                return;
+            }
+
+            Jobs.Clear();
+            foreach (var posting in response.Data.Items)
+            {
+                Jobs.Add(new StudentJob(
+                    posting.Title,
+                    posting.CompanyName,
+                    "",
+                    "",
+                    posting.EmploymentType,
+                    posting.Location,
+                    posting.Description,
+                    posting.Requirements,
+                    "",
+                    id: posting.Id));
+            }
+            SelectedJob = Jobs.FirstOrDefault();
+            DataNotice = "Tin tuyển dụng được tải từ API. Ngành/khoa, hạn nộp và điều kiện cá nhân không có trong DTO.";
+        }
+        catch (HttpRequestException exception)
+        {
+            DataNotice = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            DataNotice = "Yêu cầu tải việc làm đã hết thời gian chờ.";
+        }
+    }
+
+    public sealed record JobPage(IReadOnlyList<JobResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record JobResponse(
+        Guid Id, string Title, string CompanyName, string Location, string EmploymentType,
+        string Status, string Position, string WorkingTime, decimal? SalaryMin, decimal? SalaryMax,
+        string Benefits, string Description, string Requirements);
+    public sealed record JobApplicationResponse(
+        Guid Id, Guid JobId, string ApplicantName, string Status, DateTimeOffset AppliedAt);
 
     public void SetWeek(DateTime weekStart)
     {
@@ -333,134 +426,318 @@ public sealed class StudentSectionViewModel : ViewModelBase
         {
             var date = _weekStart.AddDays(offset);
             var day = new StudentScheduleDay(date) { IsToday = date == DateTime.Today };
-            if (offset is 0 or 2 or 4)
-                day.Events.Add(new("Lập trình .NET", "Phòng A203 · Cô Minh", date.AddHours(8), date.AddHours(10), "Học"));
-            if (offset is 1 or 3)
-                day.Events.Add(new("Thiết kế UI/UX", "Phòng B105 · Thầy Trần Minh", date.AddHours(13).AddMinutes(30), date.AddHours(15).AddMinutes(30), "Học"));
-            AddAssignedAssessmentDeadlines(day);
-            AddProjectDeadlines(day);
             ScheduleDays.Add(day);
         }
+        _ = LoadScheduleAsync(_weekStart, _weekStart.AddDays(6));
     }
 
-    private void AddAssignedAssessmentDeadlines(StudentScheduleDay day)
+    private async Task LoadScheduleAsync(DateTime from, DateTime to)
     {
-        foreach (var assessment in TeacherAssessmentStore.AssignedAssessments.Where(assessment =>
-                     assessment.IsAssigned &&
-                     assessment.ClassName.Equals(PreviewCourseClassName, StringComparison.OrdinalIgnoreCase) &&
-                     assessment.Submissions.Any(submission =>
-                         submission.StudentCode.Equals(PreviewStudentCode, StringComparison.OrdinalIgnoreCase))))
+        try
         {
-            if (!TryParseScheduleDate(assessment.DueDate, out var dueDate) || dueDate != day.Date)
-                continue;
+            var response = await ApiServices.Shared.GetAsync<SchedulePage>(
+                $"me/schedule?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}");
+            if (!response.Succeeded || response.Data is null)
+            {
+                DataNotice = response.Message;
+                return;
+            }
 
-            var deadline = dueDate.AddHours(23).AddMinutes(59);
-            day.Events.Add(new(
-                assessment.Title,
-                $"{assessment.ClassName} · Hạn nộp bài kiểm tra",
-                deadline,
-                deadline,
-                "Hạn nộp"));
+            foreach (var entry in response.Data.Items)
+            {
+                var start = entry.StartsAt.LocalDateTime;
+                var end = entry.EndsAt.LocalDateTime;
+                var day = ScheduleDays.FirstOrDefault(item => item.Date == start.Date);
+                day?.Events.Add(new(
+                    entry.Title,
+                    string.Join(" · ", new[] { entry.Location, entry.Category }.Where(value => !string.IsNullOrWhiteSpace(value))),
+                    start,
+                    end,
+                    entry.Category));
+            }
+            DataNotice = "Thời khóa biểu được tải từ API.";
+        }
+        catch (HttpRequestException exception)
+        {
+            DataNotice = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            DataNotice = "Yêu cầu tải thời khóa biểu đã hết thời gian chờ.";
         }
     }
 
-    private void AddProjectDeadlines(StudentScheduleDay day)
-    {
-        foreach (var topic in TeacherProjectTopicStore.Topics.Where(topic =>
-                     topic.ClassName.Equals(PreviewCourseClassName, StringComparison.OrdinalIgnoreCase)))
-        {
-            if (!TryParseScheduleDate(topic.DueDate, out var dueDate) || dueDate != day.Date)
-                continue;
+    public sealed record SchedulePage(
+        IReadOnlyList<ScheduleEntryResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record ScheduleEntryResponse(
+        Guid Id, string Title, DateTimeOffset StartsAt, DateTimeOffset EndsAt,
+        string Location, string Category, string Status);
 
-            var deadline = dueDate.AddHours(23).AddMinutes(59);
-            day.Events.Add(new(
-                topic.Title,
-                $"{topic.ClassName} · Hạn hoàn thành dự án",
-                deadline,
-                deadline,
-                "Hạn dự án"));
+    public async Task LoadDashboardAsync(string role)
+    {
+        try
+        {
+            var response = await ApiServices.Shared.GetAsync<DashboardResponse>(
+                $"dashboards/{Uri.EscapeDataString(role)}");
+            if (!response.Succeeded || response.Data is null)
+            {
+                DataNotice = response.Message;
+                return;
+            }
+
+            Metrics.Clear();
+            foreach (var metric in response.Data.Metrics)
+                Metrics.Add(new(metric.Label, metric.Value, metric.Trend, ""));
+            Items.Clear();
+            foreach (var activity in response.Data.Activities)
+            {
+                Items.Add(new StudentSectionItem(
+                    activity.Title,
+                    activity.Description,
+                    "",
+                    activity.OccurredAt.ToLocalTime().ToString("g")));
+            }
+            DataNotice = "Tổng quan được tải từ API.";
+        }
+        catch (HttpRequestException exception)
+        {
+            DataNotice = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            DataNotice = "Yêu cầu tải tổng quan đã hết thời gian chờ.";
         }
     }
 
-    private void OnAssignedAssessmentsChanged(
-        object? sender,
-        System.Collections.Specialized.NotifyCollectionChangedEventArgs args) =>
-        SyncObservedScheduleItems();
+    public sealed record DashboardResponse(
+        IReadOnlyList<DashboardMetricResponse> Metrics,
+        IReadOnlyList<DashboardActivityResponse> Activities);
+    public sealed record DashboardMetricResponse(string Label, string Value, string Trend);
+    public sealed record DashboardActivityResponse(string Title, string Description, DateTimeOffset OccurredAt);
 
-    private void OnProjectTopicsChanged(
-        object? sender,
-        System.Collections.Specialized.NotifyCollectionChangedEventArgs args) =>
-        SyncObservedScheduleItems();
-
-    private void SyncObservedScheduleItems()
+    public async Task LoadProfileAsync()
     {
-        SyncObservedItems(
-            TeacherAssessmentStore.AssignedAssessments,
-            _observedAssignedAssessments,
-            OnScheduleAssessmentChanged);
-        SyncObservedItems(
-            TeacherProjectTopicStore.Topics,
-            _observedProjectTopics,
-            OnScheduleProjectChanged);
-        RefreshCurrentScheduleWeek();
-    }
-
-    private static void SyncObservedItems<T>(
-        IEnumerable<T> items,
-        HashSet<T> observed,
-        PropertyChangedEventHandler handler) where T : ViewModelBase
-    {
-        var current = items.ToHashSet();
-        foreach (var item in current)
+        try
         {
-            if (observed.Add(item))
-                item.PropertyChanged += handler;
+            var response = await ApiServices.Shared.GetAsync<ProfileResponse>("me/profile");
+            if (!response.Succeeded || response.Data is null)
+            {
+                DataNotice = response.Message;
+                return;
+            }
+
+            Items.Clear();
+            Items.Add(new StudentSectionItem(response.Data.DisplayName, "Họ và tên", "", "Hồ sơ cá nhân"));
+            Items.Add(new StudentSectionItem(response.Data.Email, "Email", "", "Liên hệ"));
+            DataNotice = "Tên và email được tải từ API; mã học viên, lớp, trường và ngày nhập học không có trong DTO.";
         }
-        foreach (var item in observed.Except(current).ToArray())
+        catch (HttpRequestException exception)
         {
-            observed.Remove(item);
-            item.PropertyChanged -= handler;
+            DataNotice = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            DataNotice = "Yêu cầu tải hồ sơ đã hết thời gian chờ.";
         }
     }
 
-    private void OnScheduleAssessmentChanged(object? sender, PropertyChangedEventArgs args)
+    public async Task LoadAssessmentResultsAsync()
     {
-        if (args.PropertyName is nameof(TeacherAssessment.Title) or
-            nameof(TeacherAssessment.ClassName) or
-            nameof(TeacherAssessment.DueDate) or
-            nameof(TeacherAssessment.IsAssigned))
-            RefreshCurrentScheduleWeek();
+        try
+        {
+            var response = await ApiServices.Shared.GetAsync<AssessmentSubmissionPage>(
+                "me/assessment-submissions?page=1&pageSize=100");
+            if (!response.Succeeded || response.Data is null)
+            {
+                DataNotice = response.Message;
+                return;
+            }
+
+            Items.Clear();
+            Metrics.Clear();
+            foreach (var item in response.Data.Items)
+            {
+                var score = item.Score.HasValue ? $"{item.Score:0.##}/10" : "Chưa có điểm";
+                Items.Add(new StudentSectionItem(
+                    $"Bài đánh giá {item.AssessmentId:D}",
+                    $"Mã bài nộp: {item.Id:D}",
+                    item.Status,
+                    score));
+            }
+            Metrics.Add(new("Bài nộp", response.Data.TotalCount.ToString(), "Từ API bài đánh giá", "KQ"));
+            Metrics.Add(new(
+                "Đã chấm",
+                response.Data.Items.Count(item => item.Score.HasValue).ToString(),
+                "Trong trang hiện tại",
+                "✓"));
+            DataNotice = "Bài nộp và điểm được tải từ API; DTO không có tên khóa học/giảng viên.";
+        }
+        catch (HttpRequestException exception)
+        {
+            DataNotice = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            DataNotice = "Yêu cầu tải kết quả đã hết thời gian chờ.";
+        }
     }
 
-    private void OnScheduleProjectChanged(object? sender, PropertyChangedEventArgs args)
+    public async Task LoadAvailableAssessmentsAsync()
     {
-        if (args.PropertyName is nameof(TeacherProjectTopic.Title) or
-            nameof(TeacherProjectTopic.DueDate))
-            RefreshCurrentScheduleWeek();
+        try
+        {
+            var response = await ApiServices.Shared.GetAsync<AssessmentPage>(
+                "assessments/available?page=1&pageSize=100");
+            if (!response.Succeeded || response.Data is null)
+            {
+                DataNotice = response.Message;
+                return;
+            }
+
+            Items.Clear();
+            Metrics.Clear();
+            foreach (var assessment in response.Data.Items)
+            {
+                Items.Add(new StudentSectionItem(
+                    assessment.Title,
+                    $"{assessment.Category} · {assessment.QuestionCount} câu · {assessment.Description}",
+                    assessment.Status,
+                    assessment.DueAt?.ToLocalTime().ToString("g") ?? ""));
+            }
+            Metrics.Add(new("Bài đánh giá khả dụng", response.Data.TotalCount.ToString(), "Từ API", "KT"));
+            DataNotice = "Bài đánh giá được tải từ API. API không có endpoint lấy câu hỏi nên không thể bắt đầu/nộp bài.";
+        }
+        catch (HttpRequestException exception)
+        {
+            DataNotice = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            DataNotice = "Yêu cầu tải bài đánh giá đã hết thời gian chờ.";
+        }
     }
 
-    private void RefreshCurrentScheduleWeek()
-    {
-        if (IsSchedule && _weekStart != default)
-            SetWeek(_weekStart);
-    }
+    public sealed record ProfileResponse(Guid UserId, string DisplayName, string Email);
+    public sealed record AssessmentSubmissionPage(
+        IReadOnlyList<AssessmentSubmissionResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record AssessmentSubmissionResponse(
+        Guid Id, Guid AssessmentId, string Status, decimal? Score, DateTimeOffset? SubmittedAt);
+    public sealed record AssessmentPage(
+        IReadOnlyList<AssessmentResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record AssessmentResponse(
+        Guid Id, string Title, string Category, int QuestionCount, DateTimeOffset? DueAt,
+        string Status, string Description);
 
-    private static bool TryParseScheduleDate(string value, out DateTime date) =>
-        DateTime.TryParseExact(
-            value,
-            "dd/MM/yyyy",
-            System.Globalization.CultureInfo.InvariantCulture,
-            System.Globalization.DateTimeStyles.None,
-            out date);
-
-    private void SendMessage()
+    private async void SendMessage()
     {
         var message = MessageText.Trim();
-        if (message.Length == 0)
+        if (message.Length == 0 || SelectedConversation?.ConversationId is not { } conversationId)
+        {
+            if (message.Length > 0)
+                DataNotice = "Không thể gửi tin nhắn vì hội thoại chưa có mã API.";
             return;
+        }
 
-        SelectedConversation?.AddMessage(message);
-        MessageText = string.Empty;
+        try
+        {
+            var response = await ApiServices.Shared.PostAsync<MessageResponse>(
+                $"conversations/{conversationId:D}/messages",
+                new { content = message });
+            if (!response.Succeeded || response.Data is null)
+            {
+                DataNotice = response.Message;
+                return;
+            }
+
+            SelectedConversation.AddMessage(response.Data.Content);
+            MessageText = string.Empty;
+            DataNotice = response.Message;
+        }
+        catch (HttpRequestException exception)
+        {
+            DataNotice = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            DataNotice = "Yêu cầu gửi tin nhắn đã hết thời gian chờ.";
+        }
     }
+
+    private async Task LoadConversationsAsync()
+    {
+        try
+        {
+            var response = await ApiServices.Shared.GetAsync<ConversationPage>("conversations?page=1&pageSize=30");
+            if (!response.Succeeded || response.Data is null)
+            {
+                DataNotice = response.Message;
+                return;
+            }
+
+            Conversations.Clear();
+            foreach (var item in response.Data.Items)
+            {
+                Conversations.Add(new StudentConversation(
+                    item.Title,
+                    "Hội thoại",
+                    item.Participants.Select(participant => participant.DisplayName),
+                    [],
+                    conversationId: item.Id));
+            }
+            SelectedConversation = Conversations.FirstOrDefault();
+            if (SelectedConversation is not null)
+                await LoadMessagesAsync(SelectedConversation);
+            DataNotice = "Hội thoại được tải từ API; API trả tên tổng quát và thông tin thành viên giới hạn.";
+        }
+        catch (HttpRequestException exception)
+        {
+            DataNotice = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            DataNotice = "Yêu cầu tải hội thoại đã hết thời gian chờ.";
+        }
+    }
+
+    private async Task LoadMessagesAsync(StudentConversation conversation)
+    {
+        if (conversation.ConversationId is not { } conversationId)
+            return;
+        try
+        {
+            var response = await ApiServices.Shared.GetAsync<MessagePage>(
+                $"conversations/{conversationId:D}/messages?page=1&pageSize=100");
+            if (!response.Succeeded || response.Data is null)
+            {
+                DataNotice = response.Message;
+                return;
+            }
+
+            conversation.Messages.Clear();
+            foreach (var message in response.Data.Items)
+            {
+                conversation.Messages.Add(new StudentConversationMessage(
+                    "Thành viên", message.Content, message.SentAt.LocalDateTime));
+            }
+        }
+        catch (HttpRequestException exception)
+        {
+            DataNotice = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            DataNotice = "Yêu cầu tải tin nhắn đã hết thời gian chờ.";
+        }
+    }
+
+    public sealed record ConversationPage(
+        IReadOnlyList<ConversationResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record ConversationResponse(
+        Guid Id, string Title, IReadOnlyList<ParticipantResponse> Participants, DateTimeOffset? LastMessageAt);
+    public sealed record ParticipantResponse(Guid UserId, string DisplayName, string Role);
+    public sealed record MessagePage(
+        IReadOnlyList<MessageResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record MessageResponse(
+        Guid Id, Guid ConversationId, Guid SenderId, string Content, DateTimeOffset SentAt, bool IsWithdrawn);
 }
 

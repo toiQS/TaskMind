@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows.Input;
 using TaskMind.Apps.Models.Schools;
 using TaskMind.Apps.Utilities;
+using TaskMind.Apps.Services;
 
 namespace TaskMind.Apps.ViewModels.Schools;
 
@@ -62,6 +63,7 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
         };
         ObserveVisibleStudents();
         RefreshVisibleStudents();
+        _ = LoadAsync();
     }
 
     public static ObservableCollection<SchoolStudentRecord> StudentRecords => GetStudentRecords();
@@ -78,7 +80,7 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
     public RelayCommand SaveStudentCommand { get; }
     public RelayCommand ToggleArchiveCommand { get; }
     public RelayCommand CreateClassesFromRegistrationsCommand { get; }
-    public string DataNotice => "HỌC VIÊN ĐẠT CHUẨN → PHÂN CÔNG GIẢNG VIÊN → ĐĂNG KÝ MÔN → XẾP LỚP · DỮ LIỆU XEM TRƯỚC";
+    public string DataNotice { get; private set; } = "Đang tải danh bạ học viên từ API...";
     public bool HasSelectedStudent => SelectedStudent is not null;
     public bool HasVisibleStudents => VisibleStudents.Count > 0;
     public bool HasNoVisibleStudents => !HasVisibleStudents;
@@ -383,6 +385,11 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
 
     private void CreateStudent()
     {
+        if (ApiServices.OrganizationId is not null)
+        {
+            StatusMessage = "API ghi danh học viên yêu cầu email và endpoint POST schools/{schoolId}/student-enrollments; màn hình chỉ có mã/tên/năm/khoá nên không thể gửi dữ liệu không tương thích.";
+            return;
+        }
         var studentCode = NewStudentCode.Trim();
         var name = NewStudentName.Trim();
         var year = NewAcademicYear.Trim();
@@ -547,14 +554,37 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
 
     private void ToggleArchive()
     {
+        _ = ToggleArchiveAsync();
+    }
+
+    private async Task ToggleArchiveAsync()
+    {
         if (SelectedStudent is null)
             return;
         var student = SelectedStudent;
-        ShowArchived = !student.IsArchived;
-        student.IsArchived = ShowArchived;
-        StatusMessage = student.IsArchived
-            ? $"Đã lưu trữ hồ sơ {student.StudentCode} thuộc khóa {student.Cohort}, năm học {student.AcademicYear}."
-            : $"Đã khôi phục hồ sơ {student.StudentCode}.";
+        if (!student.IsArchived)
+        {
+            var schoolId = ApiServices.OrganizationId;
+            if (schoolId is null)
+            {
+                StatusMessage = "Không thể vô hiệu hóa học viên: thiếu organizationId của trường.";
+                return;
+            }
+            var response = await ApiServices.Shared.PostAsync<object>(
+                $"schools/{schoolId}/students/{student.Id}/deactivation");
+            if (!response.Succeeded)
+            {
+                StatusMessage = "Không thể vô hiệu hóa học viên: " + response.Message;
+                return;
+            }
+            student.IsArchived = true;
+            ShowArchived = true;
+            StatusMessage = $"Đã vô hiệu hóa hồ sơ học viên {student.Name} qua API.";
+        }
+        else
+        {
+            StatusMessage = "API hiện không cung cấp endpoint khôi phục trạng thái hoạt động cho học viên.";
+        }
     }
 
     private void CreateClassesFromRegistrations()
@@ -661,6 +691,47 @@ public sealed class SchoolStudentsViewModel : ViewModelBase
             .ToList();
         names.Insert(0, "Chưa phân công");
         return new ObservableCollection<string>(names);
+    }
+
+    public sealed record StudentPage(IReadOnlyList<MemberResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record MemberResponse(Guid UserId, string DisplayName, string Email, string MemberType, string Status,
+        string? DepartmentRole);
+
+    private async Task LoadAsync()
+    {
+        var schoolId = ApiServices.OrganizationId;
+        if (schoolId is null)
+        {
+            DataNotice = "Không thể tải học viên: phiên đăng nhập chưa có organizationId của trường.";
+            OnPropertyChanged(nameof(DataNotice));
+            return;
+        }
+
+        var response = await ApiServices.Shared.GetAsync<StudentPage>(
+            $"schools/{schoolId}/students?status=&page=1&pageSize=100");
+        if (!response.Succeeded || response.Data is null)
+        {
+            DataNotice = "KHÔNG THỂ TẢI API: " + response.Message;
+            OnPropertyChanged(nameof(DataNotice));
+            return;
+        }
+
+        Students.Clear();
+        foreach (var member in response.Data.Items)
+        {
+            Students.Add(new SchoolStudentRecord(
+                member.UserId,
+                member.UserId.ToString("N")[..8].ToUpperInvariant(),
+                member.DisplayName,
+                string.Empty,
+                "Chưa có API năm học",
+                "Chưa có API khóa",
+                member.Status,
+                Array.Empty<string>(),
+                email: member.Email));
+        }
+        DataNotice = "DANH BẠ HỌC VIÊN TỪ API";
+        OnPropertyChanged(nameof(DataNotice));
     }
 
     private static string[] ParseCourses(string value) =>

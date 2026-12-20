@@ -5,6 +5,7 @@ using System.IO;
 using System.Text;
 using TaskMind.Apps.Models.Companies;
 using TaskMind.Apps.Models.Conversations;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Companies;
@@ -12,19 +13,14 @@ namespace TaskMind.Apps.ViewModels.Companies;
 public sealed class CompanyReportsViewModel : ViewModelBase
 {
     private string _statusMessage = string.Empty;
+    private string _dataNotice = "Đang tải dữ liệu từ API...";
+    private readonly Guid? _companyId = CompanyApiContext.CompanyId;
 
     public CompanyReportsViewModel()
     {
-        Rows =
-        [
-            new("Dự án", 12, 8, 2, 2),
-            new("Nhân sự", 34, 30, 0, 4),
-            new("Tuyển dụng", 5, 3, 0, 2),
-            new("Phỏng vấn", 3, 1, 1, 1),
-            new("Hợp đồng", 8, 3, 2, 1),
-            new("Lịch hẹn", 4, 2, 1, 1)
-        ];
+        Rows = [];
         ExportCommand = new RelayCommand(_ => Export());
+        _ = LoadAsync();
     }
 
     public ObservableCollection<CompanyReportRow> Rows { get; }
@@ -33,7 +29,11 @@ public sealed class CompanyReportsViewModel : ViewModelBase
     public int NeedsAttentionCount => Rows.Sum(row => row.NeedsAttention);
     public string ReportPeriod => DateTime.Now.ToString("MM/yyyy");
     public string ReportPeriodLabel => $"Kỳ báo cáo: {ReportPeriod}";
-    public string DataNotice => "DỮ LIỆU MINH HỌA · CHƯA KẾT NỐI API";
+    public string DataNotice
+    {
+        get => _dataNotice;
+        private set => SetProperty(ref _dataNotice, value);
+    }
     public string StatusMessage
     {
         get => _statusMessage;
@@ -70,6 +70,40 @@ public sealed class CompanyReportsViewModel : ViewModelBase
             StatusMessage = $"Không thể xuất báo cáo: {exception.Message}";
         }
     }
+
+    private async Task LoadAsync()
+    {
+        if (_companyId is not { } companyId)
+        {
+            DataNotice = "Không tìm thấy mã công ty trong phiên đăng nhập.";
+            return;
+        }
+
+        try
+        {
+            var from = new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1);
+            var to = DateOnly.FromDateTime(DateTime.Today);
+            var report = await CompanyApiContext.PostRequiredAsync<ReportResponse>(
+                $"companies/{companyId:D}/reports",
+                new { From = from, To = to, Category = (string?)null });
+            Rows.Clear();
+            foreach (var group in report.Rows.GroupBy(row => row.Category))
+                Rows.Add(new CompanyReportRow(group.Key, group.Count(), 0, 0, 0));
+            OnPropertyChanged(nameof(CategoryCount));
+            OnPropertyChanged(nameof(TotalRecords));
+            OnPropertyChanged(nameof(NeedsAttentionCount));
+            OnPropertyChanged(nameof(ReportPeriod));
+            OnPropertyChanged(nameof(ReportPeriodLabel));
+            DataNotice = "DỮ LIỆU TỪ API · API chỉ trả về dòng tài chính, không có trạng thái xử lý";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            DataNotice = exception.Message;
+        }
+    }
+
+    private sealed record ReportResponse(string Title, DateOnly From, DateOnly To, decimal? Total, IReadOnlyList<ReportRowResponse> Rows);
+    private sealed record ReportRowResponse(string Label, string Category, decimal Amount, DateOnly Date);
 
     private string BuildCsv()
     {

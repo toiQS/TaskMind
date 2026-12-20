@@ -6,6 +6,7 @@ using System.Windows.Input;
 using TaskMind.Apps.Models.Companies;
 using TaskMind.Apps.Models.Schools;
 using TaskMind.Apps.Utilities;
+using TaskMind.Apps.Services;
 
 namespace TaskMind.Apps.ViewModels.Schools;
 
@@ -26,6 +27,8 @@ public sealed class SchoolNominationsViewModel : ViewModelBase
     private string _achievement = string.Empty;
     private string _statusMessage = string.Empty;
     private bool _studentConsentConfirmed;
+    private readonly Dictionary<string, Guid> _teacherIds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Guid> _companyIds = new(StringComparer.OrdinalIgnoreCase);
 
     public SchoolNominationsViewModel()
     {
@@ -46,13 +49,14 @@ public sealed class SchoolNominationsViewModel : ViewModelBase
         Nominations = new ObservableCollection<CompanyStudentNomination>(
             CompanyStudentNominationStore.Nominations.Where(IsSchoolNomination));
 
-        CreateNominationCommand = new RelayCommand(_ => CreateNomination());
-        ForwardNominationCommand = new RelayCommand(_ => ForwardNomination(), _ => CanForwardSelectedNomination);
+        CreateNominationCommand = new RelayCommand(_ => _ = CreateNominationAsync());
+        ForwardNominationCommand = new RelayCommand(_ => _ = ForwardNominationAsync(), _ => CanForwardSelectedNomination);
         _sharedNominationsChanged = OnSharedNominationsChanged;
         CompanyStudentNominationStore.Nominations.CollectionChanged += _sharedNominationsChanged;
         SelectedStudent = EligibleStudents.FirstOrDefault();
         SelectedTeacher = TeacherNames.FirstOrDefault() ?? string.Empty;
         SelectedNomination = Nominations.FirstOrDefault();
+        _ = LoadAsync();
     }
 
     public ObservableCollection<SchoolStudentRecord> EligibleStudents { get; }
@@ -63,8 +67,7 @@ public sealed class SchoolNominationsViewModel : ViewModelBase
     public RelayCommand CreateNominationCommand { get; }
     public RelayCommand ForwardNominationCommand { get; }
 
-    public string DataNotice =>
-        "Đề cử chỉ được chia sẻ với doanh nghiệp sau khi xác nhận học viên đã đồng ý. Dữ liệu xem trước, chưa kết nối API.";
+    public string DataNotice { get; private set; } = "Đang tải đề cử/đối tác/giảng viên từ API...";
     public bool IsTeacherNomination => SelectedSource == "Giảng viên đề cử";
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
     public bool HasNominations => Nominations.Count > 0;
@@ -188,7 +191,93 @@ public sealed class SchoolNominationsViewModel : ViewModelBase
         set => SetProperty(ref _studentConsentConfirmed, value);
     }
 
-    private void CreateNomination()
+    public sealed record MemberPage(IReadOnlyList<MemberResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record MemberResponse(Guid UserId, string DisplayName, string Email, string MemberType, string Status,
+        string? DepartmentRole);
+    public sealed record CompanyPage(IReadOnlyList<CompanyResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record CompanyResponse(Guid Id, string Name);
+    public sealed record NominationPage(IReadOnlyList<NominationResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record NominationResponse(Guid Id, Guid StudentId, string StudentName, Guid? CompanyId,
+        string? CompanyName, string Status, string Message, DateTimeOffset CreatedAt);
+
+    private async Task LoadAsync()
+    {
+        var schoolId = ApiServices.OrganizationId;
+        if (schoolId is null)
+        {
+            DataNotice = "Không thể tải đề cử: thiếu organizationId của trường.";
+            OnPropertyChanged(nameof(DataNotice));
+            return;
+        }
+
+        var teachers = await ApiServices.Shared.GetAsync<MemberPage>(
+            $"schools/{schoolId}/teachers?status=&page=1&pageSize=100");
+        if (teachers.Succeeded && teachers.Data is not null)
+        {
+            TeacherNames.Clear();
+            _teacherIds.Clear();
+            foreach (var teacher in teachers.Data.Items)
+            {
+                TeacherNames.Add(teacher.DisplayName);
+                _teacherIds[teacher.DisplayName] = teacher.UserId;
+            }
+            SelectedTeacher = TeacherNames.FirstOrDefault() ?? string.Empty;
+        }
+
+        var companies = await ApiServices.Shared.GetAsync<CompanyPage>(
+            $"schools/{schoolId}/nomination-companies?page=1&pageSize=100");
+        if (companies.Succeeded && companies.Data is not null)
+        {
+            PartnerCompanies.Clear();
+            _companyIds.Clear();
+            foreach (var company in companies.Data.Items)
+            {
+                PartnerCompanies.Add(company.Name);
+                _companyIds[company.Name] = company.Id;
+            }
+            SelectedPartnerCompany = PartnerCompanies.FirstOrDefault() ?? string.Empty;
+        }
+
+        var nominations = await ApiServices.Shared.GetAsync<NominationPage>(
+            $"schools/{schoolId}/student-nominations");
+        if (!nominations.Succeeded || nominations.Data is null)
+        {
+            DataNotice = "KHÔNG THỂ TẢI ĐỀ CỬ TỪ API: " + nominations.Message;
+            OnPropertyChanged(nameof(DataNotice));
+            return;
+        }
+        Nominations.Clear();
+        foreach (var item in nominations.Data.Items)
+        {
+            var status = item.Status switch
+            {
+                "InterviewInvited" => CompanyStudentNominationStatus.InterviewInvited,
+                "Rejected" => CompanyStudentNominationStatus.Rejected,
+                "Pending" => CompanyStudentNominationStatus.Pending,
+                _ => CompanyStudentNominationStatus.AwaitingSchoolReview
+            };
+            Nominations.Add(new CompanyStudentNomination(
+                item.Id,
+                item.StudentName,
+                item.StudentId.ToString("N")[..8].ToUpperInvariant(),
+                InstitutionName,
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                SelectedTeacher,
+                item.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy"),
+                status,
+                item.Message,
+                item.CompanyName,
+                true));
+        }
+        DataNotice = "DỮ LIỆU ĐỀ CỬ TỪ API";
+        OnPropertyChanged(nameof(DataNotice));
+    }
+
+    private async Task CreateNominationAsync()
     {
         var student = SelectedStudent;
         if (student is null)
@@ -223,42 +312,52 @@ public sealed class SchoolNominationsViewModel : ViewModelBase
             return;
         }
 
-        if (CompanyStudentNominationStore.Nominations.Any(item =>
-                item.InstitutionName == InstitutionName &&
-                item.StudentCode.Equals(student.StudentCode, StringComparison.OrdinalIgnoreCase) &&
-                item.TargetCompanyLabel.Equals(SelectedPartnerCompany, StringComparison.OrdinalIgnoreCase) &&
-                item.Status != CompanyStudentNominationStatus.Rejected))
+        var schoolId = ApiServices.OrganizationId;
+        if (schoolId is null)
         {
-            StatusMessage = "Học viên này đã có đề cử còn hiệu lực tới doanh nghiệp đã chọn.";
+            StatusMessage = "Không thể tạo đề cử: thiếu organizationId của trường.";
             return;
         }
-
-        var nominatedBy = IsTeacherNomination
-            ? $"{SelectedTeacher.Trim()} · Giảng viên đề cử"
-            : $"{student.Name} · Học viên tự tiến cử";
-        var nomination = new CompanyStudentNomination(
-            Guid.NewGuid(),
-            student.Name,
-            student.StudentCode,
-            InstitutionName,
-            student.Cohort,
-            student.AcademicYear,
-            TargetPosition.Trim(),
-            Skills.Trim(),
-            Achievement.Trim(),
-            nominatedBy,
-            DateTime.Now.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
-            CompanyStudentNominationStatus.Pending,
-            TargetCompanyName: SelectedPartnerCompany,
-            StudentConsentConfirmed: true);
-
-        CompanyStudentNominationStore.Nominations.Add(nomination);
-        SelectedNomination = nomination;
+        if (!_companyIds.TryGetValue(SelectedPartnerCompany, out var companyId))
+        {
+            StatusMessage = "Không thể tạo đề cử: doanh nghiệp chưa tải được từ API.";
+            return;
+        }
+        Guid? teacherId = null;
+        if (IsTeacherNomination)
+        {
+            if (!_teacherIds.TryGetValue(SelectedTeacher, out var id))
+            {
+                StatusMessage = "Không thể tạo đề cử: giảng viên chưa tải được từ API.";
+                return;
+            }
+            teacherId = id;
+        }
+        var response = await ApiServices.Shared.PostAsync<NominationResponse>(
+            $"schools/{schoolId}/student-nominations",
+            new
+            {
+                studentId = student.Id,
+                companyId,
+                source = SelectedSource,
+                teacherId,
+                targetPosition = TargetPosition.Trim(),
+                skills = Skills.Trim(),
+                achievement = Achievement.Trim(),
+                studentConsentConfirmed = true
+            });
+        if (!response.Succeeded || response.Data is null)
+        {
+            StatusMessage = "Không thể tạo đề cử: " + response.Message;
+            return;
+        }
+        await LoadAsync();
+        SelectedNomination = Nominations.FirstOrDefault(item => item.Id == response.Data.Id);
         StudentConsentConfirmed = false;
-        StatusMessage = $"Đã gửi đề cử {student.Name} tới {SelectedPartnerCompany}; doanh nghiệp có thể xem xét trong mục Đề cử học viên.";
+        StatusMessage = $"Đã gửi đề cử {student.Name} tới {SelectedPartnerCompany} qua API.";
     }
 
-    private void ForwardNomination()
+    private async Task ForwardNominationAsync()
     {
         var nomination = SelectedNomination ??
                          throw new InvalidOperationException("Chưa chọn đề cử cần chuyển tiếp.");
@@ -278,18 +377,28 @@ public sealed class SchoolNominationsViewModel : ViewModelBase
             return;
         }
 
-        var index = CompanyStudentNominationStore.Nominations.IndexOf(nomination);
-        if (index < 0)
-            throw new InvalidOperationException($"Không tìm thấy đề cử {nomination.Id}.");
-
-        var forwarded = nomination with
+        var schoolId = ApiServices.OrganizationId;
+        if (schoolId is null)
         {
-            TargetCompanyName = SelectedPartnerCompany.Trim(),
-            Status = CompanyStudentNominationStatus.Pending
-        };
-        CompanyStudentNominationStore.Nominations[index] = forwarded;
-        SelectedNomination = forwarded;
-        StatusMessage = $"Đã chuyển đề cử {nomination.StudentName} cho {SelectedPartnerCompany} xem xét.";
+            StatusMessage = "Không thể chuyển đề cử: thiếu organizationId của trường.";
+            return;
+        }
+        if (!_companyIds.TryGetValue(SelectedPartnerCompany, out var companyId))
+        {
+            StatusMessage = "Không thể chuyển đề cử: doanh nghiệp chưa tải được từ API.";
+            return;
+        }
+        var response = await ApiServices.Shared.PostAsync<NominationResponse>(
+            $"schools/{schoolId}/student-nominations/{nomination.Id}/forward",
+            new { companyId });
+        if (!response.Succeeded)
+        {
+            StatusMessage = "Không thể chuyển đề cử: " + response.Message;
+            return;
+        }
+        await LoadAsync();
+        SelectedNomination = Nominations.FirstOrDefault(item => item.Id == nomination.Id);
+        StatusMessage = $"Đã chuyển đề cử {nomination.StudentName} cho {SelectedPartnerCompany} xem xét qua API.";
     }
 
     private bool IsSchoolNomination(CompanyStudentNomination nomination) =>

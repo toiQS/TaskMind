@@ -3,6 +3,7 @@ using TaskMind.Apps.Models;
 using TaskMind.Apps.Models.Conversations;
 using TaskMind.Apps.Models.Teachers;
 using TaskMind.Apps.Utilities;
+using TaskMind.Apps.Services;
 
 namespace TaskMind.Apps.ViewModels.Teachers;
 
@@ -14,6 +15,7 @@ public sealed class TeacherConversationsViewModel : ViewModelBase
     private TeacherConversation? _selectedConversation;
     private string _messageText = string.Empty;
     private bool _isMembersDialogOpen;
+    private string _statusMessage = string.Empty;
 
     public TeacherConversationsViewModel()
     {
@@ -24,6 +26,7 @@ public sealed class TeacherConversationsViewModel : ViewModelBase
         SendMessageCommand = new RelayCommand(SendMessage, _ => !string.IsNullOrWhiteSpace(MessageText));
         OpenMembersCommand = new RelayCommand(_ => IsMembersDialogOpen = true);
         CloseMembersCommand = new RelayCommand(_ => IsMembersDialogOpen = false);
+        _ = LoadAsync();
     }
 
     public ObservableCollection<TeacherConversation> Conversations { get; }
@@ -57,7 +60,28 @@ public sealed class TeacherConversationsViewModel : ViewModelBase
         get => _isMembersDialogOpen;
         private set => SetProperty(ref _isMembersDialogOpen, value);
     }
-    public string DataNotice => "NHÓM, THÀNH VIÊN VÀ TIN NHẮN ĐƯỢC ĐỒNG BỘ TỪ QUẢN TRỊ NHÀ TRƯỜNG · BẢN XEM TRƯỚC";
+    public string DataNotice { get; private set; } = "Đang tải hội thoại từ API...";
+    public string StatusMessage
+    {
+        get => _statusMessage;
+        private set => SetProperty(ref _statusMessage, value);
+    }
+
+    public sealed record ConversationPage(IReadOnlyList<ConversationResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record ConversationResponse(Guid Id, string? Title, IReadOnlyList<object>? Participants, string? LastMessage);
+
+    private async Task LoadAsync()
+    {
+        var response = await ApiServices.Shared.GetAsync<ConversationPage>("conversations?page=1&pageSize=30");
+        if (!response.Succeeded || response.Data is null)
+        {
+            DataNotice = "KHÔNG THỂ TẢI API; " + response.Message;
+            OnPropertyChanged(nameof(DataNotice));
+            return;
+        }
+        DataNotice = "Đã tải danh sách hội thoại/API; binding đang thiếu conversationId để gửi tin trong model TeacherConversation.";
+        OnPropertyChanged(nameof(DataNotice));
+    }
 
     private void RefreshSchoolConversations()
     {
@@ -107,9 +131,6 @@ public sealed class TeacherConversationsViewModel : ViewModelBase
         var content = MessageText.Trim();
         if (content.Length == 0)
             return;
-
-        var time = DateTime.Now.ToString("HH:mm");
-        SelectedConversation.SendMessage(content, time);
-        MessageText = string.Empty;
+        StatusMessage = "API gửi tin nhắn cần conversationId; binding TeacherConversation hiện không lưu mã hội thoại API.";
     }
 }

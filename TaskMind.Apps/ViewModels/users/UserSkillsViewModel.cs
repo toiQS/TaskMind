@@ -16,23 +16,13 @@ public sealed class UserSkillsViewModel : ViewModelBase
     private string _newSkillName = string.Empty;
     private string _newSkillCategory = string.Empty;
     private string _newSkillTargetLevel = string.Empty;
-    private readonly HashSet<Guid> _processedSubmissions = [];
+    private readonly Dictionary<string, Guid> _skillIds = new(StringComparer.OrdinalIgnoreCase);
+    private string _dataNotice = "Đang tải kỹ năng từ API...";
 
     public UserSkillsViewModel()
     {
-        Skills =
-        [
-            new("C#", "Lập trình", 4),
-            new(".NET", "Lập trình", 4, "C#"),
-            new("WPF", "Giao diện", 3, ".NET"),
-            new("SQL", "Dữ liệu", 3),
-            new("REST API", "Kiến trúc", 3, ".NET"),
-            new("UI/UX", "Thiết kế", 3),
-            new("Phân tích yêu cầu", "Nghiệp vụ", 4),
-            new("Làm việc nhóm", "Kỹ năng mềm", 5)
-        ];
+        Skills = [];
         KnowledgeTree = BuildKnowledgeTree(Skills);
-        _selectedSkillName = Skills[0].Name;
         SkillLevels = ["Mới bắt đầu", "Cơ bản", "Trung cấp", "Nâng cao", "Chuyên gia"];
         _selectedTargetLevel = SkillLevels[4];
         SkillCategories = ["Lập trình", "Giao diện", "Dữ liệu", "Kiến trúc", "Kỹ năng mềm", "Khác"];
@@ -41,9 +31,6 @@ public sealed class UserSkillsViewModel : ViewModelBase
         RequestExamCommand = new RelayCommand(_ => RequestLevelUpAssessment());
         RequestNewSkillCommand = new RelayCommand(_ => RequestNewSkillAssessment());
         RequestReassessmentCommand = new RelayCommand(_ => RequestSkillReassessment());
-        UserSkillAssessmentStore.Submissions.CollectionChanged += OnAssessmentSubmissionsChanged;
-        foreach (var submission in UserSkillAssessmentStore.Submissions)
-            ObserveAssessmentSubmission(submission);
         _ = LoadAsync();
     }
 
@@ -55,26 +42,73 @@ public sealed class UserSkillsViewModel : ViewModelBase
     public RelayCommand RequestExamCommand { get; }
     public RelayCommand RequestNewSkillCommand { get; }
     public RelayCommand RequestReassessmentCommand { get; }
+    public string DataNotice
+    {
+        get => _dataNotice;
+        private set => SetProperty(ref _dataNotice, value);
+    }
 
     public sealed record SkillPage(IReadOnlyList<SkillResponse> Items, int Page, int PageSize, int TotalCount);
     public sealed record SkillResponse(Guid Id, string Name, string Level, string Category);
+    public sealed record SkillRequestPage(
+        IReadOnlyList<SkillRequestResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record SkillRequestResponse(
+        Guid Id, Guid SkillId, string SkillName, string RequestedLevel, string Status, string? DecisionNote);
 
     private async Task LoadAsync()
     {
-        var response = await ApiServices.Shared.GetAsync<SkillPage>("me/skills?page=1&pageSize=50");
-        if (!response.Succeeded || response.Data is null)
-            return;
+        try
+        {
+            var response = await ApiServices.Shared.GetAsync<SkillPage>("me/skills?page=1&pageSize=50");
+            if (!response.Succeeded || response.Data is null)
+            {
+                DataNotice = response.Message;
+                return;
+            }
 
-        var skills = response.Data.Items.Select(skill => new UserSkill(skill.Name, skill.Category, ParseLevel(skill.Level))).ToList();
-        if (skills.Count == 0)
-            return;
+            Skills.Clear();
+            _skillIds.Clear();
+            foreach (var item in response.Data.Items)
+            {
+                Skills.Add(new UserSkill(item.Name, item.Category, ParseLevel(item.Level)));
+                _skillIds[item.Name] = item.Id;
+            }
+            RefreshKnowledgeTree();
+            _selectedSkillName = Skills.FirstOrDefault()?.Name ?? string.Empty;
+            OnPropertyChanged(nameof(SelectedSkillName));
+            DataNotice = "Kỹ năng được tải từ API.";
 
-        Skills.Clear();
-        foreach (var skill in skills)
-            Skills.Add(skill);
-        RefreshKnowledgeTree();
-        _selectedSkillName = Skills[0].Name;
-        OnPropertyChanged(nameof(SelectedSkillName));
+            var requests = await ApiServices.Shared.GetAsync<SkillRequestPage>("me/skill-level-requests");
+            if (requests.Succeeded && requests.Data is not null)
+            {
+                IndependentRequests.Clear();
+                foreach (var request in requests.Data.Items)
+                {
+                    IndependentRequests.Add(new(
+                        request.Id,
+                        request.SkillName,
+                        "Yêu cầu đánh giá",
+                        request.Status,
+                        request.DecisionNote ?? $"Cấp hiện tại: {request.RequestedLevel}",
+                        "",
+                        ParseLevel(request.RequestedLevel)));
+                }
+                OnPropertyChanged(nameof(HasIndependentRequests));
+                OnPropertyChanged(nameof(HasNoIndependentRequests));
+            }
+            else
+            {
+                DataNotice = $"Kỹ năng tải thành công; không tải được yêu cầu đánh giá: {requests.Message}";
+            }
+        }
+        catch (HttpRequestException exception)
+        {
+            DataNotice = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            DataNotice = "Yêu cầu tải kỹ năng đã hết thời gian chờ.";
+        }
     }
 
     private static int ParseLevel(string level) => level switch
@@ -125,7 +159,7 @@ public sealed class UserSkillsViewModel : ViewModelBase
         get => _newSkillTargetLevel;
         set => SetProperty(ref _newSkillTargetLevel, value);
     }
-    private string _examStatus = "Chọn kỹ năng và làm bài kiểm tra để gửi yêu cầu nâng cấp.";
+    private string _examStatus = "Chọn kỹ năng để gửi yêu cầu đánh giá qua API.";
     public string ExamStatus
     {
         get => _examStatus;
@@ -156,7 +190,7 @@ public sealed class UserSkillsViewModel : ViewModelBase
             ExamStatus = $"Cấp độ yêu cầu phải cao hơn cấp hiện tại ({skill.LevelLabel}).";
             return;
         }
-        StartAssessment(skill.Name, skill.Category, "Nâng cấp kỹ năng", targetLevel, skill.Level);
+        _ = RequestSkillLevelAsync(skill, "Nâng cấp kỹ năng", targetLevel);
     }
 
     private void RequestNewSkillAssessment()
@@ -179,7 +213,7 @@ public sealed class UserSkillsViewModel : ViewModelBase
         }
 
         if (IndependentRequests.Any(request =>
-                request.Status is ("Đang làm bài" or "Chờ Admin chấm") &&
+                request.Status is ("Đang làm bài" or "Chờ Admin chấm" or "Đang xử lý" or "Pending") &&
                 string.Equals(request.SkillName, name, StringComparison.OrdinalIgnoreCase)))
         {
             ExamStatus = "Kỹ năng này đã có một bài kiểm tra đang xử lý.";
@@ -192,8 +226,7 @@ public sealed class UserSkillsViewModel : ViewModelBase
             ExamStatus = "Vui lòng chọn cấp độ kỹ năng cần đánh giá.";
             return;
         }
-        StartAssessment(name, NewSkillCategory, "Bổ sung kỹ năng", targetLevel, null);
-        NewSkillName = string.Empty;
+        _ = ProposeSkillAsync(name, NewSkillCategory, targetLevel);
     }
 
     private void RequestSkillReassessment()
@@ -206,138 +239,106 @@ public sealed class UserSkillsViewModel : ViewModelBase
             return;
         }
         if (IndependentRequests.Any(request =>
-                request.Status is ("Đang làm bài" or "Chờ Admin chấm") &&
+                request.Status is ("Đang làm bài" or "Chờ Admin chấm" or "Đang xử lý" or "Pending") &&
                 string.Equals(request.SkillName, skill.Name, StringComparison.OrdinalIgnoreCase)))
         {
             ExamStatus = "Kỹ năng này đã có một bài kiểm tra đang xử lý.";
             return;
         }
 
-        var index = Skills.IndexOf(skill);
-        Skills[index] = skill with { IsLevelHidden = true };
-        RefreshKnowledgeTree();
-        StartAssessment(skill.Name, skill.Category, "Đánh giá lại", skill.Level, skill.Level);
+        _ = RequestSkillLevelAsync(skill, "Đánh giá lại", skill.Level);
     }
 
-    private void StartAssessment(
-        string skillName,
-        string category,
-        string requestType,
-        int targetLevel,
-        int? currentLevel)
+    private async Task RequestSkillLevelAsync(UserSkill skill, string requestType, int targetLevel)
     {
-        if (IndependentRequests.Any(request =>
-                request.Status is ("Đang làm bài" or "Chờ Admin chấm") &&
-                string.Equals(request.SkillName, skillName, StringComparison.OrdinalIgnoreCase)))
+        if (!_skillIds.TryGetValue(skill.Name, out var skillId))
         {
-            ExamStatus = "Kỹ năng này đã có một bài kiểm tra đang xử lý.";
+            ExamStatus = "Không tìm thấy mã kỹ năng từ API.";
             return;
         }
 
-        var request = new UserSkillAssessmentRequest(
-            Guid.NewGuid(), skillName, category, requestType, targetLevel, currentLevel,
-            DateTime.Now.ToString("dd/MM/yyyy HH:mm"));
+        try
+        {
+            var response = await ApiServices.Shared.PostAsync<OperationResponse>(
+                $"me/skills/{skillId:D}/assessment-requests",
+                new
+                {
+                    skillId,
+                    description = $"{requestType}; cấp mục tiêu {targetLevel}",
+                    assessmentSubmissionId = (Guid?)null
+                });
+            if (!response.Succeeded || response.Data is null)
+            {
+                ExamStatus = response.Message;
+                return;
+            }
+
+            if (response.Data.Id is { } requestId)
+            {
+                AddRequest(requestId, skill.Name, requestType, response.Message, targetLevel);
+                AssessmentRequested?.Invoke(new UserSkillAssessmentRequest(
+                    requestId,
+                    skill.Name,
+                    skill.Category,
+                    requestType,
+                    targetLevel,
+                    skill.Level,
+                    DateTime.Now.ToString("dd/MM/yyyy HH:mm")));
+            }
+            ExamStatus = response.Message;
+            DataNotice = "API ghi nhận yêu cầu đánh giá. API hiện chưa cung cấp bài kiểm tra/câu hỏi cho yêu cầu này.";
+        }
+        catch (HttpRequestException exception)
+        {
+            ExamStatus = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            ExamStatus = "Yêu cầu đánh giá kỹ năng đã hết thời gian chờ.";
+        }
+    }
+
+    private async Task ProposeSkillAsync(string name, string category, int targetLevel)
+    {
+        try
+        {
+            var response = await ApiServices.Shared.PostAsync<OperationResponse>(
+                "skill-proposals",
+                new { name, category });
+            if (!response.Succeeded || response.Data is null)
+            {
+                ExamStatus = response.Message;
+                return;
+            }
+
+            if (response.Data.Id is { } requestId)
+                AddRequest(requestId, name, "Đề xuất kỹ năng", response.Message, targetLevel);
+            NewSkillName = string.Empty;
+            ExamStatus = response.Message;
+            DataNotice = "API đã nhận đề xuất kỹ năng; API không lưu cấp độ mục tiêu của đề xuất.";
+        }
+        catch (HttpRequestException exception)
+        {
+            ExamStatus = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            ExamStatus = "Yêu cầu đề xuất kỹ năng đã hết thời gian chờ.";
+        }
+    }
+
+    private void AddRequest(Guid requestId, string skillName, string requestType, string detail, int targetLevel)
+    {
         IndependentRequests.Insert(0, new(
-            request.Id,
+            requestId,
             skillName,
             requestType,
-            "Đang làm bài",
-            $"Bài kiểm tra cấp độ {targetLevel} đã được chọn ngẫu nhiên.",
-            request.SubmittedAt,
+            "Đang xử lý",
+            detail,
+            DateTime.Now.ToString("dd/MM/yyyy HH:mm"),
             targetLevel));
-        ExamStatus = $"Đã giao bài kiểm tra cho kỹ năng {skillName}.";
         OnPropertyChanged(nameof(HasIndependentRequests));
         OnPropertyChanged(nameof(HasNoIndependentRequests));
-        AssessmentRequested?.Invoke(request);
-    }
-
-    private void OnAssessmentSubmissionsChanged(object? sender, NotifyCollectionChangedEventArgs args)
-    {
-        if (args.NewItems is null)
-            return;
-        foreach (UserSkillAssessmentSubmission submission in args.NewItems)
-            ObserveAssessmentSubmission(submission);
-    }
-
-    private void ObserveAssessmentSubmission(UserSkillAssessmentSubmission submission)
-    {
-        submission.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName == nameof(UserSkillAssessmentSubmission.IsGraded))
-                ApplyAssessmentResult(submission);
-        };
-        UpdateRequestStatus(submission, submission.IsGraded
-            ? submission.IsPassed ? "Đạt" : "Chưa đạt"
-            : "Chờ Admin chấm");
-        if (submission.IsGraded)
-            ApplyAssessmentResult(submission);
-    }
-
-    private void ApplyAssessmentResult(UserSkillAssessmentSubmission submission)
-    {
-        if (!submission.IsGraded || _processedSubmissions.Contains(submission.Id))
-            return;
-
-        var requestIndex = IndependentRequests.ToList()
-            .FindIndex(request => request.RequestId == submission.RequestId);
-        if (requestIndex < 0)
-            return;
-        _processedSubmissions.Add(submission.Id);
-
-        var passed = submission.IsPassed;
-        IndependentRequests[requestIndex] = IndependentRequests[requestIndex] with
-        {
-            Status = passed ? "Đạt" : "Chưa đạt",
-            Detail = passed
-                ? $"Đạt {submission.Score:0.##}/10 · {submission.Feedback}"
-                : $"Chưa đạt · {submission.Feedback}"
-        };
-
-        var existingSkill = Skills.FirstOrDefault(skill =>
-            string.Equals(skill.Name, submission.SkillName, StringComparison.OrdinalIgnoreCase));
-        if (existingSkill is not null)
-        {
-            var index = Skills.IndexOf(existingSkill);
-            var confirmedLevel = passed
-                ? submission.TargetLevel
-                : existingSkill.Level;
-            Skills[index] = existingSkill with
-            {
-                Level = confirmedLevel,
-                IsLevelHidden = false
-            };
-            OnPropertyChanged(nameof(SelectedSkillLevel));
-        }
-        else if (passed)
-        {
-            Skills.Add(new(
-                submission.SkillName,
-                submission.Category,
-                submission.TargetLevel));
-            OnPropertyChanged(nameof(SelectedSkillLevel));
-        }
-
-        RefreshKnowledgeTree();
-        ExamStatus = passed
-            ? $"{submission.SkillName} đã được xác nhận ở cấp {submission.TargetLevel}."
-            : $"Đã có kết quả đánh giá {submission.SkillName}; cấp độ đã xác nhận được giữ nguyên.";
-    }
-
-    private void UpdateRequestStatus(UserSkillAssessmentSubmission submission, string status)
-    {
-        var index = IndependentRequests.ToList()
-            .FindIndex(request => request.RequestId == submission.RequestId);
-        if (index < 0)
-            return;
-
-        var request = IndependentRequests[index];
-        IndependentRequests[index] = request with
-        {
-            Status = status,
-            Detail = status == "Chờ Admin chấm"
-                ? $"Đã nộp bài “{submission.PaperTitle}”."
-                : request.Detail
-        };
     }
 
     private void RefreshKnowledgeTree()
@@ -377,5 +378,7 @@ public sealed class UserSkillsViewModel : ViewModelBase
 
         return [root];
     }
+
+    public sealed record OperationResponse(Guid? Id, string Status, string Message);
 }
 

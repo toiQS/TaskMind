@@ -231,3 +231,15 @@ Content-Type: application/json
   "category": "Security",
   "dueAt": "2027-01-31T23:59:00Z"
 }
+
+### Upload an Excel workbook and seed an empty database as a system administrator
+POST {{baseUrl}}/api/admin/seeding
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=seedDataBoundary
+
+--seedDataBoundary
+Content-Disposition: form-data; name="file"; filename="TaskMind_Demo_Seeding_Data_Large.xlsx"
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+
+< ../TaskMind.InfrastructorLayer/SeedingDatas/TaskMind_Demo_Seeding_Data_Large.xlsx
+--seedDataBoundary--

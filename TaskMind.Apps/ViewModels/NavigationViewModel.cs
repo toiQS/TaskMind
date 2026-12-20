@@ -105,7 +105,6 @@ namespace TaskMind.Apps.ViewModels
             };
 
             _ = dashboard.LoadDashboardAsync(role);
-            _ = dashboard.LoadDashboardAsync(role);
             dashboard.SwitchRoleRequested += () => ShowRoleSelection(resetHistory: true);
             dashboard.LogoutRequested += Logout;
             return dashboard;

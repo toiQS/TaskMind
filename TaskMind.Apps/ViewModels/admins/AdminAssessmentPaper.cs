@@ -15,9 +15,10 @@ public sealed record AdminAssessmentPaper(
     IReadOnlyList<AdminAssessmentQuestion> Questions,
     bool IsActive)
 {
+    public int? ApiQuestionCount { get; init; }
     public string QuestionTypeSummary => string.Join(" · ",
         Questions.Select(question => question.Type).Distinct(StringComparer.Ordinal));
-    public string QuestionCountLabel => $"{Questions.Count} câu";
+    public string QuestionCountLabel => $"{ApiQuestionCount ?? Questions.Count} câu";
     public string AssignmentLabel => IsActive
         ? $"Tự động giao ngẫu nhiên · {SkillLevel}"
         : "Đang tạm đóng";

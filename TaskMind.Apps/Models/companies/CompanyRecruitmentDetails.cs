@@ -5,7 +5,7 @@ public sealed record CompanyRecruitmentDetails(
     string JobTitle,
     string EmploymentType,
     string WorkingTime,
-    CompanyRecruitmentSalary Salary,
+    CompanyRecruitmentSalary? Salary,
     string Benefits,
     string JobDescription,
     string JobRequirements);

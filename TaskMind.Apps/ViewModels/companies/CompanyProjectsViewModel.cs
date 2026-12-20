@@ -3,17 +3,13 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Net.Http;
 using TaskMind.Apps.Models.Companies;
-using TaskMind.Apps.Models.Conversations;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Companies;
 
 public sealed class CompanyProjectsViewModel : ViewModelBase
 {
-    internal static readonly Guid PreviewProjectOneId = Guid.NewGuid();
-    internal static readonly Guid PreviewProjectTwoId = Guid.NewGuid();
-    private static readonly Guid PreviewProjectThreeId = Guid.NewGuid();
-    private static readonly Guid PreviewProjectFourId = Guid.NewGuid();
     private readonly LocalStorage<List<CompanyProject>> _storage =
         new("company_projects", AppPath);
 
@@ -32,15 +28,15 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
     private bool _isActionDialogOpen;
     private bool _isCreateDialogOpen;
     private bool _isMembersDialogOpen;
+    private string _dataNotice = "Đang tải dự án từ API...";
+    private readonly Dictionary<string, Guid> _staffIdsByName = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<(Guid ProjectId, string Name), ProjectMemberResponse> _projectMembers = [];
+    private readonly List<StaffResponse> _availableStaff = [];
 
     public CompanyProjectsViewModel()
     {
-        var storedProjects = _storage.Load();
-        Projects = new ObservableCollection<CompanyProject>(
-            storedProjects is { Count: > 0 } ? storedProjects : CreatePreviewProjects());
-        foreach (var project in Projects)
-            SyncProjectConversation(project);
-        _selectedProject = Projects[0];
+        Projects = [];
+        _selectedProject = EmptyProject;
         ProjectMemberOptions = [];
         CreateProjectCommand = new RelayCommand(_ => OpenCreateProjectDialog());
         SaveNewProjectCommand = new AsyncRelayCommand(SaveNewProjectAsync);
@@ -52,13 +48,20 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
         SaveProjectDetailsCommand = new AsyncRelayCommand(SaveProjectDetailsAsync);
         RequestStatusChangeCommand = new RelayCommand(RequestStatusChange);
         ConfirmStatusChangeCommand = new RelayCommand(_ => ConfirmStatusChange());
+        _ = LoadProjectsAsync();
     }
 
     public ObservableCollection<CompanyProject> Projects { get; }
     public ObservableCollection<ProjectMemberAssignmentOption> ProjectMemberOptions { get; }
-    public string DataNotice => "THÔNG TIN DỰ ÁN LƯU TRÊN THIẾT BỊ · MÃ NGUỒN ĐƯỢC LƯU TRÊN GOOGLE DRIVE";
+    public string DataNotice
+    {
+        get => _dataNotice;
+        private set => SetProperty(ref _dataNotice, value);
+    }
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
     public bool HasProjectSourceStatusMessage => !string.IsNullOrWhiteSpace(ProjectSourceStatusMessage);
+    public bool HasProjects => Projects.Count > 0;
+    public bool HasNoProjects => !HasProjects;
     public bool IsAnyDialogOpen => IsEditDialogOpen || IsActionDialogOpen || IsCreateDialogOpen || IsMembersDialogOpen;
     public bool CanEditSelectedProject => IsSelectedProjectEditable;
     public bool CanPauseSelectedProject => SelectedProject.Status == CompanyProjectStatus.InProgress;
@@ -218,10 +221,7 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
         NewProjectTitle = string.Empty;
         NewProjectDescription = string.Empty;
         NewProjectCategory = string.Empty;
-        ResetMemberOptions([]);
-        var owner = ProjectMemberOptions.First(option => option.Name == "Nguyễn Hoàng Yến");
-        owner.IsSelected = true;
-        owner.Role = "Owner";
+        ProjectMemberOptions.Clear();
         DialogMessage = string.Empty;
         IsCreateDialogOpen = true;
     }
@@ -249,10 +249,6 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
             return;
         }
 
-        var members = GetSelectedProjectMembers();
-        if (members is null)
-            return;
-
         try
         {
             if (await GoogleDriveStorage.Shared.IsProjectNameInUseAsync("companies", title))
@@ -269,21 +265,25 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
             return;
         }
 
-        var project = new CompanyProject(
-            NextProjectId(),
-            title,
-            NewProjectDescription.Trim(),
-            category,
-            CompanyProjectStatus.InProgress,
-            DateTime.Now.ToString("dd/MM/yyyy"),
-            "Vừa tạo",
-            members);
-        Projects.Insert(0, project);
-        PersistProjects();
-        SyncProjectConversation(project);
-        SelectedProject = project;
-        StatusMessage = $"Đã tạo dự án “{title}”. Chọn thư mục mã nguồn trong chi tiết dự án để khởi tạo Drive.";
-        CloseDialog();
+        try
+        {
+            var result = await CompanyApiContext.PostRequiredAsync<ProjectResponse>(
+                "projects",
+                new { Name = title, Description = NewProjectDescription.Trim(), Visibility = "Company", CourseId = (Guid?)null });
+            var project = ToProject(result) with { Category = category };
+            Projects.Insert(0, project);
+            OnPropertyChanged(nameof(HasProjects));
+            OnPropertyChanged(nameof(HasNoProjects));
+            PersistProjects();
+            SelectedProject = project;
+            StatusMessage = $"Đã tạo dự án “{title}”. API chưa lưu lĩnh vực hoặc thành viên; mã nguồn được quản lý cục bộ/Google Drive.";
+            DataNotice = "DỮ LIỆU TỪ API · API không lưu lĩnh vực hoặc thành viên khi tạo dự án.";
+            CloseDialog();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            DialogMessage = exception.Message;
+        }
     }
 
     private async Task ChooseProjectSourceAsync()
@@ -358,14 +358,7 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
         var members = GetSelectedProjectMembers();
         if (members is null)
             return;
-
-        ReplaceSelectedProject(SelectedProject with
-        {
-            Members = members,
-            LastUpdated = "Vừa cập nhật thành viên"
-        });
-        StatusMessage = $"Đã cập nhật thành viên và vai trò của dự án “{SelectedProject.Title}” trong bản xem trước.";
-        CloseDialog();
+        _ = SaveProjectMembersAsync(members);
     }
 
     private CompanyProjectMember[]? GetSelectedProjectMembers()
@@ -393,32 +386,18 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
     private void ResetMemberOptions(IReadOnlyList<CompanyProjectMember> assignedMembers)
     {
         ProjectMemberOptions.Clear();
-        foreach (var (name, position) in AvailableProjectMembers)
+        foreach (var member in _availableStaff)
         {
-            var assignment = assignedMembers.FirstOrDefault(member => member.Name == name);
+            var assignment = assignedMembers.FirstOrDefault(item =>
+                string.Equals(item.Name, member.DisplayName, StringComparison.OrdinalIgnoreCase));
             ProjectMemberOptions.Add(new ProjectMemberAssignmentOption(
-                name,
-                position,
+                member.DisplayName,
+                member.DepartmentRole ?? member.MemberType,
                 ProjectRoles,
                 assignment is not null,
                 assignment?.Role ?? "Member"));
         }
     }
-
-    private Guid NextProjectId()
-    {
-        return Guid.NewGuid();
-    }
-
-    private static IReadOnlyList<(string Name, string Position)> AvailableProjectMembers { get; } =
-    [
-        ("Nguyễn Hoàng Yến", "Quản lý dự án"),
-        ("Lê Minh Khang", "Kỹ sư phần mềm"),
-        ("Phạm Quốc Bảo", "Thiết kế sản phẩm"),
-        ("Võ Ngọc Mai", "Kỹ sư phần mềm"),
-        ("Trần Minh Phúc", "Quản lý kỹ thuật"),
-        ("Đặng Gia Hân", "Chuyên viên tuyển dụng")
-    ];
 
     private void OpenEditProject()
     {
@@ -478,14 +457,25 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
             return;
         }
 
-        ReplaceSelectedProject(SelectedProject with
+        try
         {
-            Title = title,
-            Description = EditedDescription.Trim(),
-            LastUpdated = "Vừa cập nhật trong bản xem trước"
-        });
-        StatusMessage = $"Đã cập nhật thông tin dự án {SelectedProject.Title} trong bản xem trước.";
-        CloseDialog();
+            var response = await CompanyApiContext.PatchRequiredAsync<ProjectResponse>(
+                $"projects/{SelectedProject.Id:D}",
+                new { Name = title, Description = EditedDescription.Trim(), Visibility = "Company", CourseId = (Guid?)null });
+            ReplaceSelectedProject(ToProject(response) with
+            {
+                Category = SelectedProject.Category,
+                Members = SelectedProject.Members,
+                SourceStoragePath = SelectedProject.SourceStoragePath,
+                SourceStorageType = SelectedProject.SourceStorageType
+            });
+            StatusMessage = $"Đã cập nhật thông tin dự án {SelectedProject.Title}.";
+            CloseDialog();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            DialogMessage = exception.Message;
+        }
     }
 
     private void RequestStatusChange(object? parameter)
@@ -512,6 +502,11 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
 
     private void ConfirmStatusChange()
     {
+        _ = ConfirmStatusChangeAsync();
+    }
+
+    private async Task ConfirmStatusChangeAsync()
+    {
         if (_pendingStatus is null)
             throw new InvalidOperationException("Chưa chọn thao tác trạng thái dự án.");
 
@@ -523,13 +518,27 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
         }
 
         var status = _pendingStatus.Value;
-        ReplaceSelectedProject(SelectedProject with
+        var action = status switch
         {
-            Status = status,
-            LastUpdated = "Vừa cập nhật trong bản xem trước"
-        });
-        StatusMessage = $"Đã chuyển dự án sang trạng thái {SelectedProject.StatusLabel} trong bản xem trước.";
-        CloseDialog();
+            CompanyProjectStatus.Paused => "pause",
+            CompanyProjectStatus.InProgress => "resume",
+            CompanyProjectStatus.Completed => "complete",
+            CompanyProjectStatus.Cancelled => "cancel",
+            _ => throw new InvalidOperationException("Trạng thái dự án không được hỗ trợ.")
+        };
+        try
+        {
+            await CompanyApiContext.PostRequiredAsync<OperationResponse>(
+                $"projects/{SelectedProject.Id:D}/{action}",
+                status == CompanyProjectStatus.Cancelled ? new { Reason = reason } : null);
+            ReplaceSelectedProject(SelectedProject with { Status = status, LastUpdated = "Vừa cập nhật" });
+            StatusMessage = $"Đã chuyển dự án sang trạng thái {SelectedProject.StatusLabel}.";
+            CloseDialog();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            DialogMessage = exception.Message;
+        }
     }
 
     private void ReplaceSelectedProject(CompanyProject updatedProject)
@@ -540,57 +549,129 @@ public sealed class CompanyProjectsViewModel : ViewModelBase
 
         Projects[index] = updatedProject;
         PersistProjects();
-        SyncProjectConversation(updatedProject);
         SelectedProject = updatedProject;
     }
 
     private void PersistProjects() => _storage.Save(Projects.ToList());
 
-    private static void SyncProjectConversation(CompanyProject project) =>
-        ConversationStore.SyncCompanyProjectConversation(project.Id, project.Title, project.Members);
+    private async Task SaveProjectMembersAsync(IReadOnlyList<CompanyProjectMember> members)
+    {
+        foreach (var existing in SelectedProject.Members)
+        {
+            if (members.All(member => !member.Name.Equals(existing.Name, StringComparison.OrdinalIgnoreCase)))
+            {
+                DialogMessage = "API không hỗ trợ xóa thành viên khác khỏi dự án.";
+                return;
+            }
+        }
 
-    private static List<CompanyProject> CreatePreviewProjects() =>
-    [
-        new(PreviewProjectOneId, "Nền tảng học tập số",
-            "Phát triển nền tảng học tập trực tuyến cho doanh nghiệp, hỗ trợ quản lý khóa học và theo dõi tiến độ.",
-            "Phát triển sản phẩm",
-            CompanyProjectStatus.InProgress,
-            "12/04/2026", "Cập nhật 45 phút trước",
-            [
-                new("Nguyễn Hoàng Yến", "Owner"),
-                new("Lê Minh Khang", "Project Manager"),
-                new("Phạm Quốc Bảo", "Member"),
-                new("Võ Ngọc Mai", "Member")
-            ]),
-        new(PreviewProjectTwoId, "GreenTech",
-            "Ứng dụng quản lý và tối ưu mức tiêu thụ năng lượng cho doanh nghiệp.",
-            "Ứng dụng công nghệ",
-            CompanyProjectStatus.InProgress,
-            "02/06/2026", "Cập nhật 2 giờ trước",
-            [
-                new("Nguyễn Hoàng Yến", "Owner"),
-                new("Trần Minh Phúc", "Project Manager"),
-                new("Đặng Gia Hân", "Member")
-            ]),
-        new(PreviewProjectThreeId, "Cổng thông tin nội bộ",
-            "Xây dựng cổng thông tin nội bộ phục vụ hoạt động và truyền thông doanh nghiệp.",
-            "Chuyển đổi số",
-            CompanyProjectStatus.Paused,
-            "18/08/2026", "Cập nhật hôm qua",
-            [
-                new("Nguyễn Hoàng Yến", "Owner"),
-                new("Lê Minh Khang", "Project Manager")
-            ]),
-        new(PreviewProjectFourId, "Ứng dụng chăm sóc khách hàng",
-            "Nâng cấp trải nghiệm hỗ trợ và chăm sóc khách hàng.",
-            "Sản phẩm",
-            CompanyProjectStatus.Completed,
-            "05/02/2026", "Hoàn thành 27/11/2026",
-            [
-                new("Nguyễn Hoàng Yến", "Owner"),
-                new("Phạm Quốc Bảo", "Member")
-            ])
-    ];
+        try
+        {
+            foreach (var member in members)
+            {
+                if (!_staffIdsByName.TryGetValue(member.Name, out var userId))
+                    throw new ApiServices.ApiException($"Không tìm thấy mã nhân sự cho {member.Name}.");
+                if (_projectMembers.TryGetValue((SelectedProject.Id, member.Name), out var existing))
+                {
+                    if (!string.Equals(existing.Role, member.Role, StringComparison.OrdinalIgnoreCase))
+                        await CompanyApiContext.PatchRequiredAsync<ProjectMemberResponse>(
+                            $"projects/{SelectedProject.Id:D}/members/{userId:D}/role",
+                            new { Role = member.Role });
+                }
+                else
+                {
+                    await CompanyApiContext.PostRequiredAsync<ProjectMemberResponse>(
+                        $"projects/{SelectedProject.Id:D}/members",
+                        new { UserId = userId, Role = member.Role, Message = (string?)null });
+                }
+            }
+            ReplaceSelectedProject(SelectedProject with { Members = members });
+            StatusMessage = $"Đã cập nhật thành viên và vai trò của dự án “{SelectedProject.Title}”.";
+            CloseDialog();
+            await LoadProjectsAsync();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            DialogMessage = exception.Message;
+        }
+    }
+
+    private async Task LoadProjectsAsync()
+    {
+        try
+        {
+            var page = await CompanyApiContext.GetRequiredAsync<CompanyApiContext.Page<ProjectResponse>>(
+                "projects?role=Company&page=1&pageSize=100");
+            _availableStaff.Clear();
+            _staffIdsByName.Clear();
+            if (CompanyApiContext.CompanyId is { } companyId)
+            {
+                var staff = await CompanyApiContext.GetRequiredAsync<CompanyApiContext.Page<StaffResponse>>(
+                    $"companies/{companyId:D}/staff?page=1&pageSize=100");
+                foreach (var member in staff.Items.Where(item => item.Status.Equals("Active", StringComparison.OrdinalIgnoreCase)))
+                {
+                    _availableStaff.Add(member);
+                    _staffIdsByName[member.DisplayName] = member.UserId;
+                }
+            }
+
+            var localMetadata = _storage.Load() ?? [];
+            var byId = localMetadata.ToDictionary(project => project.Id);
+            _projectMembers.Clear();
+            var loaded = new List<CompanyProject>();
+            foreach (var item in page.Items)
+            {
+                var project = ToProject(item);
+                var memberPage = await CompanyApiContext.GetRequiredAsync<CompanyApiContext.Page<ProjectMemberResponse>>(
+                    $"projects/{item.Id:D}/members?page=1&pageSize=100");
+                var members = memberPage.Items.Select(member =>
+                {
+                    _projectMembers[(item.Id, member.DisplayName)] = member;
+                    return new CompanyProjectMember(member.DisplayName, member.Role);
+                }).ToArray();
+                project = project with { Members = members };
+                if (byId.TryGetValue(item.Id, out var saved))
+                    project = project with { SourceStoragePath = saved.SourceStoragePath, SourceStorageType = saved.SourceStorageType };
+                loaded.Add(project);
+            }
+            Projects.Clear();
+            foreach (var project in loaded)
+                Projects.Add(project);
+            SelectedProject = Projects.FirstOrDefault() ?? EmptyProject;
+            OnPropertyChanged(nameof(HasProjects));
+            OnPropertyChanged(nameof(HasNoProjects));
+            DataNotice = "DỮ LIỆU TỪ API · Tệp mã nguồn vẫn được quản lý cục bộ/Google Drive.";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            Projects.Clear();
+            SelectedProject = EmptyProject;
+            OnPropertyChanged(nameof(HasProjects));
+            OnPropertyChanged(nameof(HasNoProjects));
+            DataNotice = exception.Message;
+        }
+    }
+
+    private static CompanyProject ToProject(ProjectResponse item) =>
+        new(item.Id, item.Name, item.Description, string.Empty, ParseStatus(item.Status),
+            item.UpdatedAt.ToLocalTime().ToString("dd/MM/yyyy"), string.Empty, []);
+
+    private static CompanyProjectStatus ParseStatus(string status) => status.ToLowerInvariant() switch
+    {
+        "paused" => CompanyProjectStatus.Paused,
+        "completed" => CompanyProjectStatus.Completed,
+        "cancelled" or "canceled" => CompanyProjectStatus.Cancelled,
+        _ => CompanyProjectStatus.InProgress
+    };
+
+    private static CompanyProject EmptyProject { get; } =
+        new(Guid.Empty, string.Empty, string.Empty, string.Empty, CompanyProjectStatus.Cancelled,
+            string.Empty, string.Empty, []);
+    private sealed record ProjectResponse(
+        Guid Id, string Name, string Description, string Status, string OwnerName, DateTimeOffset UpdatedAt);
+    private sealed record StaffResponse(Guid UserId, string DisplayName, string Email, string MemberType, string Status, string? DepartmentRole);
+    private sealed record ProjectMemberResponse(Guid UserId, string DisplayName, string Role, string Status);
+    private sealed record OperationResponse(Guid? Id, string Status, string Message);
 
     private void CloseDialog()
     {

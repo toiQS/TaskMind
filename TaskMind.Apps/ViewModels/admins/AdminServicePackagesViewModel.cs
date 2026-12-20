@@ -27,6 +27,7 @@ public sealed class AdminServicePackagesViewModel : ViewModelBase
     private bool _isPackageDialogOpen;
     private bool _isAssignmentDialogOpen;
     private bool _isAssignmentsTabSelected;
+    private string _dataNotice = "Đang tải gói dịch vụ từ máy chủ…";
 
     public AdminServicePackagesViewModel(AdminServicePackageWorkspace workspace)
     {
@@ -49,6 +50,9 @@ public sealed class AdminServicePackagesViewModel : ViewModelBase
         OpenAssignmentCommand = new RelayCommand(OpenAssignment);
         CloseAssignmentDialogCommand = new RelayCommand(_ => CloseAssignmentDialog());
         SaveAssignmentCommand = new RelayCommand(_ => SaveAssignment());
+        _workspace.Packages.Clear();
+        _workspace.Assignments.Clear();
+        _ = LoadPackagesAsync();
     }
 
     public ObservableCollection<AdminServicePackage> Packages => _workspace.Packages;
@@ -110,8 +114,11 @@ public sealed class AdminServicePackagesViewModel : ViewModelBase
     public bool IsCatalogSelected => !IsAssignmentsTabSelected;
     public bool IsPackageEditing => _editingPackage is not null;
     public string PackageDialogTitle => IsPackageEditing ? "Chỉnh sửa gói dịch vụ" : "Tạo gói dịch vụ";
-    public string DataNotice =>
-        "DỮ LIỆU MẪU · Chưa kết nối API. Các thay đổi chỉ có hiệu lực trong phiên xem trước.";
+    public string DataNotice
+    {
+        get => _dataNotice;
+        private set => SetProperty(ref _dataNotice, value);
+    }
 
     public string SearchText
     {
@@ -321,7 +328,7 @@ public sealed class AdminServicePackagesViewModel : ViewModelBase
         PackageReason = string.Empty;
     }
 
-    private void SavePackage()
+    private async void SavePackage()
     {
         var name = NewPackageName.Trim();
         if (name.Length is < 2 or > 80)
@@ -350,9 +357,9 @@ public sealed class AdminServicePackagesViewModel : ViewModelBase
             .Select(benefit => benefit.Trim())
             .Where(benefit => benefit.Length > 0)
             .ToArray();
-        if (benefits.Length is < 1 or > 10 || benefits.Any(benefit => benefit.Length > 100))
+        if (benefits.Length > 10 || benefits.Any(benefit => benefit.Length > 100))
         {
-            PackageFormMessage = "Nhập từ 1 đến 10 quyền lợi, mỗi quyền lợi tối đa 100 ký tự.";
+            PackageFormMessage = "Nhập tối đa 10 quyền lợi, mỗi quyền lợi tối đa 100 ký tự.";
             return;
         }
 
@@ -360,6 +367,13 @@ public sealed class AdminServicePackagesViewModel : ViewModelBase
         if (reason.Length is < 1 or > 500)
         {
             PackageFormMessage = "Lý do bắt buộc và không được vượt quá 500 ký tự.";
+            return;
+        }
+
+        if (SelectedPackageAudience != "Both" || benefits.Length > 0)
+        {
+            PackageFormMessage =
+                "API gói dịch vụ hiện chỉ lưu tên, giá, chu kỳ và trạng thái; phạm vi và quyền lợi chưa được hỗ trợ.";
             return;
         }
 
@@ -372,39 +386,50 @@ public sealed class AdminServicePackagesViewModel : ViewModelBase
             return;
         }
 
-        if (_editingPackage is null)
+        try
         {
-            var createdPackage = new AdminServicePackage(
-                Guid.NewGuid(),
-                name,
-                SelectedPackageAudience,
-                price,
-                SelectedBillingCycle,
-                benefits,
-                IsPackageActive);
-            Packages.Add(createdPackage);
-            _workspace.AuditEntries.Add(new(
-                DateTime.UtcNow, "Tạo gói dịch vụ", createdPackage.Name, reason));
-            StatusMessage = $"Đã tạo gói {createdPackage.Name} trong phiên xem trước.";
-        }
-        else
-        {
-            var updatedPackage = _editingPackage with
+            AdminServicePackage saved;
+            if (_editingPackage is null)
             {
-                Name = name,
-                AppliesTo = SelectedPackageAudience,
-                Price = price,
-                BillingCycle = SelectedBillingCycle,
-                Benefits = benefits,
-                IsActive = IsPackageActive
-            };
-            _workspace.UpdatePackage(updatedPackage);
-            _workspace.AuditEntries.Add(new(
-                DateTime.UtcNow, "Cập nhật gói dịch vụ", updatedPackage.Name, reason));
-            StatusMessage = $"Đã cập nhật gói {updatedPackage.Name} trong phiên xem trước.";
+                var created = await AdminApiSupport.PostDataAsync<AdminApiSupport.ServicePackageDto>(
+                    "admin/service-packages",
+                    new
+                    {
+                        Name = name,
+                        Description = string.Empty,
+                        Price = price,
+                        BillingPeriod = SelectedBillingCycle,
+                        IsActive = IsPackageActive
+                    });
+                if (!IsPackageActive)
+                    await SetPackageActiveAsync(created.Id, false);
+                saved = ToPackage(created);
+                StatusMessage = $"Đã tạo gói {saved.Name} qua API.";
+            }
+            else
+            {
+                var updated = await AdminApiSupport.PatchDataAsync<AdminApiSupport.ServicePackageDto>(
+                    $"admin/service-packages/{_editingPackage.Id}",
+                    new
+                    {
+                        Name = name,
+                        Description = string.Empty,
+                        Price = price,
+                        BillingPeriod = SelectedBillingCycle,
+                        IsActive = IsPackageActive
+                    });
+                if (_editingPackage.IsActive != IsPackageActive)
+                    await SetPackageActiveAsync(_editingPackage.Id, IsPackageActive);
+                saved = ToPackage(updated);
+                StatusMessage = $"Đã cập nhật gói {saved.Name} qua API.";
+            }
+            await LoadPackagesAsync();
+            ClosePackageDialog();
         }
-
-        ClosePackageDialog();
+        catch (Exception exception)
+        {
+            PackageFormMessage = $"Không thể lưu gói qua API: {exception.Message}";
+        }
     }
 
     private void OpenAssignment(object? parameter)
@@ -413,12 +438,7 @@ public sealed class AdminServicePackagesViewModel : ViewModelBase
             throw new ArgumentException("Tổ chức cần gán gói không hợp lệ.", nameof(parameter));
 
         SelectedAssignment = assignment;
-        var availablePackages = AvailablePackages.ToArray();
-        SelectedAssignmentPackageId = availablePackages.Any(package => package.Id == assignment.PackageId)
-            ? assignment.PackageId
-            : availablePackages.FirstOrDefault()?.Id ?? Guid.Empty;
-        AssignmentReason = string.Empty;
-        AssignmentMessage = string.Empty;
+        AssignmentMessage = "API chưa có endpoint gán/cập nhật gói cho tổ chức; không thể lưu thay đổi.";
         IsAssignmentDialogOpen = true;
     }
 
@@ -431,38 +451,55 @@ public sealed class AdminServicePackagesViewModel : ViewModelBase
 
     private void SaveAssignment()
     {
-        if (SelectedAssignment is null)
-            throw new InvalidOperationException("Chưa chọn tổ chức cần gán gói.");
-
-        var package = AvailablePackages.FirstOrDefault(item => item.Id == SelectedAssignmentPackageId);
-        if (package is null)
-        {
-            AssignmentMessage = "Vui lòng chọn gói đang hoạt động và phù hợp với loại tổ chức.";
-            return;
-        }
-
-        var reason = AssignmentReason.Trim();
-        if (reason.Length is < 1 or > 500)
-        {
-            AssignmentMessage = "Lý do bắt buộc và không được vượt quá 500 ký tự.";
-            return;
-        }
-
-        var updatedAssignment = SelectedAssignment with
-        {
-            PackageId = package.Id,
-            PackageName = package.Name,
-            LastActionReason = reason
-        };
-        _workspace.UpdateAssignment(updatedAssignment);
-        _workspace.AuditEntries.Add(new(
-            DateTime.UtcNow, "Gán gói dịch vụ",
-            $"{updatedAssignment.Name} · {package.Name}", reason));
-        StatusMessage =
-            $"Đã gán gói {package.Name} cho {updatedAssignment.Name} trong phiên xem trước.";
-        CloseAssignmentDialog();
+        AssignmentMessage = "API chưa có endpoint gán/cập nhật gói cho tổ chức; không có thay đổi nào được lưu.";
     }
 
     private static bool AppliesToOrganization(string packageAudience, string organizationType) =>
         packageAudience == "Both" || packageAudience == organizationType;
+
+    private async Task LoadPackagesAsync()
+    {
+        try
+        {
+            var activeTask = AdminApiSupport.GetDataAsync<AdminApiSupport.Page<AdminApiSupport.ServicePackageDto>>(
+                "admin/service-packages?active=true&page=1&pageSize=100");
+            var inactiveTask = AdminApiSupport.GetDataAsync<AdminApiSupport.Page<AdminApiSupport.ServicePackageDto>>(
+                "admin/service-packages?active=false&page=1&pageSize=100");
+            var assignmentsTask = AdminApiSupport.GetDataAsync<AdminApiSupport.Page<AdminApiSupport.PackageAssignmentDto>>(
+                "admin/service-package-assignments?page=1&pageSize=100");
+            await Task.WhenAll(activeTask, inactiveTask, assignmentsTask);
+            _workspace.Packages.Clear();
+            foreach (var package in activeTask.Result.Items.Concat(inactiveTask.Result.Items))
+                _workspace.Packages.Add(ToPackage(package));
+            _workspace.Assignments.Clear();
+            foreach (var assignment in assignmentsTask.Result.Items)
+            {
+                _workspace.Assignments.Add(new AdminOrganizationPackageAssignment(
+                    assignment.OrganizationId,
+                    assignment.OrganizationName,
+                    assignment.OrganizationType,
+                    Guid.Empty,
+                    assignment.MembershipPackage,
+                    assignment.Status));
+            }
+            DataNotice =
+                "Đã tải gói dịch vụ và phân công hiện tại từ API. API không trả phạm vi/quyền lợi, mã gói trong phân công hoặc lý do kiểm toán.";
+        }
+        catch (Exception exception)
+        {
+            _workspace.Packages.Clear();
+            _workspace.Assignments.Clear();
+            DataNotice = $"Không thể tải gói dịch vụ từ API: {exception.Message}";
+        }
+    }
+
+    private async Task SetPackageActiveAsync(Guid packageId, bool isActive)
+    {
+        await AdminApiSupport.PatchDataAsync<AdminApiSupport.ServicePackageDto>(
+            $"admin/service-packages/{packageId}/active", new { IsActive = isActive });
+    }
+
+    private static AdminServicePackage ToPackage(AdminApiSupport.ServicePackageDto package) =>
+        new(package.Id, package.Name, "Both", package.Price, package.BillingPeriod,
+            Array.Empty<string>(), package.IsActive);
 }

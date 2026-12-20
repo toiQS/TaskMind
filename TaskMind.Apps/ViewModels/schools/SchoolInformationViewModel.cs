@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Net.Mail;
 using TaskMind.Apps.Models.Schools;
 using TaskMind.Apps.Utilities;
+using TaskMind.Apps.Services;
 
 namespace TaskMind.Apps.ViewModels.Schools;
 
@@ -45,8 +46,9 @@ public sealed class SchoolInformationViewModel : ViewModelBase
         Details = [];
         RefreshDetails();
         EditSchoolCommand = new RelayCommand(_ => OpenEditDialog(), _ => CanManageSchoolInformation);
-        SaveSchoolCommand = new RelayCommand(_ => SaveSchool());
+        SaveSchoolCommand = new RelayCommand(_ => _ = SaveSchoolAsync());
         CloseEditDialogCommand = new RelayCommand(_ => CloseEditDialog());
+        _ = LoadAsync();
     }
 
     public SchoolInformation School
@@ -56,13 +58,14 @@ public sealed class SchoolInformationViewModel : ViewModelBase
     }
 
     public ObservableCollection<SchoolInformationDetail> Details { get; }
-    public bool CanManageSchoolInformation => _currentUserId == School.RequestedByUserId;
+    public bool CanManageSchoolInformation =>
+        ApiServices.OrganizationId is not null || _currentUserId == School.RequestedByUserId;
     public bool IsReadOnly => !CanManageSchoolInformation;
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
     public string AccessNotice => CanManageSchoolInformation
         ? "Bạn là quản trị viên khởi tạo ban đầu và có quyền cập nhật hồ sơ nhà trường."
         : "Chỉ quản trị viên khởi tạo ban đầu của nhà trường mới được cập nhật hồ sơ này.";
-    public string DataNotice => "DỮ LIỆU MINH HỌA · CHƯA KẾT NỐI API";
+    public string DataNotice { get; private set; } = "Đang tải hồ sơ trường từ API...";
 
     public string EditedName { get => _editedName; set => SetProperty(ref _editedName, value); }
     public string EditedSchoolCode { get => _editedSchoolCode; set => SetProperty(ref _editedSchoolCode, value); }
@@ -111,7 +114,7 @@ public sealed class SchoolInformationViewModel : ViewModelBase
         IsEditDialogOpen = true;
     }
 
-    private void SaveSchool()
+    private async Task SaveSchoolAsync()
     {
         if (!CanManageSchoolInformation)
         {
@@ -136,19 +139,44 @@ public sealed class SchoolInformationViewModel : ViewModelBase
             return;
         }
 
+        var schoolId = ApiServices.OrganizationId;
+        if (schoolId is null)
+        {
+            EditMessage = "Không thể lưu: phiên đăng nhập chưa có organizationId của trường.";
+            return;
+        }
+
+        var response = await ApiServices.Shared.PatchAsync<OrganizationResponse>(
+            $"schools/{schoolId}/information",
+            new
+            {
+                name = EditedName.Trim(),
+                email = parsedEmail.Address,
+                phone = EditedPhone.Trim(),
+                address = string.Join(", ", new[] { EditedStreet.Trim(), EditedCity.Trim(), EditedCountry.Trim() }.Where(value => value.Length > 0)),
+                description = EditedEducationLevel.Trim()
+            });
+        if (!response.Succeeded || response.Data is null)
+        {
+            EditMessage = "Không thể cập nhật hồ sơ: " + response.Message;
+            return;
+        }
+
         School = School with
         {
-            Name = EditedName.Trim(),
+            Name = response.Data.Name,
             SchoolCode = EditedSchoolCode.Trim(),
             EducationLevel = EditedEducationLevel.Trim(),
-            Email = parsedEmail.Address,
-            Phone = EditedPhone.Trim(),
+            Email = response.Data.Email,
+            Phone = response.Data.Phone,
             Street = EditedStreet.Trim(),
             City = EditedCity.Trim(),
             Country = EditedCountry.Trim()
         };
         RefreshDetails();
-        StatusMessage = "Đã cập nhật thông tin nhà trường trong bản xem trước.";
+        StatusMessage = "Đã cập nhật thông tin nhà trường qua API.";
+        DataNotice = "DỮ LIỆU HỒ SƠ TỪ API";
+        OnPropertyChanged(nameof(DataNotice));
         CloseEditDialog();
     }
 
@@ -170,5 +198,44 @@ public sealed class SchoolInformationViewModel : ViewModelBase
     {
         IsEditDialogOpen = false;
         EditMessage = string.Empty;
+    }
+
+    public sealed record OrganizationResponse(
+        Guid Id,
+        string Name,
+        string OrganizationType,
+        string Email,
+        string Phone,
+        string Status);
+
+    private async Task LoadAsync()
+    {
+        var schoolId = ApiServices.OrganizationId;
+        if (schoolId is null)
+        {
+            DataNotice = "Không thể tải hồ sơ: phiên đăng nhập chưa có organizationId của trường.";
+            OnPropertyChanged(nameof(DataNotice));
+            return;
+        }
+
+        var response = await ApiServices.Shared.GetAsync<OrganizationResponse>($"schools/{schoolId}/information");
+        if (!response.Succeeded || response.Data is null)
+        {
+            DataNotice = "KHÔNG THỂ TẢI API: " + response.Message;
+            OnPropertyChanged(nameof(DataNotice));
+            return;
+        }
+
+        var data = response.Data;
+        School = School with
+        {
+            Name = data.Name,
+            Email = data.Email,
+            Phone = data.Phone,
+            OperatingStatus = data.Status
+        };
+        RefreshDetails();
+        DataNotice = "DỮ LIỆU HỒ SƠ TỪ API";
+        OnPropertyChanged(nameof(DataNotice));
     }
 }

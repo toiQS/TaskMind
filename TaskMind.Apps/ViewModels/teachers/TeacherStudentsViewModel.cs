@@ -4,6 +4,7 @@ using System.Windows.Input;
 using TaskMind.Apps.Models.Schools;
 using TaskMind.Apps.Utilities;
 using TaskMind.Apps.ViewModels.Schools;
+using TaskMind.Apps.Services;
 
 namespace TaskMind.Apps.ViewModels.Teachers;
 
@@ -32,6 +33,7 @@ public sealed class TeacherStudentsViewModel : ViewModelBase
         {
             ObserveStudents();
             RefreshVisibleStudents();
+            _ = LoadAsync();
         };
         SaveManagementCommand = new RelayCommand(_ => SaveManagement(), _ => SelectedStudent is not null);
         ObserveStudents();
@@ -43,7 +45,7 @@ public sealed class TeacherStudentsViewModel : ViewModelBase
     public ObservableCollection<string> AcademicYears { get; }
     public ObservableCollection<string> MentorStatuses { get; }
     public RelayCommand SaveManagementCommand { get; }
-    public string DataNotice => "DANH SÁCH ĐƯỢC NHÀ TRƯỜNG PHÂN CÔNG · LƯU TRỮ THEO NĂM HỌC/KHÓA · DỮ LIỆU XEM TRƯỚC";
+    public string DataNotice { get; private set; } = "Không có endpoint theo giáo viên; đang tải danh bạ học viên theo schoolId/API nếu có.";
     public string TeacherName => TeacherDashboardViewModel.PreviewTeacherName;
     public bool HasSelectedStudent => SelectedStudent is not null;
     public bool HasNoStudents => VisibleStudents.Count == 0;
@@ -129,11 +131,13 @@ public sealed class TeacherStudentsViewModel : ViewModelBase
     }
 
     private static bool IsAssignedToCurrentTeacher(SchoolStudentRecord student) =>
-        !student.IsArchived &&
-        string.Equals(
-            student.AssignedTeacher.Trim(),
-            TeacherDashboardViewModel.PreviewTeacherName,
-            StringComparison.OrdinalIgnoreCase);
+        ApiServices.OrganizationId is not null
+            ? !student.IsArchived
+            : !student.IsArchived &&
+              string.Equals(
+                  student.AssignedTeacher.Trim(),
+                  TeacherDashboardViewModel.PreviewTeacherName,
+                  StringComparison.OrdinalIgnoreCase);
 
     private void OnStudentChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -225,5 +229,44 @@ public sealed class TeacherStudentsViewModel : ViewModelBase
     {
         EditMentorStatus = SelectedStudent?.MentorStatus ?? MentorStatuses.First();
         EditTeacherNotes = SelectedStudent?.TeacherNotes ?? string.Empty;
+    }
+
+    public sealed record StudentPage(IReadOnlyList<MemberResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record MemberResponse(Guid UserId, string DisplayName, string Email, string MemberType, string Status,
+        string? DepartmentRole);
+
+    private async Task LoadAsync()
+    {
+        var schoolId = ApiServices.OrganizationId;
+        if (schoolId is null)
+        {
+            DataNotice = "Không thể tải học viên: thiếu organizationId của trường.";
+            OnPropertyChanged(nameof(DataNotice));
+            return;
+        }
+        var response = await ApiServices.Shared.GetAsync<StudentPage>(
+            $"schools/{schoolId}/students?status=&page=1&pageSize=100");
+        if (!response.Succeeded || response.Data is null)
+        {
+            DataNotice = "KHÔNG THỂ TẢI API: " + response.Message;
+            OnPropertyChanged(nameof(DataNotice));
+            return;
+        }
+        _studentRecords.Clear();
+        foreach (var member in response.Data.Items)
+        {
+            _studentRecords.Add(new SchoolStudentRecord(
+                member.UserId,
+                member.UserId.ToString("N")[..8].ToUpperInvariant(),
+                member.DisplayName,
+                string.Empty,
+                string.Empty,
+                string.Empty,
+                member.Status,
+                Array.Empty<string>(),
+                email: member.Email));
+        }
+        DataNotice = "Danh bạ học viên từ API; phân công giảng viên theo học viên không có trường trong endpoint.";
+        OnPropertyChanged(nameof(DataNotice));
     }
 }

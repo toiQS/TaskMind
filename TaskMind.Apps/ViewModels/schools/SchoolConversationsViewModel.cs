@@ -5,6 +5,7 @@ using System.Windows.Input;
 using TaskMind.Apps.Models.Conversations;
 using TaskMind.Apps.Models.Schools;
 using TaskMind.Apps.Utilities;
+using TaskMind.Apps.Services;
 
 namespace TaskMind.Apps.ViewModels.Schools;
 
@@ -24,6 +25,7 @@ public sealed class SchoolConversationsViewModel : ViewModelBase
         _selectedMessages.SetSource(_selectedConversation);
         CreateConversationCommand = new RelayCommand(_ => CreateConversation());
         SendMessageCommand = new RelayCommand(_ => SendMessage());
+        _ = LoadAsync();
     }
 
     public ObservableCollection<Conversation> Conversations { get; }
@@ -74,10 +76,56 @@ public sealed class SchoolConversationsViewModel : ViewModelBase
         }
     }
 
-    public string DataNotice => "HỘI THOẠI MINH HỌA · TIN NHẮN CHƯA GỬI LÊN API";
+    public string DataNotice { get; private set; } = "Đang tải hội thoại từ API...";
 
     private void OnSelectedMessagesChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
         OnPropertyChanged(nameof(HasMessages));
+
+    public sealed record ConversationPage(IReadOnlyList<ConversationResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record ConversationResponse(Guid Id, string? Title, IReadOnlyList<ParticipantResponse>? Participants, string? LastMessage);
+    public sealed record ParticipantResponse(Guid Id, string DisplayName, string MemberType);
+    public sealed record MessagePage(IReadOnlyList<MessageResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record MessageResponse(Guid Id, Guid ConversationId, Guid SenderAccountId, string Content, DateTimeOffset SentAt, bool IsWithdrawn);
+
+    private async Task LoadAsync()
+    {
+        var response = await ApiServices.Shared.GetAsync<ConversationPage>("conversations?page=1&pageSize=30");
+        if (!response.Succeeded || response.Data is null)
+        {
+            DataNotice = "KHÔNG THỂ TẢI API; " + response.Message;
+            OnPropertyChanged(nameof(DataNotice));
+            return;
+        }
+        Conversations.Clear();
+        foreach (var item in response.Data.Items)
+        {
+            var members = item.Participants?.Select(participant =>
+                new ConversationMember(participant.Id, participant.DisplayName, participant.MemberType,
+                    participant.MemberType, null, "Thành viên")).ToArray()
+                ?? Array.Empty<ConversationMember>();
+            var conversation = new Conversation(item.Id, item.Title ?? "Hội thoại", item.LastMessage ?? "Trao đổi nội bộ",
+                Array.Empty<ConversationMessage>(), members);
+            Conversations.Add(conversation);
+        }
+        SelectedConversation = Conversations.FirstOrDefault();
+        if (SelectedConversation is not null)
+            await LoadMessagesAsync(SelectedConversation);
+        DataNotice = "DỮ LIỆU HỘI THOẠI TỪ API";
+        OnPropertyChanged(nameof(DataNotice));
+    }
+
+    private async Task LoadMessagesAsync(Conversation conversation)
+    {
+        var response = await ApiServices.Shared.GetAsync<MessagePage>(
+            $"conversations/{conversation.Id}/messages?page=1&pageSize=50");
+        if (!response.Succeeded || response.Data is null)
+            return;
+        conversation.Messages.Clear();
+        foreach (var message in response.Data.Items.OrderBy(item => item.SentAt))
+            conversation.Messages.Add(new ConversationMessage(
+                message.SenderAccountId, message.SenderAccountId.ToString(), message.Content,
+                message.SentAt.ToLocalTime().ToString("HH:mm")));
+    }
 
     private void CreateConversation()
     {
@@ -87,20 +135,15 @@ public sealed class SchoolConversationsViewModel : ViewModelBase
             StatusMessage = "Vui lòng nhập tên hội thoại.";
             return;
         }
-
-        var conversation = new Conversation(
-            Guid.NewGuid(),
-            name,
-            "Trao đổi nội bộ · Nhà trường",
-            Array.Empty<ConversationMessage>(),
-            [new(ConversationStore.TeacherMinhId, "Cô Minh", "Giảng viên", "Giảng viên", null, "Thành viên")]);
-        Conversations.Insert(0, conversation);
-        SelectedConversation = conversation;
-        NewConversationName = string.Empty;
-        StatusMessage = $"Đã tạo hội thoại “{name}” trong bản xem trước.";
+        StatusMessage = "API tạo hội thoại cần danh sách ParticipantIds (GUID) và không có trường chọn thành viên trong màn hình này; chưa gọi API.";
     }
 
     private void SendMessage()
+    {
+        _ = SendMessageAsync();
+    }
+
+    private async Task SendMessageAsync()
     {
         if (SelectedConversation is null)
             return;
@@ -108,11 +151,17 @@ public sealed class SchoolConversationsViewModel : ViewModelBase
         var content = MessageText.Trim();
         if (content.Length == 0)
             return;
-
-        SelectedConversation.AddMessage(
-            new ConversationMessage(
-                ConversationStore.SchoolAdminId, "Quản trị nhà trường", content, DateTime.Now.ToString("HH:mm")));
+        var response = await ApiServices.Shared.PostAsync<MessageResponse>(
+            $"conversations/{SelectedConversation.Id}/messages", new { content });
+        if (!response.Succeeded || response.Data is null)
+        {
+            StatusMessage = "Không thể gửi tin nhắn: " + response.Message;
+            return;
+        }
+        SelectedConversation.AddMessage(new ConversationMessage(
+            response.Data.SenderAccountId == Guid.Empty ? ConversationStore.SchoolAdminId : response.Data.SenderAccountId,
+            "Quản trị nhà trường", content, DateTime.Now.ToString("HH:mm")));
         MessageText = string.Empty;
-        StatusMessage = "Tin nhắn đã được thêm vào bản xem trước.";
+        StatusMessage = "Tin nhắn đã được gửi qua API.";
     }
 }

@@ -20,7 +20,7 @@ public abstract class SchoolEditableManagementViewModel : SchoolManagementViewMo
         IEnumerable<SchoolManagementRecord> records) : base(title, description, records)
     {
         EditRecordCommand = new RelayCommand(_ => BeginEdit(), _ => SelectedRecord is not null && !IsEditing);
-        SaveRecordCommand = new RelayCommand(_ => SaveEdit(), _ => SelectedRecord is not null && IsEditing);
+        SaveRecordCommand = new RelayCommand(_ => _ = SaveEditAsync(), _ => SelectedRecord is not null && IsEditing);
         CancelEditCommand = new RelayCommand(_ => CancelEdit(), _ => IsEditing);
     }
 
@@ -73,6 +73,9 @@ public abstract class SchoolEditableManagementViewModel : SchoolManagementViewMo
     {
     }
 
+    protected virtual Task SaveAdditionalEditFieldsAsync(SchoolManagementRecord record) =>
+        Task.CompletedTask;
+
     private void LoadEditFields()
     {
         EditName = SelectedRecord?.Name ?? string.Empty;
@@ -92,7 +95,7 @@ public abstract class SchoolEditableManagementViewModel : SchoolManagementViewMo
         StatusMessage = string.Empty;
     }
 
-    private void SaveEdit()
+    private async Task SaveEditAsync()
     {
         if (SelectedRecord is null)
             return;
@@ -107,8 +110,10 @@ public abstract class SchoolEditableManagementViewModel : SchoolManagementViewMo
         SelectedRecord.Name = name;
         SelectedRecord.Detail = EditDetail.Trim();
         SaveAdditionalEditFields(SelectedRecord);
+        await SaveAdditionalEditFieldsAsync(SelectedRecord);
         IsEditing = false;
-        StatusMessage = $"Đã lưu thay đổi “{name}” trong bản xem trước.";
+        if (string.IsNullOrWhiteSpace(StatusMessage))
+            StatusMessage = $"Đã lưu thay đổi “{name}”.";
     }
 
     private void CancelEdit()

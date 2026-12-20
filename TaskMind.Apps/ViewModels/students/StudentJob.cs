@@ -20,10 +20,12 @@ public sealed class StudentJob(
     string description,
     string requirements,
     string deadline,
-    bool isEligible = true) : ViewModelBase
+    bool isEligible = true,
+    Guid? id = null) : ViewModelBase
 {
     private bool _isApplied;
 
+    public Guid? Id { get; } = id;
     public string Title { get; } = title;
     public string Company { get; } = company;
     public string Department { get; } = department;

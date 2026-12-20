@@ -61,34 +61,45 @@
                         CornerRadius="12"
                         Padding="10"
                         Margin="0,0,10,0">
-                    <ListBox ItemsSource="{Binding Records}"
-                             SelectedItem="{Binding SelectedRecord, Mode=TwoWay}"
-                             Background="Transparent"
-                             BorderThickness="0"
-                             ScrollViewer.VerticalScrollBarVisibility="Auto">
-                        <ListBox.ItemContainerStyle>
-                            <StaticResource ResourceKey="CompanyManagementViewResource001" />
-                        </ListBox.ItemContainerStyle>
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="12,13">
-                                    <TextBlock Text="{Binding Title}"
-                                               Foreground="#D6E0EE"
-                                               FontSize="13"
-                                               FontWeight="SemiBold"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding Subtitle}"
-                                               Foreground="#8293AB"
-                                               FontSize="10"
-                                               TextWrapping="Wrap"
-                                               Margin="0,5,0,8" />
-                                    <TextBlock Text="{Binding Status}"
-                                               Foreground="#78B8FF"
-                                               FontSize="10" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                    <Grid>
+                        <ListBox ItemsSource="{Binding Records}"
+                                 SelectedItem="{Binding SelectedRecord, Mode=TwoWay}"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 Visibility="{Binding HasRecords, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <ListBox.ItemContainerStyle>
+                                <StaticResource ResourceKey="CompanyManagementViewResource001" />
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="12,13">
+                                        <TextBlock Text="{Binding Title}"
+                                                   Foreground="#D6E0EE"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Subtitle}"
+                                                   Foreground="#8293AB"
+                                                   FontSize="10"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,5,0,8" />
+                                        <TextBlock Text="{Binding Status}"
+                                                   Foreground="#78B8FF"
+                                                   FontSize="10" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Text="Không có bản ghi từ API."
+                                   Foreground="#8293AB"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   VerticalAlignment="Center"
+                                   HorizontalAlignment="Center"
+                                   Margin="20"
+                                   Visibility="{Binding HasNoRecords, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </Grid>
                 </Border>
 
                 <Border Grid.Column="1"
@@ -97,7 +108,8 @@
                         BorderThickness="1"
                         CornerRadius="12"
                         Padding="20"
-                        Margin="10,0,0,0">
+                        Margin="10,0,0,0"
+                        Visibility="{Binding HasRecords, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
                                 <Grid>
@@ -181,7 +193,7 @@
                                                FontSize="11"
                                                LineHeight="18"
                                                TextWrapping="Wrap" />
-                                    <TextBlock Text="Bản mẫu minh họa, cần được rà soát và ký xác nhận trước khi sử dụng chính thức."
+                                    <TextBlock Text="Điều khoản cần được rà soát và ký xác nhận trước khi sử dụng chính thức."
                                                Foreground="#FFBE69"
                                                FontSize="10"
                                                TextWrapping="Wrap"

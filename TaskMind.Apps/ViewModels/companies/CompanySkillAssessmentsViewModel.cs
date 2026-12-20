@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using TaskMind.Apps.Models.Companies;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Companies;
@@ -18,6 +19,8 @@ public sealed class CompanySkillAssessmentsViewModel : ViewModelBase
     private string _statusMessage = string.Empty;
     private bool _isCreateDialogOpen;
     private CompanySkillAssessment? _selectedReview;
+    private readonly Guid? _companyId = CompanyApiContext.CompanyId;
+    private string _dataNotice = "API không cung cấp lịch sử đánh giá hoặc cập nhật cấp độ kỹ năng.";
 
     public CompanySkillAssessmentsViewModel(
         ObservableCollection<CompanyProject> projects,
@@ -29,8 +32,6 @@ public sealed class CompanySkillAssessmentsViewModel : ViewModelBase
         ArgumentNullException.ThrowIfNull(authorizedProjects);
         var availableProjectIds = projects.Select(project => project.Id)
             .ToHashSet();
-        if (authorizedProjects.Count == 0)
-            throw new UnauthorizedAccessException("Bạn chưa được phân công đứng đầu dự án nào.");
         if (authorizedProjects.Any(project => !availableProjectIds.Contains(project.Id)))
             throw new UnauthorizedAccessException("Danh sách dự án được đánh giá không hợp lệ.");
 
@@ -38,22 +39,7 @@ public sealed class CompanySkillAssessmentsViewModel : ViewModelBase
         Projects = new ObservableCollection<CompanyProject>(authorizedProjects);
         _authorizedProjectIds = authorizedProjects.Select(project => project.Id)
             .ToHashSet();
-        Reviews = new ObservableCollection<CompanySkillAssessment>(
-        new CompanySkillAssessment[]
-        {
-            new(Guid.NewGuid(), CompanyProjectsViewModel.PreviewProjectOneId, "Nền tảng học tập số", "Lê Minh Khang",
-                "Phát triển phần mềm", 2, 3,
-                "Chủ động xử lý lỗi và hoàn thành các đầu việc kỹ thuật đúng hạn.",
-                "Nguyễn Hoàng Yến", "02/12/2026"),
-            new(Guid.NewGuid(), CompanyProjectsViewModel.PreviewProjectTwoId, "GreenTech", "Đặng Gia Hân",
-                "Giao tiếp", 3, 2,
-                "Cần cải thiện việc cập nhật tiến độ và phản hồi các bên liên quan.",
-                "Trần Minh Phúc", "01/12/2026"),
-            new(Guid.NewGuid(), CompanyProjectsViewModel.PreviewProjectOneId, "Nền tảng học tập số", "Võ Ngọc Mai",
-                "Thiết kế sản phẩm", 2, 3,
-                "Thiết kế mới đáp ứng tốt yêu cầu truy cập và trải nghiệm người dùng.",
-                "Nguyễn Hoàng Yến", "29/11/2026")
-        }.Where(review => _authorizedProjectIds.Contains(review.ProjectId)));
+        Reviews = [];
         _selectedReview = Reviews.FirstOrDefault();
         Reviews.CollectionChanged += (_, _) =>
         {
@@ -63,21 +49,15 @@ public sealed class CompanySkillAssessmentsViewModel : ViewModelBase
                 SelectedReview = Reviews.FirstOrDefault();
         };
 
-        SkillNames =
-        [
-            "Giao tiếp",
-            "Phát triển phần mềm",
-            "Quản lý dự án",
-            "Thiết kế sản phẩm",
-            "Kiểm thử"
-        ];
+        SkillNames = [];
         SkillLevels = ["1", "2", "3", "4", "5"];
-        _selectedProject = Projects[0];
+        _selectedProject = Projects.FirstOrDefault();
         RefreshStaffOptions();
-        _selectedSkill = SkillNames[0];
+        _selectedSkill = SkillNames.FirstOrDefault();
         OpenCreateDialogCommand = new RelayCommand(_ => OpenCreateDialog());
         CloseDialogCommand = new RelayCommand(_ => IsCreateDialogOpen = false);
         SaveReviewCommand = new RelayCommand(_ => SaveReview());
+        _ = LoadApiDataAsync();
     }
 
     public ObservableCollection<CompanyProject> Projects { get; }
@@ -98,7 +78,11 @@ public sealed class CompanySkillAssessmentsViewModel : ViewModelBase
     public bool HasNoReviews => !HasReviews;
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
     public bool IsAnyDialogOpen => IsCreateDialogOpen;
-    public string DataNotice => "DỮ LIỆU MINH HỌA · CHƯA KẾT NỐI API";
+    public string DataNotice
+    {
+        get => _dataNotice;
+        private set => SetProperty(ref _dataNotice, value);
+    }
     public string ResponsiblePerson => _responsiblePerson;
     public string RecordedAtLabel => SelectedReview is null
         ? string.Empty
@@ -218,21 +202,7 @@ public sealed class CompanySkillAssessmentsViewModel : ViewModelBase
             return;
         }
 
-        var review = new CompanySkillAssessment(
-            Guid.NewGuid(),
-            project.Id,
-            project.Title,
-            SelectedStaffName,
-            SelectedSkill,
-            previousLevel,
-            newLevel,
-            Reason.Trim(),
-            _responsiblePerson,
-            DateTime.Now.ToString("dd/MM/yyyy"));
-        Reviews.Insert(0, review);
-        SelectedReview = review;
-        StatusMessage = $"Đã ghi nhận {review.ChangeLabel.ToLowerInvariant()} kỹ năng “{review.Skill}” của {review.StaffName} trong bản xem trước.";
-        IsCreateDialogOpen = false;
+        DialogMessage = "API chỉ hỗ trợ tạo yêu cầu phản ánh kỹ năng; chưa có endpoint đọc hoặc ghi nhận cấp độ đánh giá.";
     }
 
     private void RefreshStaffOptions()
@@ -251,4 +221,43 @@ public sealed class CompanySkillAssessmentsViewModel : ViewModelBase
 
         SelectedStaffName = StaffOptions.FirstOrDefault();
     }
+
+    private async Task LoadApiDataAsync()
+    {
+        try
+        {
+            var skills = await CompanyApiContext.GetRequiredAsync<CompanyApiContext.Page<SkillResponse>>(
+                "skills?page=1&pageSize=100");
+            SkillNames.Clear();
+            foreach (var skill in skills.Items)
+                SkillNames.Add(skill.Name);
+            SelectedSkill = SkillNames.FirstOrDefault();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            DataNotice = exception.Message;
+            return;
+        }
+
+        if (_companyId is not { } companyId)
+        {
+            DataNotice = "Không tìm thấy mã công ty. " + DataNotice;
+            return;
+        }
+
+        try
+        {
+            var requests = await CompanyApiContext.GetRequiredAsync<CompanyApiContext.Page<ReflectionRequestResponse>>(
+                $"companies/{companyId:D}/skill-reflection-requests");
+            DataNotice = $"DỮ LIỆU TỪ API · Có {requests.Items.Count} yêu cầu phản ánh; API không trả kết quả cấp độ đánh giá.";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            DataNotice = exception.Message;
+        }
+    }
+
+    private sealed record SkillResponse(Guid Id, string Name, string Status, string Category);
+    private sealed record ReflectionRequestResponse(
+        Guid Id, Guid StaffId, string StaffName, Guid SkillId, string SkillName, string Status, string? DecisionNote);
 }

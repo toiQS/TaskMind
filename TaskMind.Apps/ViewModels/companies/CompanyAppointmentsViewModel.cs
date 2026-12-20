@@ -5,6 +5,7 @@ using System.IO;
 using System.Text;
 using TaskMind.Apps.Models.Companies;
 using TaskMind.Apps.Models.Staffs;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Companies;
@@ -14,13 +15,16 @@ public sealed class CompanyAppointmentsViewModel : CompanyManagementViewModel
     private static readonly CompanyManagementAction Complete =
         new("Complete", "Đánh dấu hoàn thành", "Đánh dấu lịch hẹn đã hoàn thành?", false);
     private static readonly CompanyManagementAction Cancel =
-        new("Cancel", "Hủy lịch hẹn", "Hủy lịch hẹn này?", true);
+        new("Cancel", "Hủy lịch hẹn", "Hủy lịch hẹn này?", false);
 
     public CompanyAppointmentsViewModel(StaffDepartmentRole departmentRole) : base(
         "Lịch hẹn",
         GetDescription(departmentRole),
-        GetAppointments(departmentRole))
+        [])
     {
+        ReplaceRecords([]);
+        DataNotice = "Đang tải lịch hẹn từ API...";
+        _ = LoadAsync();
     }
 
     protected override CompanyManagementRecord ApplyAction(
@@ -37,6 +41,70 @@ public sealed class CompanyAppointmentsViewModel : CompanyManagementViewModel
             _ => throw new InvalidOperationException("Không thể thực hiện thao tác với lịch hẹn này.")
         };
     }
+
+    protected override async Task<CompanyManagementRecord> ApplyActionAsync(
+        CompanyManagementRecord record, CompanyManagementAction action, string reason)
+    {
+        var companyId = CompanyApiContext.CompanyId ??
+                        throw new ApiServices.ApiException("Không tìm thấy mã công ty trong phiên đăng nhập.");
+        var status = action.Key switch
+        {
+            "Complete" => "Completed",
+            "Cancel" => "Cancelled",
+            _ => throw new InvalidOperationException("Thao tác lịch hẹn không được hỗ trợ.")
+        };
+        var result = await CompanyApiContext.PatchRequiredAsync<AppointmentResponse>(
+            $"companies/{companyId:D}/appointments/{record.Id:D}/status",
+            new { Status = status });
+        return record with { Status = ToStatusLabel(result.Status), Actions = ActionsFor(result.Status) };
+    }
+
+    private async Task LoadAsync()
+    {
+        var companyId = CompanyApiContext.CompanyId;
+        if (companyId is null)
+        {
+            DataNotice = "Không tìm thấy mã công ty trong phiên đăng nhập.";
+            return;
+        }
+
+        try
+        {
+            var page = await CompanyApiContext.GetRequiredAsync<CompanyApiContext.Page<AppointmentResponse>>(
+                $"companies/{companyId:D}/appointments");
+            ReplaceRecords(page.Items.Select(ToRecord));
+            DataNotice = "DỮ LIỆU TỪ API";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            ReplaceRecords([]);
+            DataNotice = exception.Message;
+        }
+    }
+
+    private static CompanyManagementRecord ToRecord(AppointmentResponse item)
+    {
+        var actions = ActionsFor(item.Status);
+        var when = $"{item.StartsAt.ToLocalTime():dd/MM/yyyy HH:mm} - {item.EndsAt.ToLocalTime():HH:mm}";
+        return CreateAppointment(item.Id, item.Title, item.Category, ToStatusLabel(item.Status),
+            item.Category, [new("Thời gian", when), new("Địa điểm", item.Location)], actions);
+    }
+
+    private static string ToStatusLabel(string status) => status.ToLowerInvariant() switch
+    {
+        "completed" => "Đã hoàn thành",
+        "cancelled" or "canceled" => "Đã hủy",
+        _ => "Sắp diễn ra"
+    };
+
+    private static IReadOnlyList<CompanyManagementAction> ActionsFor(string status) =>
+        status.Equals("Scheduled", StringComparison.OrdinalIgnoreCase) ||
+        status.Equals("Confirmed", StringComparison.OrdinalIgnoreCase)
+            ? [Complete, Cancel]
+            : [];
+
+    private sealed record AppointmentResponse(
+        Guid Id, string Title, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Location, string Category, string Status);
 
     private static CompanyManagementRecord CreateAppointment(
         Guid id,

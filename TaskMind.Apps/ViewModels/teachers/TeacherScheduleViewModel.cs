@@ -5,6 +5,7 @@ using System.Windows.Input;
 using TaskMind.Apps.Models.Schools;
 using TaskMind.Apps.Models.Teachers;
 using TaskMind.Apps.Utilities;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.ViewModels.Schools;
 
 namespace TaskMind.Apps.ViewModels.Teachers;
@@ -49,6 +50,7 @@ public sealed class TeacherScheduleViewModel : ViewModelBase
         CloseCreateEventCommand = new RelayCommand(_ => IsCreateDialogOpen = false);
         CreateEventCommand = new RelayCommand(_ => CreateEvent());
         RemoveEventCommand = new RelayCommand(RemoveEvent);
+        _ = LoadAsync();
     }
 
     public ObservableCollection<TeacherCalendarDay> WeekDays { get; }
@@ -61,7 +63,7 @@ public sealed class TeacherScheduleViewModel : ViewModelBase
     public RelayCommand CloseCreateEventCommand { get; }
     public RelayCommand CreateEventCommand { get; }
     public RelayCommand RemoveEventCommand { get; }
-    public string DataNotice => $"LỊCH TỰ ĐỘNG TỪ NHÀ TRƯỜNG · ĐANG XEM LỊCH CỦA {PreviewTeacherName.ToUpperInvariant()} · BẢN XEM TRƯỚC";
+    public string DataNotice { get; private set; } = "Đang tải lịch cá nhân từ API...";
     public string WeekLabel => $"{_weekStart:dd/MM} – {_weekStart.AddDays(6):dd/MM/yyyy}";
     public string SelectedDateLabel => _selectedDate.ToString("dddd, dd/MM/yyyy", CultureInfo.GetCultureInfo("vi-VN"));
     public IReadOnlyList<TeacherScheduleEntry> SelectedDayEvents => Events
@@ -116,6 +118,37 @@ public sealed class TeacherScheduleViewModel : ViewModelBase
     {
         get => _isCreateDialogOpen;
         private set => SetProperty(ref _isCreateDialogOpen, value);
+    }
+
+    public sealed record SchedulePage(IReadOnlyList<ScheduleResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record ScheduleResponse(Guid Id, string Title, DateTimeOffset StartsAt, DateTimeOffset EndsAt,
+        string Location, string Category, string Status = "Scheduled");
+
+    private async Task LoadAsync()
+    {
+        var response = await ApiServices.Shared.GetAsync<SchedulePage>(
+            $"me/schedule?from={_weekStart:yyyy-MM-dd}&to={_weekStart.AddDays(6):yyyy-MM-dd}");
+        if (!response.Succeeded || response.Data is null)
+        {
+            DataNotice = "KHÔNG THỂ TẢI API; " + response.Message;
+            OnPropertyChanged(nameof(DataNotice));
+            return;
+        }
+        foreach (var entry in response.Data.Items)
+        {
+            if (Events.Any(item => item.Id == entry.Id))
+                continue;
+            Events.Add(new TeacherScheduleEntry(
+                entry.Id,
+                entry.Title,
+                entry.Category,
+                entry.StartsAt.LocalDateTime,
+                entry.StartsAt.ToString("HH:mm"),
+                entry.Location,
+                entry.Category));
+        }
+        DataNotice = "DỮ LIỆU LỊCH TỪ API";
+        OnPropertyChanged(nameof(DataNotice));
     }
 
     private void SelectDay(object? parameter)
@@ -231,7 +264,9 @@ public sealed class TeacherScheduleViewModel : ViewModelBase
         StatusMessage = string.Empty;
     }
 
-    private void CreateEvent()
+    private void CreateEvent() => _ = CreateEventAsync();
+
+    private async Task CreateEventAsync()
     {
         var title = NewEventTitle.Trim();
         if (title.Length == 0)
@@ -251,8 +286,24 @@ public sealed class TeacherScheduleViewModel : ViewModelBase
         }
 
         var date = NewEventDate.Value.Date;
+        var time = TimeOnly.Parse(NewEventTime.Trim());
+        var startsAt = new DateTimeOffset(date.Add(time.ToTimeSpan()), TimeSpan.FromHours(7));
+        var response = await ApiServices.Shared.PostAsync<ScheduleResponse>("me/schedule", new
+        {
+            title,
+            startsAt,
+            endsAt = startsAt.AddMinutes(60),
+            location = string.IsNullOrWhiteSpace(NewEventLocation) ? "Chưa xếp phòng" : NewEventLocation.Trim(),
+            category = NewEventType,
+            relatedEntityId = (Guid?)null
+        });
+        if (!response.Succeeded || response.Data is null)
+        {
+            StatusMessage = "Không thể lưu lịch lên API: " + response.Message;
+            return;
+        }
         Events.Add(new(
-            Guid.NewGuid(),
+            response.Data.Id,
             title,
             NewEventType,
             date,
@@ -268,15 +319,14 @@ public sealed class TeacherScheduleViewModel : ViewModelBase
         }
         SetSelectedDate(date);
         IsCreateDialogOpen = false;
-        StatusMessage = $"Đã thêm lịch “{title}” trong bản xem trước.";
+        StatusMessage = $"Đã thêm lịch “{title}” qua API.";
     }
 
     private void RemoveEvent(object? parameter)
     {
-        if (parameter is not TeacherScheduleEntry scheduleEvent || !Events.Remove(scheduleEvent))
+        if (parameter is not TeacherScheduleEntry scheduleEvent)
             throw new ArgumentException("Lịch trình cần xóa không hợp lệ.", nameof(parameter));
-
-        StatusMessage = $"Đã xóa lịch “{scheduleEvent.Title}” khỏi bản xem trước.";
+        StatusMessage = "API hiện không hỗ trợ xóa sự kiện lịch (/me/schedule không có DELETE); mục chưa bị thay đổi.";
         OnPropertyChanged(nameof(SelectedDayEvents));
     }
 

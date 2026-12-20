@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using System.IO;
 using TaskMind.Apps.Models.Conversations;
 using TaskMind.Apps.Models.Staffs;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Staffs;
@@ -11,6 +12,9 @@ public sealed class StaffRecruitmentViewModel : ViewModelBase
 {
     private StaffRecruitmentCandidateApplication? _selectedCandidateApplication;
     private string _statusMessage = string.Empty;
+    private string _dataNotice = "Đang tải hồ sơ tuyển dụng từ API...";
+    private Guid? _companyId;
+    private bool? _apiCanManageRecruitment;
 
     public StaffRecruitmentViewModel(StaffUserContext? currentUser = null)
     {
@@ -23,24 +27,27 @@ public sealed class StaffRecruitmentViewModel : ViewModelBase
         if (!Enum.IsDefined(CurrentUser.PositionLevel))
             throw new ArgumentOutOfRangeException(nameof(currentUser), "Cấp bậc nhân sự không được hỗ trợ.");
 
-        CandidateApplications = CanManageRecruitment
-            ? new ObservableCollection<StaffRecruitmentCandidateApplication>(CreateCandidateApplications())
-            : [];
+        CandidateApplications = [];
         _selectedCandidateApplication = CandidateApplications.FirstOrDefault();
         MarkUnderReviewCommand = new RelayCommand(_ => TransitionSelectedApplication("UnderReview"));
         ShortlistCommand = new RelayCommand(_ => TransitionSelectedApplication("Shortlisted"));
         AcceptCommand = new RelayCommand(_ => TransitionSelectedApplication("Accepted"));
         RejectCommand = new RelayCommand(_ => TransitionSelectedApplication("Rejected"));
         InviteSuccessfulApplicantCommand = new RelayCommand(_ => InviteSuccessfulApplicant());
+        _ = LoadAsync();
     }
     public ObservableCollection<StaffRecruitmentCandidateApplication> CandidateApplications { get; }
     public StaffUserContext CurrentUser { get; }
-    public bool CanManageRecruitment => CurrentUser.CanManageRecruitment;
+    public bool CanManageRecruitment => _apiCanManageRecruitment ?? CurrentUser.CanManageRecruitment;
     public bool IsAccessDenied => !CanManageRecruitment;
     public string PageTitle => CanManageRecruitment ? "Quản trị tuyển dụng" : "Tuyển dụng";
     public int PendingCandidateCount => CandidateApplications.Count(application =>
         application.Status is "Submitted" or "UnderReview");
-    public string DataNotice => "DỮ LIỆU MINH HỌA · CHƯA KẾT NỐI API";
+    public string DataNotice
+    {
+        get => _dataNotice;
+        private set => SetProperty(ref _dataNotice, value);
+    }
     public string AccessNotice => CanManageRecruitment
         ? $"Quản trị tuyển dụng được bật cho {CurrentUser.PositionTitle} (cấp Quản lý trở lên)."
         : "Chỉ nhân sự cấp Quản lý trở lên mới được xem và xử lý hồ sơ tuyển dụng.";
@@ -69,8 +76,7 @@ public sealed class StaffRecruitmentViewModel : ViewModelBase
         SelectedCandidateApplication is { Status: not ("Accepted" or "Rejected") };
     public bool CanReject => CanManageRecruitment &&
         SelectedCandidateApplication is { Status: not ("Accepted" or "Rejected") };
-    public bool CanInviteSuccessfulApplicant => CanManageRecruitment &&
-        SelectedCandidateApplication is { Status: "Accepted", IsInvited: false };
+    public bool CanInviteSuccessfulApplicant => false;
 
     public string StatusMessage
     {
@@ -89,7 +95,7 @@ public sealed class StaffRecruitmentViewModel : ViewModelBase
     public RelayCommand RejectCommand { get; }
     public RelayCommand InviteSuccessfulApplicantCommand { get; }
 
-    private void TransitionSelectedApplication(string status)
+    private async void TransitionSelectedApplication(string status)
     {
         EnsureCanManageRecruitment();
         if (SelectedCandidateApplication is not { } application)
@@ -102,38 +108,40 @@ public sealed class StaffRecruitmentViewModel : ViewModelBase
         if (status is not ("UnderReview" or "Shortlisted" or "Accepted" or "Rejected"))
             throw new ArgumentOutOfRangeException(nameof(status), status, "Quyết định tuyển dụng không được hỗ trợ.");
 
-        var index = CandidateApplications.IndexOf(application);
-        if (index < 0)
-            throw new InvalidOperationException($"Không tìm thấy hồ sơ {application.Id}.");
-
-        var updatedApplication = application with { Status = status };
-        CandidateApplications[index] = updatedApplication;
-        SelectedCandidateApplication = updatedApplication;
-        OnPropertyChanged(nameof(PendingCandidateCount));
-        StatusMessage = status switch
+        try
         {
-            "UnderReview" => $"Đã chuyển hồ sơ {application.CandidateName} sang trạng thái đang xem xét trong bản xem trước.",
-            "Shortlisted" => $"Đã đưa {application.CandidateName} vào vòng phỏng vấn trong bản xem trước.",
-            "Accepted" => $"Đã chấp nhận hồ sơ {application.CandidateName} trong bản xem trước.",
-            "Rejected" => $"Đã từ chối hồ sơ {application.CandidateName} trong bản xem trước.",
-            _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Quyết định tuyển dụng không được hỗ trợ.")
-        };
+            var response = await ApiServices.Shared.PostAsync<JobApplicationResponse>(
+                $"job-applications/{application.Id:D}/status-transitions",
+                new { status });
+            if (!response.Succeeded || response.Data is null)
+            {
+                StatusMessage = response.Message;
+                return;
+            }
+
+            var index = CandidateApplications.IndexOf(application);
+            if (index < 0)
+                return;
+            var updatedApplication = application with { Status = response.Data.Status };
+            CandidateApplications[index] = updatedApplication;
+            SelectedCandidateApplication = updatedApplication;
+            OnPropertyChanged(nameof(PendingCandidateCount));
+            StatusMessage = response.Message;
+        }
+        catch (HttpRequestException exception)
+        {
+            StatusMessage = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            StatusMessage = "Yêu cầu cập nhật hồ sơ đã hết thời gian chờ.";
+        }
     }
 
     private void InviteSuccessfulApplicant()
     {
         EnsureCanManageRecruitment();
-        if (SelectedCandidateApplication is not { Status: "Accepted", IsInvited: false } application)
-            throw new InvalidOperationException("Chỉ có thể mời ứng viên đã được chấp nhận và chưa gửi lời mời.");
-
-        var index = CandidateApplications.IndexOf(application);
-        if (index < 0)
-            throw new InvalidOperationException($"Không tìm thấy hồ sơ {application.Id}.");
-
-        var updatedApplication = application with { IsInvited = true };
-        CandidateApplications[index] = updatedApplication;
-        SelectedCandidateApplication = updatedApplication;
-        StatusMessage = $"Đã ghi nhận lời mời gia nhập cho {application.CandidateName} trong bản xem trước.";
+        StatusMessage = "API yêu cầu email ứng viên để gửi lời mời, nhưng hồ sơ ứng tuyển không trả về email.";
     }
 
     private void EnsureCanManageRecruitment()
@@ -142,22 +150,72 @@ public sealed class StaffRecruitmentViewModel : ViewModelBase
             throw new UnauthorizedAccessException("Chỉ nhân sự cấp Quản lý trở lên mới được quản trị tuyển dụng.");
     }
 
-    private static StaffRecruitmentCandidateApplication[] CreateCandidateApplications() =>
-    [
-        new(Guid.NewGuid(), "Nguyễn Minh Anh", "minhanh.nguyen@example.com", "Product Designer",
-            "Hôm nay, 09:14", "Submitted", "3 năm kinh nghiệm thiết kế sản phẩm.",
-            "Figma · UX Research · Design System"),
-        new(Guid.NewGuid(), "Trần Quốc Huy", "quochuy.tran@example.com", "Backend Developer",
-            "Hôm nay, 08:42", "UnderReview", "5 năm phát triển dịch vụ .NET và hệ thống phân tán.",
-            "C# · ASP.NET Core · PostgreSQL · Docker"),
-        new(Guid.NewGuid(), "Lê Thu Hà", "thuha.le@example.com", "Product Designer",
-            "Hôm qua, 15:30", "Shortlisted", "4 năm thiết kế ứng dụng web và di động.",
-            "Figma · Prototyping · Accessibility"),
-        new(Guid.NewGuid(), "Phạm Gia Bảo", "giabao.pham@example.com", "QA Engineer",
-            "Hôm qua, 11:10", "Accepted", "2 năm kiểm thử tự động và kiểm thử API.",
-            "Playwright · API Testing · SQL"),
-        new(Guid.NewGuid(), "Võ Ngọc Mai", "ngocmai.vo@example.com", "Backend Developer",
-            "02/12/2026, 16:20", "Rejected", "Kinh nghiệm phát triển ứng dụng doanh nghiệp.",
-            "Java · Spring · MySQL")
-    ];
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var access = await ApiServices.Shared.GetAsync<RecruitmentAccessResponse>("me/recruitment-access");
+            if (!access.Succeeded || access.Data is null)
+            {
+                DataNotice = access.Message;
+                return;
+            }
+
+            _companyId = access.Data.CompanyId;
+            _apiCanManageRecruitment = access.Data.CanManageRecruitment;
+            OnPropertyChanged(nameof(CanManageRecruitment));
+            OnPropertyChanged(nameof(IsAccessDenied));
+            OnPropertyChanged(nameof(PageTitle));
+            OnPropertyChanged(nameof(AccessNotice));
+            OnPropertyChanged(nameof(CanMarkUnderReview));
+            OnPropertyChanged(nameof(CanShortlist));
+            OnPropertyChanged(nameof(CanAccept));
+            OnPropertyChanged(nameof(CanReject));
+            OnPropertyChanged(nameof(CanInviteSuccessfulApplicant));
+            if (!access.Data.CanManageRecruitment || _companyId is null)
+            {
+                DataNotice = "API không cấp quyền tuyển dụng cho tài khoản hiện tại.";
+                return;
+            }
+
+            var response = await ApiServices.Shared.GetAsync<ApplicationPage>(
+                $"companies/{_companyId.Value:D}/job-applications?page=1&pageSize=100");
+            if (!response.Succeeded || response.Data is null)
+            {
+                DataNotice = response.Message;
+                return;
+            }
+
+            CandidateApplications.Clear();
+            foreach (var application in response.Data.Items)
+            {
+                CandidateApplications.Add(new(
+                    application.Id,
+                    application.ApplicantName,
+                    "",
+                    "",
+                    application.AppliedAt.ToLocalTime().ToString("g"),
+                    application.Status,
+                    "",
+                    ""));
+            }
+            SelectedCandidateApplication = CandidateApplications.FirstOrDefault();
+            OnPropertyChanged(nameof(PendingCandidateCount));
+            DataNotice = "Hồ sơ ứng tuyển được tải từ API. Email, vị trí và thông tin kinh nghiệm không có trong DTO.";
+        }
+        catch (HttpRequestException exception)
+        {
+            DataNotice = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            DataNotice = "Yêu cầu tải hồ sơ tuyển dụng đã hết thời gian chờ.";
+        }
+    }
+
+    public sealed record RecruitmentAccessResponse(Guid? CompanyId, bool CanManageRecruitment);
+    public sealed record ApplicationPage(
+        IReadOnlyList<JobApplicationResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record JobApplicationResponse(
+        Guid Id, Guid JobPostingId, string ApplicantName, string Status, DateTimeOffset AppliedAt);
 }

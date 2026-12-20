@@ -27,14 +27,19 @@ public abstract class SchoolManagementViewModel : ViewModelBase
             ?? new ObservableCollection<SchoolManagementRecord>(records);
         _nextId = Records.Count + 1;
         _selectedRecord = Records.FirstOrDefault();
-        CreateRecordCommand = new RelayCommand(_ => CreateRecord());
+        CreateRecordCommand = new RelayCommand(_ => _ = CreateRecordAsync());
         ToggleStatusCommand = new RelayCommand(_ => ToggleStatus(), _ => SelectedRecord is not null);
         DeleteRecordCommand = new RelayCommand(_ => DeleteRecord(), _ => SelectedRecord is not null);
     }
 
     public string Title { get; }
     public string Description { get; }
-    public string DataNotice => "Thay đổi chỉ được lưu trong bản xem trước, chưa kết nối API.";
+    private string _dataNotice = "Đang tải dữ liệu quản trị trường từ API...";
+    public string DataNotice
+    {
+        get => _dataNotice;
+        protected set => SetProperty(ref _dataNotice, value);
+    }
     public ObservableCollection<SchoolManagementRecord> Records { get; }
     public RelayCommand CreateRecordCommand { get; }
     public RelayCommand ToggleStatusCommand { get; }
@@ -83,12 +88,19 @@ public abstract class SchoolManagementViewModel : ViewModelBase
     {
     }
 
-    private void CreateRecord()
+    private async Task CreateRecordAsync()
     {
         var name = NewRecordName.Trim();
         if (name.Length == 0)
         {
             StatusMessage = "Vui lòng nhập tên trước khi tạo danh mục.";
+            return;
+        }
+
+        if (await CreateRecordViaApiAsync(name, NewRecordDetail.Trim()))
+        {
+            NewRecordName = string.Empty;
+            NewRecordDetail = string.Empty;
             return;
         }
 
@@ -102,6 +114,9 @@ public abstract class SchoolManagementViewModel : ViewModelBase
 
     protected SchoolManagementRecord CreateRecordModel(string name, string detail) =>
         new(Guid.NewGuid(), name, detail);
+
+    protected virtual Task<bool> CreateRecordViaApiAsync(string name, string detail) =>
+        Task.FromResult(false);
 
     private void ToggleStatus()
     {

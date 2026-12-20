@@ -8,6 +8,7 @@ using TaskMind.Apps.Models.Teachers;
 using TaskMind.Apps.Utilities;
 using TaskMind.Apps.ViewModels.Students;
 using TaskMind.Apps.ViewModels.Schools;
+using TaskMind.Apps.Services;
 
 namespace TaskMind.Apps.ViewModels.Teachers;
 
@@ -147,6 +148,7 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
         GradeSelectedSubmissionCommand = new RelayCommand(_ => GradeSelectedSubmission(), _ => CanGradeSelectedSubmission);
         ApproveSkillReviewCommand = new RelayCommand(ApproveSkillReview, CanUpdateSkillReview);
         DismissSkillReviewCommand = new RelayCommand(DismissSkillReview, CanUpdateSkillReview);
+        _ = LoadAsync();
     }
 
     public ObservableCollection<TeacherAssessment> Assessments { get; }
@@ -181,7 +183,35 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
     public RelayCommand GradeSelectedSubmissionCommand { get; }
     public RelayCommand ApproveSkillReviewCommand { get; }
     public RelayCommand DismissSkillReviewCommand { get; }
-    public string DataNotice => "NGÂN HÀNG BÀI KIỂM CỦA GIẢNG VIÊN · CHỈ GIAO VÀO LỚP ĐƯỢC PHÂN CÔNG · DỮ LIỆU XEM TRƯỚC";
+    public string DataNotice { get; private set; } = "Đang tải bài đánh giá do tôi quản lý từ API...";
+    public sealed record AssessmentPage(IReadOnlyList<AssessmentResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record AssessmentResponse(Guid Id, string Title, string Category, int QuestionCount,
+        DateTimeOffset? DueAt, string Status, string Description);
+
+    private async Task LoadAsync()
+    {
+        var response = await ApiServices.Shared.GetAsync<AssessmentPage>("me/assessments?page=1&pageSize=20");
+        if (!response.Succeeded || response.Data is null)
+        {
+            DataNotice = "KHÔNG THỂ TẢI API; " + response.Message;
+            OnPropertyChanged(nameof(DataNotice));
+            return;
+        }
+        Assessments.Clear();
+        foreach (var item in response.Data.Items)
+            Assessments.Add(new TeacherAssessment(
+                item.Id,
+                item.Title,
+                item.Category,
+                60,
+                item.DueAt?.ToLocalTime().ToString("dd/MM/yyyy") ?? "Chưa đặt hạn",
+                item.Status,
+                Array.Empty<TeacherAssessmentQuestion>(),
+                Array.Empty<TeacherAssessmentSubmission>(),
+                isAssigned: true));
+        DataNotice = "Bài đánh giá do tôi quản lý đã tải từ API";
+        OnPropertyChanged(nameof(DataNotice));
+    }
     public string NewAssessmentTitle
     {
         get => _newAssessmentTitle;
@@ -624,36 +654,7 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
 
     private void CreateAssessment()
     {
-        var title = NewAssessmentTitle.Trim();
-        if (title.Length == 0)
-        {
-            StatusMessage = "Vui lòng nhập tên bài đánh giá.";
-            return;
-        }
-        if (!int.TryParse(NewAssessmentDuration, out var duration) || duration <= 0)
-        {
-            StatusMessage = "Thời lượng phải là số phút lớn hơn 0.";
-            return;
-        }
-        if (NewQuestions.Count == 0)
-        {
-            StatusMessage = "Thêm tối thiểu một câu hỏi hoặc yêu cầu nộp tệp mã nguồn trước khi lưu vào ngân hàng.";
-            return;
-        }
-
-        var assessment = new TeacherAssessment(
-            Guid.NewGuid(),
-            title,
-            "Ngân hàng bài kiểm",
-            duration,
-            "Chưa giao",
-            "Trong ngân hàng",
-            NewQuestions.ToArray(),
-            Array.Empty<TeacherAssessmentSubmission>(),
-            isAssigned: false);
-        BankAssessments.Insert(0, assessment);
-        IsCreateDialogOpen = false;
-        StatusMessage = $"Đã lưu bài “{title}” vào ngân hàng. Chọn bài để giao cho lớp khi sẵn sàng.";
+        StatusMessage = "API tạo bài đánh giá chỉ hỗ trợ POST schools/{schoolId}/assessments hoặc POST admin/assessments; màn hình giáo viên không có schoolId/admin role.";
     }
 
     private void AddQuestion()
@@ -970,19 +971,7 @@ public sealed class TeacherAssessmentManagementViewModel : ViewModelBase
     {
         if (SelectedSubmission is null)
             return;
-        if (!decimal.TryParse(GradeScore, NumberStyles.Number, CultureInfo.InvariantCulture, out var score) ||
-            score is < 0 or > 10)
-        {
-            StatusMessage = "Điểm cần nằm trong khoảng 0 đến 10.";
-            return;
-        }
-
-        SelectedSubmission.Score = score;
-        SelectedSubmission.Status = "Đã chấm";
-        UpdateClassStudentEvaluation(SelectedAssessment, SelectedSubmission, score);
-        StatusMessage = $"Đã lưu điểm {score:0.##} cho {SelectedSubmission.StudentName} trong bản xem trước.";
-        OnPropertyChanged(nameof(CanGradeSelectedSubmission));
-        CommandManager.InvalidateRequerySuggested();
+        StatusMessage = "API chấm bài cần submissionId GUID; model TeacherAssessmentSubmission hiện chỉ chứa tên học viên và không lưu submissionId.";
     }
 
     private static void UpdateClassStudentEvaluation(

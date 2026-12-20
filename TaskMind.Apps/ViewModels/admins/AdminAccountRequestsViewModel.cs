@@ -13,10 +13,12 @@ public sealed class AdminAccountRequestsViewModel : ViewModelBase
     private string _decisionReason = string.Empty;
     private string _decisionMessage = string.Empty;
     private bool _isDecisionDialogOpen;
+    private string _dataNotice = "Đang tải kháng nghị tài khoản từ máy chủ…";
 
     public AdminAccountRequestsViewModel(AdminAccountWorkspace workspace)
     {
         _workspace = workspace ?? throw new ArgumentNullException(nameof(workspace));
+        Requests.Clear();
         _selectedStatusFilter = StatusFilters[0];
         _workspace.Requests.CollectionChanged += (_, _) => RefreshRequests();
 
@@ -26,6 +28,7 @@ public sealed class AdminAccountRequestsViewModel : ViewModelBase
             parameter => BeginDecision(parameter, AdminAccountRequestStatus.Rejected));
         ConfirmDecisionCommand = new RelayCommand(_ => ConfirmDecision());
         CloseDecisionDialogCommand = new RelayCommand(_ => IsDecisionDialogOpen = false);
+        _ = LoadRequestsAsync();
     }
 
     public ObservableCollection<AdminAccountRequest> Requests => _workspace.Requests;
@@ -51,8 +54,11 @@ public sealed class AdminAccountRequestsViewModel : ViewModelBase
     public int PendingCount =>
         Requests.Count(request => request.Status == AdminAccountRequestStatus.Pending);
 
-    public string DataNotice =>
-        "DỮ LIỆU MINH HỌA · Người gửi là chủ tài khoản; chưa có biểu mẫu gửi kháng nghị hoặc API kết nối máy chủ.";
+    public string DataNotice
+    {
+        get => _dataNotice;
+        private set => SetProperty(ref _dataNotice, value);
+    }
 
     public string WorkflowExplanation =>
         "Kháng nghị tạo kênh để chủ tài khoản đề nghị rà soát nếu cho rằng quyết định tạm khóa/cấm là nhầm. Đây không phải báo cáo vi phạm; báo cáo thuộc quy trình kiểm duyệt riêng.";
@@ -145,7 +151,7 @@ public sealed class AdminAccountRequestsViewModel : ViewModelBase
         IsDecisionDialogOpen = true;
     }
 
-    private void ConfirmDecision()
+    private async void ConfirmDecision()
     {
         if (SelectedRequest is null)
             throw new InvalidOperationException("Chưa chọn kháng nghị cần xử lý.");
@@ -170,36 +176,97 @@ public sealed class AdminAccountRequestsViewModel : ViewModelBase
             return;
         }
 
-        var account = _workspace.FindAccount(request.SubjectAccountId);
-        if (account is null)
-            throw new InvalidOperationException($"Không tìm thấy tài khoản {request.SubjectAccountId}.");
-
-        if (PendingDecision == AdminAccountRequestStatus.Approved)
+        try
         {
-            if (account.Status is not (AdminAccountStatus.Paused or AdminAccountStatus.Blocked))
-            {
-                DecisionMessage = "Chỉ có thể chấp nhận kháng nghị khi tài khoản hiện đang tạm khóa hoặc bị cấm.";
-                return;
-            }
-
-            var updatedAccount = account with
-            {
-                Status = AdminAccountStatus.Active,
-                LastActionReason = reason
-            };
-            _workspace.UpdateAccount(updatedAccount);
+            await AdminApiSupport.PostDataAsync<AdminApiSupport.OperationResult>(
+                $"admin/account-appeals/{request.Id}/decision",
+                new
+                {
+                    Decision = PendingDecision == AdminAccountRequestStatus.Approved ? "Accepted" : "Rejected",
+                    Reason = reason
+                });
+            await LoadRequestsAsync();
+            await LoadAccountsAsync();
+            SelectedRequest = Requests.FirstOrDefault(item => item.Id == request.Id);
+            IsDecisionDialogOpen = false;
+            DataNotice = "Kháng nghị và quyết định được đọc/ghi qua API.";
         }
-
-        var decidedAtUtc = DateTime.UtcNow;
-        var decidedRequest = request with
+        catch (Exception exception)
         {
-            Status = PendingDecision,
-            DecisionReason = reason,
-            DecisionAtUtc = decidedAtUtc
-        };
-        _workspace.UpdateRequest(decidedRequest);
-        SelectedRequest = decidedRequest;
-        IsDecisionDialogOpen = false;
-        RefreshRequests();
+            DecisionMessage = $"Không thể xử lý kháng nghị: {exception.Message}";
+        }
+    }
+
+    private async Task LoadRequestsAsync()
+    {
+        try
+        {
+            var page = await AdminApiSupport.GetDataAsync<AdminApiSupport.Page<AdminApiSupport.AccountAppealDto>>(
+                "admin/account-appeals?page=1&pageSize=100");
+            Requests.Clear();
+            foreach (var appeal in page.Items)
+            {
+                var status = appeal.Status.Equals("Accepted", StringComparison.OrdinalIgnoreCase)
+                    ? AdminAccountRequestStatus.Approved
+                    : Enum.TryParse<AdminAccountRequestStatus>(appeal.Status, true, out var parsedStatus)
+                        ? parsedStatus
+                        : AdminAccountRequestStatus.Pending;
+                var role = Enum.TryParse<AdminAccountRole>(appeal.SubjectAccountRole, true, out var parsedRole)
+                    ? parsedRole
+                    : AdminAccountRole.User;
+                var accountStatus = Enum.TryParse<AdminAccountStatus>(
+                    appeal.AccountStatusAtSubmission, true, out var parsedAccountStatus)
+                    ? parsedAccountStatus
+                    : (AdminAccountStatus?)null;
+                Requests.Add(new AdminAccountRequest(
+                    appeal.Id,
+                    new AccountRequestSubmitter(
+                        appeal.RequesterAccountId, appeal.RequesterDisplayName, appeal.RequesterEmail),
+                    appeal.SubjectAccountId,
+                    appeal.SubjectAccountName,
+                    appeal.SubjectAccountEmail,
+                    role,
+                    appeal.Reason,
+                    appeal.SubmittedAtUtc.UtcDateTime,
+                    status,
+                    appeal.DecisionReason)
+                {
+                    AccountStatusAtSubmission = accountStatus,
+                    DecisionAtUtc = appeal.DecidedAtUtc?.UtcDateTime
+                });
+            }
+            DataNotice = $"Đã tải {Requests.Count} kháng nghị từ API.";
+        }
+        catch (Exception exception)
+        {
+            Requests.Clear();
+            DataNotice = $"Không thể tải kháng nghị từ API: {exception.Message}";
+        }
+    }
+
+    private async Task LoadAccountsAsync()
+    {
+        try
+        {
+            var page = await AdminApiSupport.GetDataAsync<AdminApiSupport.Page<AdminApiSupport.AdminAccountDto>>(
+                "admin/accounts?page=1&pageSize=100");
+            _workspace.Accounts.Clear();
+            foreach (var account in page.Items)
+            {
+                var role = Enum.TryParse<AdminAccountRole>(account.Role, true, out var parsedRole)
+                    ? parsedRole
+                    : AdminAccountRole.User;
+                var status = Enum.TryParse<AdminAccountStatus>(account.Status, true, out var parsedStatus)
+                    ? parsedStatus
+                    : AdminAccountStatus.Active;
+                _workspace.Accounts.Add(new AdminAccountRecord(
+                    account.Id, account.DisplayName, account.Email, role, status,
+                    false, DateTime.MinValue, null, null, null));
+            }
+        }
+        catch (Exception exception)
+        {
+            DataNotice += $" Danh sách tài khoản chưa được làm mới: {exception.Message}";
+        }
     }
 }

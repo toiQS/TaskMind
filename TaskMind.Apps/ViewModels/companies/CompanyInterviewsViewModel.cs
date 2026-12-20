@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using TaskMind.Apps.Models.Companies;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Companies;
@@ -15,26 +16,15 @@ public sealed class CompanyInterviewsViewModel : CompanyManagementViewModel
     private static readonly CompanyManagementAction Complete =
         new("Complete", "Hoàn tất phỏng vấn", "Đánh dấu buổi phỏng vấn đã hoàn tất?", false);
     private static readonly CompanyManagementAction Cancel =
-        new("Cancel", "Hủy lịch", "Hủy lịch phỏng vấn này?", true);
+        new("Cancel", "Hủy lịch", "Hủy lịch phỏng vấn này?", false);
 
     public CompanyInterviewsViewModel() : base(
         "Phỏng vấn",
         "Theo dõi lịch, ứng viên và kết quả các buổi phỏng vấn tuyển dụng.",
-        [
-            CreateInterview(Guid.NewGuid(), "Nguyễn Minh Anh", "Product Designer · Vòng chuyên môn",
-                "Chờ xác nhận", "Trao đổi kinh nghiệm thiết kế sản phẩm và giải quyết bài toán trải nghiệm.",
-                [new("Thời gian", "02/12/2026 · 14:00"), new("Hình thức", "Trực tuyến"), new("Người phỏng vấn", "Phạm Quốc Bảo"), new("Tin tuyển dụng", "Product Designer")],
-                [Confirm, Cancel]),
-            CreateInterview(Guid.NewGuid(), "Trần Quốc Huy", "Backend Developer · Vòng kỹ thuật",
-                "Đã xác nhận", "Đánh giá kiến thức backend, thiết kế API và xử lý dữ liệu.",
-                [new("Thời gian", "03/12/2026 · 09:30"), new("Hình thức", "Trực tiếp · Phòng họp tầng 3"), new("Người phỏng vấn", "Lê Minh Khang"), new("Tin tuyển dụng", "Backend Developer")],
-                [Complete, Cancel]),
-            CreateInterview(Guid.NewGuid(), "Lê Thu Hà", "Product Designer · Vòng làm quen",
-                "Đã hoàn thành", "Ứng viên đã hoàn tất buổi trao đổi ban đầu.",
-                [new("Thời gian", "30/11/2026 · 10:00"), new("Hình thức", "Trực tuyến"), new("Người phỏng vấn", "Đặng Gia Hân"), new("Kết quả", "Chờ cập nhật")],
-                [])
-        ])
+        [])
     {
+        DataNotice = "Đang tải lịch phỏng vấn từ API...";
+        _ = LoadAsync();
     }
 
     protected override CompanyManagementRecord ApplyAction(
@@ -53,6 +43,76 @@ public sealed class CompanyInterviewsViewModel : CompanyManagementViewModel
             _ => throw new InvalidOperationException("Không thể thực hiện thao tác với lịch phỏng vấn này.")
         };
     }
+
+    protected override async Task<CompanyManagementRecord> ApplyActionAsync(
+        CompanyManagementRecord record, CompanyManagementAction action, string reason)
+    {
+        var companyId = CompanyApiContext.CompanyId ??
+                        throw new ApiServices.ApiException("Không tìm thấy mã công ty trong phiên đăng nhập.");
+        var status = action.Key switch
+        {
+            "Complete" => "Completed",
+            "Cancel" => "Cancelled",
+            _ => throw new InvalidOperationException("Thao tác phỏng vấn không được hỗ trợ.")
+        };
+        var response = await CompanyApiContext.PatchRequiredAsync<AppointmentResponse>(
+            $"companies/{companyId:D}/appointments/{record.Id:D}/status", new { Status = status });
+        return record with
+        {
+            Status = response.Status.Equals("Completed", StringComparison.OrdinalIgnoreCase) ? "Đã hoàn thành" : "Đã hủy",
+            Actions = []
+        };
+    }
+
+    private async Task LoadAsync()
+    {
+        var companyId = CompanyApiContext.CompanyId;
+        if (companyId is null)
+        {
+            DataNotice = "Không tìm thấy mã công ty trong phiên đăng nhập.";
+            return;
+        }
+        try
+        {
+            var page = await CompanyApiContext.GetRequiredAsync<CompanyApiContext.Page<AppointmentResponse>>(
+                $"companies/{companyId:D}/appointments");
+            ReplaceRecords(page.Items
+                .Where(item => item.Category.Contains("Interview", StringComparison.OrdinalIgnoreCase) ||
+                               item.Category.Contains("Phỏng vấn", StringComparison.OrdinalIgnoreCase))
+                .Select(ToRecord));
+            DataNotice = "DỮ LIỆU TỪ API · Chỉ lịch có danh mục phỏng vấn được hiển thị.";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            ReplaceRecords([]);
+            DataNotice = exception.Message;
+        }
+    }
+
+    private static CompanyManagementRecord ToRecord(AppointmentResponse item)
+    {
+        var status = item.Status.ToLowerInvariant() switch
+        {
+            "completed" => "Đã hoàn thành",
+            "cancelled" or "canceled" => "Đã hủy",
+            "confirmed" => "Đã xác nhận",
+            _ => "Chờ xác nhận"
+        };
+        IReadOnlyList<CompanyManagementAction> actions = status switch
+        {
+            "Đã xác nhận" => [Complete, Cancel],
+            "Chờ xác nhận" => [Complete, Cancel],
+            _ => []
+        };
+        return CreateInterview(item.Id, item.Title, item.Category, status, item.Category,
+            [
+                new("Thời gian", $"{item.StartsAt.ToLocalTime():dd/MM/yyyy HH:mm} - {item.EndsAt.ToLocalTime():HH:mm}"),
+                new("Hình thức", item.Location)
+            ], actions);
+    }
+
+    private sealed record AppointmentResponse(
+        Guid Id, string Title, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Location, string Category, string Status);
 
     private static CompanyManagementRecord CreateInterview(
         Guid id,

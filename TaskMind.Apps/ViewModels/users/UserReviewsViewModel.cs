@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Windows.Data;
 using System.Windows.Input;
 using TaskMind.Apps.Models.Users;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Users;
@@ -14,30 +15,14 @@ public sealed class UserReviewsViewModel : ViewModelBase
     private UserColleague? _selectedColleague;
     private string _reviewComment = string.Empty;
     private int _reviewScore = 5;
+    private string _dataNotice = "Đang tải đánh giá từ API...";
 
     public UserReviewsViewModel()
     {
-        SentReviews =
-        [
-            new("Trần Quốc Bảo", "Thành viên nhóm", "GreenTech", "Junior Developer",
-                "Chủ động hỗ trợ kỹ thuật và hoàn thành nhiệm vụ đúng hạn.", 5, true),
-            new("Võ Ngọc Mai", "Thành viên nhóm", "TaskMind Studio", "UI/UX Designer",
-                "Có tư duy giao diện tốt và phối hợp rõ ràng.", 4, true)
-        ];
-        ReceivedReviews =
-        [
-            new("Cô Minh", "Giảng viên", "Trường Công nghệ TaskMind", "Giảng viên hướng dẫn",
-                "Có nền tảng tốt và chủ động tìm hiểu thêm.", 5, false),
-            new("Phạm Quốc Bảo", "Quản lý dự án", "GreenTech", "Project Lead",
-                "Xử lý dữ liệu cẩn thận và phối hợp hiệu quả.", 5, false)
-        ];
-        Colleagues =
-        [
-            new("Trần Quốc Bảo", "Thành viên nhóm", "GreenTech", "Junior Developer"),
-            new("Võ Ngọc Mai", "Thành viên nhóm", "TaskMind Studio", "UI/UX Designer"),
-            new("Phạm Quốc Bảo", "Quản lý dự án", "GreenTech", "Project Lead")
-        ];
-        _selectedColleague = Colleagues[0];
+        SentReviews = [];
+        ReceivedReviews = [];
+        Colleagues = [];
+        _ = LoadAsync();
         CreateReviewCommand = new RelayCommand(_ => CreateReview(), _ => CanCreateReview);
         SelectTabCommand = new RelayCommand(tab =>
         {
@@ -53,6 +38,11 @@ public sealed class UserReviewsViewModel : ViewModelBase
     public ObservableCollection<UserReview> SentReviews { get; }
     public ObservableCollection<UserReview> ReceivedReviews { get; }
     public ObservableCollection<UserColleague> Colleagues { get; }
+    public string DataNotice
+    {
+        get => _dataNotice;
+        private set => SetProperty(ref _dataNotice, value);
+    }
     public RelayCommand SelectTabCommand { get; }
     public RelayCommand CreateReviewCommand { get; }
     public bool IsSentSelected => _reviewTab == "Sent";
@@ -101,18 +91,46 @@ public sealed class UserReviewsViewModel : ViewModelBase
     {
         if (!CanCreateReview || SelectedColleague is not { } colleague)
             return;
-
-        SentReviews.Add(new UserReview(
-            colleague.Name,
-            colleague.Role,
-            colleague.Company,
-            colleague.Position,
-            ReviewComment.Trim(),
-            ReviewScore,
-            true));
-        ReviewComment = string.Empty;
-        CreateStatus = $"Đã tạo đánh giá cho {colleague.Name}.";
-        CommandManager.InvalidateRequerySuggested();
+        CreateStatus = "API tạo đánh giá yêu cầu SubjectId; màn hình chưa cung cấp mã người nhận.";
     }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var profile = await ApiServices.Shared.GetAsync<ProfileResponse>("me/profile");
+            if (!profile.Succeeded || profile.Data is null)
+            {
+                DataNotice = profile.Message;
+                return;
+            }
+
+            var response = await ApiServices.Shared.GetAsync<ReviewPage>(
+                $"users/{profile.Data.UserId:D}/reviews");
+            if (!response.Succeeded || response.Data is null)
+            {
+                DataNotice = response.Message;
+                return;
+            }
+
+            ReceivedReviews.Clear();
+            foreach (var review in response.Data.Items)
+                ReceivedReviews.Add(new(review.Author, "", "", "", review.Comment, review.Rating, false));
+            DataNotice = "Đánh giá về tài khoản được tải từ API. API không có endpoint liệt kê đánh giá đã viết hoặc người nhận có thể đánh giá.";
+        }
+        catch (HttpRequestException exception)
+        {
+            DataNotice = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            DataNotice = "Yêu cầu tải đánh giá đã hết thời gian chờ.";
+        }
+    }
+
+    public sealed record ProfileResponse(Guid UserId);
+    public sealed record ReviewPage(IReadOnlyList<ReviewResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record ReviewResponse(
+        Guid Id, string Author, int Rating, string Comment, DateTimeOffset CreatedAt);
 }
 

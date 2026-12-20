@@ -24,6 +24,7 @@ namespace TaskMind.Apps.Services
             Timeout = TimeSpan.FromSeconds(30)
         };
         public static ApiServices Shared { get; } = new();
+        public static Guid? OrganizationId { get; private set; }
 
         public async Task<ApiEnvelope<T>> GetAsync<T>(string route, CancellationToken cancellationToken = default)
         {
@@ -57,7 +58,11 @@ namespace TaskMind.Apps.Services
                 string.IsNullOrWhiteSpace(accessToken)
                     ? null
                     : new AuthenticationHeaderValue("Bearer", accessToken);
+            if (string.IsNullOrWhiteSpace(accessToken))
+                OrganizationId = null;
         }
+
+        public static void SetOrganizationId(Guid? organizationId) => OrganizationId = organizationId;
 
         private static async Task<ApiEnvelope<T>> ReadAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
         {

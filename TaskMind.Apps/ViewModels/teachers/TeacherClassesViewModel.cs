@@ -6,6 +6,7 @@ using TaskMind.Apps.Models.Schools;
 using TaskMind.Apps.Models.Teachers;
 using TaskMind.Apps.Utilities;
 using TaskMind.Apps.ViewModels.Schools;
+using TaskMind.Apps.Services;
 
 namespace TaskMind.Apps.ViewModels.Teachers;
 
@@ -38,14 +39,15 @@ public sealed class TeacherClassesViewModel : ViewModelBase
         _schoolRecords.CollectionChanged += (_, _) => RefreshSchoolClasses();
         RefreshSchoolClasses();
 
-        CreateClassCommand = new RelayCommand(_ => CreateClass());
+        CreateClassCommand = new RelayCommand(_ => _ = CreateClassAsync());
         OpenClassDetailsCommand = new RelayCommand(OpenClassDetails);
         CloseDetailsCommand = new RelayCommand(_ => IsDetailsOpen = false);
         BeginEditCommand = new RelayCommand(_ => BeginEdit(), _ => SelectedClass is not null && !IsEditing);
-        SaveEditCommand = new RelayCommand(_ => SaveEdit(), _ => SelectedClass is not null && IsEditing);
+        SaveEditCommand = new RelayCommand(_ => _ = SaveEditAsync(), _ => SelectedClass is not null && IsEditing);
         CancelEditCommand = new RelayCommand(_ => CancelEdit(), _ => IsEditing);
         ToggleStatusCommand = new RelayCommand(_ => ToggleStatus(), _ => SelectedClass is not null && !IsEditing);
         DeleteClassCommand = new RelayCommand(_ => DeleteClass(), _ => SelectedClass is not null && !IsEditing);
+        _ = LoadAsync();
     }
 
     public ObservableCollection<TeacherClass> Classes { get; }
@@ -57,7 +59,7 @@ public sealed class TeacherClassesViewModel : ViewModelBase
     public RelayCommand CancelEditCommand { get; }
     public RelayCommand ToggleStatusCommand { get; }
     public RelayCommand DeleteClassCommand { get; }
-    public string DataNotice => "LỚP, HỌC VIÊN, ĐÁNH GIÁ VÀ LỊCH ĐƯỢC ĐỒNG BỘ TỪ QUẢN TRỊ NHÀ TRƯỜNG · BẢN XEM TRƯỚC";
+    public string DataNotice { get; private set; } = "Đang tải lớp học từ API...";
     public bool HasClasses => Classes.Count > 0;
     public bool HasNoClasses => !HasClasses;
     public bool HasSelectedClass => SelectedClass is not null;
@@ -142,7 +144,7 @@ public sealed class TeacherClassesViewModel : ViewModelBase
         private set => SetProperty(ref _statusMessage, value);
     }
 
-    private void CreateClass()
+    private async Task CreateClassAsync()
     {
         var name = NewClassName.Trim();
         if (name.Length == 0)
@@ -151,15 +153,29 @@ public sealed class TeacherClassesViewModel : ViewModelBase
             return;
         }
 
-        var newClass = new SchoolManagementRecord(
-            Guid.NewGuid(),
-            name,
-            NewClassDetail.Trim(),
-            teachers: [$"{CurrentTeacherName} · Giảng viên phụ trách"]);
-        _schoolRecords.Insert(0, newClass);
+        var schoolId = ApiServices.OrganizationId;
+        if (schoolId is null)
+        {
+            StatusMessage = "Không thể tạo lớp: thiếu organizationId của trường.";
+            return;
+        }
+        var response = await ApiServices.Shared.PostAsync<ClassResponse>(
+            $"schools/{schoolId}/classes",
+            new { name, description = NewClassDetail.Trim(), teacherId = (Guid?)null });
+        if (!response.Succeeded || response.Data is null)
+        {
+            StatusMessage = "Không thể tạo lớp: " + response.Message;
+            return;
+        }
+        Classes.Insert(0, new TeacherClass(
+            new SchoolManagementRecord(
+                response.Data.Id,
+                response.Data.Name,
+                response.Data.Description ?? string.Empty,
+                isActive: true)));
         NewClassName = string.Empty;
         NewClassDetail = string.Empty;
-        StatusMessage = $"Đã thêm lớp “{name}” vào bản xem trước.";
+        StatusMessage = $"Đã thêm lớp “{name}” qua API.";
     }
 
     private void OpenClassDetails(object? parameter)
@@ -183,7 +199,7 @@ public sealed class TeacherClassesViewModel : ViewModelBase
         StatusMessage = string.Empty;
     }
 
-    private void SaveEdit()
+    private async Task SaveEditAsync()
     {
         if (SelectedClass is null)
             return;
@@ -195,13 +211,27 @@ public sealed class TeacherClassesViewModel : ViewModelBase
             return;
         }
 
+        var schoolId = ApiServices.OrganizationId;
+        if (schoolId is null)
+        {
+            StatusMessage = "Không thể cập nhật lớp: thiếu organizationId của trường.";
+            return;
+        }
+        var response = await ApiServices.Shared.PatchAsync<ClassResponse>(
+            $"schools/{schoolId}/classes/{SelectedClass.SchoolRecord?.Id}",
+            new { name, description = EditDetail.Trim(), teacherId = (Guid?)null });
+        if (!response.Succeeded)
+        {
+            StatusMessage = "Không thể cập nhật lớp: " + response.Message;
+            return;
+        }
         SelectedClass.Name = name;
         SelectedClass.Detail = EditDetail.Trim();
         SelectedClass.ScheduleDays = EditScheduleDays.Trim();
         SelectedClass.ScheduleTime = EditScheduleTime.Trim();
         SelectedClass.Location = EditLocation.Trim();
         IsEditing = false;
-        StatusMessage = $"Đã lưu thay đổi lớp “{name}” trong bản xem trước.";
+        StatusMessage = $"Đã lưu thay đổi lớp “{name}” qua API.";
     }
 
     private void CancelEdit()
@@ -215,9 +245,7 @@ public sealed class TeacherClassesViewModel : ViewModelBase
     {
         if (SelectedClass is null)
             return;
-
-        SelectedClass.IsActive = !SelectedClass.IsActive;
-        StatusMessage = $"Đã cập nhật trạng thái lớp “{SelectedClass.Name}” trong bản xem trước.";
+        StatusMessage = "API lớp không có endpoint chuyển trạng thái hoạt động độc lập.";
     }
 
     private void DeleteClass()
@@ -225,17 +253,7 @@ public sealed class TeacherClassesViewModel : ViewModelBase
         if (SelectedClass is null)
             return;
 
-        var deleted = SelectedClass;
-        if (deleted.SchoolRecord is not null)
-            _schoolRecords.Remove(deleted.SchoolRecord);
-        else
-            Classes.Remove(deleted);
-        if (ReferenceEquals(SelectedClass, deleted))
-            SelectedClass = Classes.FirstOrDefault();
-        IsDetailsOpen = false;
-        OnPropertyChanged(nameof(HasClasses));
-        OnPropertyChanged(nameof(HasNoClasses));
-        StatusMessage = $"Đã xóa lớp “{deleted.Name}” khỏi bản xem trước.";
+        StatusMessage = "API lớp không hỗ trợ DELETE; lớp chưa bị thay đổi.";
     }
 
     private void LoadEditFields()
@@ -285,5 +303,41 @@ public sealed class TeacherClassesViewModel : ViewModelBase
 
     private void OnSchoolRecordChanged(object? sender, PropertyChangedEventArgs e) =>
         RefreshSchoolClasses();
+
+    public sealed record ClassPage(IReadOnlyList<ClassResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record ClassResponse(Guid Id, string Name, string? Description, Guid? TeacherId,
+        int StudentCount, string Status);
+
+    private async Task LoadAsync()
+    {
+        var schoolId = ApiServices.OrganizationId;
+        if (schoolId is null)
+        {
+            DataNotice = "Không thể tải lớp: thiếu organizationId của trường.";
+            OnPropertyChanged(nameof(DataNotice));
+            return;
+        }
+        var response = await ApiServices.Shared.GetAsync<ClassPage>(
+            $"schools/{schoolId}/classes?page=1&pageSize=50");
+        if (!response.Succeeded || response.Data is null)
+        {
+            DataNotice = "KHÔNG THỂ TẢI API: " + response.Message;
+            OnPropertyChanged(nameof(DataNotice));
+            return;
+        }
+        Classes.Clear();
+        foreach (var item in response.Data.Items)
+        {
+            Classes.Add(new TeacherClass(
+                new SchoolManagementRecord(
+                    item.Id,
+                    item.Name,
+                    item.Description ?? string.Empty,
+                    isActive: !string.Equals(item.Status, "Inactive", StringComparison.OrdinalIgnoreCase))));
+        }
+        SelectedClass = Classes.FirstOrDefault();
+        DataNotice = "DANH SÁCH LỚP TỪ API";
+        OnPropertyChanged(nameof(DataNotice));
+    }
 }
 

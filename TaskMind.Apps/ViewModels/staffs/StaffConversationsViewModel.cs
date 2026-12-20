@@ -3,31 +3,26 @@ using System.Collections.Specialized;
 using System.IO;
 using TaskMind.Apps.Models.Conversations;
 using TaskMind.Apps.Models.Staffs;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Staffs;
 
 public sealed class StaffConversationsViewModel : ViewModelBase
 {
-    private static readonly Guid CurrentStaffId = ConversationStore.StaffYenId;
-    private readonly ObservableCollection<Conversation> _companyConversations;
-    private readonly ConversationMessageViewCollection _selectedMessages;
-    private readonly HashSet<Conversation> _observedConversations = [];
+    private Guid _currentStaffId;
+    private ConversationMessageViewCollection _selectedMessages = new(Guid.Empty);
     private Conversation? _selectedConversation;
     private string _messageText = string.Empty;
     private bool _isMembersPanelOpen;
+    private string _dataNotice = "Đang tải hội thoại từ API...";
 
     public StaffConversationsViewModel()
     {
-        _companyConversations = ConversationStore.CompanyConversations;
         Conversations = [];
-        _selectedMessages = new ConversationMessageViewCollection(CurrentStaffId);
-        _companyConversations.CollectionChanged += OnCompanyConversationsChanged;
-        foreach (var conversation in _companyConversations)
-            ObserveConversation(conversation);
-        RefreshConversations();
-        SendMessageCommand = new RelayCommand(_ => SendMessage());
+        SendMessageCommand = new RelayCommand(_ => _ = SendMessageAsync());
         ToggleMembersPanelCommand = new RelayCommand(_ => IsMembersPanelOpen = !IsMembersPanelOpen);
+        _ = LoadAsync();
     }
 
     public ObservableCollection<Conversation> Conversations { get; }
@@ -80,55 +75,55 @@ public sealed class StaffConversationsViewModel : ViewModelBase
     public int SelectedMemberCount => SelectedConversation?.Members.Count ?? 0;
     public RelayCommand SendMessageCommand { get; }
     public RelayCommand ToggleMembersPanelCommand { get; }
-    public string DataNotice => "HỘI THOẠI DÙNG CHUNG VỚI DOANH NGHIỆP · BẢN XEM TRƯỚC";
-
-    private void OnCompanyConversationsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    public string DataNotice
     {
-        if (e.OldItems is not null)
-            foreach (Conversation conversation in e.OldItems)
-                StopObservingConversation(conversation);
-        if (e.NewItems is not null)
-            foreach (Conversation conversation in e.NewItems)
-                ObserveConversation(conversation);
-
-        RefreshConversations();
+        get => _dataNotice;
+        private set => SetProperty(ref _dataNotice, value);
     }
 
-    private void ObserveConversation(Conversation conversation)
+    private async Task LoadAsync()
     {
-        if (_observedConversations.Add(conversation))
-            conversation.Members.CollectionChanged += OnConversationMembersChanged;
-    }
-
-    private void StopObservingConversation(Conversation conversation)
-    {
-        if (_observedConversations.Remove(conversation))
-            conversation.Members.CollectionChanged -= OnConversationMembersChanged;
-    }
-
-    private void OnConversationMembersChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
-        RefreshConversations();
-
-    private void RefreshConversations()
-    {
-        var relevant = _companyConversations
-            .Where(conversation => conversation.Members.Any(member => member.Id == CurrentStaffId))
-            .ToArray();
-
-        for (var index = 0; index < relevant.Length; index++)
+        try
         {
-            var currentIndex = Conversations.IndexOf(relevant[index]);
-            if (currentIndex < 0)
-                Conversations.Insert(index, relevant[index]);
-            else if (currentIndex != index)
-                Conversations.Move(currentIndex, index);
-        }
+            var profile = await ApiServices.Shared.GetAsync<ProfileResponse>("me/profile");
+            if (profile.Succeeded && profile.Data is not null)
+            {
+                _currentStaffId = profile.Data.UserId;
+                _selectedMessages = new ConversationMessageViewCollection(_currentStaffId);
+                OnPropertyChanged(nameof(SelectedMessages));
+            }
 
-        while (Conversations.Count > relevant.Length)
-            Conversations.RemoveAt(Conversations.Count - 1);
+            var response = await ApiServices.Shared.GetAsync<ConversationPage>("conversations?page=1&pageSize=30");
+            if (!response.Succeeded || response.Data is null)
+            {
+                DataNotice = response.Message;
+                return;
+            }
 
-        if (SelectedConversation is null || !Conversations.Contains(SelectedConversation))
+            Conversations.Clear();
+            foreach (var item in response.Data.Items)
+            {
+                Conversations.Add(new Conversation(
+                    item.Id,
+                    item.Title,
+                    "Hội thoại",
+                    [],
+                    item.Participants.Select(participant => new ConversationMember(
+                        participant.UserId, participant.DisplayName, participant.Role))));
+            }
             SelectedConversation = Conversations.FirstOrDefault();
+            if (SelectedConversation is not null)
+                await LoadMessagesAsync(SelectedConversation);
+            DataNotice = "Hội thoại được tải từ API; API chỉ trả tên tổng quát và thông tin thành viên giới hạn.";
+        }
+        catch (HttpRequestException exception)
+        {
+            DataNotice = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            DataNotice = "Yêu cầu tải hội thoại đã hết thời gian chờ.";
+        }
     }
 
     private void OnSelectedMessagesChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -140,7 +135,37 @@ public sealed class StaffConversationsViewModel : ViewModelBase
     private void OnSelectedMembersChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
         OnPropertyChanged(nameof(SelectedMemberCount));
 
-    private void SendMessage()
+    private async Task LoadMessagesAsync(Conversation conversation)
+    {
+        try
+        {
+            var response = await ApiServices.Shared.GetAsync<MessagePage>(
+                $"conversations/{conversation.Id:D}/messages?page=1&pageSize=100");
+            if (!response.Succeeded || response.Data is null)
+            {
+                DataNotice = response.Message;
+                return;
+            }
+
+            conversation.Messages.Clear();
+            foreach (var message in response.Data.Items)
+            {
+                var sender = conversation.Members.FirstOrDefault(member => member.Id == message.SenderId)?.Name ?? "Thành viên";
+                conversation.AddMessage(new(
+                    message.SenderId, sender, message.Content, message.SentAt.LocalDateTime.ToString("HH:mm")));
+            }
+        }
+        catch (HttpRequestException exception)
+        {
+            DataNotice = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            DataNotice = "Yêu cầu tải tin nhắn đã hết thời gian chờ.";
+        }
+    }
+
+    private async Task SendMessageAsync()
     {
         if (SelectedConversation is not { } conversation)
             return;
@@ -149,9 +174,41 @@ public sealed class StaffConversationsViewModel : ViewModelBase
         if (content.Length == 0)
             return;
 
-        conversation.AddMessage(new ConversationMessage(
-            CurrentStaffId, "Nguyễn Hoàng Yến", content, DateTime.Now.ToString("HH:mm")));
-        MessageText = string.Empty;
+        try
+        {
+            var response = await ApiServices.Shared.PostAsync<MessageResponse>(
+                $"conversations/{conversation.Id:D}/messages",
+                new { content });
+            if (!response.Succeeded || response.Data is null)
+            {
+                DataNotice = response.Message;
+                return;
+            }
+
+            conversation.AddMessage(new(
+                _currentStaffId, "Bạn", response.Data.Content, response.Data.SentAt.LocalDateTime.ToString("HH:mm")));
+            MessageText = string.Empty;
+            DataNotice = response.Message;
+        }
+        catch (HttpRequestException exception)
+        {
+            DataNotice = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            DataNotice = "Yêu cầu gửi tin nhắn đã hết thời gian chờ.";
+        }
     }
+
+    public sealed record ProfileResponse(Guid UserId);
+    public sealed record ConversationPage(
+        IReadOnlyList<ConversationResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record ConversationResponse(
+        Guid Id, string Title, IReadOnlyList<ParticipantResponse> Participants, DateTimeOffset? LastMessageAt);
+    public sealed record ParticipantResponse(Guid UserId, string DisplayName, string Role);
+    public sealed record MessagePage(
+        IReadOnlyList<MessageResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record MessageResponse(
+        Guid Id, Guid ConversationId, Guid SenderId, string Content, DateTimeOffset SentAt, bool IsWithdrawn);
 }
 

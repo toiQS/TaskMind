@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using TaskMind.Apps.Models.Companies;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Companies;
@@ -16,6 +17,8 @@ public sealed class CompanyFinancialsViewModel : ViewModelBase
     private string _dialogMessage = string.Empty;
     private string _statusMessage = string.Empty;
     private bool _isCreateDialogOpen;
+    private readonly Guid? _companyId = CompanyApiContext.CompanyId;
+    private string _dataNotice = "Đang tải dữ liệu từ API...";
 
     public CompanyFinancialsViewModel(
         Guid currentUserId,
@@ -28,17 +31,12 @@ public sealed class CompanyFinancialsViewModel : ViewModelBase
             throw new UnauthorizedAccessException("Bạn chưa được cấp quyền xem doanh thu và chi.");
 
         FinancePermissions = financePermissions;
-        Entries =
-        [
-            new(Guid.NewGuid(), "Doanh thu", "Hợp đồng", "Thanh toán giai đoạn 1 · GreenTech", 45_000_000m, "01/12/2026"),
-            new(Guid.NewGuid(), "Chi", "Nhân sự", "Chi phí nhân sự tháng 12", 28_000_000m, "02/12/2026"),
-            new(Guid.NewGuid(), "Doanh thu", "Dịch vụ", "Phí triển khai nền tảng học tập", 32_500_000m, "02/12/2026"),
-            new(Guid.NewGuid(), "Chi", "Vận hành", "Chi phí máy chủ và dịch vụ đám mây", 6_800_000m, "03/12/2026")
-        ];
+        Entries = [];
         EntryTypes = ["Doanh thu", "Chi"];
-        AddEntryCommand = new RelayCommand(_ => AddEntry());
+        AddEntryCommand = new AsyncRelayCommand(AddEntryAsync);
         OpenCreateDialogCommand = new RelayCommand(_ => OpenCreateDialog());
         CloseCreateDialogCommand = new RelayCommand(_ => IsCreateDialogOpen = false);
+        _ = LoadAsync();
     }
 
     public ObservableCollection<CompanyFinancialEntry> Entries { get; }
@@ -53,7 +51,11 @@ public sealed class CompanyFinancialsViewModel : ViewModelBase
     public bool IsInitialAdmin => _isInitialAdmin;
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
     public bool IsAnyDialogOpen => IsCreateDialogOpen;
-    public string DataNotice => "DỮ LIỆU MINH HỌA · CHƯA KẾT NỐI API";
+    public string DataNotice
+    {
+        get => _dataNotice;
+        private set => SetProperty(ref _dataNotice, value);
+    }
 
     public string EntryType
     {
@@ -111,7 +113,7 @@ public sealed class CompanyFinancialsViewModel : ViewModelBase
         }
     }
 
-    public RelayCommand AddEntryCommand { get; }
+    public AsyncRelayCommand AddEntryCommand { get; }
     public RelayCommand OpenCreateDialogCommand { get; }
     public RelayCommand CloseCreateDialogCommand { get; }
 
@@ -126,7 +128,33 @@ public sealed class CompanyFinancialsViewModel : ViewModelBase
         IsCreateDialogOpen = true;
     }
 
-    private void AddEntry()
+    private async Task LoadAsync()
+    {
+        if (_companyId is not { } companyId)
+        {
+            DataNotice = "Không tìm thấy mã công ty trong phiên đăng nhập.";
+            return;
+        }
+
+        try
+        {
+            var from = new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1);
+            var to = DateOnly.FromDateTime(DateTime.Today);
+            var result = await CompanyApiContext.GetRequiredAsync<FinancialReportResponse>(
+                $"companies/{companyId:D}/financials?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}");
+            Entries.Clear();
+            foreach (var row in result.Rows)
+                Entries.Add(ToEntry(row));
+            NotifyTotalsChanged();
+            DataNotice = "DỮ LIỆU TỪ API";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            DataNotice = exception.Message;
+        }
+    }
+
+    private async Task AddEntryAsync()
     {
         if (!EntryTypes.Contains(EntryType))
         {
@@ -156,23 +184,57 @@ public sealed class CompanyFinancialsViewModel : ViewModelBase
             return;
         }
 
-        var entry = new CompanyFinancialEntry(
-            Guid.NewGuid(),
-            EntryType,
-            EntryCategory.Trim(),
-            EntryDescription.Trim(),
-            amount,
-            EntryDate);
-        Entries.Insert(0, entry);
+        if (_companyId is not { } companyId)
+        {
+            DialogMessage = "Không tìm thấy mã công ty trong phiên đăng nhập.";
+            return;
+        }
+
+        try
+        {
+            var occurredAt = DateTime.ParseExact(
+                EntryDate, "dd/MM/yyyy", CultureInfo.GetCultureInfo("vi-VN"),
+                DateTimeStyles.None);
+            var row = await CompanyApiContext.PostRequiredAsync<FinancialReportRow>(
+                $"companies/{companyId:D}/financials",
+                new
+                {
+                    EntryType = EntryType == "Doanh thu" ? 0 : 1,
+                    Category = EntryCategory.Trim(),
+                    Description = EntryDescription.Trim(),
+                    Amount = amount,
+                    Currency = "VND",
+                    OccurredAtUtc = new DateTimeOffset(occurredAt, TimeZoneInfo.Local.GetUtcOffset(occurredAt))
+                });
+            var entry = ToEntry(row);
+            Entries.Insert(0, entry);
+            NotifyTotalsChanged();
+            StatusMessage = $"Đã thêm khoản {entry.Type.ToLowerInvariant()} “{entry.Description}”.";
+            DataNotice = "DỮ LIỆU TỪ API";
+            IsCreateDialogOpen = false;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            DialogMessage = exception.Message;
+        }
+    }
+
+    private static CompanyFinancialEntry ToEntry(FinancialReportRow row) =>
+        new(Guid.NewGuid(), row.Amount < 0 ? "Chi" : "Doanh thu", row.Category, row.Label,
+            Math.Abs(row.Amount), row.Date.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("vi-VN")));
+
+    private void NotifyTotalsChanged()
+    {
         OnPropertyChanged(nameof(TotalIncome));
         OnPropertyChanged(nameof(TotalExpenses));
         OnPropertyChanged(nameof(NetBalance));
         OnPropertyChanged(nameof(TotalIncomeLabel));
         OnPropertyChanged(nameof(TotalExpensesLabel));
         OnPropertyChanged(nameof(NetBalanceLabel));
-        StatusMessage = $"Đã thêm khoản {entry.Type.ToLowerInvariant()} “{entry.Description}” trong bản xem trước.";
-        IsCreateDialogOpen = false;
     }
+
+    private sealed record FinancialReportResponse(string Title, DateOnly From, DateOnly To, decimal? Total, IReadOnlyList<FinancialReportRow> Rows);
+    private sealed record FinancialReportRow(string Label, string Category, decimal Amount, DateOnly Date);
 
     private static string FormatAmount(decimal amount) =>
         $"{amount.ToString("N0", CultureInfo.GetCultureInfo("vi-VN"))} VNĐ";

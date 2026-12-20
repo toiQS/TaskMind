@@ -7,15 +7,9 @@ public sealed class AdminRecruitmentModerationViewModel : AdminWorkflowViewModel
     public AdminRecruitmentModerationViewModel() : base(
         "Kiểm duyệt tuyển dụng",
         "Hủy tin tuyển dụng vi phạm; ghi lý do và thông báo cho công ty theo nghiệp vụ.",
-        [
-            new(Guid.NewGuid(), "Kỹ sư phần mềm", "Công ty Sao Mai · Open",
-                "Tin tuyển dụng bị báo cáo và đang chờ Admin hệ thống rà soát.",
-                "Open", "45 phút trước", ["Hủy tin vi phạm"]),
-            new(Guid.NewGuid(), "Thực tập sinh dữ liệu", "Công ty Ánh Dương · Open",
-                "Có nội dung cần kiểm tra trước khi tiếp tục hiển thị.",
-                "Open", "Hôm nay", ["Hủy tin vi phạm"])
-        ])
+        Array.Empty<AdminWorkflowItem>())
     {
+        SetDataNotice("API có GET /job-postings cho tin đang mở và POST /admin/job-postings/{id}/cancel, nhưng không có danh sách/hàng đợi tin được báo cáo dành cho Admin. Không hiển thị tin công khai như hàng đợi kiểm duyệt.");
     }
 
     protected override AdminWorkflowItem ApplyWorkflowAction(
@@ -23,17 +17,20 @@ public sealed class AdminRecruitmentModerationViewModel : AdminWorkflowViewModel
         string action,
         string reason,
         string supplement)
-    {
-        if (action != "Hủy tin vi phạm" || item.Status != "Open")
-            throw new ArgumentOutOfRangeException(nameof(action), action,
-                "Chỉ tin tuyển dụng đang mở mới có thể bị Admin hủy.");
+        => throw new InvalidOperationException("Thao tác tuyển dụng phải được lưu qua API.");
 
-        return item with
-        {
-            Status = "Cancelled",
-            Description = "Tin đã bị hủy trong bản xem trước; công ty sẽ được thông báo.",
-            AvailableActions = Array.Empty<string>(),
-            LastActionReason = reason
-        };
+    protected override async Task<AdminWorkflowItem> ApplyWorkflowActionAsync(
+        AdminWorkflowItem item, string action, string reason, string supplement)
+    {
+        if (action != "Hủy tin vi phạm")
+            throw new InvalidOperationException("Thao tác tuyển dụng không được hỗ trợ.");
+        await AdminApiSupport.PostDataAsync<AdminApiSupport.OperationResult>(
+            $"admin/job-postings/{item.Id}/cancel",
+            new { Decision = "Cancel", Reason = reason });
+        return item with { Status = "Cancelled", AvailableActions = Array.Empty<string>(), LastActionReason = reason };
     }
+
+    protected override Task RefreshItemsAfterActionAsync() => LoadJobsAsync();
+
+    private Task LoadJobsAsync() => Task.CompletedTask;
 }

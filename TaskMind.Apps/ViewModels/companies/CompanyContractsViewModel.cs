@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using TaskMind.Apps.Models.Companies;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Companies;
@@ -18,15 +19,16 @@ public sealed class CompanyContractsViewModel : CompanyManagementViewModel
     private string _newContractPaymentTerms = string.Empty;
     private string _newContractContent = string.Empty;
     private string? _createdContractFilePath;
+    private readonly Guid? _companyId = CompanyApiContext.CompanyId;
 
     private static readonly CompanyManagementAction Activate =
         new("Activate", "Kích hoạt", "Kích hoạt hợp đồng này?", false);
     private static readonly CompanyManagementAction Complete =
         new("Complete", "Hoàn thành", "Xác nhận hoàn thành hợp đồng này?", false);
     private static readonly CompanyManagementAction Dispute =
-        new("Dispute", "Mở tranh chấp", "Mở tranh chấp cho hợp đồng này?", true);
+        new("Dispute", "Mở tranh chấp", "Mở tranh chấp cho hợp đồng này?", false);
     private static readonly CompanyManagementAction Cancel =
-        new("Cancel", "Hủy hợp đồng", "Hủy hợp đồng này?", true);
+        new("Cancel", "Hủy hợp đồng", "Hủy hợp đồng này?", false);
 
     public CompanyContractsViewModel(
         Guid currentUserId,
@@ -123,14 +125,16 @@ public sealed class CompanyContractsViewModel : CompanyManagementViewModel
                 """,
                 [])
         ],
-        canCreateNew: currentUserId == CompanyInformationViewModel.DemoInitialAdminUserId ||
-                      authorizedContractCreatorUserIds.Contains(currentUserId))
+        canCreateNew: currentUserId != Guid.Empty)
     {
         ArgumentNullException.ThrowIfNull(authorizedContractCreatorUserIds);
         ArgumentNullException.ThrowIfNull(contractPermissions);
         _currentUserId = currentUserId;
         _authorizedContractCreatorUserIds = authorizedContractCreatorUserIds;
         ContractPermissions = contractPermissions;
+        ReplaceRecords([]);
+        DataNotice = "Đang tải hợp đồng từ API...";
+        _ = LoadAsync();
     }
 
     public override bool IsContractManagement => true;
@@ -190,6 +194,123 @@ public sealed class CompanyContractsViewModel : CompanyManagementViewModel
             _ => throw new InvalidOperationException("Không thể thực hiện thao tác với hợp đồng này.")
         };
     }
+
+    protected override async Task<CompanyManagementRecord> ApplyActionAsync(
+        CompanyManagementRecord record, CompanyManagementAction action, string reason)
+    {
+        if (_companyId is not { } companyId)
+            throw new ApiServices.ApiException("Không tìm thấy mã công ty trong phiên đăng nhập.");
+
+        var decision = action.Key switch
+        {
+            "Activate" => "accept",
+            "Complete" => "complete",
+            "Dispute" => "dispute",
+            "Cancel" => "cancel",
+            _ => throw new InvalidOperationException("Thao tác hợp đồng không được hỗ trợ.")
+        };
+        var response = await CompanyApiContext.PostRequiredAsync<ContractResponse>(
+            $"companies/{companyId:D}/contracts/{record.Id:D}/decisions",
+            new { Decision = decision, Note = reason });
+        return record with
+        {
+            Status = ToStatusLabel(response.Status),
+            Actions = ActionsForStatus(response.Status)
+        };
+    }
+
+    protected override async Task<CompanyManagementRecord> PersistCreatedRecordAsync(CompanyManagementRecord record)
+    {
+        if (_companyId is not { } companyId)
+            throw new ApiServices.ApiException("Không tìm thấy mã công ty trong phiên đăng nhập.");
+
+        TryParseContractValue(NewContractValue, out var value);
+        ParseContractPeriod(NewContractPeriod, out var startsOn, out var endsOn);
+        var response = await CompanyApiContext.PostRequiredAsync<ContractResponse>(
+            $"companies/{companyId:D}/contracts",
+            new
+            {
+                Title = record.Title,
+                Terms = record.ElectronicContent ?? NewContractContent.Trim(),
+                Amount = value,
+                StartsOn = startsOn,
+                EndsOn = endsOn
+            });
+        return record with
+        {
+            Id = response.Id,
+            Title = response.Title,
+            Status = ToStatusLabel(response.Status),
+            Actions = ActionsForStatus(response.Status)
+        };
+    }
+
+    private async Task LoadAsync()
+    {
+        if (_companyId is not { } companyId)
+        {
+            DataNotice = "Không tìm thấy mã công ty trong phiên đăng nhập.";
+            return;
+        }
+
+        try
+        {
+            var page = await CompanyApiContext.GetRequiredAsync<CompanyApiContext.Page<ContractResponse>>(
+                $"companies/{companyId:D}/contracts?page=1&pageSize=100");
+            ReplaceRecords(page.Items.Select(ToRecord));
+            DataNotice = "DỮ LIỆU TỪ API · Nội dung điều khoản không được trả về; ghi chú quyết định không được lưu.";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            ReplaceRecords([]);
+            DataNotice = exception.Message;
+        }
+    }
+
+    private static CompanyManagementRecord ToRecord(ContractResponse item)
+    {
+        var details = new List<CompanyManagementDetail>();
+        if (item.Amount.HasValue)
+            details.Add(new("Giá trị", $"{item.Amount.Value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN"))} VND"));
+        if (item.StartsOn.HasValue || item.EndsOn.HasValue)
+            details.Add(new("Thời hạn", $"{item.StartsOn:dd/MM/yyyy} - {item.EndsOn:dd/MM/yyyy}"));
+        return CreateContract(item.Id, item.Title, string.Empty, ToStatusLabel(item.Status),
+            string.Empty, details, string.Empty, ActionsForStatus(item.Status));
+    }
+
+    private static string ToStatusLabel(string status) => status.ToLowerInvariant() switch
+    {
+        "active" or "inprogress" => "Đang thực hiện",
+        "completed" => "Đã hoàn thành",
+        "disputed" => "Đang tranh chấp",
+        "cancelled" or "canceled" => "Đã hủy",
+        _ => "Đang thương lượng"
+    };
+
+    private static IReadOnlyList<CompanyManagementAction> ActionsForStatus(string status) =>
+        status.ToLowerInvariant() switch
+        {
+            "negotiating" => [Activate, Dispute, Cancel],
+            "active" or "inprogress" => [Complete, Dispute, Cancel],
+            _ => []
+        };
+
+    private static void ParseContractPeriod(string value, out DateOnly? startsOn, out DateOnly? endsOn)
+    {
+        startsOn = null;
+        endsOn = null;
+        var parts = value.Split('-', StringSplitOptions.TrimEntries);
+        if (parts.Length != 2)
+            return;
+        if (DateOnly.TryParseExact(parts[0], "dd/MM/yyyy", CultureInfo.GetCultureInfo("vi-VN"), DateTimeStyles.None, out var start) &&
+            DateOnly.TryParseExact(parts[1], "dd/MM/yyyy", CultureInfo.GetCultureInfo("vi-VN"), DateTimeStyles.None, out var end))
+        {
+            startsOn = start;
+            endsOn = end;
+        }
+    }
+
+    private sealed record ContractResponse(Guid Id, string Title, string Status, DateOnly? StartsOn, DateOnly? EndsOn, decimal? Amount);
 
     protected override void ResetNewRecordFields()
     {

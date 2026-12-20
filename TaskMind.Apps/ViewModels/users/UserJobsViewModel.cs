@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Windows.Data;
 using System.Windows.Input;
 using TaskMind.Apps.Models.Users;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Users;
@@ -17,37 +18,46 @@ public sealed class UserJobsViewModel : ViewModelBase
     private string _experienceLevel = "Tất cả kinh nghiệm";
     private UserJob? _selectedJob;
     private ICollectionView _jobsView = null!;
+    private readonly Dictionary<UserJob, Guid> _jobIds = new(ReferenceEqualityComparer.Instance);
+    private string _dataNotice = "Đang tải tin tuyển dụng từ API...";
+    private string _resumeReference = string.Empty;
+    private string _coverLetter = string.Empty;
 
     public UserJobsViewModel()
     {
-        Jobs =
-        [
-            new("Junior .NET Developer", "GreenTech", "TP. Hồ Chí Minh", "Toàn thời gian", "Công nghệ thông tin", "1–2 năm",
-                "Phát triển API, ứng dụng nội bộ và tích hợp hệ thống.", "C# .NET; SQL; 1 năm kinh nghiệm",
-                "hr.greentech@taskmind.vn", "12/12/2026"),
-            new("Thực tập sinh UI/UX", "TaskMind Studio", "Từ xa", "Thực tập", "Thiết kế", "Chưa yêu cầu",
-                "Thiết kế wireframe, prototype và kiểm tra trải nghiệm người dùng.", "Figma; tư duy giao diện",
-                "hr@taskmindstudio.vn", "18/12/2026"),
-            new("Data Analyst Intern", "Công ty Dữ liệu Việt", "Hà Nội", "Thực tập", "Phân tích dữ liệu", "Dưới 1 năm",
-                "Làm sạch dữ liệu và xây dựng báo cáo phân tích.", "SQL; Excel; thống kê cơ bản",
-                "career@datalab.vn", "22/12/2026")
-        ];
+        Jobs = [];
         _selectedJob = Jobs.FirstOrDefault();
         _jobsView = CollectionViewSource.GetDefaultView(Jobs);
         _jobsView.Filter = FilterJobs;
-        ApplyCommand = new RelayCommand(_ => ApplyStatus = $"Đã ghi nhận ứng tuyển tại {_selectedJob?.Company}.",
+        ApplyCommand = new RelayCommand(_ => _ = ApplyAsync(),
             _ => _selectedJob is not null);
         OpenConversationCommand = new RelayCommand(_ =>
-            ConversationStatus = $"Đã mở kênh liên hệ với {_selectedJob?.Company}.",
+            ConversationStatus = "API chưa có endpoint tìm/liên hệ tài khoản tuyển dụng của tin này.",
             _ => _selectedJob is not null);
         JobSelectedCommand = new RelayCommand(job =>
         {
             if (job is UserJob selected)
                 SelectedJob = selected;
         });
+        _ = LoadAsync();
     }
 
     public ObservableCollection<UserJob> Jobs { get; }
+    public string DataNotice
+    {
+        get => _dataNotice;
+        private set => SetProperty(ref _dataNotice, value);
+    }
+    public string ResumeReference
+    {
+        get => _resumeReference;
+        set => SetProperty(ref _resumeReference, value);
+    }
+    public string CoverLetter
+    {
+        get => _coverLetter;
+        set => SetProperty(ref _coverLetter, value);
+    }
     public ICollectionView JobsView => _jobsView;
     public RelayCommand ApplyCommand { get; }
     public RelayCommand OpenConversationCommand { get; }
@@ -128,14 +138,93 @@ public sealed class UserJobsViewModel : ViewModelBase
         set => SetProperty(ref _conversationStatus, value);
     }
 
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var response = await ApiServices.Shared.GetAsync<JobPage>("job-postings?page=1&pageSize=50");
+            if (!response.Succeeded || response.Data is null)
+            {
+                DataNotice = response.Message;
+                return;
+            }
+
+            Jobs.Clear();
+            _jobIds.Clear();
+            foreach (var posting in response.Data.Items)
+            {
+                var job = new UserJob(
+                    posting.Title,
+                    posting.CompanyName,
+                    posting.Location,
+                    posting.EmploymentType,
+                    "",
+                    "",
+                    posting.Description,
+                    posting.Requirements,
+                    "",
+                    "");
+                Jobs.Add(job);
+                _jobIds[job] = posting.Id;
+            }
+            SelectedJob = Jobs.FirstOrDefault();
+            DataNotice = "Danh sách việc làm được tải từ API. Ngành nghề, kinh nghiệm, liên hệ và hạn nộp không có trong DTO.";
+        }
+        catch (HttpRequestException exception)
+        {
+            DataNotice = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            DataNotice = "Yêu cầu tải việc làm đã hết thời gian chờ.";
+        }
+    }
+
+    private async Task ApplyAsync()
+    {
+        if (SelectedJob is not { } job || !_jobIds.TryGetValue(job, out var jobId))
+            return;
+        if (string.IsNullOrWhiteSpace(ResumeReference))
+        {
+            ApplyStatus = "API yêu cầu ResumeReference để ứng tuyển; màn hình chưa cung cấp hồ sơ ứng tuyển.";
+            return;
+        }
+
+        try
+        {
+            var response = await ApiServices.Shared.PostAsync<JobApplicationResponse>(
+                $"job-postings/{jobId:D}/applications",
+                new { resumeReference = ResumeReference.Trim(), coverLetter = CoverLetter });
+            ApplyStatus = response.Succeeded
+                ? $"Đã gửi hồ sơ ứng tuyển tại {job.Company}."
+                : response.Message;
+        }
+        catch (HttpRequestException exception)
+        {
+            ApplyStatus = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            ApplyStatus = "Yêu cầu ứng tuyển đã hết thời gian chờ.";
+        }
+    }
+
+    public sealed record JobPage(IReadOnlyList<JobResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record JobResponse(
+        Guid Id, string Title, string CompanyName, string Location, string EmploymentType,
+        string Status, string Position, string WorkingTime, decimal? SalaryMin, decimal? SalaryMax,
+        string Benefits, string Description, string Requirements);
+    public sealed record JobApplicationResponse(
+        Guid Id, Guid JobId, string ApplicantName, string Status, DateTimeOffset AppliedAt);
+
     private bool FilterJobs(object item)
     {
         if (item is not UserJob job)
             return false;
         return (JobType == "Tất cả hình thức" || job.JobType == JobType)
             && (Location == "Tất cả địa điểm" || job.Location == Location)
-            && (SelectedIndustry == "Tất cả ngành nghề" || job.Industry == SelectedIndustry)
-            && (ExperienceLevel == "Tất cả kinh nghiệm" || job.ExperienceLevel == ExperienceLevel)
+            && (SelectedIndustry == "Tất cả ngành nghề" || string.IsNullOrEmpty(job.Industry) || job.Industry == SelectedIndustry)
+            && (ExperienceLevel == "Tất cả kinh nghiệm" || string.IsNullOrEmpty(job.ExperienceLevel) || job.ExperienceLevel == ExperienceLevel)
             && (string.IsNullOrWhiteSpace(SearchText)
                 || job.Title.Contains(SearchText, StringComparison.OrdinalIgnoreCase)
                 || job.Company.Contains(SearchText, StringComparison.OrdinalIgnoreCase)

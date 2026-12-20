@@ -46,26 +46,38 @@ public abstract class RoleDashboardViewModel : ViewModelBase
 
     public async Task LoadDashboardAsync(string role)
     {
-        var response = await ApiServices.Shared.GetAsync<DashboardResponse>("dashboards/" + Uri.EscapeDataString(role));
-        if (!response.Succeeded || response.Data is null)
+        try
         {
-            DataNotice = response.Message;
-            return;
+            var response = await ApiServices.Shared.GetAsync<DashboardResponse>(
+                "dashboards/" + Uri.EscapeDataString(role));
+            if (!response.Succeeded || response.Data is null)
+            {
+                DataNotice = response.Message;
+                return;
+            }
+
+            Metrics.Clear();
+            foreach (var metric in response.Data.Metrics)
+                Metrics.Add(new DashboardMetric(metric.Label, metric.Value, metric.Trend, ""));
+
+            Activities.Clear();
+            foreach (var activity in response.Data.Activities)
+                Activities.Add(new DashboardActivity(activity.Title, activity.Description, "", activity.OccurredAt.ToString("g")));
+
+            Shortcuts.Clear();
+            foreach (var shortcut in response.Data.Shortcuts)
+                Shortcuts.Add(new DashboardShortcut(shortcut.Label, shortcut.Route, "→"));
+
+            DataNotice = "DỮ LIỆU TỪ API";
         }
-
-        Metrics.Clear();
-        foreach (var metric in response.Data.Metrics)
-            Metrics.Add(new DashboardMetric(metric.Label, metric.Value, metric.Trend, ""));
-
-        Activities.Clear();
-        foreach (var activity in response.Data.Activities)
-            Activities.Add(new DashboardActivity(activity.Title, activity.Description, "", activity.OccurredAt.ToString("g")));
-
-        Shortcuts.Clear();
-        foreach (var shortcut in response.Data.Shortcuts)
-            Shortcuts.Add(new DashboardShortcut(shortcut.Label, shortcut.Route, "→"));
-
-        DataNotice = "DỮ LIỆU TỪ API";
+        catch (HttpRequestException exception)
+        {
+            DataNotice = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            DataNotice = "Yêu cầu tải bảng điều khiển đã hết thời gian chờ.";
+        }
     }
 
     public sealed record DashboardResponse(

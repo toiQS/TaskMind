@@ -2,6 +2,7 @@ using System.IO;
 using System.Net.Http;
 using System.Collections.ObjectModel;
 using TaskMind.Apps.Models.Users;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Users;
@@ -18,6 +19,8 @@ public sealed class UserProjectsViewModel : ViewModelBase
     private Guid? _editingProjectId;
     private bool _isDialogOpen;
     private bool _showDeletedProjects;
+    private readonly HashSet<Guid> _apiProjectIds = [];
+    private string _dataNotice = "Đang tải dự án từ API...";
 
     public UserProjectsViewModel()
     {
@@ -34,6 +37,7 @@ public sealed class UserProjectsViewModel : ViewModelBase
         RestoreProjectCommand = new RelayCommand(RestoreProject);
         OpenProjectDetailsCommand = new RelayCommand(OpenProjectDetails);
         RefreshVisibleProjects();
+        _ = LoadApiProjectsAsync();
     }
 
     public ObservableCollection<UserPersonalProject> VisibleProjects { get; }
@@ -45,6 +49,11 @@ public sealed class UserProjectsViewModel : ViewModelBase
     public RelayCommand SoftDeleteProjectCommand { get; }
     public RelayCommand RestoreProjectCommand { get; }
     public RelayCommand OpenProjectDetailsCommand { get; }
+    public string DataNotice
+    {
+        get => _dataNotice;
+        private set => SetProperty(ref _dataNotice, value);
+    }
 
     public event Action<UserPersonalProject>? ProjectDetailsRequested;
 
@@ -190,6 +199,38 @@ public sealed class UserProjectsViewModel : ViewModelBase
             if (existingProject is null || existingProject.IsDeleted)
                 throw new InvalidOperationException($"Không tìm thấy dự án {projectId} cần chỉnh sửa.");
 
+            if (_apiProjectIds.Contains(projectId))
+            {
+                try
+                {
+                    var update = await ApiServices.Shared.PatchAsync<ProjectResponse>(
+                        $"projects/{projectId:D}",
+                        new { name = title, description = EditedDescription.Trim(), visibility = "OpenSource", courseId = (Guid?)null });
+                    if (!update.Succeeded || update.Data is null)
+                    {
+                        StatusMessage = update.Message;
+                        return;
+                    }
+
+                    var statusResponse = await UpdateApiStatusAsync(projectId, existingProject.Status, SelectedStatus);
+                    if (!statusResponse.Succeeded)
+                    {
+                        StatusMessage = statusResponse.Message;
+                        return;
+                    }
+                }
+                catch (HttpRequestException exception)
+                {
+                    StatusMessage = exception.Message;
+                    return;
+                }
+                catch (TaskCanceledException)
+                {
+                    StatusMessage = "Yêu cầu cập nhật dự án đã hết thời gian chờ.";
+                    return;
+                }
+            }
+
             var updatedProject = existingProject with
             {
                 Title = title,
@@ -205,15 +246,49 @@ public sealed class UserProjectsViewModel : ViewModelBase
         }
         else
         {
+            ApiServices.ApiEnvelope<ProjectResponse> response;
+            try
+            {
+                response = await ApiServices.Shared.PostAsync<ProjectResponse>(
+                    "projects",
+                    new { name = title, description = EditedDescription.Trim(), visibility = "OpenSource", courseId = (Guid?)null });
+            }
+            catch (HttpRequestException exception)
+            {
+                StatusMessage = exception.Message;
+                return;
+            }
+            catch (TaskCanceledException)
+            {
+                StatusMessage = "Yêu cầu tạo dự án đã hết thời gian chờ.";
+                return;
+            }
+            if (!response.Succeeded || response.Data is null)
+            {
+                StatusMessage = response.Message;
+                return;
+            }
+
             var newProject = new UserPersonalProject(
-                Guid.NewGuid(),
+                response.Data.Id,
                 title,
                 EditedDescription.Trim(),
-                SelectedStatus,
+                MapStatus(response.Data.Status),
                 now,
                 now);
+            if (MapApiStatus(SelectedStatus) != MapApiStatus(newProject.Status))
+            {
+                var statusResponse = await UpdateApiStatusAsync(
+                    newProject.Id, newProject.Status, SelectedStatus);
+                if (statusResponse.Succeeded)
+                    newProject = newProject with { Status = SelectedStatus };
+                else
+                    successMessage = $"{response.Message} {statusResponse.Message}";
+            }
+            _apiProjectIds.Add(newProject.Id);
             updatedProjects = [.. _projects, newProject];
             projectIdForConversation = newProject.Id;
+            successMessage = response.Message;
         }
 
         SaveProjects(updatedProjects);
@@ -309,4 +384,109 @@ public sealed class UserProjectsViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasProjects));
         OnPropertyChanged(nameof(HasNoProjects));
     }
+
+    private async Task LoadApiProjectsAsync()
+    {
+        try
+        {
+            var response = await ApiServices.Shared.GetAsync<ProjectPage>("projects?page=1&pageSize=100");
+            if (!response.Succeeded || response.Data is null)
+            {
+                DataNotice = response.Message;
+                return;
+            }
+
+            var localById = _projects.ToDictionary(project => project.Id);
+            var remoteProjects = response.Data.Items.Select(project =>
+            {
+                _apiProjectIds.Add(project.Id);
+                if (localById.TryGetValue(project.Id, out var saved))
+                {
+                    return saved with
+                    {
+                        Title = project.Name,
+                        Description = project.Description,
+                        Status = MapStatus(project.Status),
+                        UpdatedAt = project.UpdatedAt
+                    };
+                }
+
+                return new UserPersonalProject(
+                    project.Id,
+                    project.Name,
+                    project.Description,
+                    MapStatus(project.Status),
+                    project.UpdatedAt,
+                    project.UpdatedAt);
+            }).ToArray();
+            var remoteIds = remoteProjects.Select(project => project.Id).ToHashSet();
+            var localOnlyProjects = _projects.Where(project => !remoteIds.Contains(project.Id));
+            _projects = remoteProjects.Concat(localOnlyProjects).ToList();
+            _storage.Save(_projects);
+            foreach (var project in _projects.Where(project => !project.IsDeleted))
+                UserConversationStore.SyncProjectConversation(project);
+            RefreshVisibleProjects();
+            DataNotice = "Dự án được tải từ API. API không trả ngày tạo; xóa mềm/khôi phục và dữ liệu nguồn/tệp vẫn là cục bộ.";
+        }
+        catch (HttpRequestException exception)
+        {
+            DataNotice = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            DataNotice = "Yêu cầu tải dự án đã hết thời gian chờ.";
+        }
+    }
+
+    private async Task<ApiServices.ApiEnvelope<OperationResponse>> UpdateApiStatusAsync(
+        Guid projectId, string oldStatus, string newStatus)
+    {
+        if (oldStatus == newStatus)
+            return new(true, "success", "Không thay đổi trạng thái.", new OperationResponse(projectId, "success", ""));
+
+        var oldApiStatus = MapApiStatus(oldStatus);
+        var newApiStatus = MapApiStatus(newStatus);
+        if (oldApiStatus == "Cancelled" && newApiStatus != "Cancelled")
+            return new(false, "unsupported", "API không có thao tác khôi phục dự án đã hủy.", null);
+
+        var action = newApiStatus switch
+        {
+            "InProgress" when oldApiStatus == "Paused" => "resume",
+            "InProgress" => "resume",
+            "Paused" => "pause",
+            "Completed" => "complete",
+            "Cancelled" => "cancel",
+            _ => null
+        };
+        if (action is null)
+            return new(false, "unsupported", "API không hỗ trợ trạng thái dự án đã chọn.", null);
+
+        return await ApiServices.Shared.PostAsync<OperationResponse>(
+            $"projects/{projectId:D}/{action}",
+            action == "cancel" ? new { reason = "Đã hủy từ TaskMind.Apps." } : null);
+    }
+
+    private static string MapApiStatus(string status) => status switch
+    {
+        "Đang thực hiện" => "InProgress",
+        "Tạm dừng" => "Paused",
+        "Hoàn thành" => "Completed",
+        "Đã hủy" => "Cancelled",
+        _ => status
+    };
+
+    private static string MapStatus(string status) => status switch
+    {
+        "InProgress" => "Đang thực hiện",
+        "Paused" => "Tạm dừng",
+        "Completed" => "Hoàn thành",
+        "Cancelled" => "Đã hủy",
+        _ => status
+    };
+
+    public sealed record ProjectPage(
+        IReadOnlyList<ProjectResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record ProjectResponse(
+        Guid Id, string Name, string Description, string Status, string OwnerName, DateTimeOffset UpdatedAt);
+    public sealed record OperationResponse(Guid? Id, string Status, string Message);
 }

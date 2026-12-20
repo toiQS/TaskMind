@@ -5,6 +5,7 @@ using System.Windows.Input;
 using TaskMind.Apps.Models.Conversations;
 using TaskMind.Apps.Models.Schools;
 using TaskMind.Apps.Utilities;
+using TaskMind.Apps.Services;
 
 namespace TaskMind.Apps.ViewModels.Schools;
 
@@ -31,6 +32,7 @@ public sealed class SchoolClassesViewModel : SchoolEditableManagementViewModel
         OpenCreatePopupCommand = new RelayCommand(_ => OpenCreatePopup());
         CreateClassCommand = new RelayCommand(_ => CreateClass());
         CloseCreatePopupCommand = new RelayCommand(_ => CloseCreatePopup());
+        _ = LoadAsync();
     }
 
     public static ObservableCollection<SchoolManagementRecord> ScheduleRecords => GetScheduleRecords();
@@ -201,6 +203,11 @@ public sealed class SchoolClassesViewModel : SchoolEditableManagementViewModel
 
     private void CreateClass()
     {
+        _ = CreateClassAsync();
+    }
+
+    private async Task CreateClassAsync()
+    {
         var name = NewRecordName.Trim();
         if (name.Length == 0)
         {
@@ -214,12 +221,30 @@ public sealed class SchoolClassesViewModel : SchoolEditableManagementViewModel
             return;
         }
 
-        var record = CreateRecordModel(name, NewRecordDetail.Trim());
+        var schoolId = ApiServices.OrganizationId;
+        if (schoolId is null)
+        {
+            StatusMessage = "Không thể tạo lớp: thiếu organizationId của trường.";
+            return;
+        }
+        var response = await ApiServices.Shared.PostAsync<ClassResponse>(
+            $"schools/{schoolId}/classes",
+            new { name, description = NewRecordDetail.Trim(), teacherId = (Guid?)null });
+        if (!response.Succeeded || response.Data is null)
+        {
+            StatusMessage = "Không thể tạo lớp: " + response.Message;
+            return;
+        }
+        var record = new SchoolManagementRecord(
+            response.Data.Id,
+            response.Data.Name,
+            response.Data.Description ?? string.Empty,
+            isActive: !string.Equals(response.Data.Status, "Inactive", StringComparison.OrdinalIgnoreCase));
         Records.Insert(0, record);
         SelectedRecord = record;
         NewRecordName = string.Empty;
         NewRecordDetail = string.Empty;
-        StatusMessage = $"Đã thêm lớp học “{name}” vào bản xem trước.";
+        StatusMessage = $"Đã thêm lớp học “{name}” qua API.";
         IsCreatePopupOpen = false;
     }
 
@@ -247,6 +272,65 @@ public sealed class SchoolClassesViewModel : SchoolEditableManagementViewModel
         record.Teachers.Clear();
         foreach (var teacher in EditTeachers.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             record.Teachers.Add(teacher);
+    }
+
+    protected override async Task SaveAdditionalEditFieldsAsync(SchoolManagementRecord record)
+    {
+        var schoolId = ApiServices.OrganizationId;
+        if (schoolId is null)
+        {
+            StatusMessage = "Không thể cập nhật lớp: thiếu organizationId của trường.";
+            return;
+        }
+        var response = await ApiServices.Shared.PatchAsync<ClassResponse>(
+            $"schools/{schoolId}/classes/{record.Id}",
+            new
+            {
+                name = record.Name,
+                description = record.Detail,
+                teacherId = (Guid?)null
+            });
+        if (!response.Succeeded)
+        {
+            StatusMessage = "Không thể cập nhật lớp: " + response.Message;
+            return;
+        }
+        StatusMessage = $"Đã lưu thay đổi lớp “{record.Name}” qua API.";
+    }
+
+    public sealed record ClassPage(IReadOnlyList<ClassResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record ClassResponse(Guid Id, string Name, string? Description, Guid? TeacherId,
+        int StudentCount, string Status);
+
+    private async Task LoadAsync()
+    {
+        var schoolId = ApiServices.OrganizationId;
+        if (schoolId is null)
+        {
+            DataNotice = "Không thể tải lớp: thiếu organizationId của trường.";
+            OnPropertyChanged(nameof(DataNotice));
+            return;
+        }
+        var response = await ApiServices.Shared.GetAsync<ClassPage>(
+            $"schools/{schoolId}/classes?page=1&pageSize=50");
+        if (!response.Succeeded || response.Data is null)
+        {
+            DataNotice = "KHÔNG THỂ TẢI API: " + response.Message;
+            OnPropertyChanged(nameof(DataNotice));
+            return;
+        }
+        Records.Clear();
+        foreach (var item in response.Data.Items)
+        {
+            Records.Add(new SchoolManagementRecord(
+                item.Id,
+                item.Name,
+                item.Description ?? string.Empty,
+                isActive: !string.Equals(item.Status, "Inactive", StringComparison.OrdinalIgnoreCase)));
+        }
+        SelectedRecord = Records.FirstOrDefault();
+        DataNotice = "DANH SÁCH LỚP TỪ API";
+        OnPropertyChanged(nameof(DataNotice));
     }
 }
 

@@ -36,7 +36,7 @@
                         VerticalAlignment="Center"
                         Command="{Binding ExportCommand}" />
             </Grid>
-            <UniformGrid Grid.Row="1" Columns="3" Margin="0,0,0,16">
+            <UniformGrid Grid.Row="1" Columns="2" Margin="0,0,0,16">
                 <Border Background="#111A2A"
                         BorderBrush="#293A52"
                         BorderThickness="1"
@@ -57,17 +57,6 @@
                     <StackPanel>
                         <TextBlock Text="TỔNG BẢN GHI" Foreground="#8293AB" FontSize="10" />
                         <TextBlock Text="{Binding TotalRecords}" Foreground="#EAF1FA" FontSize="22" FontWeight="Bold" Margin="0,7,0,0" />
-                    </StackPanel>
-                </Border>
-                <Border Background="#111A2A"
-                        BorderBrush="#293A52"
-                        BorderThickness="1"
-                        CornerRadius="10"
-                        Padding="16"
-                        Margin="8,0,0,0">
-                    <StackPanel>
-                        <TextBlock Text="CẦN CHÚ Ý" Foreground="#8293AB" FontSize="10" />
-                        <TextBlock Text="{Binding NeedsAttentionCount}" Foreground="#FFBE69" FontSize="22" FontWeight="Bold" Margin="0,7,0,0" />
                     </StackPanel>
                 </Border>
             </UniformGrid>
@@ -104,15 +93,9 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="2*" />
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="Danh mục" Foreground="#8293AB" FontSize="10" FontWeight="SemiBold" />
-                            <TextBlock Grid.Column="1" Text="Tổng số" Foreground="#8293AB" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Right" />
-                            <TextBlock Grid.Column="2" Text="Đang xử lý" Foreground="#8293AB" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Right" />
-                            <TextBlock Grid.Column="3" Text="Hoàn thành" Foreground="#8293AB" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Right" />
-                            <TextBlock Grid.Column="4" Text="Cần chú ý" Foreground="#8293AB" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="1" Text="Số bản ghi" Foreground="#8293AB" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Right" />
                         </Grid>
                     </Border>
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
@@ -126,15 +109,9 @@
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="2*" />
                                                 <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Text="{Binding Category}" Foreground="#D6E0EE" FontSize="12" FontWeight="SemiBold" />
                                             <TextBlock Grid.Column="1" Text="{Binding Total}" Foreground="#D6E0EE" FontSize="12" HorizontalAlignment="Right" />
-                                            <TextBlock Grid.Column="2" Text="{Binding InProgress}" Foreground="#D6E0EE" FontSize="12" HorizontalAlignment="Right" />
-                                            <TextBlock Grid.Column="3" Text="{Binding Completed}" Foreground="#D6E0EE" FontSize="12" HorizontalAlignment="Right" />
-                                            <TextBlock Grid.Column="4" Text="{Binding NeedsAttention}" Foreground="#FFBE69" FontSize="12" HorizontalAlignment="Right" />
                                         </Grid>
                                     </Border>
                                 </DataTemplate>

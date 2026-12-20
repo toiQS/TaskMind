@@ -28,11 +28,4 @@
     <Folder Include="Controllers\" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Content Include="..\TaskMind.InfrastructorLayer\SeedingDatas\TaskMind_Demo_Seeding_Data_Large.xlsx"
-             Link="SeedingDatas\TaskMind_Demo_Seeding_Data_Large.xlsx"
-             CopyToOutputDirectory="PreserveNewest"
-             CopyToPublishDirectory="PreserveNewest" />
-  </ItemGroup>
-
 </Project>

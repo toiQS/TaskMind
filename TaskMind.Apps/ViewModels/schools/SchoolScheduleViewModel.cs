@@ -6,6 +6,7 @@ using System.IO;
 using System.Windows.Input;
 using TaskMind.Apps.Models.Schools;
 using TaskMind.Apps.Utilities;
+using TaskMind.Apps.Services;
 
 namespace TaskMind.Apps.ViewModels.Schools;
 
@@ -29,6 +30,7 @@ public sealed class SchoolScheduleViewModel : ViewModelBase
     private string _capacity = "30";
     private string _statusMessage = string.Empty;
     private NotifyCollectionChangedEventHandler? _teacherCollectionChangedHandler;
+    private readonly Dictionary<string, Guid> _courseIds = new(StringComparer.OrdinalIgnoreCase);
 
     public SchoolScheduleViewModel()
     {
@@ -52,6 +54,7 @@ public sealed class SchoolScheduleViewModel : ViewModelBase
         ObserveOfferings();
         RefreshFilteredOfferings();
         SelectedOffering = FilteredOfferings.FirstOrDefault();
+        _ = LoadAsync();
     }
 
     public ObservableCollection<SchoolManagementRecord> Subjects { get; }
@@ -67,7 +70,8 @@ public sealed class SchoolScheduleViewModel : ViewModelBase
     public RelayCommand CloseCreatePopupCommand { get; }
     public RelayCommand ImportExcelCommand { get; }
     public RelayCommand ToggleRegistrationCommand { get; }
-    public string DataNotice => "Dữ liệu minh họa, chỉ lưu trong bản xem trước và chưa kết nối API.";
+    public string DataNotice { get; private set; } =
+        "Đợt mở môn/API course-offerings cần schoolId; API /me/schedule đang được kiểm tra.";
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
     public bool HasOfferings => Offerings.Count > 0;
     public bool HasFilteredOfferings => FilteredOfferings.Count > 0;
@@ -213,6 +217,58 @@ public sealed class SchoolScheduleViewModel : ViewModelBase
         }
     }
 
+    public sealed record SchedulePage(IReadOnlyList<ScheduleEntryResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record ScheduleEntryResponse(Guid Id, string Title, DateTimeOffset StartsAt, DateTimeOffset EndsAt,
+        string Location, string Category, string Status);
+    public sealed record CoursePage(IReadOnlyList<CourseResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record CourseResponse(Guid Id, string Name, string Code, string TeacherName, string Status);
+    public sealed record OfferingPage(IReadOnlyList<OfferingResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record OfferingResponse(Guid Id, Guid CourseId, string CourseName, string Term,
+        DateTimeOffset StartsAt, DateTimeOffset EndsAt, int Capacity, bool IsRegistrationOpen);
+
+    private async Task LoadAsync()
+    {
+        var schoolId = ApiServices.OrganizationId;
+        if (schoolId is null)
+        {
+            DataNotice = "Không thể tải lịch môn: thiếu organizationId của trường.";
+            return;
+        }
+
+        var courses = await ApiServices.Shared.GetAsync<CoursePage>(
+            $"schools/{schoolId}/courses?page=1&pageSize=100");
+        if (courses.Succeeded && courses.Data is not null)
+        {
+            _courseIds.Clear();
+            foreach (var course in courses.Data.Items)
+                _courseIds[course.Name] = course.Id;
+        }
+
+        var offerings = await ApiServices.Shared.GetAsync<OfferingPage>(
+            $"schools/{schoolId}/course-offerings");
+        if (!offerings.Succeeded || offerings.Data is null)
+        {
+            DataNotice = "KHÔNG THỂ TẢI ĐỢT MỞ MÔN TỪ API: " + offerings.Message;
+            return;
+        }
+
+        Offerings.Clear();
+        foreach (var item in offerings.Data.Items)
+        {
+            Offerings.Add(new SchoolCourseOffering(
+                item.Id,
+                item.CourseName,
+                string.Empty,
+                item.Term,
+                item.StartsAt.ToLocalTime().ToString("HH:mm"),
+                item.EndsAt.ToLocalTime().ToString("HH:mm"),
+                string.Empty,
+                item.Capacity,
+                item.IsRegistrationOpen));
+        }
+        DataNotice = "ĐỢT MỞ MÔN TỪ API";
+    }
+
     private void RefreshAvailableTeachers()
     {
         AvailableTeachers.Clear();
@@ -337,6 +393,11 @@ public sealed class SchoolScheduleViewModel : ViewModelBase
 
     private void AddOffering()
     {
+        _ = AddOfferingAsync();
+    }
+
+    private async Task AddOfferingAsync()
+    {
         if (!TryBuildOffering(
                 SelectedSubject,
                 SelectedTeacher?.Name,
@@ -365,10 +426,51 @@ public sealed class SchoolScheduleViewModel : ViewModelBase
             return;
         }
 
-        Offerings.Add(offering!);
+        var schoolId = ApiServices.OrganizationId;
+        if (schoolId is null)
+        {
+            StatusMessage = "Không thể tạo đợt mở môn: thiếu organizationId của trường.";
+            return;
+        }
+        var courseId = SelectedSubject is not null && _courseIds.TryGetValue(SelectedSubject.Name, out var id)
+            ? id
+            : Guid.Empty;
+        if (courseId == Guid.Empty)
+        {
+            StatusMessage = "Không thể tạo đợt mở môn: môn học chưa khớp khóa học từ API.";
+            return;
+        }
+        var start = TimeSpan.TryParse(StartTime, out var startSpan) ? startSpan : TimeSpan.Zero;
+        var end = TimeSpan.TryParse(EndTime, out var endSpan) ? endSpan : startSpan.Add(TimeSpan.FromHours(1));
+        var today = DateTime.Today;
+        var response = await ApiServices.Shared.PostAsync<OfferingResponse>(
+            $"schools/{schoolId}/course-offerings",
+            new
+            {
+                courseId,
+                term = ScheduleDays.Trim(),
+                startsAt = new DateTimeOffset(today.Add(start), TimeSpan.FromHours(7)),
+                endsAt = new DateTimeOffset(today.Add(end), TimeSpan.FromHours(7)),
+                capacity = int.TryParse(Capacity, out var capacity) ? capacity : 30
+            });
+        if (!response.Succeeded || response.Data is null)
+        {
+            StatusMessage = "Không thể tạo đợt mở môn: " + response.Message;
+            return;
+        }
+        Offerings.Add(new SchoolCourseOffering(
+            response.Data.Id,
+            response.Data.CourseName,
+            SelectedTeacher?.Name ?? string.Empty,
+            response.Data.Term,
+            response.Data.StartsAt.ToLocalTime().ToString("HH:mm"),
+            response.Data.EndsAt.ToLocalTime().ToString("HH:mm"),
+            Location,
+            response.Data.Capacity,
+            response.Data.IsRegistrationOpen));
         SelectedOffering = offering;
         OnPropertyChanged(nameof(HasOfferings));
-        StatusMessage = $"Đã thêm lịch môn “{offering!.SubjectName}” vào bản xem trước.";
+        StatusMessage = $"Đã thêm đợt mở môn “{offering!.SubjectName}” qua API.";
         IsCreatePopupOpen = false;
         ClearOfferingForm();
     }
@@ -397,14 +499,33 @@ public sealed class SchoolScheduleViewModel : ViewModelBase
 
     private void ToggleRegistration()
     {
+        _ = ToggleRegistrationAsync();
+    }
+
+    private async Task ToggleRegistrationAsync()
+    {
         var offering = SelectedOffering;
         if (offering is null)
             return;
-
-        offering.IsRegistrationOpen = !offering.IsRegistrationOpen;
-        StatusMessage = offering.IsRegistrationOpen
-            ? $"Đã mở đăng ký môn “{offering.SubjectName}” cho học viên trong bản xem trước."
-            : $"Đã đóng đăng ký môn “{offering.SubjectName}” trong bản xem trước.";
+        var schoolId = ApiServices.OrganizationId;
+        if (schoolId is null)
+        {
+            StatusMessage = "Không thể đổi trạng thái đăng ký: thiếu organizationId của trường.";
+            return;
+        }
+        var isOpen = !offering.IsRegistrationOpen;
+        var response = await ApiServices.Shared.PatchAsync<object>(
+            $"schools/{schoolId}/course-offerings/{offering.Id}/registration",
+            new { isOpen });
+        if (!response.Succeeded)
+        {
+            StatusMessage = "Không thể đổi trạng thái đăng ký: " + response.Message;
+            return;
+        }
+        offering.IsRegistrationOpen = isOpen;
+        StatusMessage = isOpen
+            ? $"Đã mở đăng ký môn “{offering.SubjectName}” qua API."
+            : $"Đã đóng đăng ký môn “{offering.SubjectName}” qua API.";
     }
 
     private void ImportExcel()

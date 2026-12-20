@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
-using System.Collections.Specialized;
 using TaskMind.Apps.Models.Companies;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Companies;
@@ -9,50 +9,22 @@ public sealed class CompanyNominationsViewModel : ViewModelBase
 {
     public const string DemoCompanyName = "Công ty Cổ phần Sao Mai";
 
-    private readonly string _companyName;
     private CompanyStudentNomination? _selectedNomination;
     private CompanyStudentNominationStatus? _pendingStatus;
     private string _decisionReason = string.Empty;
     private string _dialogMessage = string.Empty;
     private string _statusMessage = string.Empty;
     private bool _isDecisionDialogOpen;
+    private readonly Guid? _companyId = CompanyApiContext.CompanyId;
+    private string _dataNotice = "Đang tải dữ liệu từ API...";
 
     public CompanyNominationsViewModel(string companyName = DemoCompanyName)
     {
         if (string.IsNullOrWhiteSpace(companyName))
             throw new ArgumentException("Tên doanh nghiệp không hợp lệ.", nameof(companyName));
 
-        _companyName = companyName.Trim();
         Nominations = [];
-        AddDemoNomination(new(Guid.NewGuid(), "Nguyễn Minh Anh", "HV001", "Trung tâm Kỹ năng Mở",
-                "K2026", "2026-2027", "Product Designer",
-                "UI/UX, Figma, Prototype, nghiên cứu người dùng",
-                "Điểm trung bình 8,8/10; đồ án prototype đạt loại xuất sắc.",
-                "Cô Minh · Cố vấn chương trình", "02/12/2026",
-                CompanyStudentNominationStatus.Pending));
-        AddDemoNomination(new(Guid.NewGuid(), "Trần Quốc Bảo", "HV002", "Học viện Công nghệ Sao Việt",
-                "K2025", "2025-2026", "Backend Developer",
-                "C#, .NET, SQL, REST API",
-                "Hoàn thành dự án API quản lý lớp học; điểm đánh giá kỹ thuật 8,5/10.",
-                "Thầy Quang · Trưởng bộ môn", "01/12/2026",
-                CompanyStudentNominationStatus.Pending));
-        AddDemoNomination(new(Guid.NewGuid(), "Lê Thu Hà", "HV003", "Trung tâm Kỹ năng Mở",
-                "K2026", "2026-2027", "Junior .NET Developer",
-                "C#, LINQ, SQL Server, Git",
-                "Kết quả học phần .NET 9,0/10; có sản phẩm thực hành cá nhân.",
-                "Cô Minh · Cố vấn chương trình", "28/11/2026",
-                CompanyStudentNominationStatus.InterviewInvited));
-        AddDemoNomination(new(Guid.NewGuid(), "Phạm Gia Huy", "HV004", "Cao đẳng Kỹ thuật Đông Nam",
-                "K2025", "2025-2026", "QA Tester",
-                "Kiểm thử phần mềm, viết test case, Jira",
-                "Thực hiện đồ án kiểm thử ứng dụng thương mại điện tử.",
-                "Thầy Hoàng · Giảng viên hướng dẫn", "25/11/2026",
-                CompanyStudentNominationStatus.Rejected,
-                "Vị trí phù hợp chưa có nhu cầu tuyển trong đợt này."));
-        foreach (var nomination in CompanyStudentNominationStore.Nominations.Where(IsVisibleToCompany))
-            Nominations.Add(nomination);
         _selectedNomination = Nominations.FirstOrDefault();
-        CompanyStudentNominationStore.Nominations.CollectionChanged += OnSharedNominationsChanged;
         Nominations.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(PendingCount));
@@ -64,12 +36,7 @@ public sealed class CompanyNominationsViewModel : ViewModelBase
         OpenDecisionCommand = new RelayCommand(OpenDecision);
         ConfirmDecisionCommand = new RelayCommand(_ => ConfirmDecision());
         CloseDialogCommand = new RelayCommand(_ => CloseDialog());
-    }
-
-    private void AddDemoNomination(CompanyStudentNomination nomination)
-    {
-        if (!CompanyStudentNominationStore.Nominations.Any(item => item.Id == nomination.Id))
-            CompanyStudentNominationStore.Nominations.Add(nomination);
+        _ = LoadAsync();
     }
 
     public ObservableCollection<CompanyStudentNomination> Nominations { get; }
@@ -83,7 +50,11 @@ public sealed class CompanyNominationsViewModel : ViewModelBase
     public bool HasDecisionReason => !string.IsNullOrWhiteSpace(SelectedNomination?.DecisionReason);
     public bool IsAnyDialogOpen => IsDecisionDialogOpen;
     public bool IsRejecting => _pendingStatus == CompanyStudentNominationStatus.Rejected;
-    public string DataNotice => "DỮ LIỆU MINH HỌA · CHƯA KẾT NỐI API";
+    public string DataNotice
+    {
+        get => _dataNotice;
+        private set => SetProperty(ref _dataNotice, value);
+    }
     public string DecisionReason
     {
         get => _decisionReason;
@@ -192,23 +163,7 @@ public sealed class CompanyNominationsViewModel : ViewModelBase
             return;
         }
 
-        var index = CompanyStudentNominationStore.Nominations.IndexOf(nomination);
-        if (index < 0)
-            throw new InvalidOperationException($"Không tìm thấy đề cử {nomination.Id}.");
-
-        var updatedNomination = nomination with
-        {
-            Status = status,
-            DecisionReason = status == CompanyStudentNominationStatus.Rejected
-                ? DecisionReason.Trim()
-                : null
-        };
-        CompanyStudentNominationStore.Nominations[index] = updatedNomination;
-        SelectedNomination = updatedNomination;
-        StatusMessage = status == CompanyStudentNominationStatus.InterviewInvited
-            ? $"Đã gửi lời mời phỏng vấn cho {nomination.StudentName} trong bản xem trước."
-            : $"Đã từ chối đề cử {nomination.StudentName} trong bản xem trước.";
-        CloseDialog();
+        _ = DecideAsync(nomination, status);
     }
 
     private void CloseDialog()
@@ -222,48 +177,75 @@ public sealed class CompanyNominationsViewModel : ViewModelBase
         OnPropertyChanged(nameof(PendingConfirmationText));
     }
 
-    private bool IsVisibleToCompany(CompanyStudentNomination nomination) =>
-        nomination.Status != CompanyStudentNominationStatus.AwaitingSchoolReview &&
-        string.Equals(nomination.TargetCompanyLabel, _companyName, StringComparison.OrdinalIgnoreCase);
-
-    private void OnSharedNominationsChanged(object? sender, NotifyCollectionChangedEventArgs args)
+    private async Task LoadAsync()
     {
-        if (args.Action == NotifyCollectionChangedAction.Add && args.NewItems is not null)
+        if (_companyId is not { } companyId)
         {
-            foreach (CompanyStudentNomination nomination in args.NewItems)
-            {
-                if (IsVisibleToCompany(nomination) && Nominations.All(item => item.Id != nomination.Id))
-                    Nominations.Add(nomination);
-            }
-        }
-        else if (args.Action == NotifyCollectionChangedAction.Replace &&
-                 args.NewItems is not null &&
-                 args.OldItems is not null)
-        {
-            for (var index = 0; index < args.NewItems.Count; index++)
-            {
-                var updated = (CompanyStudentNomination)args.NewItems[index]!;
-                var visibleIndex = Nominations.ToList().FindIndex(item => item.Id == updated.Id);
-                if (visibleIndex >= 0 && IsVisibleToCompany(updated))
-                    Nominations[visibleIndex] = updated;
-                else if (visibleIndex >= 0)
-                    Nominations.RemoveAt(visibleIndex);
-                else if (IsVisibleToCompany(updated))
-                    Nominations.Add(updated);
-            }
-        }
-        else if (args.Action == NotifyCollectionChangedAction.Remove && args.OldItems is not null)
-        {
-            foreach (CompanyStudentNomination nomination in args.OldItems)
-            {
-                var visibleIndex = Nominations.ToList().FindIndex(item => item.Id == nomination.Id);
-                if (visibleIndex >= 0)
-                    Nominations.RemoveAt(visibleIndex);
-            }
+            DataNotice = "Không tìm thấy mã công ty trong phiên đăng nhập.";
+            return;
         }
 
-        if (SelectedNomination is not null &&
-            Nominations.All(item => item.Id != SelectedNomination.Id))
+        try
+        {
+            var page = await CompanyApiContext.GetRequiredAsync<CompanyApiContext.Page<NominationDto>>(
+                $"companies/{companyId:D}/student-nominations");
+            Nominations.Clear();
+            foreach (var item in page.Items)
+                Nominations.Add(ToNomination(item));
             SelectedNomination = Nominations.FirstOrDefault();
+            DataNotice = "DỮ LIỆU TỪ API · Hồ sơ API không trả trường học, vị trí, kỹ năng hoặc thành tích.";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            DataNotice = exception.Message;
+        }
     }
+
+    private async Task DecideAsync(CompanyStudentNomination nomination, CompanyStudentNominationStatus status)
+    {
+        if (_companyId is not { } companyId)
+        {
+            DialogMessage = "Không tìm thấy mã công ty trong phiên đăng nhập.";
+            return;
+        }
+
+        try
+        {
+            var result = await CompanyApiContext.PatchRequiredAsync<NominationDto>(
+                $"companies/{companyId:D}/student-nominations/{nomination.Id:D}/decision",
+                new
+                {
+                    Decision = status == CompanyStudentNominationStatus.InterviewInvited ? "Accept" : "Reject",
+                    Note = status == CompanyStudentNominationStatus.Rejected ? DecisionReason.Trim() : string.Empty
+                });
+            var updated = ToNomination(result);
+            var index = Nominations.IndexOf(nomination);
+            if (index >= 0)
+                Nominations[index] = updated;
+            SelectedNomination = updated;
+            StatusMessage = status == CompanyStudentNominationStatus.InterviewInvited
+                ? $"Đã gửi lời mời phỏng vấn cho {nomination.StudentName}."
+                : $"Đã từ chối đề cử {nomination.StudentName}.";
+            CloseDialog();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            DialogMessage = exception.Message;
+        }
+    }
+
+    private static CompanyStudentNomination ToNomination(NominationDto item)
+    {
+        var status = Enum.TryParse<CompanyStudentNominationStatus>(item.Status, true, out var parsed)
+            ? parsed
+            : CompanyStudentNominationStatus.Pending;
+        return new(item.Id, item.StudentName, item.StudentId.ToString("N")[..8], string.Empty, string.Empty,
+            string.Empty, string.Empty, string.Empty, string.Empty, string.Empty,
+            item.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy"), status,
+            string.IsNullOrWhiteSpace(item.Message) ? null : item.Message, item.CompanyName ?? string.Empty);
+    }
+
+    private sealed record NominationDto(
+        Guid Id, Guid StudentId, string StudentName, Guid? CompanyId, string? CompanyName,
+        string Status, string Message, DateTimeOffset CreatedAt);
 }

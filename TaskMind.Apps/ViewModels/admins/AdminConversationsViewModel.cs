@@ -6,7 +6,6 @@ namespace TaskMind.Apps.ViewModels.Admins;
 
 public sealed class AdminConversationsViewModel : ViewModelBase
 {
-    private static readonly DateTime NowUtc = DateTime.UtcNow;
     private string _searchText = string.Empty;
     private AdminConversationStatusFilter _selectedStatusFilter;
     private AdminConversation? _selectedConversation;
@@ -15,41 +14,11 @@ public sealed class AdminConversationsViewModel : ViewModelBase
     private string _actionMessage = string.Empty;
     private string _statusMessage = string.Empty;
     private bool _isActionDialogOpen;
+    private string _dataNotice = "Đang tải hội thoại từ máy chủ…";
 
     public AdminConversationsViewModel()
     {
-        Conversations =
-        [
-            new(Guid.NewGuid(), "Nhóm dự án GreenTech", "Trao đổi · Dự án GreenTech",
-                NowUtc.AddDays(-12),
-                ["Lê Minh Khang", "Phạm Quốc Bảo", "Võ Ngọc Mai"],
-                [
-                    new(Guid.NewGuid(), "Phạm Quốc Bảo", "Bản kiểm thử đã sẵn sàng.", NowUtc.AddMinutes(-42)),
-                    new(Guid.NewGuid(), "Võ Ngọc Mai", "Mình đã kiểm tra và gửi lại kết quả.", NowUtc.AddMinutes(-28)),
-                    new(Guid.NewGuid(), "Lê Minh Khang", "Cảm ơn, đã cập nhật dự án.", NowUtc.AddMinutes(-15))
-                ]),
-            new(Guid.NewGuid(), "Nhóm tổ chức Sao Mai", "Tổ chức · Công ty Sao Mai",
-                NowUtc.AddDays(-30),
-                ["Nguyễn Hoàng Yến", "Lê Minh Khang", "Phạm Quốc Bảo", "Đỗ Tuấn Anh", "Bùi Thanh Tùng"],
-                [
-                    new(Guid.NewGuid(), "Nguyễn Hoàng Yến", "Đã nhận thông báo từ hệ thống.", NowUtc.AddHours(-4)),
-                    new(Guid.NewGuid(), "Phạm Quốc Bảo", "Tôi sẽ theo dõi yêu cầu này.", NowUtc.AddHours(-3))
-                ]),
-            new(Guid.NewGuid(), "Nhóm giảng viên kỹ năng", "Tổ chức · Trường Công nghệ Số",
-                NowUtc.AddDays(-8),
-                ["Trần Minh Phúc", "Võ Ngọc Mai", "Đặng Gia Hân"],
-                [
-                    new(Guid.NewGuid(), "Võ Ngọc Mai", "Lịch học tuần tới đã được cập nhật.", NowUtc.AddDays(-1)),
-                    new(Guid.NewGuid(), "Trần Minh Phúc", "Cảm ơn mọi người.", NowUtc.AddHours(-20), true)
-                ]),
-            new(Guid.NewGuid(), "Nhóm hỗ trợ cũ", "Tổ chức · Trung tâm Kỹ năng Mở",
-                NowUtc.AddDays(-90),
-                ["Phạm Quốc Bảo", "Đặng Gia Hân"],
-                [
-                    new(Guid.NewGuid(), "Phạm Quốc Bảo", "Nhóm hỗ trợ đã kết thúc.", NowUtc.AddDays(-30), true)
-                ],
-                Status: "Deleted")
-        ];
+        Conversations = [];
 
         StatusFilters =
         [
@@ -69,13 +38,17 @@ public sealed class AdminConversationsViewModel : ViewModelBase
         OpenActionCommand = new RelayCommand(OpenAction);
         CloseActionDialogCommand = new RelayCommand(_ => CloseActionDialog());
         ConfirmActionCommand = new RelayCommand(_ => ConfirmAction());
+        _ = LoadConversationsAsync();
     }
 
     public ObservableCollection<AdminConversation> Conversations { get; }
     public ObservableCollection<AdminConversationStatusFilter> StatusFilters { get; }
     public ObservableCollection<AdminConversationAuditEntry> AuditEntries { get; }
-    public string DataNotice =>
-        "DỮ LIỆU MẪU · Chưa kết nối API. Lý do truy cập và thao tác chỉ được ghi trong phiên xem trước.";
+    public string DataNotice
+    {
+        get => _dataNotice;
+        private set => SetProperty(ref _dataNotice, value);
+    }
     public int ConversationCount => Conversations.Count;
     public int ActiveConversationCount => Conversations.Count(item => item.Status == "Active");
     public int DeletedConversationCount => Conversations.Count(item => item.Status == "Deleted");
@@ -125,8 +98,7 @@ public sealed class AdminConversationsViewModel : ViewModelBase
             var actions = new List<string>();
             if (!conversation.IsMessagesVisible)
                 actions.Add("Truy cập nhóm");
-            if (conversation.HasActiveMessages)
-                actions.Add("Thu hồi toàn bộ tin nhắn");
+            actions.Add("Thu hồi toàn bộ tin nhắn");
             actions.Add("Xóa nhóm");
             return actions;
         }
@@ -248,7 +220,7 @@ public sealed class AdminConversationsViewModel : ViewModelBase
         IsActionDialogOpen = false;
     }
 
-    private void ConfirmAction()
+    private async void ConfirmAction()
     {
         if (SelectedConversation is null)
             throw new InvalidOperationException("Chưa chọn hội thoại cần xử lý.");
@@ -265,48 +237,57 @@ public sealed class AdminConversationsViewModel : ViewModelBase
             return;
         }
 
-        var updatedConversation = SelectedAction switch
+        try
         {
-            "Truy cập nhóm" => SelectedConversation with
+            var conversationId = SelectedConversation.Id;
+            var action = SelectedAction;
+            var route = action switch
             {
-                IsMessagesVisible = true,
-                LastAdminActionLabel = "Admin đã truy cập hội thoại",
-                LastActionReason = reason
-            },
-            "Thu hồi toàn bộ tin nhắn" => SelectedConversation with
-            {
-                Messages = SelectedConversation.Messages
-                    .Select(message => message with { IsWithdrawn = true })
-                    .ToArray(),
-                LastAdminActionLabel = "Admin đã thu hồi toàn bộ tin nhắn",
-                LastActionReason = reason
-            },
-            "Xóa nhóm" => SelectedConversation with
-            {
-                Status = "Deleted",
-                IsMessagesVisible = false,
-                LastAdminActionLabel = "Admin đã xóa nhóm",
-                LastActionReason = reason
-            },
-            _ => throw new ArgumentOutOfRangeException(nameof(SelectedAction), SelectedAction,
-                "Thao tác hội thoại không được hỗ trợ.")
-        };
+                "Truy cập nhóm" => $"admin/conversations/{conversationId}/access-requests",
+                "Thu hồi toàn bộ tin nhắn" => $"admin/conversations/{conversationId}/message-withdrawals",
+                "Xóa nhóm" => $"admin/conversations/{conversationId}/deletion",
+                _ => throw new InvalidOperationException("Thao tác hội thoại không được hỗ trợ.")
+            };
+            await AdminApiSupport.PostDataAsync<AdminApiSupport.OperationResult>(
+                route, new { Decision = action, Reason = reason });
+            await LoadConversationsAsync();
+            SelectedConversation = Conversations.FirstOrDefault(item => item.Id == conversationId);
+            StatusMessage = $"Đã gửi thao tác “{action}” qua API cho hội thoại.";
+            CloseActionDialog();
+        }
+        catch (Exception exception)
+        {
+            ActionMessage = $"Không thể xử lý hội thoại qua API: {exception.Message}";
+        }
+    }
 
-        var existingConversation = Conversations.FirstOrDefault(item =>
-            item.Id == updatedConversation.Id);
-        if (existingConversation is null)
-            throw new InvalidOperationException($"Không tìm thấy hội thoại {updatedConversation.Id}.");
-
-        Conversations[Conversations.IndexOf(existingConversation)] = updatedConversation;
-        SelectedConversation = updatedConversation;
-        AuditEntries.Add(new(
-            updatedConversation.Id,
-            updatedConversation.Name,
-            SelectedAction,
-            reason,
-            DateTime.UtcNow));
-        StatusMessage =
-            $"Đã cập nhật hội thoại {updatedConversation.Name} trong phiên xem trước; chưa ghi AuditLog máy chủ.";
-        CloseActionDialog();
+    private async Task LoadConversationsAsync()
+    {
+        try
+        {
+            var page = await AdminApiSupport.GetDataAsync<AdminApiSupport.Page<AdminApiSupport.AdminChatGroupDto>>(
+                "admin/conversations?page=1&pageSize=100");
+            Conversations.Clear();
+            foreach (var group in page.Items)
+            {
+                var participants = group.Participants.Select(participant => participant.DisplayName).ToArray();
+                Conversations.Add(new AdminConversation(
+                    group.Id,
+                    participants.Length == 0 ? $"Hội thoại {group.Id}" : string.Join(", ", participants.Take(3)),
+                    string.Join(" · ", group.Participants.Select(participant => participant.Role).Distinct()),
+                    group.CreatedAtUtc,
+                    participants,
+                    Array.Empty<AdminConversationMessage>(),
+                    group.Status));
+            }
+            DataNotice =
+                $"Đã tải {Conversations.Count} hội thoại từ API. API không trả tin nhắn hoặc nhật ký gắn với từng hội thoại.";
+            RefreshConversations();
+        }
+        catch (Exception exception)
+        {
+            Conversations.Clear();
+            DataNotice = $"Không thể tải hội thoại từ API: {exception.Message}";
+        }
     }
 }

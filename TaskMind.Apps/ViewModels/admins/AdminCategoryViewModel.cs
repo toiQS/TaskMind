@@ -25,7 +25,7 @@ public abstract class AdminCategoryViewModel : ViewModelBase
     public string Title { get; }
     public string Description { get; }
     public string RecordsTitle { get; }
-    public string DataNotice => "DỮ LIỆU MINH HỌA · CHƯA KẾT NỐI API";
+    public virtual string DataNotice => "Dữ liệu chưa được tải từ API.";
     public ObservableCollection<DashboardMetric> Metrics { get; }
     public ObservableCollection<DashboardActivity> Records { get; }
     public ObservableCollection<DashboardShortcut> Shortcuts { get; }

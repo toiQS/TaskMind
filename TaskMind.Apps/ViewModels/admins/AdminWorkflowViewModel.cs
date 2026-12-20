@@ -24,6 +24,7 @@ public class AdminWorkflowViewModel : ViewModelBase
     private string _statusMessage = string.Empty;
     private string _selectedCreateOption = string.Empty;
     private string _selectedGroup = string.Empty;
+    private string _dataNotice;
 
     protected AdminWorkflowViewModel(
         string title,
@@ -36,7 +37,7 @@ public class AdminWorkflowViewModel : ViewModelBase
     {
         Title = title;
         Description = description;
-        DataNotice = "DỮ LIỆU MẪU · Chưa kết nối API. Các thao tác chỉ có hiệu lực trong phiên xem trước.";
+        _dataNotice = "Đang tải dữ liệu từ máy chủ…";
         Items = new ObservableCollection<AdminWorkflowItem>(items);
         _creationMode = creationMode;
         CreateOptions = new ObservableCollection<string>(createOptions ?? Array.Empty<string>());
@@ -58,7 +59,11 @@ public class AdminWorkflowViewModel : ViewModelBase
 
     public string Title { get; }
     public string Description { get; }
-    public string DataNotice { get; }
+    public string DataNotice
+    {
+        get => _dataNotice;
+        private set => SetProperty(ref _dataNotice, value);
+    }
     public ObservableCollection<AdminWorkflowItem> Items { get; }
     public ObservableCollection<string> CreateOptions { get; }
     public ObservableCollection<string> GroupOptions { get; }
@@ -83,7 +88,7 @@ public class AdminWorkflowViewModel : ViewModelBase
     public int ActionableCount => OrderedItems.Count(item => item.CanProcess);
     public bool HasNoItems => !OrderedItems.Any();
     public virtual string SummaryText =>
-        $"{ItemCount} mục mẫu · {ActionableCount} mục có thao tác quản trị khả dụng.";
+        $"{ItemCount} mục · {ActionableCount} mục có thao tác quản trị khả dụng.";
 
     public bool CanCreateNew => _creationMode != AdminWorkflowCreationMode.None;
     public bool IsSkillCreation => _creationMode == AdminWorkflowCreationMode.Skill;
@@ -244,14 +249,22 @@ public class AdminWorkflowViewModel : ViewModelBase
         string action,
         string reason,
         string supplement)
-    {
-        return item with
-        {
-            Status = "Đã xử lý",
-            AvailableActions = Array.Empty<string>(),
-            LastActionReason = reason
-        };
-    }
+        => throw new InvalidOperationException("Thao tác này chưa được kết nối với API.");
+
+    protected virtual Task<AdminWorkflowItem> ApplyWorkflowActionAsync(
+        AdminWorkflowItem item,
+        string action,
+        string reason,
+        string supplement) =>
+        Task.FromException<AdminWorkflowItem>(
+            new InvalidOperationException("Thao tác này chưa được kết nối với API."));
+
+    protected virtual Task<AdminWorkflowItem?> PersistCreatedItemAsync(
+        AdminWorkflowItem proposedItem,
+        string reason) =>
+        Task.FromResult<AdminWorkflowItem?>(proposedItem);
+
+    protected virtual Task RefreshItemsAfterActionAsync() => Task.CompletedTask;
 
     protected virtual string? ValidateActionSupplement(
         AdminWorkflowItem item,
@@ -272,6 +285,14 @@ public class AdminWorkflowViewModel : ViewModelBase
     }
 
     protected void SetStatusMessage(string message) => StatusMessage = message;
+    protected void SetDataNotice(string message) => DataNotice = message;
+
+    protected void ReplaceItems(IEnumerable<AdminWorkflowItem> items)
+    {
+        Items.Clear();
+        foreach (var item in items)
+            Items.Add(item);
+    }
 
     private void RefreshItems()
     {
@@ -316,7 +337,7 @@ public class AdminWorkflowViewModel : ViewModelBase
         IsActionDialogOpen = false;
     }
 
-    private void ConfirmAction()
+    private async void ConfirmAction()
     {
         if (SelectedItem is null)
             throw new InvalidOperationException("Chưa chọn mục cần xử lý.");
@@ -359,11 +380,19 @@ public class AdminWorkflowViewModel : ViewModelBase
             return;
         }
 
-        var updatedItem = ApplyWorkflowAction(SelectedItem, SelectedAction, reason, supplement);
-        ReplaceItem(updatedItem);
-        SelectedItem = updatedItem;
-        StatusMessage = $"Đã cập nhật mục xem trước: {updatedItem.Title}. Chưa ghi AuditLog lên máy chủ.";
-        IsActionDialogOpen = false;
+        try
+        {
+            var updatedItem = await ApplyWorkflowActionAsync(SelectedItem, SelectedAction, reason, supplement);
+            ReplaceItem(updatedItem);
+            SelectedItem = updatedItem;
+            await RefreshItemsAfterActionAsync();
+            StatusMessage = $"Đã cập nhật: {updatedItem.Title}.";
+            IsActionDialogOpen = false;
+        }
+        catch (Exception exception)
+        {
+            ActionMessage = $"Không thể cập nhật qua API: {exception.Message}";
+        }
     }
 
     private void ReplaceItem(AdminWorkflowItem updatedItem)
@@ -394,7 +423,7 @@ public class AdminWorkflowViewModel : ViewModelBase
         IsCreateDialogOpen = false;
     }
 
-    private void CreateItem()
+    private async void CreateItem()
     {
         var name = NewItemName.Trim();
         if (name.Length == 0 || name.Length > 120)
@@ -440,10 +469,19 @@ public class AdminWorkflowViewModel : ViewModelBase
         }
 
         if (item is null)
-            throw new InvalidOperationException("Không tạo được mục xem trước hợp lệ.");
-
-        Items.Add(item);
-        StatusMessage = $"Đã thêm {item.Title} vào danh sách xem trước; chưa lưu lên hệ thống.";
-        CloseCreateDialog();
+            throw new InvalidOperationException("Không tạo được mục hợp lệ.");
+        try
+        {
+            var createdItem = await PersistCreatedItemAsync(item, reason);
+            if (createdItem is null)
+                return;
+            Items.Add(createdItem);
+            StatusMessage = $"Đã thêm {createdItem.Title}.";
+            CloseCreateDialog();
+        }
+        catch (Exception exception)
+        {
+            CreateMessage = $"Không thể tạo qua API: {exception.Message}";
+        }
     }
 }

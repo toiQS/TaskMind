@@ -8,8 +8,6 @@ namespace TaskMind.Apps.ViewModels.Companies;
 
 public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
 {
-    private static readonly Guid DemoFinanceStaffUserId =
-        Guid.Parse("92d68f1a-0f98-4a56-a0e1-e45954c2f101");
     private readonly Dictionary<string, ViewModelBase> _sectionCache = new(StringComparer.Ordinal);
     private readonly Guid _currentUserId;
     private readonly HashSet<Guid> _authorizedFinanceUserIds;
@@ -30,38 +28,15 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
         Array.Empty<DashboardActivity>(),
         Array.Empty<DashboardShortcut>())
     {
-        _currentUserId = currentUserId ?? CompanyInformationViewModel.DemoInitialAdminUserId;
+        _currentUserId = currentUserId ?? CompanyApiContext.UserId ?? CompanyInformationViewModel.DemoInitialAdminUserId;
         _staffUserContext = staffUserContext;
-        var grantedUserIds = authorizedFinanceUserIds?.ToHashSet()
-            ?? (currentUserId is null ? [DemoFinanceStaffUserId] : []);
+        var grantedUserIds = authorizedFinanceUserIds?.ToHashSet() ?? [];
         _authorizedFinanceUserIds = grantedUserIds;
         _authorizedContractCreatorUserIds = authorizedContractCreatorUserIds?
             .Where(userId => userId != Guid.Empty)
             .ToHashSet() ?? [];
-        FinancePermissions =
-        [
-            new(DemoFinanceStaffUserId, "Nguyễn Hoàng Yến", "Quản lý dự án",
-                _authorizedFinanceUserIds.Contains(DemoFinanceStaffUserId),
-                _currentUserId == CompanyInformationViewModel.DemoInitialAdminUserId, UpdateFinancePermission),
-            new(Guid.Parse("92d68f1a-0f98-4a56-a0e1-e45954c2f102"), "Lê Minh Khang", "Kỹ sư phần mềm",
-                _authorizedFinanceUserIds.Contains(Guid.Parse("92d68f1a-0f98-4a56-a0e1-e45954c2f102")),
-                _currentUserId == CompanyInformationViewModel.DemoInitialAdminUserId, UpdateFinancePermission),
-            new(Guid.Parse("92d68f1a-0f98-4a56-a0e1-e45954c2f103"), "Phạm Quốc Bảo", "Thiết kế sản phẩm",
-                _authorizedFinanceUserIds.Contains(Guid.Parse("92d68f1a-0f98-4a56-a0e1-e45954c2f103")),
-                _currentUserId == CompanyInformationViewModel.DemoInitialAdminUserId, UpdateFinancePermission)
-        ];
-        ContractPermissions =
-        [
-            new(DemoFinanceStaffUserId, "Nguyễn Hoàng Yến", "Quản lý dự án",
-                _authorizedContractCreatorUserIds.Contains(DemoFinanceStaffUserId),
-                IsInitialCompanyRegistrant, UpdateContractPermission),
-            new(Guid.Parse("92d68f1a-0f98-4a56-a0e1-e45954c2f102"), "Lê Minh Khang", "Kỹ sư phần mềm",
-                _authorizedContractCreatorUserIds.Contains(Guid.Parse("92d68f1a-0f98-4a56-a0e1-e45954c2f102")),
-                IsInitialCompanyRegistrant, UpdateContractPermission),
-            new(Guid.Parse("92d68f1a-0f98-4a56-a0e1-e45954c2f103"), "Phạm Quốc Bảo", "Thiết kế sản phẩm",
-                _authorizedContractCreatorUserIds.Contains(Guid.Parse("92d68f1a-0f98-4a56-a0e1-e45954c2f103")),
-                IsInitialCompanyRegistrant, UpdateContractPermission)
-        ];
+        FinancePermissions = [];
+        ContractPermissions = [];
         Sections =
         [
             new("Overview", "Tổng quan", "T"),
@@ -88,7 +63,7 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
     public ObservableCollection<CompanyFinancePermissionOption> FinancePermissions { get; }
     public ObservableCollection<CompanyContractPermissionOption> ContractPermissions { get; }
     public bool CanAccessFinancials =>
-        _currentUserId == CompanyInformationViewModel.DemoInitialAdminUserId ||
+        IsCompanyAdministrator ||
         _authorizedFinanceUserIds.Contains(_currentUserId);
     public bool CanCreateTraining =>
         _staffUserContext is not null &&
@@ -160,9 +135,7 @@ public sealed class CompanyDashboardViewModel : RoleDashboardViewModel
     }
 
     private bool IsCompanyAdministrator => _staffUserContext is null;
-    private bool IsInitialCompanyRegistrant =>
-        _staffUserContext is null &&
-        _currentUserId == CompanyInformationViewModel.DemoInitialAdminUserId;
+    private bool IsInitialCompanyRegistrant => false;
 
     private CompanyProjectsViewModel GetOrCreateProjectsViewModel()
     {

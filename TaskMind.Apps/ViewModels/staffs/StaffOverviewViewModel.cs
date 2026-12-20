@@ -3,31 +3,63 @@ using System.Collections.Specialized;
 using System.IO;
 using TaskMind.Apps.Models.Conversations;
 using TaskMind.Apps.Models.Staffs;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Staffs;
 
 public sealed class StaffOverviewViewModel : ViewModelBase
 {
-    public StaffOverviewViewModel()
+    public StaffOverviewViewModel(string role = "Staff")
     {
-        Metrics =
-        [
-            new("Dự án tham gia", "4", "2 dự án có cập nhật mới", "D"),
-            new("Đơn ứng tuyển", "3", "1 đơn đang được xem xét", "U"),
-            new("Hội thoại chưa đọc", "5", "Từ các nhóm làm việc", "H"),
-            new("Lời mời dự án", "2", "Đang chờ phản hồi", "M")
-        ];
-        Activities =
-        [
-            new("Dự án GreenTech", "Nhóm vừa cập nhật tiến độ dự án.", "Cập nhật mới", "12 phút trước"),
-            new("Đơn ứng tuyển", "Backend Developer · Hồ sơ đang được xem.", "Đang xử lý", "Hôm nay"),
-            new("Lời mời tham gia dự án", "Ứng dụng quản lý lớp học.", "Chờ phản hồi", "Hôm nay")
-        ];
+        Metrics = [];
+        Activities = [];
+        _ = LoadAsync(role);
     }
 
     public ObservableCollection<StaffOverviewMetric> Metrics { get; }
     public ObservableCollection<StaffActivity> Activities { get; }
-    public string DataNotice => "DỮ LIỆU MINH HỌA · CHƯA KẾT NỐI API";
+    private string _dataNotice = "Đang tải tổng quan từ API...";
+    public string DataNotice
+    {
+        get => _dataNotice;
+        private set => SetProperty(ref _dataNotice, value);
+    }
+
+    private async Task LoadAsync(string role)
+    {
+        try
+        {
+            var response = await ApiServices.Shared.GetAsync<DashboardResponse>(
+                $"dashboards/{Uri.EscapeDataString(role)}");
+            if (!response.Succeeded || response.Data is null)
+            {
+                DataNotice = response.Message;
+                return;
+            }
+
+            Metrics.Clear();
+            foreach (var metric in response.Data.Metrics)
+                Metrics.Add(new(metric.Label, metric.Value, metric.Trend, ""));
+            Activities.Clear();
+            foreach (var activity in response.Data.Activities)
+                Activities.Add(new(activity.Title, activity.Description, "", activity.OccurredAt.ToLocalTime().ToString("g")));
+            DataNotice = "Tổng quan được tải từ API.";
+        }
+        catch (HttpRequestException exception)
+        {
+            DataNotice = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            DataNotice = "Yêu cầu tải tổng quan đã hết thời gian chờ.";
+        }
+    }
+
+    public sealed record DashboardResponse(
+        IReadOnlyList<DashboardMetricResponse> Metrics,
+        IReadOnlyList<DashboardActivityResponse> Activities);
+    public sealed record DashboardMetricResponse(string Label, string Value, string Trend);
+    public sealed record DashboardActivityResponse(string Title, string Description, DateTimeOffset OccurredAt);
 }
 

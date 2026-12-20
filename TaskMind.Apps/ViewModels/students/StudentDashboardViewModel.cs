@@ -72,49 +72,10 @@ public sealed class StudentDashboardViewModel : RoleDashboardViewModel
 
         ViewModelBase section = key switch
         {
-            "Overview" => new StudentSectionViewModel(
-                "Tổng quan học tập",
-                "Tổng hợp môn học, kết quả, lịch sắp tới và các việc cần hoàn thành.",
-                [
-                    new("Môn học đang theo học", "4", "Trong học kỳ hiện tại", "M"),
-                    new("Bài kiểm tra", "2", "Có bài sắp đến hạn", "KT"),
-                    new("Dự án đang tham gia", "2", "1 nhiệm vụ cần cập nhật", "DA"),
-                    new("Điểm trung bình", "8.4", "Kết quả học kỳ", "★")
-                ],
-                [
-                    new("Kiểm tra C# cơ bản", "Lớp Lập trình .NET", "Sắp đến hạn", "Ngày mai"),
-                    new("Đăng ký học kỳ mới", "Đợt đăng ký do nhà trường thông báo", "Đang mở", "Đến 15/12"),
-                    new("Dự án GreenTech", "Nhóm đã giao nhiệm vụ mới", "Cập nhật mới", "35 phút trước")
-                ]),
-            "Profile" => new StudentSectionViewModel(
-                "Thông tin cá nhân học viên",
-                "Thông tin hồ sơ học tập được nhà trường xác nhận.",
-                [
-                    new("Mã học viên", "HV001", "Hồ sơ đang hoạt động", "ID"),
-                    new("Lớp", "CNTT-K26A", "Năm học 2026–2027", "L"),
-                    new("Cố vấn học tập", "Cô Minh", "Khoa Công nghệ thông tin", "GV")
-                ],
-                [
-                    new("Họ và tên", "Nguyễn Minh Anh", "Đã xác minh", "Cá nhân"),
-                    new("Email", StudentProjectsViewModel.PreviewStudentEmail, "Đã xác minh", "Liên hệ"),
-                    new("Trường", "Trường Công nghệ TaskMind", "Đang theo học", "Tổ chức"),
-                    new("Ngày nhập học", "05/09/2026", "Năm học 2026–2027", "Học tập")
-                ]),
+            "Overview" => CreateOverviewSection(),
+            "Profile" => CreateProfileSection(),
             "Courses" => CreateCoursesSection(),
-            "Results" => new StudentSectionViewModel(
-                "Kết quả đánh giá",
-                "Kết quả học tập do giảng viên và nhà trường ghi nhận.",
-                [
-                    new("Điểm trung bình", "8.4", "Trên thang điểm 10", "★"),
-                    new("Kết quả từ giảng viên", "8", "Bài đánh giá đã chấm", "GV"),
-                    new("Kết quả từ nhà trường", "3", "Đánh giá học kỳ", "NT")
-                ],
-                [
-                    new("Kiểm tra C# cơ bản", "Giảng viên: Cô Minh · Lập trình .NET", "Đã chấm", "8.7/10"),
-                    new("Thiết kế wireframe", "Giảng viên: Thầy Trần Minh · UI/UX", "Đã chấm", "9.0/10"),
-                    new("Đánh giá giữa kỳ", "Nhà trường · Học kỳ I", "Đã xác nhận", "8.2/10"),
-                    new("Năng lực học tập", "Nhà trường · Cố vấn học tập", "Đạt", "Tốt")
-                ]),
+            "Results" => CreateResultsSection(),
             "Projects" => new StudentProjectsViewModel(),
             "Exams" => CreateExamsSection(),
             "Registration" => CreateRegistrationSection(),
@@ -122,35 +83,13 @@ public sealed class StudentDashboardViewModel : RoleDashboardViewModel
             "Conversations" => new StudentSectionViewModel(
                 "Hội thoại",
                 "Trao đổi với giảng viên, nhà trường và thành viên trong nhóm dự án.",
-                [
-                    new("Cuộc trò chuyện", StudentProjectConversationStore.Conversations.Count.ToString(), "Giảng viên, nhà trường, nhóm", "H"),
-                    new("Tin chưa đọc", "2", "Cần phản hồi", "!")
-                ],
                 isConversation: true,
-                conversations: StudentProjectConversationStore.Conversations),
+                dataNotice: "Đang tải hội thoại từ API..."),
             "Recruitment" => new StudentSectionViewModel(
                 "Tra cứu tuyển dụng",
                 "Cơ hội thực tập và việc làm được đăng từ quản trị doanh nghiệp.",
-                [
-                    new("Vị trí phù hợp", "6", "Theo kỹ năng và hồ sơ", "TD"),
-                    new("Hạn nộp sắp tới", "2", "Trong 7 ngày", "!")
-                ],
-                jobs:
-                [
-                    new("Thực tập sinh .NET", "GreenTech", "Khoa Công nghệ thông tin", "Phát triển phần mềm", "Thực tập", "TP. Hồ Chí Minh",
-                        "Tham gia phát triển API và các chức năng cho nền tảng quản lý năng lượng.",
-                        "Đang theo học ngành CNTT; biết C# cơ bản; có thể thực tập tối thiểu 3 tháng.", "12/12/2026"),
-                    new("Junior UI/UX Designer", "TaskMind Studio", "Khoa Công nghệ thông tin", "Thiết kế số", "Bán thời gian", "Từ xa",
-                        "Thiết kế luồng trải nghiệm, wireframe và prototype cho sản phẩm giáo dục.",
-                        "Có portfolio UI/UX; sử dụng Figma; hiểu nguyên tắc thiết kế responsive.", "18/12/2026"),
-                    new("Data Analyst Intern", "Công ty Dữ liệu Việt", "Khoa Kinh tế", "Phân tích dữ liệu", "Thực tập", "TP. Hồ Chí Minh",
-                        "Hỗ trợ làm sạch dữ liệu và tạo báo cáo phân tích.",
-                        "Biết SQL căn bản và Excel; ưu tiên có kiến thức thống kê.", "22/12/2026"),
-                    new("AI Research Trainee", "TaskMind Labs", "Khoa Công nghệ thông tin", "Trí tuệ nhân tạo", "Toàn thời gian", "Hà Nội",
-                        "Hỗ trợ nghiên cứu và đánh giá mô hình học máy.",
-                        "Đã học Python và xác suất thống kê; điểm trung bình từ 8.0.", "28/12/2026", isEligible: false)
-                ],
-                isRecruitment: true),
+                isRecruitment: true,
+                dataNotice: "Đang tải tin tuyển dụng từ API..."),
             _ => throw new ArgumentOutOfRangeException(nameof(key), key, "Danh mục học viên không được hỗ trợ.")
         };
 
@@ -160,45 +99,42 @@ public sealed class StudentDashboardViewModel : RoleDashboardViewModel
 
     private StudentSectionViewModel CreateExamsSection()
     {
-        var codeExam = new StudentExam(
-            "Bài kiểm tra C# cơ bản",
-            "Lập trình .NET · Cô Minh",
-            "Ngày mai, 23:59",
-            45,
-            [
-                new("Trong C#, kiểu int là kiểu dữ liệu giá trị.", StudentExamQuestionType.TrueFalse, ["Đúng", "Sai"]),
-                new("Giải thích sự khác nhau giữa interface và abstract class.", StudentExamQuestionType.Essay),
-                new("Cài đặt hàm kiểm tra chuỗi palindrome. Có thể nộp câu trả lời hoặc tải tệp mã nguồn.", StudentExamQuestionType.Code)
-            ]);
-        var essayExam = new StudentExam(
-            "Phân tích trải nghiệm người dùng",
-            "Thiết kế UI/UX · Thầy Trần Minh",
-            "15/12/2026, 17:00",
-            30,
-            [
-                new("Nêu ba nguyên tắc cần ưu tiên khi thiết kế biểu mẫu đăng ký trên thiết bị di động.", StudentExamQuestionType.Essay)
-            ]);
-        return new StudentSectionViewModel(
+        var section = new StudentSectionViewModel(
             "Kiểm tra",
-            "Nhận bài kiểm tra từ giảng viên, làm bài và nộp câu trả lời hoặc tệp mã nguồn trong cửa sổ riêng.",
-            [
-                new("Chưa làm", "2", "Có hạn nộp trong tuần", "KT"),
-                new("Đã nộp", "8", "Đang chờ hoặc đã có kết quả", "N")
-            ],
-            [
-                new(codeExam.Title, $"{codeExam.CourseName} · Đúng/Sai, tự luận và mã nguồn · {codeExam.DurationMinutes} phút",
-                    codeExam.Status, codeExam.DueAt, "Mở bài kiểm tra", true, actionParameter: codeExam),
-                new(essayExam.Title, $"{essayExam.CourseName} · Tự luận · {essayExam.DurationMinutes} phút",
-                    essayExam.Status, essayExam.DueAt, "Mở bài kiểm tra", true, actionParameter: essayExam)
-            ],
-            itemAction: item =>
-            {
-                if (item.ActionParameter is StudentExam exam && exam.Status != "Đã nộp" &&
-                    _sectionCache.TryGetValue("Exams", out var section) &&
-                    section is StudentSectionViewModel studentSection)
-                    studentSection.OpenExam(exam);
-            },
-            dataNotice: "BÀI KIỂM TRA ĐƯỢC GIAO BỞI GIẢNG VIÊN · BÀI LÀM CHỈ ĐƯỢC GHI NHẬN TRONG BẢN XEM TRƯỚC");
+            "Danh sách bài kiểm tra khả dụng được tải từ API.",
+            dataNotice: "Đang tải bài kiểm tra từ API...");
+        _ = section.LoadAvailableAssessmentsAsync();
+        return section;
+    }
+
+    private static StudentSectionViewModel CreateProfileSection()
+    {
+        var section = new StudentSectionViewModel(
+            "Thông tin cá nhân học viên",
+            "Thông tin cá nhân do API hồ sơ trả về.",
+            dataNotice: "Đang tải hồ sơ từ API...");
+        _ = section.LoadProfileAsync();
+        return section;
+    }
+
+    private static StudentSectionViewModel CreateResultsSection()
+    {
+        var section = new StudentSectionViewModel(
+            "Kết quả đánh giá",
+            "Bài nộp và kết quả đánh giá của tài khoản hiện tại.",
+            dataNotice: "Đang tải kết quả từ API...");
+        _ = section.LoadAssessmentResultsAsync();
+        return section;
+    }
+
+    private static StudentSectionViewModel CreateOverviewSection()
+    {
+        var section = new StudentSectionViewModel(
+            "Tổng quan học tập",
+            "Tổng hợp chỉ số, hoạt động và lối tắt do API cung cấp.",
+            dataNotice: "Đang tải tổng quan từ API...");
+        _ = section.LoadDashboardAsync("Student");
+        return section;
     }
 
     private static StudentSectionViewModel CreateCoursesSection()
@@ -340,63 +276,11 @@ public sealed class StudentDashboardViewModel : RoleDashboardViewModel
 
     private StudentSectionViewModel CreateRegistrationSection()
     {
-        var opensLater = DateTimeOffset.Now.AddDays(3);
-        var items = new[]
-        {
-            new StudentSectionItem(
-                "Phân tích dữ liệu",
-                "Khoa Kinh tế · Phân tích dữ liệu · 3 tín chỉ · Cô Lan",
-                "Đang mở",
-                $"Nhận đăng ký đến {DateTimeOffset.Now.AddDays(7):dd/MM}",
-                "Đăng ký môn",
-                true,
-                department: "Khoa Kinh tế",
-                major: "Phân tích dữ liệu"),
-            new StudentSectionItem(
-                "Lập trình ứng dụng di động",
-                "Khoa CNTT · Phát triển phần mềm · 3 tín chỉ · Thầy Nam",
-                "Đang mở",
-                $"Nhận đăng ký đến {DateTimeOffset.Now.AddDays(7):dd/MM}",
-                "Đăng ký môn",
-                true,
-                department: "Khoa Công nghệ thông tin",
-                major: "Phát triển phần mềm"),
-            new StudentSectionItem(
-                "Trí tuệ nhân tạo",
-                "Khoa CNTT · Trí tuệ nhân tạo · 4 tín chỉ · Giảng viên sẽ được thông báo",
-                $"Mở lúc {opensLater:dd/MM HH:mm}",
-                "Chưa đến thời hạn",
-                "Chưa mở",
-                false,
-                opensLater,
-                department: "Khoa Công nghệ thông tin",
-                major: "Trí tuệ nhân tạo")
-        };
-        var section = new StudentSectionViewModel(
+        return new StudentSectionViewModel(
             "Đăng ký môn học",
-            "Lọc theo phòng ban, chuyên ngành hoặc tìm tên môn học. Chỉ đăng ký được trong thời gian nhà trường mở.",
-            [
-                new("Môn đang mở", "2", "Có thể đăng ký ngay", "ĐK"),
-                new("Môn sắp mở", "1", "Tự kích hoạt đúng thời hạn", "⏱")
-            ],
-            items,
+            "Môn học mở đăng ký chưa thể tải vì API yêu cầu mã trường; tài khoản hiện tại không cung cấp mã này.",
             isRegistration: true,
-            itemAction: item =>
-            {
-                if (item.ActionAvailableAt is { } availableAt && DateTimeOffset.Now < availableAt)
-                {
-                    item.Status = $"Chỉ mở lúc {availableAt:dd/MM HH:mm}";
-                    return;
-                }
-
-                if (!item.IsActionEnabled)
-                    return;
-                item.Status = "Đã đăng ký";
-                item.ActionText = "Đã đăng ký";
-                item.IsActionEnabled = false;
-            },
-            dataNotice: "DANH SÁCH VÀ THỜI HẠN DO NHÀ TRƯỜNG CÔNG BỐ · BẢN XEM TRƯỚC");
-        return section;
+            dataNotice: "API có POST đăng ký theo offeringId nhưng không có endpoint lấy offerings dành cho học viên hiện tại.");
     }
 
     private StudentSectionViewModel CreateScheduleSection()
@@ -404,7 +288,8 @@ public sealed class StudentDashboardViewModel : RoleDashboardViewModel
         var section = new StudentSectionViewModel(
             "Thời khóa biểu",
             "Lịch học và lịch kiểm tra theo tuần.",
-            isSchedule: true);
+            isSchedule: true,
+            dataNotice: "Đang tải thời khóa biểu từ API...");
         var today = DateTime.Today;
         var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
         section.SetWeek(monday);

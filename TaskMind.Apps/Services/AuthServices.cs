@@ -90,6 +90,7 @@ namespace TaskMind.Apps.Services
                 throw new ApiException(envelope.Message);
 
             SetBearerToken(envelope.Data.Authentication.AccessToken);
+            ApiServices.SetOrganizationId(envelope.Data.Authentication.OrganizationId);
             return envelope.Data.Authentication;
         }
 

@@ -58,6 +58,7 @@ public sealed class LoginViewModel : AuthViewModel
             if (result.Authentication is not null)
             {
                 _authServices.SetBearerToken(result.Authentication.AccessToken);
+                ApiServices.SetOrganizationId(result.Authentication.OrganizationId);
                 SaveLoginPreference();
                 Password = string.Empty;
                 StatusMessage = string.Empty;

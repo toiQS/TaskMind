@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using TaskMind.Apps.Models.Companies;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Companies;
@@ -8,34 +9,20 @@ public sealed class CompanyCollaborationRequestsViewModel : ViewModelBase
 {
     private CompanyCollaborationRequest? _selectedRequest;
     private string _statusMessage = string.Empty;
+    private string _dataNotice = "Đang tải dữ liệu từ API...";
+    private readonly Guid? _companyId = CompanyApiContext.CompanyId;
 
     public CompanyCollaborationRequestsViewModel(bool canManageRequests = true)
     {
         CanManageRequests = canManageRequests;
-        Requests =
-        [
-            new(Guid.NewGuid(), CompanyCollaborationRequestType.ProjectInvitation,
-                "Mời tham gia dự án nền tảng năng lượng xanh", "Công ty Sao Mai",
-                "Nền tảng năng lượng xanh",
-                "Mời đội ngũ GreenTech phối hợp phát triển mô-đun theo dõi mức tiêu thụ năng lượng.",
-                "02/12/2026", CompanyCollaborationRequestStatus.Pending),
-            new(Guid.NewGuid(), CompanyCollaborationRequestType.ExternalRequest,
-                "Đề nghị hợp tác tư vấn giải pháp", "Công ty Ánh Dương",
-                "Hệ thống quản lý năng lượng nhà máy",
-                "Đề nghị trao đổi về phạm vi, tiến độ và đội ngũ cho dự án triển khai hệ thống quản lý năng lượng.",
-                "01/12/2026", CompanyCollaborationRequestStatus.Pending),
-            new(Guid.NewGuid(), CompanyCollaborationRequestType.ProjectInvitation,
-                "Mời tham gia dự án chuyển đổi số", "Công ty Minh Phát",
-                "Cổng dịch vụ khách hàng",
-                "Lời mời phối hợp xây dựng cổng dịch vụ khách hàng doanh nghiệp.",
-                "27/11/2026", CompanyCollaborationRequestStatus.Accepted)
-        ];
+        Requests = [];
         Requests.CollectionChanged += (_, _) => OnPropertyChanged(nameof(PendingRequestCount));
         _selectedRequest = Requests.FirstOrDefault();
         AcceptRequestCommand = new RelayCommand(parameter => UpdateRequestStatus(
             parameter, CompanyCollaborationRequestStatus.Accepted));
         RejectRequestCommand = new RelayCommand(parameter => UpdateRequestStatus(
             parameter, CompanyCollaborationRequestStatus.Rejected));
+        _ = LoadAsync();
     }
 
     public ObservableCollection<CompanyCollaborationRequest> Requests { get; }
@@ -45,7 +32,11 @@ public sealed class CompanyCollaborationRequestsViewModel : ViewModelBase
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
     public bool CanInteractWithSelectedRequest =>
         CanManageRequests && SelectedRequest?.Status == CompanyCollaborationRequestStatus.Pending;
-    public string DataNotice => "DỮ LIỆU MINH HỌA · CHƯA KẾT NỐI API";
+    public string DataNotice
+    {
+        get => _dataNotice;
+        private set => SetProperty(ref _dataNotice, value);
+    }
     public string PermissionNotice => CanManageRequests
         ? "Quản trị viên doanh nghiệp có thể xem, chấp nhận hoặc từ chối các yêu cầu đang chờ."
         : "Bạn chỉ có quyền xem. Liên hệ quản trị viên doanh nghiệp để xử lý lời mời hoặc yêu cầu.";
@@ -87,15 +78,80 @@ public sealed class CompanyCollaborationRequestsViewModel : ViewModelBase
             return;
         }
 
-        var index = Requests.IndexOf(request);
-        if (index < 0)
-            throw new InvalidOperationException($"Không tìm thấy yêu cầu {request.Id}.");
-
-        var updatedRequest = request with { Status = status };
-        Requests[index] = updatedRequest;
-        SelectedRequest = updatedRequest;
-        StatusMessage = status == CompanyCollaborationRequestStatus.Accepted
-            ? $"Đã chấp nhận “{request.Title}” trong bản xem trước."
-            : $"Đã từ chối “{request.Title}” trong bản xem trước.";
+        _ = DecideAsync(request, status);
     }
+
+    private async Task LoadAsync()
+    {
+        if (_companyId is not { } companyId)
+        {
+            DataNotice = "Không tìm thấy mã công ty trong phiên đăng nhập.";
+            return;
+        }
+
+        try
+        {
+            var page = await CompanyApiContext.GetRequiredAsync<CompanyApiContext.Page<CollaborationDto>>(
+                $"companies/{companyId:D}/collaboration-requests");
+            Requests.Clear();
+            foreach (var item in page.Items)
+                Requests.Add(ToRequest(item));
+            SelectedRequest = Requests.FirstOrDefault();
+            DataNotice = "DỮ LIỆU TỪ API";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            DataNotice = exception.Message;
+        }
+    }
+
+    private async Task DecideAsync(CompanyCollaborationRequest request, CompanyCollaborationRequestStatus status)
+    {
+        if (_companyId is not { } companyId)
+        {
+            StatusMessage = "Không tìm thấy mã công ty trong phiên đăng nhập.";
+            return;
+        }
+
+        try
+        {
+            await CompanyApiContext.PatchRequiredAsync<OperationResponse>(
+                $"companies/{companyId:D}/collaboration-requests/{request.Id:D}/decision",
+                new
+                {
+                    Decision = status == CompanyCollaborationRequestStatus.Accepted ? "Accepted" : "Rejected",
+                    Note = string.Empty
+                });
+            var updatedRequest = request with { Status = status };
+            var index = Requests.IndexOf(request);
+            if (index >= 0)
+                Requests[index] = updatedRequest;
+            SelectedRequest = updatedRequest;
+            StatusMessage = status == CompanyCollaborationRequestStatus.Accepted
+                ? $"Đã chấp nhận “{request.Title}”."
+                : $"Đã từ chối “{request.Title}”.";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            StatusMessage = exception.Message;
+        }
+    }
+
+    private static CompanyCollaborationRequest ToRequest(CollaborationDto item)
+    {
+        var type = Enum.TryParse<CompanyCollaborationRequestType>(item.Type, true, out var parsedType)
+            ? parsedType
+            : CompanyCollaborationRequestType.ExternalRequest;
+        var status = Enum.TryParse<CompanyCollaborationRequestStatus>(item.Status, true, out var parsedStatus)
+            ? parsedStatus
+            : CompanyCollaborationRequestStatus.Pending;
+        return new(item.Id, type, item.Title, item.SenderCompanyName, item.ProjectId?.ToString() ?? string.Empty,
+            item.Description, item.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy"), status);
+    }
+
+    private sealed record CollaborationDto(
+        Guid Id, Guid SenderCompanyId, string SenderCompanyName, Guid RecipientCompanyId,
+        Guid? ProjectId, string Type, string Title, string Description, string Status,
+        string DecisionReason, DateTimeOffset CreatedAtUtc);
+    private sealed record OperationResponse(Guid? Id, string Status, string Message);
 }

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using TaskMind.Apps.Models.Companies;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Companies;
@@ -21,6 +22,8 @@ public sealed class CompanyInformationViewModel : ViewModelBase
     private string _editMessage = string.Empty;
     private string _statusMessage = string.Empty;
     private bool _isEditDialogOpen;
+    private readonly Guid? _companyId = CompanyApiContext.CompanyId;
+    private string _dataNotice = "Đang tải dữ liệu từ API...";
 
     public CompanyInformationViewModel(Guid currentUserId)
     {
@@ -29,25 +32,15 @@ public sealed class CompanyInformationViewModel : ViewModelBase
 
         _currentUserId = currentUserId;
         _company = new CompanyInformation(
-            DemoInitialAdminUserId,
-            "Công ty Cổ phần Sao Mai",
-            "0312345678",
-            "Công nghệ thông tin và giáo dục",
-            "contact@saomai.vn",
-            "028 3822 1234",
-            "123 Nguyễn Huệ",
-            "Quận 1, TP. Hồ Chí Minh",
-            "Việt Nam",
-            "Business",
-            "12/04/2025",
-            "Đã xác minh",
-            "Đang hoạt động");
+            currentUserId, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty,
+            string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
 
         Details = [];
         RefreshDetails();
         EditCompanyCommand = new RelayCommand(_ => OpenEditDialog(), _ => CanManageCompanyInformation);
-        SaveCompanyCommand = new RelayCommand(_ => SaveCompany());
+        SaveCompanyCommand = new AsyncRelayCommand(SaveCompanyAsync);
         CloseEditDialogCommand = new RelayCommand(_ => CloseEditDialog());
+        _ = LoadAsync();
     }
 
     public CompanyInformation Company
@@ -63,7 +56,11 @@ public sealed class CompanyInformationViewModel : ViewModelBase
     public string AccessNotice => CanManageCompanyInformation
         ? "Bạn là quản trị viên khởi tạo ban đầu và có quyền cập nhật hồ sơ công ty."
         : "Chỉ quản trị viên khởi tạo ban đầu của công ty mới được cập nhật hồ sơ này.";
-    public string DataNotice => "DỮ LIỆU MINH HỌA · CHƯA KẾT NỐI API";
+    public string DataNotice
+    {
+        get => _dataNotice;
+        private set => SetProperty(ref _dataNotice, value);
+    }
 
     public string EditedName
     {
@@ -130,7 +127,7 @@ public sealed class CompanyInformationViewModel : ViewModelBase
     }
 
     public RelayCommand EditCompanyCommand { get; }
-    public RelayCommand SaveCompanyCommand { get; }
+    public AsyncRelayCommand SaveCompanyCommand { get; }
     public RelayCommand CloseEditDialogCommand { get; }
 
     private void OpenEditDialog()
@@ -149,7 +146,30 @@ public sealed class CompanyInformationViewModel : ViewModelBase
         IsEditDialogOpen = true;
     }
 
-    private void SaveCompany()
+    private async Task LoadAsync()
+    {
+        if (_companyId is not { } companyId)
+        {
+            DataNotice = "Không tìm thấy mã công ty trong phiên đăng nhập.";
+            return;
+        }
+
+        try
+        {
+            var result = await CompanyApiContext.GetRequiredAsync<OrganizationResponse>(
+                $"companies/{companyId:D}/information");
+            Company = Company with { Name = result.Name, Email = result.Email, Phone = result.Phone,
+                OperatingStatus = result.Status };
+            RefreshDetails();
+            DataNotice = "DỮ LIỆU TỪ API · API không trả mã số thuế, lĩnh vực, địa chỉ, gói thành viên hoặc ngày tham gia.";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            DataNotice = exception.Message;
+        }
+    }
+
+    private async Task SaveCompanyAsync()
     {
         if (!CanManageCompanyInformation)
         {
@@ -171,20 +191,50 @@ public sealed class CompanyInformationViewModel : ViewModelBase
             EditMessage = "Email công ty không hợp lệ.";
             return;
         }
-
-        Company = Company with
+        if (!string.Equals(EditedField.Trim(), Company.Field, StringComparison.Ordinal))
         {
-            Name = EditedName.Trim(),
-            Field = EditedField.Trim(),
-            Email = parsedEmail.Address,
-            Phone = EditedPhone.Trim(),
-            Street = EditedStreet.Trim(),
-            City = EditedCity.Trim(),
-            Country = EditedCountry.Trim()
-        };
-        RefreshDetails();
-        StatusMessage = "Đã cập nhật thông tin công ty trong bản xem trước.";
-        CloseEditDialog();
+            EditMessage = "API thông tin công ty hiện không hỗ trợ cập nhật lĩnh vực. Hãy giữ nguyên lĩnh vực để lưu các trường còn lại.";
+            return;
+        }
+
+        if (_companyId is not { } companyId)
+        {
+            EditMessage = "Không tìm thấy mã công ty trong phiên đăng nhập.";
+            return;
+        }
+
+        try
+        {
+            var result = await CompanyApiContext.PatchRequiredAsync<OrganizationResponse>(
+                $"companies/{companyId:D}/information",
+                new
+                {
+                    Name = EditedName.Trim(),
+                    Email = parsedEmail.Address,
+                    Phone = EditedPhone.Trim(),
+                    Address = string.Join(", ", new[] { EditedStreet.Trim(), EditedCity.Trim(), EditedCountry.Trim() }
+                        .Where(part => !string.IsNullOrWhiteSpace(part))),
+                    Description = string.Empty
+                });
+            Company = Company with
+            {
+                Name = result.Name,
+                Email = result.Email,
+                Phone = result.Phone,
+                Street = EditedStreet.Trim(),
+                City = EditedCity.Trim(),
+                Country = EditedCountry.Trim(),
+                OperatingStatus = result.Status
+            };
+            RefreshDetails();
+            StatusMessage = "Đã cập nhật thông tin công ty.";
+            DataNotice = "DỮ LIỆU TỪ API · API không trả lĩnh vực và địa chỉ khi tải hồ sơ.";
+            CloseEditDialog();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            EditMessage = exception.Message;
+        }
     }
 
     private void RefreshDetails()
@@ -206,4 +256,7 @@ public sealed class CompanyInformationViewModel : ViewModelBase
         IsEditDialogOpen = false;
         EditMessage = string.Empty;
     }
+
+    private sealed record OrganizationResponse(
+        Guid Id, string Name, string OrganizationType, string Email, string Phone, string Status);
 }

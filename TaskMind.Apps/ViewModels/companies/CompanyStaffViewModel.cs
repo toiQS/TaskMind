@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using TaskMind.Apps.Models.Companies;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Companies;
@@ -35,7 +36,12 @@ public sealed class CompanyStaffViewModel : CompanyManagementViewModel
                 [])
         ])
     {
+        _canManageStaff = canManageStaff;
+        ReplaceRecords([]);
+        DataNotice = "Đang tải nhân sự từ API...";
+        _ = LoadAsync();
     }
+    private readonly bool _canManageStaff;
     protected override CompanyManagementRecord ApplyAction(
         CompanyManagementRecord record,
         CompanyManagementAction action,
@@ -50,4 +56,53 @@ public sealed class CompanyStaffViewModel : CompanyManagementViewModel
             Actions = []
         };
     }
+
+    protected override async Task<CompanyManagementRecord> ApplyActionAsync(
+        CompanyManagementRecord record, CompanyManagementAction action, string reason)
+    {
+        if (action.Key != "Deactivate")
+            throw new InvalidOperationException("Thao tác nhân sự không được hỗ trợ.");
+        var companyId = CompanyApiContext.CompanyId ??
+                        throw new ApiServices.ApiException("Không tìm thấy mã công ty trong phiên đăng nhập.");
+        await CompanyApiContext.PostRequiredAsync<OperationResponse>(
+            $"companies/{companyId:D}/staff/{record.Id:D}/deactivation");
+        return record with { Status = "Đã ngừng hoạt động", Actions = [] };
+    }
+
+    private async Task LoadAsync()
+    {
+        var companyId = CompanyApiContext.CompanyId;
+        if (companyId is null)
+        {
+            DataNotice = "Không tìm thấy mã công ty trong phiên đăng nhập.";
+            return;
+        }
+        try
+        {
+            var page = await CompanyApiContext.GetRequiredAsync<CompanyApiContext.Page<StaffResponse>>(
+                $"companies/{companyId:D}/staff?page=1&pageSize=100");
+            ReplaceRecords(page.Items.Select(item =>
+            {
+                var active = item.Status.Equals("Active", StringComparison.OrdinalIgnoreCase);
+                var role = item.DepartmentRole ?? item.MemberType;
+                return new CompanyManagementRecord(
+                    item.UserId, item.DisplayName, $"{role} · {item.Email}",
+                    active ? "Đang hoạt động" : "Đã ngừng hoạt động", string.Empty,
+                    item.DisplayName.FirstOrDefault().ToString(),
+                    [new("Vai trò", role), new("Email", item.Email)],
+                    active && _canManageStaff
+                        ? [new("Deactivate", "Ngừng hoạt động", "Ngừng hoạt động tài khoản nhân sự này?", true)]
+                        : []);
+            }));
+            DataNotice = "DỮ LIỆU TỪ API · Chưa có thao tác mời nhân sự trên màn hình này.";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            ReplaceRecords([]);
+            DataNotice = exception.Message;
+        }
+    }
+
+    private sealed record StaffResponse(Guid UserId, string DisplayName, string Email, string MemberType, string Status, string? DepartmentRole);
+    private sealed record OperationResponse(Guid? Id, string Status, string Message);
 }

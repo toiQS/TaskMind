@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using TaskMind.Apps.Models.Companies;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Companies;
@@ -40,8 +41,13 @@ public sealed class CompanyRecruitmentViewModel : CompanyManagementViewModel
         ],
         canCreateNew: true)
     {
+        ReplaceRecords([]);
+        DataNotice = "Đang tải tin tuyển dụng từ API...";
+        _ = LoadAsync();
     }
     public override bool IsRecruitmentManagement => true;
+    protected override string GetCreateSuccessMessage(CompanyManagementRecord record) =>
+        $"Đã tạo tin tuyển dụng “{record.Title}”.";
 
     protected override CompanyManagementRecord ApplyAction(
         CompanyManagementRecord record,
@@ -59,6 +65,101 @@ public sealed class CompanyRecruitmentViewModel : CompanyManagementViewModel
             _ => throw new InvalidOperationException("Không thể thực hiện thao tác với tin tuyển dụng này.")
         };
     }
+
+    protected override async Task<CompanyManagementRecord> ApplyActionAsync(
+        CompanyManagementRecord record, CompanyManagementAction action, string reason)
+    {
+        var route = action.Key switch
+        {
+            "Publish" => $"job-postings/{record.Id:D}/publish",
+            "Close" => $"job-postings/{record.Id:D}/close",
+            "Cancel" => $"job-postings/{record.Id:D}/cancel",
+            _ => throw new InvalidOperationException("Thao tác tin tuyển dụng không được hỗ trợ.")
+        };
+        await CompanyApiContext.PostRequiredAsync<OperationResponse>(
+            route, action.Key == "Cancel" ? new { Reason = reason } : null);
+        return ApplyAction(record, action, reason);
+    }
+
+    protected override async Task<CompanyManagementRecord> PersistCreatedRecordAsync(CompanyManagementRecord record)
+    {
+        var companyId = CompanyApiContext.CompanyId ??
+                        throw new ApiServices.ApiException("Không tìm thấy mã công ty trong phiên đăng nhập.");
+        var salary = record.RecruitmentSalary;
+        var result = await CompanyApiContext.PostRequiredAsync<JobResponse>(
+            $"companies/{companyId:D}/job-postings",
+            new
+            {
+                Title = record.Title,
+                Description = record.Description,
+                Location = record.RecruitmentDetails is null ? string.Empty : NewRecordLocation.Trim(),
+                EmploymentType = NewEmploymentType,
+                SalaryMin = salary?.Minimum,
+                SalaryMax = salary?.Maximum,
+                Position = NewPosition.Trim(),
+                WorkingTime = NewWorkingTime.Trim(),
+                Benefits = NewBenefits.Trim(),
+                Requirements = NewJobRequirements.Trim()
+            });
+        return ToRecord(result);
+    }
+
+    private async Task LoadAsync()
+    {
+        var companyId = CompanyApiContext.CompanyId;
+        if (companyId is null)
+        {
+            DataNotice = "Không tìm thấy mã công ty trong phiên đăng nhập.";
+            return;
+        }
+
+        try
+        {
+            var page = await CompanyApiContext.GetRequiredAsync<CompanyApiContext.Page<JobResponse>>(
+                $"companies/{companyId:D}/job-postings?page=1&pageSize=100");
+            ReplaceRecords(page.Items.Select(ToRecord));
+            DataNotice = "DỮ LIỆU TỪ API";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            ReplaceRecords([]);
+            DataNotice = exception.Message;
+        }
+    }
+
+    private static CompanyManagementRecord ToRecord(JobResponse item)
+    {
+        var status = item.Status.ToLowerInvariant() switch
+        {
+            "published" or "open" or "active" => "Đang mở",
+            "closed" => "Đã đóng",
+            "cancelled" or "canceled" => "Đã hủy",
+            _ => "Bản nháp"
+        };
+        var salary = item.SalaryMin.HasValue
+            ? new CompanyRecruitmentSalary(item.SalaryMin.Value, item.SalaryMax)
+            : null;
+        var details = new List<CompanyManagementDetail>
+        {
+            new("Vị trí / bộ phận", item.Position),
+            new("Chức danh", item.Title),
+            new("Hình thức làm việc", item.EmploymentType),
+            new("Thời gian làm việc", item.WorkingTime),
+            new("Địa điểm làm việc", item.Location),
+            new("Phúc lợi / chế độ", item.Benefits)
+        };
+        return CreatePosting(item.Id, item.Title, $"{item.Position} · {item.EmploymentType} · {item.Location}",
+            status, item.Description, string.Empty, details,
+            status == "Bản nháp" ? [Publish, Cancel] : status == "Đang mở" ? [Close, Cancel] : [],
+            salary, new CompanyRecruitmentDetails(item.Position, item.Title, item.EmploymentType,
+                item.WorkingTime, salary, item.Benefits, item.Description, item.Requirements));
+    }
+
+    private sealed record JobResponse(
+        Guid Id, string Title, string CompanyName, string Location, string EmploymentType, string Status,
+        string Position, string WorkingTime, decimal? SalaryMin, decimal? SalaryMax,
+        string Benefits, string Description, string Requirements);
+    private sealed record OperationResponse(Guid? Id, string Status, string Message);
 
     protected override CompanyManagementRecord CreateRecord()
     {
@@ -92,7 +193,7 @@ public sealed class CompanyRecruitmentViewModel : CompanyManagementViewModel
             subtitle,
             "Bản nháp",
             BuildJobContent(jobDescription, jobRequirements),
-            "Vừa tạo trong bản xem trước",
+            "Vừa tạo",
             details,
             [Publish, Cancel],
             salary,

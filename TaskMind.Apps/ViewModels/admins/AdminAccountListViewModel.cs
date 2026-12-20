@@ -23,10 +23,12 @@ public sealed class AdminAccountListViewModel : ViewModelBase
     private bool _isCreateDialogOpen;
     private bool _isDetailsDialogOpen;
     private bool _isStatusDialogOpen;
+    private string _dataNotice = "Đang tải tài khoản từ máy chủ…";
 
     public AdminAccountListViewModel(AdminAccountWorkspace workspace)
     {
         _workspace = workspace ?? throw new ArgumentNullException(nameof(workspace));
+        Accounts.Clear();
         _selectedRoleFilter = RoleFilters[0];
         _selectedStatusFilter = StatusFilters[0];
         _selectedStatusChoice = StatusChoices[1];
@@ -42,6 +44,7 @@ public sealed class AdminAccountListViewModel : ViewModelBase
             parameter => parameter is AdminAccountRecord { CanChangeStatus: true });
         CloseStatusDialogCommand = new RelayCommand(_ => IsStatusDialogOpen = false);
         ApplyStatusChangeCommand = new RelayCommand(_ => ApplyStatusChange());
+        _ = LoadAccountsAsync();
     }
 
     public ObservableCollection<AdminAccountRecord> Accounts => _workspace.Accounts;
@@ -99,8 +102,11 @@ public sealed class AdminAccountListViewModel : ViewModelBase
     public int DeletedCount => Accounts.Count(account => account.Status == AdminAccountStatus.Deleted);
     public bool HasNoFilteredAccounts => !FilteredAccounts.Any();
 
-    public string DataNotice =>
-        "DỮ LIỆU MẪU · CHƯA KẾT NỐI API. Thao tác chỉ có hiệu lực trong phiên xem trước.";
+    public string DataNotice
+    {
+        get => _dataNotice;
+        private set => SetProperty(ref _dataNotice, value);
+    }
 
     public string SearchText
     {
@@ -264,7 +270,7 @@ public sealed class AdminAccountListViewModel : ViewModelBase
         IsCreateDialogOpen = false;
     }
 
-    private void CreateAdminPreview()
+    private async void CreateAdminPreview()
     {
         var email = NewAdminEmail.Trim();
         if (email.Length > 254 || !new EmailAddressAttribute().IsValid(email))
@@ -293,20 +299,20 @@ public sealed class AdminAccountListViewModel : ViewModelBase
             return;
         }
 
-        Accounts.Add(new AdminAccountRecord(
-            Guid.NewGuid(),
-            email,
-            email,
-            AdminAccountRole.Admin,
-            AdminAccountStatus.Active,
-            true,
-            DateTime.UtcNow,
-            null,
-            null,
-            "Tạo trong phiên xem trước."));
-        CreateAdminMessage = "Admin đã được thêm vào danh sách xem trước; chưa lưu lên hệ thống.";
-        NewAdminPassword = string.Empty;
-        NewAdminCitizenId = string.Empty;
+        try
+        {
+            var created = await AdminApiSupport.PostDataAsync<SystemAdminDto>(
+                "admin/system-administrators",
+                new { Email = email, Password = NewAdminPassword, CitizenId = NewAdminCitizenId });
+            await LoadAccountsAsync();
+            CreateAdminMessage = $"Đã tạo tài khoản quản trị {created.Email}.";
+            NewAdminPassword = string.Empty;
+            NewAdminCitizenId = string.Empty;
+        }
+        catch (Exception exception)
+        {
+            CreateAdminMessage = $"Không thể tạo Admin: {exception.Message}";
+        }
     }
 
     private void ShowDetails(object? parameter)
@@ -331,7 +337,7 @@ public sealed class AdminAccountListViewModel : ViewModelBase
         IsStatusDialogOpen = true;
     }
 
-    private void ApplyStatusChange()
+    private async void ApplyStatusChange()
     {
         var reason = StatusChangeReason.Trim();
         if (SelectedAccount is null)
@@ -354,14 +360,52 @@ public sealed class AdminAccountListViewModel : ViewModelBase
             return;
         }
 
-        var updatedAccount = SelectedAccount with
+        try
         {
-            Status = SelectedStatusChoice.Status,
-            LastActionReason = reason
-        };
-        _workspace.UpdateAccount(updatedAccount);
-        SelectedAccount = updatedAccount;
-        IsStatusDialogOpen = false;
-        RefreshAccounts();
+            var result = await AdminApiSupport.PatchDataAsync<AdminApiSupport.AdminAccountDto>(
+                $"admin/accounts/{SelectedAccount.Id}",
+                new
+                {
+                    Status = SelectedStatusChoice.Status.ToString(),
+                    Roles = new[] { SelectedAccount.Role.ToString() },
+                    Reason = reason
+                });
+            var updatedAccount = ToAccount(result);
+            _workspace.UpdateAccount(updatedAccount);
+            SelectedAccount = updatedAccount;
+            IsStatusDialogOpen = false;
+            RefreshAccounts();
+            DataNotice = "Tài khoản đã được cập nhật qua API.";
+        }
+        catch (Exception exception)
+        {
+            StatusChangeMessage = $"Không thể cập nhật tài khoản: {exception.Message}";
+        }
     }
+
+    private async Task LoadAccountsAsync()
+    {
+        try
+        {
+            var page = await AdminApiSupport.GetDataAsync<AdminApiSupport.Page<AdminApiSupport.AdminAccountDto>>(
+                "admin/accounts?page=1&pageSize=100");
+            Accounts.Clear();
+            foreach (var account in page.Items)
+                Accounts.Add(ToAccount(account));
+            DataNotice = $"Đã tải {Accounts.Count} tài khoản từ API. DTO không chứa ngày tạo, xác minh, tổ chức hoặc liên kết.";
+        }
+        catch (Exception exception)
+        {
+            Accounts.Clear();
+            DataNotice = $"Không thể tải tài khoản từ API: {exception.Message}";
+        }
+    }
+
+    private static AdminAccountRecord ToAccount(AdminApiSupport.AdminAccountDto account) =>
+        new(account.Id, account.DisplayName, account.Email,
+            Enum.TryParse<AdminAccountRole>(account.Role, true, out var role) ? role : AdminAccountRole.User,
+            Enum.TryParse<AdminAccountStatus>(account.Status, true, out var status) ? status : AdminAccountStatus.Active,
+            false, DateTime.MinValue, null, null, null);
+
+    private sealed record SystemAdminDto(Guid AccountId, string Email, string Role);
 }

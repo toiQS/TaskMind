@@ -20,13 +20,15 @@ public sealed class StudentConversation : ViewModelBase
         string context,
         IEnumerable<string> members,
         IEnumerable<StudentConversationMessage> messages,
-        Guid? projectId = null)
+        Guid? projectId = null,
+        Guid? conversationId = null)
     {
         _title = title;
         _context = context;
         Members = new(members);
         Messages = new(messages);
         ProjectId = projectId;
+        ConversationId = conversationId;
         Messages.CollectionChanged += (_, _) => OnPropertyChanged(nameof(LastMessage));
     }
 
@@ -35,6 +37,7 @@ public sealed class StudentConversation : ViewModelBase
     public ObservableCollection<string> Members { get; }
     public ObservableCollection<StudentConversationMessage> Messages { get; }
     public Guid? ProjectId { get; private set; }
+    public Guid? ConversationId { get; }
     public string LastMessage => Messages.Count == 0 ? "Chưa có tin nhắn" : Messages[^1].Content;
     public void AddMessage(string content) => Messages.Add(new("Bạn", content, DateTime.Now));
 

@@ -41,7 +41,7 @@ public sealed class TeacherNominationsViewModel : ViewModelBase
     public RelayCommand SubmitNominationCommand { get; }
     public string TeacherName => TeacherDashboardViewModel.PreviewTeacherName;
     public string DataNotice =>
-        "Đề cử được gửi tới nhà trường để xem xét; nhà trường chuyển tiếp hồ sơ tới đối tác. Dữ liệu xem trước, chưa kết nối API.";
+        "API đề cử trường cần schoolId và teacherId hợp lệ; organizationId đã có nhưng teacherId/API account identity chưa được truyền vào màn hình.";
     public bool HasEligibleStudents => EligibleStudents.Count > 0;
     public bool HasNoEligibleStudents => !HasEligibleStudents;
     public bool HasNominations => Nominations.Count > 0;

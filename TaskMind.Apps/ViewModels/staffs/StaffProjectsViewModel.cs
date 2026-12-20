@@ -4,6 +4,7 @@ using System.IO;
 using System.Net.NetworkInformation;
 using TaskMind.Apps.Models.Conversations;
 using TaskMind.Apps.Models.Staffs;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Staffs;
@@ -112,19 +113,19 @@ public sealed class StaffProjectsViewModel : ViewModelBase
                 CreateUnclonedEnvironments(),
                 IsSourceCloned: false)
         ];
-        if (CurrentUser.DepartmentRole == StaffDepartmentRole.Employee)
-        {
-            foreach (var project in Projects
-                         .Where(project => !IsProjectMember(project, CurrentUser.Name))
-                         .ToArray())
-                Projects.Remove(project);
-        }
+        Projects.Clear();
         OpenProjectCommand = new RelayCommand(OpenProject);
+        _ = LoadAsync();
     }
 
     public ObservableCollection<StaffProject> Projects { get; }
     public StaffUserContext CurrentUser { get; }
-    public string DataNotice => "DỮ LIỆU MINH HỌA · TƯƠNG ỨNG DANH SÁCH DỰ ÁN VÀ THÀNH VIÊN";
+    private string _dataNotice = "Đang tải dự án từ API...";
+    public string DataNotice
+    {
+        get => _dataNotice;
+        private set => SetProperty(ref _dataNotice, value);
+    }
     public RelayCommand OpenProjectCommand { get; }
 
     public event Action<StaffProject, StaffUserContext>? ProjectOpenRequested;
@@ -133,15 +134,8 @@ public sealed class StaffProjectsViewModel : ViewModelBase
     {
         if (parameter is not StaffProject project || !Projects.Contains(project))
             throw new ArgumentException("Dự án cần mở không hợp lệ.", nameof(parameter));
-        if (!IsProjectMember(project, CurrentUser.Name))
-            throw new UnauthorizedAccessException("Chỉ thành viên của dự án mới được truy cập dự án này.");
-
         ProjectOpenRequested?.Invoke(project, CurrentUser);
     }
-
-    private static bool IsProjectMember(StaffProject project, string staffName) =>
-        project.Members.Any(member =>
-            string.Equals(member.Name, staffName, StringComparison.OrdinalIgnoreCase));
 
     public void UpdateProject(StaffProject updatedProject)
     {
@@ -152,6 +146,58 @@ public sealed class StaffProjectsViewModel : ViewModelBase
 
         Projects[Projects.IndexOf(existingProject)] = updatedProject;
     }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var response = await ApiServices.Shared.GetAsync<ProjectPage>("projects?page=1&pageSize=100");
+            if (!response.Succeeded || response.Data is null)
+            {
+                DataNotice = response.Message;
+                return;
+            }
+
+            Projects.Clear();
+            foreach (var project in response.Data.Items)
+            {
+                Projects.Add(new StaffProject(
+                    project.Id,
+                    project.Name,
+                    project.Description,
+                    "Thành viên",
+                    MapStatus(project.Status),
+                    project.UpdatedAt.ToLocalTime().ToString("g"),
+                    0,
+                    [],
+                    [],
+                    CreateUnclonedEnvironments()));
+            }
+            DataNotice = "Dự án được tải từ API; danh sách chưa trả thành viên, tiến độ, mốc công việc hoặc môi trường. Tệp nguồn tiếp tục dùng thao tác cục bộ.";
+        }
+        catch (HttpRequestException exception)
+        {
+            DataNotice = exception.Message;
+        }
+        catch (TaskCanceledException)
+        {
+            DataNotice = "Yêu cầu tải dự án đã hết thời gian chờ.";
+        }
+    }
+
+    private static string MapStatus(string status) => status switch
+    {
+        "InProgress" => "Đang thực hiện",
+        "Paused" => "Tạm dừng",
+        "Completed" => "Hoàn thành",
+        "Cancelled" => "Đã hủy",
+        _ => status
+    };
+
+    public sealed record ProjectPage(
+        IReadOnlyList<ProjectResponse> Items, int Page, int PageSize, int TotalCount);
+    public sealed record ProjectResponse(
+        Guid Id, string Name, string Description, string Status, string OwnerName, DateTimeOffset UpdatedAt);
 
     private static IReadOnlyList<StaffProjectEnvironment> CreateEnvironments(string projectKey) =>
     [

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Input;
 using TaskMind.Apps.Models.Companies;
+using TaskMind.Apps.Services;
 using TaskMind.Apps.Utilities;
 
 namespace TaskMind.Apps.ViewModels.Companies;
@@ -14,9 +15,14 @@ public sealed class CompanyTrainingViewModel : ViewModelBase
     private string _title = string.Empty;
     private string _topic = string.Empty;
     private string _requirements = string.Empty;
-    private string _notice = "Dữ liệu minh họa — thay đổi chỉ tồn tại trong phiên chạy này.";
+    private string _notice = "Đang tải dữ liệu từ API...";
     private CompanyTrainingProgram? _selectedProgram;
     private bool _isDetailsOpen;
+    private readonly Guid? _companyId = CompanyApiContext.CompanyId;
+    private readonly Dictionary<string, Guid> _projectIds = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Guid> _staffIds = new(StringComparer.Ordinal);
+    private readonly Dictionary<CompanyTrainingTask, Guid> _taskIds = [];
+    private readonly Dictionary<CompanyTrainingTask, bool> _taskStates = [];
 
     public CompanyTrainingViewModel(
         IEnumerable<CompanyProject> projects,
@@ -31,29 +37,18 @@ public sealed class CompanyTrainingViewModel : ViewModelBase
         _canReview = canReview;
         _canAssign = canAssign;
         CreatorName = creatorName;
-        Programs = CompanyTrainingWorkspace.Programs;
+        Programs = [];
 
-        Projects = new ObservableCollection<CompanyTrainingProjectOption>(
-            projects.Select((project, index) =>
-                new CompanyTrainingProjectOption(project.Title, index == 0)));
-        foreach (var project in Projects)
-        {
-            project.PropertyChanged += (_, args) =>
-            {
-                if (args.PropertyName == nameof(CompanyTrainingProjectOption.IsSelected))
-                    OnPropertyChanged(nameof(CanSubmit));
-            };
-        }
-        NewHireOptions = ["Trần Minh Anh", "Đặng Gia Hân", "Nguyễn Gia Bảo", "Nguyễn Hoàng Yến"];
-        foreach (var program in Programs)
-            program.SelectedNewHire = NewHireOptions[0];
+        Projects = [];
+        NewHireOptions = [];
 
-        SubmitProgramCommand = new RelayCommand(_ => SubmitProgram(), _ => CanSubmit);
+        SubmitProgramCommand = new AsyncRelayCommand(SubmitProgramAsync, () => CanSubmit);
         ApproveProgramCommand = new RelayCommand(ApproveProgram);
         RejectProgramCommand = new RelayCommand(RejectProgram);
         AssignProgramCommand = new RelayCommand(AssignProgram);
         OpenProgramDetailsCommand = new RelayCommand(OpenProgramDetails);
         CloseProgramDetailsCommand = new RelayCommand(_ => IsDetailsOpen = false);
+        _ = LoadAsync();
     }
 
     public ObservableCollection<CompanyTrainingProjectOption> Projects { get; }
@@ -141,7 +136,58 @@ public sealed class CompanyTrainingViewModel : ViewModelBase
         CanCreateTraining &&
         Projects.Any(project => project.IsSelected);
 
-    private void SubmitProgram()
+    private async Task LoadAsync()
+    {
+        if (_companyId is not { } companyId)
+        {
+            Notice = "Không tìm thấy mã công ty trong phiên đăng nhập.";
+            return;
+        }
+
+        try
+        {
+            var projects = await CompanyApiContext.GetRequiredAsync<CompanyApiContext.Page<ProjectResponse>>(
+                "projects?role=Company&page=1&pageSize=100");
+            _projectIds.Clear();
+            Projects.Clear();
+            foreach (var item in projects.Items)
+            {
+                var project = ToProject(item);
+                _projectIds[project.Title] = project.Id;
+                AddProjectOption(new CompanyTrainingProjectOption(project.Title, Projects.Count == 0));
+            }
+            OnPropertyChanged(nameof(CanSubmit));
+
+            var staff = await CompanyApiContext.GetRequiredAsync<CompanyApiContext.Page<StaffResponse>>(
+                $"companies/{companyId:D}/staff?page=1&pageSize=100");
+            _staffIds.Clear();
+            NewHireOptions.Clear();
+            foreach (var member in staff.Items.Where(item => item.Status.Equals("Active", StringComparison.OrdinalIgnoreCase)))
+            {
+                _staffIds[member.DisplayName] = member.UserId;
+                NewHireOptions.Add(member.DisplayName);
+            }
+
+            var programs = await CompanyApiContext.GetRequiredAsync<CompanyApiContext.Page<TrainingProgramResponse>>(
+                $"companies/{companyId:D}/training-programs?page=1&pageSize=100");
+            Programs.Clear();
+            foreach (var item in programs.Items)
+                AddProgram(ToProgram(item));
+            Notice = "DỮ LIỆU TỪ API";
+            NotifyProgramCountsChanged();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            Projects.Clear();
+            Programs.Clear();
+            NewHireOptions.Clear();
+            OnPropertyChanged(nameof(CanSubmit));
+            NotifyProgramCountsChanged();
+            Notice = exception.Message;
+        }
+    }
+
+    private async Task SubmitProgramAsync()
     {
         if (!CanSubmit)
         {
@@ -153,66 +199,117 @@ public sealed class CompanyTrainingViewModel : ViewModelBase
             .Where(project => project.IsSelected)
             .Select(project => project.Name)
             .ToArray();
-        var program = new CompanyTrainingProgram(
-            Guid.NewGuid(),
-            Title.Trim(),
-            Topic.Trim(),
-            Requirements.Trim(),
-            CreatorName,
-            DateTime.Now.ToString("dd/MM/yyyy"),
-            null,
-            selectedProjectNames,
-            "Chờ duyệt",
-            steps: selectedProjectNames
-                .Select(projectName => new CompanyTrainingTask(projectName, Requirements.Trim())));
-        program.SelectedNewHire = NewHireOptions[0];
-        Programs.Insert(0, program);
-
-        Title = string.Empty;
-        Topic = string.Empty;
-        Requirements = string.Empty;
-        Notice = "Đã gửi chương trình đến hàng đợi duyệt.";
-        NotifyProgramCountsChanged();
+        if (_companyId is not { } companyId ||
+            selectedProjectNames.Any(name => !_projectIds.ContainsKey(name)))
+        {
+            Notice = "Không tìm thấy mã công ty hoặc mã dự án trong phiên đăng nhập.";
+            return;
+        }
+        try
+        {
+            var response = await CompanyApiContext.PostRequiredAsync<TrainingProgramResponse>(
+                $"companies/{companyId:D}/training-programs",
+                new
+                {
+                    Title = Title.Trim(),
+                    Topic = Topic.Trim(),
+                    Requirements = Requirements.Trim(),
+                    Tasks = selectedProjectNames.Select(name => new
+                    {
+                        ProjectId = _projectIds[name],
+                        Requirement = Requirements.Trim()
+                    }).ToArray()
+                });
+            AddProgram(ToProgram(response));
+            Title = string.Empty;
+            Topic = string.Empty;
+            Requirements = string.Empty;
+            Notice = "Đã gửi chương trình đến hàng đợi duyệt.";
+            NotifyProgramCountsChanged();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            Notice = exception.Message;
+        }
     }
 
-    private void ApproveProgram(object? parameter)
+    private void ApproveProgram(object? parameter) => _ = ApproveProgramAsync(parameter);
+
+    private async Task ApproveProgramAsync(object? parameter)
     {
         EnsureCanReview();
         if (parameter is not CompanyTrainingProgram { IsPendingReview: true } program ||
             !Programs.Contains(program))
             throw new ArgumentException("Không tìm thấy chương trình đang chờ duyệt.", nameof(parameter));
 
-        var nextSequence = Programs
-            .Where(item => item.SequenceNumber.HasValue)
-            .Select(item => item.SequenceNumber!.Value)
-            .DefaultIfEmpty(0)
-            .Max() + 1;
-        program.Approve(nextSequence);
-        Notice = $"Đã duyệt chương trình #{nextSequence:00}. Chương trình đang chờ nhân sự được phân công giao cho thành viên mới.";
+        if (_companyId is not { } companyId)
+            return;
+        try
+        {
+            var response = await CompanyApiContext.PostRequiredAsync<TrainingProgramResponse>(
+                $"companies/{companyId:D}/training-programs/{program.Id:D}/approve");
+            ReplaceProgram(program, ToProgram(response));
+            Notice = $"Đã duyệt chương trình #{response.SequenceNumber:00}.";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            Notice = exception.Message;
+        }
         NotifyProgramCountsChanged();
     }
 
-    private void RejectProgram(object? parameter)
+    private void RejectProgram(object? parameter) => _ = RejectProgramAsync(parameter);
+
+    private async Task RejectProgramAsync(object? parameter)
     {
         EnsureCanReview();
         if (parameter is not CompanyTrainingProgram { IsPendingReview: true } program ||
             !Programs.Contains(program))
             throw new ArgumentException("Không tìm thấy chương trình đang chờ duyệt.", nameof(parameter));
 
-        program.Reject("Cần bổ sung đầu ra cần đạt và thời hạn hoàn thành.");
-        Notice = $"Đã từ chối chương trình “{program.Title}”.";
+        if (_companyId is not { } companyId)
+            return;
+        try
+        {
+            var response = await CompanyApiContext.PostRequiredAsync<TrainingProgramResponse>(
+                $"companies/{companyId:D}/training-programs/{program.Id:D}/reject",
+                new { Reason = "Cần bổ sung đầu ra cần đạt và thời hạn hoàn thành." });
+            ReplaceProgram(program, ToProgram(response));
+            Notice = $"Đã từ chối chương trình “{program.Title}”.";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            Notice = exception.Message;
+        }
         NotifyProgramCountsChanged();
     }
 
-    private void AssignProgram(object? parameter)
+    private void AssignProgram(object? parameter) => _ = AssignProgramAsync(parameter);
+
+    private async Task AssignProgramAsync(object? parameter)
     {
         EnsureCanAssign();
         if (parameter is not CompanyTrainingProgram { IsAwaitingAssignment: true } program ||
             !Programs.Contains(program))
             throw new ArgumentException("Không tìm thấy chương trình đã duyệt đang chờ phân công.", nameof(parameter));
 
-        program.AssignToNewHire(program.SelectedNewHire);
-        Notice = $"Đã giao chương trình #{program.SequenceNumber:00} cho {program.TargetNewHire}.";
+        if (_companyId is not { } companyId || !_staffIds.TryGetValue(program.SelectedNewHire, out var staffId))
+        {
+            Notice = "Không tìm thấy mã công ty hoặc nhân viên được chọn.";
+            return;
+        }
+        try
+        {
+            var response = await CompanyApiContext.PostRequiredAsync<TrainingProgramResponse>(
+                $"companies/{companyId:D}/training-programs/{program.Id:D}/assignment",
+                new { StaffId = staffId });
+            ReplaceProgram(program, ToProgram(response));
+            Notice = $"Đã giao chương trình #{program.SequenceNumber:00} cho {program.SelectedNewHire}.";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            Notice = exception.Message;
+        }
         NotifyProgramCountsChanged();
     }
 
@@ -243,6 +340,115 @@ public sealed class CompanyTrainingViewModel : ViewModelBase
         OnPropertyChanged(nameof(ApprovedCount));
         OnPropertyChanged(nameof(AssignedNewHireCount));
     }
+
+    private void AddProgram(CompanyTrainingProgram program)
+    {
+        program.SelectedNewHire = NewHireOptions.FirstOrDefault() ?? string.Empty;
+        Programs.Add(program);
+        foreach (var task in program.Steps)
+        {
+            _taskStates[task] = task.IsCompleted;
+            task.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(CompanyTrainingTask.IsCompleted) &&
+                    _taskIds.TryGetValue(task, out var taskId) &&
+                    _taskStates.TryGetValue(task, out var priorState) &&
+                    priorState != task.IsCompleted)
+                {
+                    var completed = task.IsCompleted;
+                    _taskStates[task] = completed;
+                    _ = SaveTaskStateAsync(program.Id, taskId, task, completed, priorState);
+                }
+            };
+        }
+    }
+
+    private void AddProjectOption(CompanyTrainingProjectOption option)
+        {
+            option.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(CompanyTrainingProjectOption.IsSelected))
+                    OnPropertyChanged(nameof(CanSubmit));
+            };
+            Projects.Add(option);
+        }
+
+    private void ReplaceProgram(CompanyTrainingProgram oldProgram, CompanyTrainingProgram newProgram)
+    {
+        var index = Programs.IndexOf(oldProgram);
+        if (index < 0)
+            return;
+        Programs.RemoveAt(index);
+        AddProgram(newProgram);
+        var newIndex = Programs.IndexOf(newProgram);
+        if (newIndex != index)
+        {
+            Programs.RemoveAt(newIndex);
+            Programs.Insert(index, newProgram);
+        }
+    }
+
+    private async Task SaveTaskStateAsync(
+        Guid programId, Guid taskId, CompanyTrainingTask task, bool isCompleted, bool previousState)
+    {
+        if (_companyId is not { } companyId)
+            return;
+        try
+        {
+            await CompanyApiContext.PatchRequiredAsync<TrainingProgramResponse>(
+                $"companies/{companyId:D}/training-programs/{programId:D}/tasks/{taskId:D}",
+                new { IsCompleted = isCompleted });
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ApiServices.ApiException)
+        {
+            _taskStates[task] = previousState;
+            task.IsCompleted = previousState;
+            Notice = exception.Message;
+        }
+    }
+
+    private CompanyTrainingProgram ToProgram(TrainingProgramResponse item)
+    {
+        var steps = item.Tasks.Select(task =>
+        {
+            var model = new CompanyTrainingTask(task.ProjectName, task.Requirement, task.IsCompleted);
+            _taskIds[model] = task.Id;
+            return model;
+        }).ToArray();
+        var status = item.SequenceNumber.HasValue
+            ? item.AssignedStaff is null ? "Đã duyệt · Chưa giao" : "Đã duyệt · Đã giao"
+            : item.Status.Contains("Reject", StringComparison.OrdinalIgnoreCase) ? "Không duyệt" : "Chờ duyệt";
+        return new(item.Id, item.Title, item.Topic, item.Requirements, item.CreatedBy,
+            item.SubmittedAtUtc.ToLocalTime().ToString("dd/MM/yyyy"), item.AssignedStaff,
+            item.Tasks.Select(task => task.ProjectName).Distinct().ToArray(),
+            status, item.SequenceNumber, item.ReviewNote ?? string.Empty, steps);
+    }
+
+    private static CompanyProject ToProject(ProjectResponse item) =>
+        new(item.Id, item.Name, item.Description, string.Empty, ParseProjectStatus(item.Status),
+            item.UpdatedAt.ToLocalTime().ToString("dd/MM/yyyy"), string.Empty, []);
+
+    private static CompanyProjectStatus ParseProjectStatus(string status) =>
+        status.ToLowerInvariant() switch
+        {
+            "paused" => CompanyProjectStatus.Paused,
+            "completed" => CompanyProjectStatus.Completed,
+            "cancelled" or "canceled" => CompanyProjectStatus.Cancelled,
+            _ => CompanyProjectStatus.InProgress
+        };
+
+    private sealed record ProjectResponse(
+        Guid Id, string Name, string Description, string Status, string OwnerName, DateTimeOffset UpdatedAt);
+    private sealed record StaffResponse(
+        Guid UserId, string DisplayName, string Email, string MemberType, string Status, string? DepartmentRole);
+    private sealed record TrainingProgramResponse(
+        Guid Id, Guid CompanyId, string Title, string Topic, string Requirements, string Status,
+        int? SequenceNumber, string CreatedBy, DateTimeOffset SubmittedAtUtc, string? ReviewNote,
+        string? ReviewedBy, DateTimeOffset? ReviewedAtUtc, Guid? AssignedStaffId, string? AssignedStaff,
+        DateTimeOffset? AssignedAtUtc, int CompletedTaskCount, int ProgressPercent, bool IsComplete,
+        IReadOnlyList<TrainingTaskResponse> Tasks);
+    private sealed record TrainingTaskResponse(
+        Guid Id, Guid ProjectId, string ProjectName, string Requirement, bool IsCompleted, DateTimeOffset? CompletedAtUtc);
 }
 
 public sealed class CompanyTrainingProjectOption : ViewModelBase
