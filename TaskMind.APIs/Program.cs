@@ -90,23 +90,6 @@ if (app.Environment.IsDevelopment())
     //    await seedingService.SeedAsync();
 }
 
-//var adminSeed = builder.Configuration.GetSection("AdminSeed").Get<AdminSeedOptions>();
-//if (adminSeed is not null)
-//{
-//    await using var scope = app.Services.CreateAsyncScope();
-//    var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-//    await SeededAdminInitializer.SeedAsync(dbContext, adminSeed);
-//}
-
-//if (app.Environment.IsDevelopment())
-//{
-//    await using var scope = app.Services.CreateAsyncScope();
-//    var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-//    var credentialsFilePath = Path.Combine(
-//        app.Environment.ContentRootPath,
-//        ".taskmind-seed-credentials.txt");
-//    await SeededDemoDataInitializer.SeedAsync(dbContext, credentialsFilePath);
-//}
 
 app.MapDefaultEndpoints();
 

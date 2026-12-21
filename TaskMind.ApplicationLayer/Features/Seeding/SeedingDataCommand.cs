@@ -17,17 +17,9 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
     public class SeedingDataHandler : IRequestHandler<SeedingDataCommand, ServiceResult>
     {
         private const string DefaultCurrency = "VND";
-        private const string HiddenSheetName = "_Lists";   // phải khớp với MakeExcelFileHandler
         private const int MaxErrors = 30;
 
         private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
-
-        // Phải khớp với MakeExcelFileHandler: các cột này không có trong file mẫu.
-        private static readonly HashSet<string> SensitiveColumns = new(StringComparer.OrdinalIgnoreCase)
-        {
-            "PasswordHash", "RefreshToken", "EmailVerificationTokenHash",
-            "PasswordResetTokenHash", "TokenHash"
-        };
 
         private readonly IApplicationDbContext _dbContext;
         public SeedingDataHandler(IApplicationDbContext dbContext) => _dbContext = dbContext;
@@ -105,6 +97,7 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
 
         private sealed record ColumnBinding(IEntityType EntityType, IProperty Property);
 
+        /// <param name="HeaderToColumn">Tiêu đề hiển thị (đã chuẩn hóa) → tên cột CSDL; đảo ngược của ExcelNaming.BuildColumnLabels.</param>
         private sealed record TableMap(
             string? Schema,
             string Name,
@@ -112,6 +105,7 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
             IEntityType? Principal,
             IReadOnlyList<IEntityType> OwnedTypes,
             Dictionary<string, List<ColumnBinding>> Columns,
+            Dictionary<string, string> HeaderToColumn,
             string? SkipReason);
 
         private sealed class ParseState
@@ -128,11 +122,11 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
             }
         }
 
-        /// <summary>Phải đặt tên sheet y hệt MakeExcelFileHandler (cùng thứ tự, cùng cách đặt tên).</summary>
+        /// <summary>Phải đặt tên sheet y hệt MakeExcelFileHandler (cùng thứ tự, cùng ExcelNaming).</summary>
         private static List<TableMap> BuildTables(IModel model)
         {
             var result = new List<TableMap>();
-            var usedSheetNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { HiddenSheetName };
+            var usedSheetNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ExcelNaming.HiddenSheetName };
 
             var groups = model.GetEntityTypes()
                 .Where(e => e.GetTableName() is not null)
@@ -146,12 +140,12 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
                 var visibleColumnCount = entityTypes
                     .SelectMany(e => e.GetProperties())
                     .Select(p => p.GetColumnName(store))
-                    .Where(c => !string.IsNullOrEmpty(c) && !SensitiveColumns.Contains(c!))
+                    .Where(c => !string.IsNullOrEmpty(c) && !ExcelNaming.IsSensitive(c!))
                     .Distinct()
                     .Count();
                 if (visibleColumnCount == 0) continue;
 
-                var sheetName = MakeSheetName(group.Key.Table, usedSheetNames);
+                var sheetName = ExcelNaming.MakeSheetName(ExcelNaming.Sheet(group.Key.Table), usedSheetNames);
 
                 var columns = new Dictionary<string, List<ColumnBinding>>(StringComparer.OrdinalIgnoreCase);
                 foreach (var entityType in entityTypes)
@@ -159,7 +153,7 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
                     foreach (var property in entityType.GetProperties())
                     {
                         var column = property.GetColumnName(store);
-                        if (string.IsNullOrEmpty(column) || SensitiveColumns.Contains(column)) continue;
+                        if (string.IsNullOrEmpty(column) || ExcelNaming.IsSensitive(column)) continue;
 
                         // Khóa/FK của owned type dùng chung cột với entity cha, EF tự đồng bộ.
                         if (entityType.IsOwned() && (property.IsPrimaryKey() || property.IsForeignKey())) continue;
@@ -169,6 +163,11 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
                         list.Add(new ColumnBinding(entityType, property));
                     }
                 }
+
+                // Nhãn tiếng Việt → tên cột, dùng cùng hàm với MakeExcelFileHandler nên luôn khớp.
+                var headerToColumn = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var (column, label) in ExcelNaming.BuildColumnLabels(group.Key.Table, columns.Keys))
+                    headerToColumn.TryAdd(ExcelNaming.Key(label), column);
 
                 var principals = entityTypes.Where(e => !e.IsOwned()).ToList();
                 var owned = entityTypes.Where(e => e.IsOwned()).ToList();
@@ -183,7 +182,7 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
                 result.Add(new TableMap(
                     group.Key.Schema, group.Key.Table, sheetName,
                     principals.Count == 1 ? principals[0] : null,
-                    owned, columns, skipReason));
+                    owned, columns, headerToColumn, skipReason));
             }
 
             return result;
@@ -191,7 +190,6 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
 
         // ------------------------------------------------------------------ đọc file
 
-        // 
         private static void ParseWorkbook(
             DbContext db, XLWorkbook workbook, List<TableMap> tables, ParseState state, CancellationToken ct)
         {
@@ -199,7 +197,9 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
             {
                 ct.ThrowIfCancellationRequested();
 
-                if (!workbook.TryGetWorksheet(map.SheetName, out var worksheet))
+                // Ưu tiên tên sheet hiển thị; vẫn nhận file cũ dùng tên bảng kỹ thuật.
+                var worksheet = FindSheet(workbook, map.SheetName) ?? FindSheet(workbook, map.Name);
+                if (worksheet is null)
                     continue; // file không có sheet này thì bỏ qua
 
                 if (map.SkipReason is not null)
@@ -212,27 +212,43 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
             }
         }
 
+        /// <summary>Tìm sheet theo tên, so sánh sau khi chuẩn hóa Unicode để gõ tiếng Việt kiểu nào cũng khớp.</summary>
+        private static IXLWorksheet? FindSheet(XLWorkbook workbook, string name)
+        {
+            var key = ExcelNaming.Key(name);
+            return workbook.Worksheets.FirstOrDefault(w =>
+                string.Equals(ExcelNaming.Key(w.Name), key, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>Từ tiêu đề (đã bỏ " *") ra tên cột CSDL: nhãn tiếng Việt trước, rồi tới tên kỹ thuật.</summary>
+        private static string? ResolveHeader(TableMap map, string header)
+        {
+            if (map.HeaderToColumn.TryGetValue(header, out var column)) return column;
+            return map.Columns.ContainsKey(header) ? header : null;
+        }
+
         private static void ParseSheet(
             DbContext db, IXLWorksheet worksheet, TableMap map, ParseState state, CancellationToken ct)
         {
             // Dòng 1 là header: bỏ dấu " *" của cột bắt buộc, bỏ cột không có trong model.
-            var headers = new List<(string Name, int Index)>();
+            var headers = new List<(string Column, string Header, int Index)>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var unknown = new List<string>();
 
             var lastHeaderColumn = worksheet.Row(1).LastCellUsed()?.Address.ColumnNumber ?? 0;
             for (var c = 1; c <= lastHeaderColumn; c++)
             {
-                var header = CleanHeader(worksheet.Cell(1, c).GetString());
+                var header = ExcelNaming.CleanHeader(worksheet.Cell(1, c).GetString());
                 if (header.Length == 0) continue;
 
-                if (!map.Columns.ContainsKey(header)) { unknown.Add(header); continue; }
-                if (!seen.Add(header))
+                var column = ResolveHeader(map, header);
+                if (column is null) { unknown.Add(header); continue; }
+                if (!seen.Add(column))
                 {
                     state.AddError($"[{map.SheetName}] tiêu đề cột '{header}' bị trùng.");
                     continue;
                 }
-                headers.Add((header, c));
+                headers.Add((column, header, c));
             }
 
             if (unknown.Count > 0)
@@ -267,7 +283,7 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
                 var rowHasError = false;
                 for (var i = 0; i < headers.Count; i++)
                 {
-                    foreach (var binding in map.Columns[headers[i].Name])
+                    foreach (var binding in map.Columns[headers[i].Column])
                     {
                         try
                         {
@@ -285,7 +301,7 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
                         }
                         catch (Exception ex) when (ex is not OperationCanceledException)
                         {
-                            state.AddError($"[{map.SheetName}] dòng {r}, cột {headers[i].Name}: {ex.Message}");
+                            state.AddError($"[{map.SheetName}] dòng {r}, cột {headers[i].Header}: {ex.Message}");
                             rowHasError = true;
                         }
                     }
@@ -367,14 +383,6 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
         private static bool IsDefault(object? value) =>
             value is null || (value.GetType().IsValueType && value.Equals(Activator.CreateInstance(value.GetType())));
 
-        /// <summary>Bỏ khoảng trắng và dấu " *" đánh dấu cột bắt buộc trong file mẫu.</summary>
-        private static string CleanHeader(string header)
-        {
-            header = header.Trim();
-            if (header.EndsWith('*')) header = header[..^1].TrimEnd();
-            return header;
-        }
-
         private static object ConvertCell(XLCellValue value, Type type)
         {
             if (value.IsError) throw new FormatException("ô chứa lỗi công thức.");
@@ -437,21 +445,5 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
             "false" or "0" or "no" or "n" or "không" => false,
             _ => throw new FormatException($"'{text}' không phải TRUE/FALSE.")
         };
-
-        /// <summary>Phải giống hệt MakeExcelFileHandler.MakeSheetName.</summary>
-        private static string MakeSheetName(string tableName, HashSet<string> used)
-        {
-            var clean = new string(tableName.Where(ch => !"[]:*?/\\".Contains(ch)).ToArray());
-            if (clean.Length == 0) clean = "Sheet";
-            if (clean.Length > 31) clean = clean[..31];
-
-            var name = clean;
-            for (var i = 2; !used.Add(name); i++)
-            {
-                var suffix = $"_{i}";
-                name = clean[..Math.Min(clean.Length, 31 - suffix.Length)] + suffix;
-            }
-            return name;
-        }
     }
-}
+}   

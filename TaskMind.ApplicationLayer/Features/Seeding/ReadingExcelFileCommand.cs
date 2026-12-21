@@ -12,8 +12,17 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
     /// <summary>Toàn bộ nội dung file mẫu do <see cref="MakeExcelFileCommand"/> tạo, sau khi người dùng đã điền dữ liệu.</summary>
     public sealed record ExcelWorkbookData(string FilePath, IReadOnlyList<ExcelSheetData> Sheets);
 
-    /// <summary>Một sheet = một bảng CSDL. Columns là tên cột (dòng 1), Rows là các dòng dữ liệu.</summary>
-    public sealed record ExcelSheetData(string Name, IReadOnlyList<string> Columns, IReadOnlyList<ExcelRow> Rows);
+    /// <summary>
+    /// Một sheet = một bảng CSDL.
+    /// Name là tên sheet hiển thị trong file (có thể là tiếng Việt).
+    /// Columns là tên cột KỸ THUẬT trong CSDL (đã dịch ngược từ tiêu đề dòng 1; tiêu đề không nhận ra thì giữ nguyên).
+    /// Rows là các dòng dữ liệu. TableName là tên bảng CSDL suy ra từ tên sheet.
+    /// </summary>
+    public sealed record ExcelSheetData(
+        string Name,
+        IReadOnlyList<string> Columns,
+        IReadOnlyList<ExcelRow> Rows,
+        string TableName);
 
     /// <summary>
     /// Một dòng dữ liệu. Values cùng thứ tự với Columns; mỗi giá trị là một trong:
@@ -72,19 +81,24 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
 
         private static ExcelSheetData ReadSheet(IXLWorksheet worksheet, CancellationToken ct)
         {
+            // Tên sheet (có thể là tiếng Việt) -> tên bảng CSDL.
+            var tableName = ExcelNaming.ResolveTable(worksheet.Name);
+
             // Dòng 1 là header (tên cột). Dừng ở ô header trống đầu tiên.
             var lastHeaderColumn = worksheet.Row(1).LastCellUsed()?.Address.ColumnNumber ?? 0;
             var columns = new List<string>();
             for (var c = 1; c <= lastHeaderColumn; c++)
             {
-                var header = CleanHeader(worksheet.Cell(1, c).GetString());
+                var header = ExcelNaming.CleanHeader(worksheet.Cell(1, c).GetString());
                 if (header.Length == 0) break;
-                columns.Add(header);
+
+                // Tiêu đề (có thể là tiếng Việt) -> tên cột CSDL.
+                columns.Add(ExcelNaming.ResolveColumn(tableName, header));
             }
 
             var rows = new List<ExcelRow>();
             if (columns.Count == 0)
-                return new ExcelSheetData(worksheet.Name, columns, rows);
+                return new ExcelSheetData(worksheet.Name, columns, rows, tableName);
 
             var lastRow = worksheet.LastRowUsed()?.RowNumber() ?? 1;
             for (var r = 2; r <= lastRow; r++)
@@ -102,15 +116,7 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
                 if (hasData) rows.Add(new ExcelRow(r, values)); // bỏ qua dòng trống hoàn toàn
             }
 
-            return new ExcelSheetData(worksheet.Name, columns, rows);
-        }
-
-        /// <summary>Bỏ khoảng trắng và dấu " *" đánh dấu cột bắt buộc trong file mẫu.</summary>
-        private static string CleanHeader(string header)
-        {
-            header = header.Trim();
-            if (header.EndsWith('*')) header = header[..^1].TrimEnd();
-            return header;
+            return new ExcelSheetData(worksheet.Name, columns, rows, tableName);
         }
 
         private static object? ReadCell(IXLCell cell) => cell.DataType switch

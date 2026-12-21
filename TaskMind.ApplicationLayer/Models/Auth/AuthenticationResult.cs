@@ -17,4 +17,4 @@ public sealed record AuthenticationResult(
     string? DepartmentRole = null,
     bool CanManageRecruitment = false,
     string Email = "",
-    DateTimeOffset RefreshTokenExpiresAtUtc = default);
+    DateTimeOffset? RefreshTokenExpiresAtUtc = null);
