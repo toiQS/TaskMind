@@ -1,5 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage;
 using TaskMind.DomainLayer.TaskMind.Domain.Entities;
 
@@ -66,6 +68,8 @@ namespace TaskMind.ApplicationLayer.Commons
         public DbSet<AdminWorkflow> AdminWorkflows { get; }
         public DbSet<AccountAccessAppeal> AccountAccessAppeals { get; }
         public DbSet<CompanyTrainingProgram> CompanyTrainingPrograms { get; }
+        IModel Model { get; }
+        DatabaseFacade Database { get; }
 
         /// <summary>Bắt đầu giao dịch cơ sở dữ liệu bất đồng bộ.</summary>
         Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);

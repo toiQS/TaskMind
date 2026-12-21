@@ -9,7 +9,6 @@ using TaskMind.Aspires.ServiceDefaults;
 using TaskMind.InfrastructorLayer.Datas;
 using TaskMind.InfrastructorLayer.Emails;
 using TaskMind.InfrastructorLayer.Security;
-using TaskMind.InfrastructorLayer.SeedingDatas;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -85,10 +84,10 @@ if (app.Environment.IsDevelopment())
     var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     await dbContext.Database.MigrateAsync();
 
-    var seedingService = scope.ServiceProvider.GetRequiredService<IExcelSeedingService>();
+    //var seedingService = scope.ServiceProvider.GetRequiredService<IExcelSeedingService>();
 
-    if (await seedingService.IsDatabaseEmptyAsync())
-        await seedingService.SeedAsync();
+    //if (await seedingService.IsDatabaseEmptyAsync())
+    //    await seedingService.SeedAsync();
 }
 
 //var adminSeed = builder.Configuration.GetSection("AdminSeed").Get<AdminSeedOptions>();
