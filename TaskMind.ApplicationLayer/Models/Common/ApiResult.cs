@@ -22,3 +22,16 @@ public sealed record ApiResult<T>(bool Succeeded, string Code, string Message, T
     public static ApiResult<T> NotImplemented(string operation) =>
         new(false, "not_implemented", $"Handler for '{operation}' has not been implemented.", default);
 }
+public sealed record ApiResult(bool Succeeded, string Code, string Message)
+{
+    public static ApiResult FromServiceResult(ServiceResult result) =>
+        new(result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message);
+    /// <summary>
+    ///     Creates an explicit response for a contracted endpoint whose business handler is not
+    ///     implemented.
+    /// <para>VI: Tạo phản hồi rõ ràng cho endpoint đã có hợp đồng nhưng chưa có xử lý nghiệp
+    ///     vụ.</para>
+    /// </summary>
+    public static ApiResult NotImplemented(string operation) =>
+        new(false, "not_implemented", $"Handler for '{operation}' has not been implemented.");
+}

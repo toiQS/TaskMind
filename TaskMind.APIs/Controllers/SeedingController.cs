@@ -1,5 +1,4 @@
 ﻿using MediatR;
-using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using TaskMind.ApplicationLayer.Commons;
 using TaskMind.ApplicationLayer.Features.Seeding;
@@ -17,15 +16,12 @@ namespace TaskMind.APIs.Controllers
         private const long MaxUploadBytes = 50 * 1024 * 1024; // 50 MB
         private const string XlsxContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-        public class PreviewRequest
+        public sealed class SeedingRequest
         {
             /// <summary>File .xlsx đã điền dữ liệu theo file mẫu.</summary>
             public IFormFile File { get; set; } = null!;
-        }
 
-        public sealed class ImportRequest : PreviewRequest
-        {
-            /// <summary>true: XÓA SẠCH mọi bảng trước khi nạp dữ liệu.</summary>
+            /// <summary>true: XÓA SẠCH các bảng có sheet trong file trước khi nạp.</summary>
             public bool DeleteAllBeforeSeeding { get; set; }
         }
 
@@ -50,48 +46,25 @@ namespace TaskMind.APIs.Controllers
             }
         }
 
-        /// <summary>Xem nhanh nội dung file đã điền (tên sheet, cột, số dòng, 5 dòng đầu), không ghi DB.</summary>
+        /// <summary>Chạy thử: kiểm tra dữ liệu (kể cả khóa ngoại, unique) rồi rollback, không ghi vào CSDL.</summary>
         [HttpPost("preview")]
         [Consumes("multipart/form-data")]
         [RequestSizeLimit(MaxUploadBytes)]
         [RequestFormLimits(MultipartBodyLengthLimit = MaxUploadBytes)]
-        public async Task<IActionResult> Preview([FromForm] PreviewRequest request, CancellationToken ct)
-        {
-            if (!IsSeedingEnabled()) return NotFound();
-
-            var (path, error) = await SaveUploadAsync(request.File, ct);
-            if (error is not null) return error;
-
-            try
-            {
-                var result = await mediator.Send(new ReadingExcelFileCommand(path!), ct);
-                if (!result.IsSuccess) return BadRequest(new { message = result.Message });
-
-                var data = result.Data!;
-                return Ok(new
-                {
-                    message = result.Message,
-                    sheets = data.Sheets.Select(s => new
-                    {
-                        name = s.Name,
-                        columns = s.Columns,
-                        rowCount = s.Rows.Count,
-                        sampleRows = s.Rows.Take(5).Select(r => new { r.RowNumber, r.Values })
-                    })
-                });
-            }
-            finally
-            {
-                TryDelete(path);
-            }
-        }
+        public Task<IActionResult> Preview([FromForm] SeedingRequest request, CancellationToken ct) =>
+            WorkingExcelAsync(request, isSeeding: false, ct);
 
         /// <summary>Nạp dữ liệu từ file Excel vào CSDL (tất cả hoặc không gì cả).</summary>
         [HttpPost("import")]
         [Consumes("multipart/form-data")]
         [RequestSizeLimit(MaxUploadBytes)]
         [RequestFormLimits(MultipartBodyLengthLimit = MaxUploadBytes)]
-        public async Task<IActionResult> Import([FromForm] ImportRequest request, CancellationToken ct)
+        public Task<IActionResult> Import([FromForm] SeedingRequest request, CancellationToken ct) =>
+            WorkingExcelAsync(request, isSeeding: true, ct);
+
+        // ------------------------------------------------------------------ helpers
+
+        private async Task<IActionResult> WorkingExcelAsync(SeedingRequest request, bool isSeeding, CancellationToken ct)
         {
             if (!IsSeedingEnabled()) return NotFound();
 
@@ -100,11 +73,11 @@ namespace TaskMind.APIs.Controllers
 
             try
             {
-                if (request.DeleteAllBeforeSeeding)
+                if (isSeeding && request.DeleteAllBeforeSeeding)
                     logger.LogWarning("Seeding: yêu cầu XÓA SẠCH dữ liệu trước khi nạp từ file {FileName}.", request.File.FileName);
 
                 var result = await mediator.Send(
-                    new SeedingDataCommand(path!, request.DeleteAllBeforeSeeding), ct);
+                    new WorkingExcelFileCommand(path!, isSeeding, request.DeleteAllBeforeSeeding), ct);
 
                 return result.IsSuccess
                     ? Ok(new { message = result.Message })
@@ -115,8 +88,6 @@ namespace TaskMind.APIs.Controllers
                 TryDelete(path);
             }
         }
-
-        // ------------------------------------------------------------------ helpers
 
         /// <summary>Chỉ bật ở môi trường Development, hoặc khi cấu hình "Seeding:Enabled": true.</summary>
         private bool IsSeedingEnabled() =>
@@ -138,9 +109,15 @@ namespace TaskMind.APIs.Controllers
 
             // Lưu ra file tạm với tên ngẫu nhiên, không dùng tên file do client gửi.
             var path = NewTempPath();
-            await using (var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
+            try
             {
+                await using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
                 await file.CopyToAsync(stream, ct);
+            }
+            catch
+            {
+                TryDelete(path); // không để sót file tạm khi upload bị hủy hoặc lỗi
+                throw;
             }
             return (path, null);
         }
