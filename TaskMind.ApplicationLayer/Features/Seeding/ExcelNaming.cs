@@ -1,5 +1,6 @@
 ﻿using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using TaskMind.ApplicationLayer.Features.Files;
 
 namespace TaskMind.ApplicationLayer.Features.Seeding
@@ -66,9 +67,9 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
         public static bool HasColumnLabel(string table, string column) =>
             Map.ContainsKey($"col:{table}.{column}") || Map.ContainsKey($"col:{column}");
 
-        /// <summary>Chuẩn hóa Unicode (NFC) và cắt khoảng trắng, để chữ tiếng Việt gõ theo cách nào cũng so sánh được.</summary>
+        /// <summary>Chuẩn hóa Unicode (NFC), gộp khoảng trắng và xuống dòng, để chữ tiếng Việt gõ theo cách nào cũng so sánh được.</summary>
         public static string Key(string? value) =>
-            (value ?? string.Empty).Normalize(NormalizationForm.FormC).Trim();
+            Regex.Replace((value ?? string.Empty).Normalize(NormalizationForm.FormC), @"\s+", " ").Trim();
 
         /// <summary>Tên sheet. Bản dịch bị trùng hoặc dài quá 31 ký tự thì giữ tên bảng để đọc ngược được.</summary>
         public static string Sheet(string table)

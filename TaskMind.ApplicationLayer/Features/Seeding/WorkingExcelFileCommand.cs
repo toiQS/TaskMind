@@ -7,8 +7,6 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage;
 using System.Globalization;
 using System.Reflection;
-using System.Text;
-using System.Text.RegularExpressions;
 using TaskMind.ApplicationLayer.Commons;
 
 namespace TaskMind.ApplicationLayer.Features.Seeding
@@ -23,12 +21,6 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
 
     public class WorkingExcelFileHandler : IRequestHandler<WorkingExcelFileCommand, ServiceResult>
     {
-        private static readonly Regex TypeRegex = new(
-            @"^\s*(?:\[[^\]]*\]\s*)*(?:(?:public|internal|private|protected|abstract|sealed|static|partial|readonly|unsafe)\s+)*" +
-            @"(?:class|record(?:\s+class|\s+struct)?|struct|enum|interface)\s+([A-Za-z_]\w*)",
-            RegexOptions.Multiline | RegexOptions.Compiled);
-        private static readonly string[] IgnoreFolders = { "bin", "obj", ".git", ".vs" };
-
         private const int MaxErrors = 30;
 
         private readonly IApplicationDbContext _dbContext;
@@ -69,11 +61,12 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
             var errors = new List<string>();
 
             var sheets = MatchSheets(db, workbook, errors);
+            var owned = new List<OwnedRow>();
             var count = 0;
             foreach (var (table, sheet) in sheets)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                count += LoadSheet(db, table, sheet, errors);
+                count += LoadSheet(db, table, sheet, owned, errors);
             }
 
             if (errors.Count > 0)
@@ -87,6 +80,10 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
                 await DeleteAllAsync(db, sheets.Select(s => s.Table).ToList(), cancellationToken);
 
             await db.SaveChangesAsync(cancellationToken); // EF tự sắp thứ tự insert theo khóa ngoại
+
+            var insertError = await InsertOwnedAsync(db, owned, cancellationToken);
+            if (insertError is not null)
+                return Invalid(new List<string> { insertError }); // transaction tự rollback
 
             if (request.IsSeeding != true)
             {
@@ -106,28 +103,15 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
 
         #region methods read excel file
 
-        private sealed record TableModel(string? Schema, string Name, List<IEntityType> Entities)
-        {
-            public StoreObjectIdentifier Store => StoreObjectIdentifier.Table(Name, Schema);
-        }
-
-        // Đặt tên sheet theo đúng cách MakeExcelFileHandler đã làm, rồi đối chiếu ngược.
-        private static List<(TableModel Table, IXLWorksheet Sheet)> MatchSheets(
+        // Đối chiếu sheet với bảng bằng đúng cách đặt tên của MakeExcelFileHandler.
+        private static List<(ExcelTable Table, IXLWorksheet Sheet)> MatchSheets(
             DbContext db, XLWorkbook workbook, List<string> errors)
         {
-            var tables = db.Model.GetEntityTypes()
-                .Where(e => e.GetTableName() is not null)
-                .GroupBy(e => (Schema: e.GetSchema(), Table: e.GetTableName()!))
-                .OrderBy(g => g.Key.Table)
-                .Select(g => new TableModel(g.Key.Schema, g.Key.Table, g.ToList()))
-                .ToList();
+            var tables = ExcelSchema.GetTables(db.Model);
+            var byName = ExcelSchema.WithSheetNames(tables)
+                .ToDictionary(x => ExcelNaming.Key(x.SheetName), x => x.Table, StringComparer.OrdinalIgnoreCase);
 
-            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ExcelNaming.HiddenSheetName };
-            var byName = new Dictionary<string, TableModel>(StringComparer.OrdinalIgnoreCase);
-            foreach (var table in tables)
-                byName[ExcelNaming.Key(ExcelNaming.MakeSheetName(ExcelNaming.Sheet(table.Name), used))] = table;
-
-            var result = new List<(TableModel, IXLWorksheet)>();
+            var result = new List<(ExcelTable Table, IXLWorksheet Sheet)>();
             foreach (var sheet in workbook.Worksheets)
             {
                 if (sheet.Name == ExcelNaming.HiddenSheetName) continue;
@@ -137,8 +121,12 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
                     table = tables.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
 
                 if (table is null)
-                    errors.Add($"Sheet \"{sheet.Name}\": không có bảng tương ứng.");
-                else if (result.Any(r => r.Item1 == table))
+                {
+                    // Sheet lạ nhưng không có dữ liệu (vd. file mẫu cũ) thì bỏ qua.
+                    if (sheet.RowsUsed(XLCellsUsedOptions.Contents).Any(r => r.RowNumber() > 1))
+                        errors.Add($"Sheet \"{sheet.Name}\": không có bảng tương ứng.");
+                }
+                else if (result.Any(r => r.Table == table))
                     errors.Add($"Sheet \"{sheet.Name}\": trùng bảng {table.Name}.");
                 else
                     result.Add((table, sheet));
@@ -146,48 +134,15 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
             return result;
         }
 
-        private sealed record Field(string Column, IProperty Property, IReadOnlyList<INavigation> Path);
-
-        // Thuộc tính của entity và của các owned type nằm chung bảng.
-        private static IEnumerable<Field> Fields(IEntityType entity, TableModel table, List<INavigation> path)
-        {
-            foreach (var property in entity.GetProperties())
-            {
-                var column = property.GetColumnName(table.Store);
-                if (column is null || (path.Count > 0 && property.IsShadowProperty())) continue;
-                yield return new Field(column, property, path);
-            }
-
-            foreach (var navigation in entity.GetNavigations())
-            {
-                var target = navigation.TargetEntityType;
-                if (!navigation.ForeignKey.IsOwnership || navigation.IsOnDependent || navigation.IsCollection
-                    || target.GetTableName() != table.Name || target.GetSchema() != table.Schema) continue;
-
-                foreach (var field in Fields(target, table, path.Append(navigation).ToList()))
-                    yield return field;
-            }
-        }
-
-        private static int LoadSheet(DbContext db, TableModel table, IXLWorksheet sheet, List<string> errors)
+        private static int LoadSheet(
+            DbContext db, ExcelTable table, IXLWorksheet sheet, List<OwnedRow> owned, List<string> errors)
         {
             var rows = sheet.RowsUsed(XLCellsUsedOptions.Contents).Where(r => r.RowNumber() > 1).ToList();
             if (rows.Count == 0) return 0;
 
-            var types = table.Entities.Where(e => !e.IsOwned() && !e.ClrType.IsAbstract).ToList();
-            if (types.Count == 0)
-            {
-                errors.Add($"Sheet \"{sheet.Name}\": bảng này (owned type tách riêng) chưa được hỗ trợ.");
-                return 0;
-            }
-
-            var fields = types.ToDictionary(t => t, t => Fields(t, table, new()).ToList());
-            var allColumns = table.Entities.SelectMany(e => e.GetProperties())
-                .Select(p => p.GetColumnName(table.Store))
-                .OfType<string>()
-                .Where(c => !ExcelNaming.IsSensitive(c))
-                .Distinct()
-                .ToList();
+            var types = table.Types;
+            var fields = table.Fields;
+            var allColumns = table.Columns;
 
             // Tiêu đề (tiếng Việt hoặc tên kỹ thuật) -> vị trí cột
             var labels = ExcelNaming.BuildColumnLabels(table.Name, allColumns)
@@ -218,7 +173,10 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
                 try
                 {
                     var type = PickType(types, table, values);
-                    if (AddRow(db, type, fields[type], values, where, errors)) count++;
+                    var added = type.IsOwned()
+                        ? AddOwnedRow(table, fields[type], values, where, owned, errors)
+                        : AddRow(db, type, fields[type], values, where, errors);
+                    if (added) count++;
                 }
                 catch (Exception ex)
                 {
@@ -237,7 +195,7 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
         }
 
         // Bảng kế thừa (TPH) thì chọn class con theo cột Discriminator.
-        private static IEntityType PickType(List<IEntityType> types, TableModel table, Dictionary<string, string> values)
+        private static IEntityType PickType(IReadOnlyList<IEntityType> types, ExcelTable table, Dictionary<string, string> values)
         {
             if (types.Count == 1) return types[0];
 
@@ -254,7 +212,7 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
         #region methods validate and map entity
 
         private static bool AddRow(
-            DbContext db, IEntityType type, List<Field> fields, Dictionary<string, string> values,
+            DbContext db, IEntityType type, List<ExcelField> fields, Dictionary<string, string> values,
             string where, List<string> errors)
         {
             var errorCount = errors.Count;
@@ -284,7 +242,7 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
                 object value;
                 if (text.Length == 0)
                 {
-                    var autoGenerated = property.ValueGenerated.HasFlag(ValueGenerated.OnAdd);
+                    var autoGenerated = ExcelSchema.IsAutoGenerated(property);
                     if (property.IsNullable || autoGenerated) continue;
 
                     // Cột nhạy cảm không có trong file mẫu: để chuỗi rỗng (tài khoản chưa đăng nhập được)
@@ -335,6 +293,53 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
             return true;
         }
 
+        // Owned type ở bảng riêng không Add độc lập qua EF được -> insert thẳng vào bảng.
+        private sealed record OwnedRow(ExcelTable Table, Dictionary<string, object> Values, string Where);
+
+        private static bool AddOwnedRow(
+            ExcelTable table, List<ExcelField> fields, Dictionary<string, string> values,
+            string where, List<OwnedRow> owned, List<string> errors)
+        {
+            var errorCount = errors.Count;
+            var row = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var field in fields)
+            {
+                var property = field.Property;
+                var text = values.GetValueOrDefault(field.Column, "");
+                try
+                {
+                    object value;
+                    if (text.Length > 0)
+                    {
+                        if (property.GetMaxLength() is int max && text.Length > max)
+                            throw new FormatException($"tối đa {max} ký tự.");
+                        value = ConvertValue(property, text);
+                    }
+                    // Khóa Guid do EF sinh ở client: tự tạo vì không đi qua EF
+                    else if (property.IsPrimaryKey() && property.ClrType == typeof(Guid)
+                        && ExcelSchema.IsAutoGenerated(property) && property.GetDefaultValueSql() is null)
+                        value = Guid.NewGuid();
+                    else if (property.IsNullable || ExcelSchema.IsAutoGenerated(property)
+                        || field.Path.Any(n => !n.ForeignKey.IsRequiredDependent))
+                        continue;
+                    else
+                        throw new FormatException("bắt buộc nhập.");
+
+                    var converter = ExcelSchema.Converter(property);
+                    row[field.Column] = converter is null ? value : converter.ConvertToProvider(value)!;
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"{where}, {field.Column}: {ex.GetBaseException().Message}");
+                }
+            }
+
+            if (errors.Count > errorCount) return false;
+            owned.Add(new OwnedRow(table, row, where));
+            return true;
+        }
+
         private static object NewInstance(Type type) =>
             typeof(SeedHelper).GetMethod(nameof(SeedHelper.Create))!.MakeGenericMethod(type).Invoke(null, null)!;
 
@@ -366,21 +371,12 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
         private static object ConvertValue(IProperty property, string text)
         {
             var type = Nullable.GetUnderlyingType(property.ClrType) ?? property.ClrType;
-            var converter = property.GetValueConverter() ?? property.GetTypeMapping().Converter;
+            var cellType = ExcelSchema.CellType(property);
+            var value = ParseSimple(cellType, text);
 
-            // Value object (Email, Money...) có ValueConverter
-            if (converter is not null && !IsSimple(type))
-            {
-                var providerType = Nullable.GetUnderlyingType(converter.ProviderClrType) ?? converter.ProviderClrType;
-                return converter.ConvertFromProvider(ParseSimple(providerType, text))!;
-            }
-            return ParseSimple(type, text);
+            // Value object (Email, Money...) đi qua ValueConverter
+            return cellType == type ? value : ExcelSchema.Converter(property)!.ConvertFromProvider(value)!;
         }
-
-        private static bool IsSimple(Type type) =>
-            type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal) ||
-            type == typeof(Guid) || type == typeof(DateTime) || type == typeof(DateTimeOffset) ||
-            type == typeof(DateOnly) || type == typeof(TimeOnly) || type == typeof(TimeSpan);
 
         private static object ParseSimple(Type type, string text)
         {
@@ -408,238 +404,61 @@ namespace TaskMind.ApplicationLayer.Features.Seeding
 
         #endregion
 
-        #region methods make seeding data file
-
-        private sealed record TypeInfo(
-          string Name, string FullName, string Namespace, string? Base,
-          bool IsClass, bool IsAbstract, List<string> Properties);
-        private const string SeedHelperSource = """
-            using System;
-            using System.Collections.Generic;
-            using System.Globalization;
-            using System.Linq;
-            using System.Reflection;
-            using ClosedXML.Excel;
-
-            namespace TaskMind.InfrastructorLayer.SeedingDatas
-            {
-                public static class SeedHelper
-                {
-                    private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public |
-                        BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
-
-                    public static T Create<T>() where T : class
-                    {
-                        var ctor = typeof(T).GetConstructors(Members).OrderBy(c => c.GetParameters().Length).First();
-                        var args = ctor.GetParameters()
-                            .Select(p => p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType) : null)
-                            .ToArray();
-                        return (T)ctor.Invoke(args);
-                    }
-
-                    public static Dictionary<string, int> Headers(IXLWorksheet sheet) =>
-                        sheet.Row(1).CellsUsed().ToDictionary(c => c.GetString().Trim(), c => c.Address.ColumnNumber);
-
-                    public static string Get(IXLRow row, Dictionary<string, int> columns, string column)
-                    {
-                        if (!columns.TryGetValue(column, out var index)) return "";
-                        var cell = row.Cell(index);
-                        var value = cell.HasFormula ? cell.CachedValue : cell.Value;
-                        return value.ToString(CultureInfo.InvariantCulture).Trim();
-                    }
-
-                    public static void Set(object target, string name, object value, string currency = "VND")
-                    {
-                        PropertyInfo property = null;
-                        for (var type = target.GetType(); type != null && property == null; type = type.BaseType)
-                            property = type.GetProperty(name, Members);
-                        if (property?.SetMethod == null) return;
-
-                        if (value is string text)
-                        {
-                            if (text.Length == 0) return;
-                            value = Parse(text, Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType, currency);
-                        }
-                        property.SetValue(target, value);
-                    }
-
-                    private static object Parse(string text, Type type, string currency)
-                    {
-                        var culture = CultureInfo.InvariantCulture;
-                        DateTimeOffset Date() => DateTimeOffset.Parse(text, culture, DateTimeStyles.AssumeUniversal);
-
-                        if (type == typeof(string)) return text;
-                        if (type == typeof(Guid)) return Guid.Parse(text);
-                        if (type.IsEnum) return Enum.Parse(type, text, true);
-                        if (type == typeof(DateTimeOffset)) return Date();
-                        if (type == typeof(DateTime)) return Date().UtcDateTime;
-                        if (type == typeof(DateOnly)) return DateOnly.FromDateTime(Date().UtcDateTime);
-                        if (type == typeof(TimeOnly)) return TimeOnly.Parse(text, culture);
-                        if (type.Name == "Money")
-                            return type.GetMethod("Of").Invoke(null, new object[]
-                                { decimal.Parse(text, NumberStyles.Float, culture), currency });
-                        if (type == typeof(decimal)) return decimal.Parse(text, NumberStyles.Float, culture);
-                        return Convert.ChangeType(text, type, culture);
-                    }
-                }
-            }
-            """;
-
-
-        private static string? BuildSeedingFileContent(
-            string sheetName, string className, string excelPath, Dictionary<string, TypeInfo> types)
-        {
-            if (!types.TryGetValue(className, out var type) || !type.IsClass)
-                return null;
-
-            var headers = GetHeaders(excelPath, sheetName);
-            // Class abstract (vd. Account) thì tạo class con theo cột Discriminator.
-            var derived = type.IsAbstract
-                ? types.Values.Where(t => t.Base == type.Name && !t.IsAbstract).ToList()
-                : new List<TypeInfo>();
-
-            var sb = new StringBuilder();
-            sb.AppendLine("using System.Collections.Generic;");
-            sb.AppendLine("using System.Linq;");
-            sb.AppendLine("using ClosedXML.Excel;");
-            var namespaces = derived.Append(type).Select(t => t.Namespace).ToList();
-            var all = AllProperties(type.Name, types);
-            if (all.Contains("Address") && types.TryGetValue("Address", out var address))
-                namespaces.Add(address.Namespace);
-            if (all.Contains("Profile")) namespaces.Add(types["Profile"].Namespace);
-            foreach (var ns in namespaces.Distinct())
-                sb.AppendLine($"using {ns};");
-            sb.AppendLine();
-            sb.AppendLine("namespace TaskMind.InfrastructorLayer.SeedingDatas");
-            sb.AppendLine("{");
-            sb.AppendLine($"    public static class Seeding{type.Name}Data");
-            sb.AppendLine("    {");
-            sb.AppendLine($"        public const string SheetName = \"{sheetName}\";");
-            sb.AppendLine();
-            sb.AppendLine($"        public static List<{type.FullName}> Read(IXLWorksheet sheet)");
-            sb.AppendLine("        {");
-            sb.AppendLine($"            var result = new List<{type.FullName}>();");
-            sb.AppendLine("            var columns = SeedHelper.Headers(sheet);");
-            sb.AppendLine();
-            sb.AppendLine("            foreach (var row in sheet.RowsUsed().Skip(1)) // bỏ dòng header");
-            sb.AppendLine("            {");
-            sb.AppendLine("                string Get(string column) => SeedHelper.Get(row, columns, column);");
-            sb.AppendLine();
-
-            if (derived.Count > 0)
-            {
-                sb.AppendLine($"                {type.FullName} item = Get(\"Discriminator\") switch");
-                sb.AppendLine("                {");
-                foreach (var d in derived)
-                    sb.AppendLine($"                    \"{d.Name}\" => SeedHelper.Create<{d.FullName}>(),");
-                sb.AppendLine("                    var other => throw new System.InvalidOperationException($\"Discriminator lạ: {other}\")");
-                sb.AppendLine("                };");
-            }
-            else
-            {
-                sb.AppendLine($"                var item = SeedHelper.Create<{type.FullName}>();");
-            }
-
-            // Entity con gắn kèm tài khoản.
-            var parts = new[] { "Profile", "Security" }
-                .Where(p => all.Contains(p) && types.ContainsKey(p)).ToList();
-            foreach (var part in parts)
-            {
-                var variable = part.ToLowerInvariant();
-                sb.AppendLine($"                var {variable} = SeedHelper.Create<{types[part].Namespace}.{part}>();");
-                sb.AppendLine($"                SeedHelper.Set(item, \"{part}\", {variable});");
-            }
-
-            foreach (var header in headers)
-            {
-                var column = header.Split(" (")[0].Replace(" ", "");
-                if (column == "EndorserAccountId") column = "AccountId";
-                if (!all.Contains(column) && column == "AccountId") column = "Id";
-                if (!all.Contains(column) && column == "PriceAmount") column = "Price";
-                if (!all.Contains(column) && column == "JoinedAtUtc") column = "CreatedAtUtc";
-
-                var used = false;
-                if (all.Contains(column))
-                {
-                    var currency = headers.Contains("Currency") ? ", Get(\"Currency\")" : "";
-                    sb.AppendLine($"                SeedHelper.Set(item, \"{column}\", Get(\"{header}\"){currency});");
-                    used = true;
-                }
-                foreach (var part in parts.Where(p => AllProperties(p, types).Contains(column)))
-                {
-                    sb.AppendLine($"                SeedHelper.Set({part.ToLowerInvariant()}, \"{column}\", Get(\"{header}\"));");
-                    used = true;
-                }
-                // Thuộc tính chỉ có ở class con (vd. LinkedUserId).
-                if (!used && derived.Any(d => d.Properties.Contains(column)))
-                {
-                    sb.AppendLine($"                SeedHelper.Set(item, \"{column}\", Get(\"{header}\"));");
-                    used = true;
-                }
-                if (!used && !(all.Contains("Address") && column is "Street" or "City" or "Country"))
-                    sb.AppendLine($"                // Cột \"{header}\": không có property tương ứng");
-            }
-
-            if (type.Name == "Account" && headers.Contains("CompanyId/SchoolId"))
-            {
-                sb.AppendLine("                var organizationId = Get(\"CompanyId/SchoolId\");");
-                sb.AppendLine("                if (item is AdminCompany or Staff)");
-                sb.AppendLine("                    SeedHelper.Set(item, \"CompanyId\", organizationId);");
-                sb.AppendLine("                else if (item is AdminSchool or Student or Teacher)");
-                sb.AppendLine("                    SeedHelper.Set(item, \"SchoolId\", organizationId);");
-            }
-
-            if (all.Contains("Address") && headers.Contains("Street"))
-                sb.AppendLine("                SeedHelper.Set(item, \"Address\", new Address(Get(\"Street\"), Get(\"City\"), Get(\"Country\")));");
-
-            sb.AppendLine();
-            sb.AppendLine("                result.Add(item);");
-            sb.AppendLine("            }");
-            sb.AppendLine();
-            sb.AppendLine("            return result;");
-            sb.AppendLine("        }");
-            sb.AppendLine("    }");
-            sb.AppendLine("}");
-            return sb.ToString();
-        }
-
-        private static List<string> AllProperties(string name, Dictionary<string, TypeInfo> types)
-        {
-            var list = new List<string>();
-            for (var current = name; current != null && types.TryGetValue(current, out var t); current = t.Base)
-                list.AddRange(t.Properties);
-            return list;
-        }
-
-        private static List<string> GetHeaders(string excelPath, string sheetName)
-        {
-            using var stream = new FileStream(excelPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            using var workbook = new XLWorkbook(stream);
-            var sheet = workbook.Worksheets.First(s => s.Name.Trim() == sheetName);
-            return sheet.Row(1).CellsUsed().Select(c => c.GetString().Trim()).ToList();
-        }
-        #endregion
-
         #region methods seeding data to database
 
-        // Xóa bảng con trước, bảng cha sau. Chỉ xóa những bảng có sheet trong file.
-        private static async Task DeleteAllAsync(DbContext db, List<TableModel> tables, CancellationToken cancellationToken)
+        // Sắp bảng cha trước, bảng con sau theo khóa ngoại.
+        private static List<ExcelTable> ParentsFirst(IEnumerable<ExcelTable> tables)
         {
-            var sql = db.GetService<ISqlGenerationHelper>();
             var remaining = tables.ToList();
+            var result = new List<ExcelTable>();
 
             while (remaining.Count > 0)
             {
-                var next = remaining.FirstOrDefault(parent => !remaining.Any(child => child != parent &&
+                var next = remaining.FirstOrDefault(child => !remaining.Any(parent => parent != child &&
                     child.Entities.SelectMany(e => e.GetForeignKeys()).Any(fk =>
                         fk.PrincipalEntityType.GetTableName() == parent.Name &&
                         fk.PrincipalEntityType.GetSchema() == parent.Schema)))
                     ?? remaining[0]; // các bảng tham chiếu vòng nhau
-
-                await db.Database.ExecuteSqlRawAsync(
-                    "DELETE FROM " + sql.DelimitIdentifier(next.Name, next.Schema), cancellationToken);
+                result.Add(next);
                 remaining.Remove(next);
             }
+            return result;
+        }
+
+        // Xóa bảng con trước, bảng cha sau. Chỉ xóa những bảng có sheet trong file.
+        private static async Task DeleteAllAsync(DbContext db, List<ExcelTable> tables, CancellationToken cancellationToken)
+        {
+            var sql = db.GetService<ISqlGenerationHelper>();
+            var ordered = ParentsFirst(tables);
+            ordered.Reverse();
+
+            foreach (var table in ordered)
+                await db.Database.ExecuteSqlRawAsync(
+                    "DELETE FROM " + sql.DelimitIdentifier(table.Name, table.Schema), cancellationToken);
+        }
+
+        // Trả về lỗi của dòng đầu tiên không ghi được (sau lỗi, transaction không dùng tiếp được).
+        private static async Task<string?> InsertOwnedAsync(
+            DbContext db, List<OwnedRow> rows, CancellationToken cancellationToken)
+        {
+            var sql = db.GetService<ISqlGenerationHelper>();
+            var order = ParentsFirst(rows.Select(r => r.Table).Distinct());
+
+            foreach (var row in rows.OrderBy(r => order.IndexOf(r.Table)))
+            {
+                var columns = string.Join(", ", row.Values.Keys.Select(c => sql.DelimitIdentifier(c)));
+                var parameters = string.Join(", ", Enumerable.Range(0, row.Values.Count).Select(i => "{" + i + "}"));
+                var command = $"INSERT INTO {sql.DelimitIdentifier(row.Table.Name, row.Table.Schema)} ({columns}) VALUES ({parameters})";
+                try
+                {
+                    await db.Database.ExecuteSqlRawAsync(command, row.Values.Values.ToArray(), cancellationToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    return $"{row.Where}: {ex.GetBaseException().Message}";
+                }
+            }
+            return null;
         }
 
         #endregion
