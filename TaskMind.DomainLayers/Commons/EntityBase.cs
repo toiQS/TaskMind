@@ -11,6 +11,16 @@ namespace TaskMind.DomainLayers.Commons
         public DateTime CreateAt { get; private set; } = DateTime.UtcNow;
         public DateTime UpdateAt { get; private set; } = DateTime.UtcNow;
         public EntityStatus Status { get; private set; }
+        protected EntityBase() : this(EntityStatus.Active) { }
+
+        protected EntityBase(EntityStatus initialStatus)
+        {
+            if (initialStatus is not (EntityStatus.Active or EntityStatus.Pending))
+                throw new ArgumentOutOfRangeException(nameof(initialStatus),
+                    "Trạng thái khởi tạo không hợp lệ.");
+
+            Status = initialStatus;
+        }
 
         /// <summary>Chuyển thực thể sang trạng thái mới.</summary>
         public ServiceResult UpdateStatus(EntityStatus status)

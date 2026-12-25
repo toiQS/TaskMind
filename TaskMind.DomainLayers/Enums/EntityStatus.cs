@@ -16,6 +16,7 @@ namespace TaskMind.DomainLayers.Enums
         /// <summary>Đã xóa.</summary>
         Deleted,
         /// <summary>Bị khóa.</summary>
-        Blocked
+        Blocked, 
+        Pending
     }
 }
