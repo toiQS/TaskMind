@@ -4,12 +4,12 @@ using System.Text;
 
 namespace TaskMind.DomainLayers.Enums
 {
-    public enum AccountStatus
+    public enum AccountGroup
     {
         None,
-        Active,
-        Paused,
-        Deleted,
-        Blocked
+        Admins,
+        Companies,
+        Schools,
+        User
     }
 }
