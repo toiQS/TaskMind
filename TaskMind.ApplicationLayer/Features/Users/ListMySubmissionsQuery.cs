@@ -1,0 +1,9 @@
+using MediatR;
+using TaskMind.ApplicationLayer.Commons;
+using TaskMind.ApplicationLayer.Features.Users.Dtos;
+
+namespace TaskMind.ApplicationLayer.Features.Users;
+
+/// <summary>Criteria for retrieving the signed-in user's assessment submissions.</summary>
+public sealed record ListMySubmissionsQuery(string? Status = null, int Page = 1, int PageSize = 20)
+    : IRequest<ServiceResult<PersonalSubmissionsDto>>;

@@ -1,10 +1,9 @@
-using Microsoft.AspNetCore.Mvc;
 using MediatR;
+using Microsoft.AspNetCore.Mvc;
 using TaskMind.ApplicationLayer.Commons;
-using TaskMind.ApplicationLayer.Features.Auths;
 using TaskMind.ApplicationLayer.Features.Auths.Dtos;
 using TaskMind.ApplicationLayer.Features.Skills;
-using TaskMind.ApplicationLayer.Features.Skills.Dtos;
+using TaskMind.ApplicationLayer.Features.Users;
 
 namespace TaskMind.APIs.Controllers;
 
@@ -317,6 +316,24 @@ public sealed class UsersController : ApiScaffoldControllerBase
             result.Status.ToString().ToLowerInvariant(),
             result.Message,
             result.IsSuccess ? new OperationResult(null, "success", result.Message) : null);
+        return StatusCode(GetStatusCode(result.Status), response);
+    }
+
+    /// <summary>
+    ///     register a training institution from a user role
+    /// </summary>
+    [HttpPost("me/facility-registration")]
+    [EndpointSummary("Register a training institution / Đăng ký cơ sở đào tạo")]
+    public async Task<ActionResult<ApiResult<OperationResult>>> RegisterTrainingInstitution(
+        [FromBody] FacilityRegistrationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await Mediator.Send(new RegisterTrainingInstitutionCommand(request), cancellationToken);
+        var response = new ApiResult<OperationResult>(
+            result.IsSuccess,
+            result.Status.ToString().ToLowerInvariant(),
+            result.Message,
+            result.IsSuccess ? new OperationResult(result.Data, "success", result.Message) : null);
         return StatusCode(GetStatusCode(result.Status), response);
     }
     private bool TryGetAccountId(out Guid accountId)

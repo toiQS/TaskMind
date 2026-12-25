@@ -2,6 +2,7 @@
 {
     public enum EntityStatus
     {
+        None,
         Active,
         Paused,
         Deleted,

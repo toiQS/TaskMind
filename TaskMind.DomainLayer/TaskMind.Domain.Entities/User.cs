@@ -17,5 +17,6 @@ namespace TaskMind.DomainLayer.TaskMind.Domain.Entities
                 return Result<User>.Failure(result.Message);
             return Result<User>.Success(user);
         }
+       
     }
 }

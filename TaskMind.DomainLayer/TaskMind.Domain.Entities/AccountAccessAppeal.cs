@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations.Schema;
 using TaskMind.DomainLayer.TaskMind.Domain.Commons.Cores;
 using TaskMind.DomainLayer.TaskMind.Domain.Commons.Result;
 using TaskMind.DomainLayer.TaskMind.Domain.Enums;
@@ -30,6 +31,7 @@ public sealed class AccountAccessAppeal : AggregateRoot
         Reason = reason.Trim();
         SubmittedAtUtc = submittedAtUtc.ToUniversalTime();
     }
+
 
     public static Result<AccountAccessAppeal> Submit(
         Account account,
