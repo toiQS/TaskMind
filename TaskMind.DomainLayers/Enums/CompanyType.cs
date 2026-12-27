@@ -7,6 +7,7 @@ namespace TaskMind.DomainLayers.Enums
     public enum CompanyType
     {
         None,
+        Admin,
         PM,
         HR,
         Trainer,

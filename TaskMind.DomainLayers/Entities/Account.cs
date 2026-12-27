@@ -8,13 +8,9 @@ namespace TaskMind.DomainLayers.Entities
     {
         public Profile Profile { get; private set; } = null!;
         public Security Security { get; private set; } = null!;
-        public AccountGroup Group { get; private set; }
         public bool IsVerified { get; private set; }
 
-        protected Account(AccountGroup group) : base(EntityStatus.Pending)
-        {
-            Group = group;
-        }
+        protected Account() : base(EntityStatus.Pending) { }
 
         /// <summary>Khởi tạo hồ sơ và thông tin bảo mật cho tài khoản mới.</summary>
         protected ServiceResult InitializeWithCredentials(string citizenId, string email, string passwordHash)
@@ -124,7 +120,7 @@ namespace TaskMind.DomainLayers.Entities
     /// <summary>Tài khoản quản trị hệ thống.</summary>
     public class Admin : Account
     {
-        private Admin() : base(AccountGroup.Admins) { }
+        private Admin() { }
 
         public static ServiceResult<Admin> Create(string citizenId, string email, string passwordHash)
         {
@@ -142,8 +138,7 @@ namespace TaskMind.DomainLayers.Entities
         private readonly List<UserSkill> _skills = new();
         public IReadOnlyCollection<UserSkill> Skills => _skills.AsReadOnly();
 
-        private User() : base(AccountGroup.User) { }
-        protected User(AccountGroup group) : base(group) { }
+        private User() { }
 
         public static ServiceResult<User> Register(string citizenId, string email, string passwordHash)
         {
@@ -181,21 +176,6 @@ namespace TaskMind.DomainLayers.Entities
 
             MarkUpdated();
             return ServiceResult.Success("Gỡ kỹ năng thành công.");
-        }
-    }
-
-    /// <summary>Người dùng quản trị công ty.</summary>
-    public class AdminCompany : User
-    {
-        private AdminCompany() : base(AccountGroup.Companies) { }
-
-        public static ServiceResult<AdminCompany> Create(string citizenId, string email, string passwordHash)
-        {
-            var account = new AdminCompany();
-            var result = account.InitializeWithCredentials(citizenId, email, passwordHash);
-            return result.IsSuccess
-                ? ServiceResult<AdminCompany>.Success(account)
-                : ServiceResult<AdminCompany>.Failure(result.Message);
         }
     }
 }
