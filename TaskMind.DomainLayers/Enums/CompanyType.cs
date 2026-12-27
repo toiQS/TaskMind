@@ -1,12 +1,9 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace TaskMind.DomainLayers.Enums
+﻿namespace TaskMind.DomainLayers.Enums
 {
     public enum CompanyType
     {
         None,
+        Owner,
         Admin,
         PM,
         HR,

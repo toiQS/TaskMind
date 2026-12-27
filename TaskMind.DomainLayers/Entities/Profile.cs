@@ -1,6 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
-using System.Text.Json;
 using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.ObjectValues;
 

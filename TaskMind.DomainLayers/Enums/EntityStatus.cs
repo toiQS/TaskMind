@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace TaskMind.DomainLayers.Enums
+﻿namespace TaskMind.DomainLayers.Enums
 {
     /// <summary>Trạng thái của thực thể.</summary>
     public enum EntityStatus
@@ -16,7 +12,7 @@ namespace TaskMind.DomainLayers.Enums
         /// <summary>Đã xóa.</summary>
         Deleted,
         /// <summary>Bị khóa.</summary>
-        Blocked, 
+        Blocked,
         Pending
     }
 }

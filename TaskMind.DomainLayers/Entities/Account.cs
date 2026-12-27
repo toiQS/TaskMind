@@ -3,6 +3,7 @@ using TaskMind.DomainLayers.Enums;
 
 namespace TaskMind.DomainLayers.Entities
 {
+    #region account
     /// <summary>Tài khoản người dùng, gồm hồ sơ và thông tin bảo mật.</summary>
     public abstract class Account : EntityBase
     {
@@ -116,7 +117,9 @@ namespace TaskMind.DomainLayers.Entities
             return result;
         }
     }
+    #endregion
 
+    #region admin
     /// <summary>Tài khoản quản trị hệ thống.</summary>
     public class Admin : Account
     {
@@ -131,7 +134,9 @@ namespace TaskMind.DomainLayers.Entities
                 : ServiceResult<Admin>.Failure(result.Message);
         }
     }
+    #endregion
 
+    #region user
     /// <summary>Người dùng, là đối tượng duy nhất được ghi nhận kỹ năng.</summary>
     public class User : Account
     {
@@ -178,4 +183,16 @@ namespace TaskMind.DomainLayers.Entities
             return ServiceResult.Success("Gỡ kỹ năng thành công.");
         }
     }
+
+    #region user skill
+    public class UserSkill : EntityBase
+    {
+
+    }
+    #endregion
+
+    #region
+    #endregion
+
+    #endregion
 }

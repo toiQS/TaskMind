@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
-using System.Text;
+﻿using System.ComponentModel.DataAnnotations.Schema;
 using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Enums;
 
@@ -13,7 +10,7 @@ namespace TaskMind.DomainLayers.Entities
         public string NormalizedName { get; private set; } = string.Empty;
         public SkillCategory Category { get; private set; }
         public bool IsApproved { get; private set; }
-        
+
         /// <summary>Tên công ty/cơ sở đào tạo đề xuất; rỗng nếu Admin tự tạo trực tiếp.</summary>
         public string SuggestedBy { get; private set; } = string.Empty;
 

@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace TaskMind.DomainLayers.Enums
+﻿namespace TaskMind.DomainLayers.Enums
 {
     /// <summary>Vai trò trong phạm vi một dự án (mục 3 - Vai trò chi tiết trong dự án).</summary>
     public enum ProjectRole
