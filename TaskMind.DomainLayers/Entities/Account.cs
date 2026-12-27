@@ -133,6 +133,104 @@ namespace TaskMind.DomainLayers.Entities
                 ? ServiceResult<Admin>.Success(admin)
                 : ServiceResult<Admin>.Failure(result.Message);
         }
+        #region quản lý kỹ năng
+        /// <summary>Tạo kỹ năng mới, được duyệt ngay.</summary>
+        public ServiceResult<Skill> CreateSkill(SkillCatalog catalog, string name, SkillCategory category)
+        {
+            var check = CheckCanManageSkills(catalog);
+            return check.IsSuccess
+                ? catalog.AddByAdmin(name, category)
+                : ServiceResult<Skill>.Failure(check.Message);
+        }
+
+        /// <summary>Duyệt kỹ năng được đề xuất.</summary>
+        public ServiceResult ApproveSkill(SkillCatalog catalog, Guid skillId)
+        {
+            var check = CheckCanManageSkills(catalog);
+            return check.IsSuccess ? catalog.Approve(skillId) : check;
+        }
+
+        /// <summary>Từ chối kỹ năng được đề xuất.</summary>
+        public ServiceResult RejectSkill(SkillCatalog catalog, Guid skillId)
+        {
+            var check = CheckCanManageSkills(catalog);
+            return check.IsSuccess ? catalog.Reject(skillId) : check;
+        }
+
+        /// <summary>Sửa tên và danh mục kỹ năng.</summary>
+        public ServiceResult UpdateSkill(SkillCatalog catalog, Guid skillId, string name, SkillCategory category)
+        {
+            var check = CheckCanManageSkills(catalog);
+            return check.IsSuccess ? catalog.Update(skillId, name, category) : check;
+        }
+
+        /// <summary>Ngừng sử dụng kỹ năng. Người dùng đã có kỹ năng vẫn được giữ.</summary>
+        public ServiceResult DeactivateSkill(SkillCatalog catalog, Guid skillId)
+        {
+            var check = CheckCanManageSkills(catalog);
+            return check.IsSuccess ? catalog.Deactivate(skillId) : check;
+        }
+
+        /// <summary>Đưa kỹ năng đã ngừng vào sử dụng lại.</summary>
+        public ServiceResult ActivateSkill(SkillCatalog catalog, Guid skillId)
+        {
+            var check = CheckCanManageSkills(catalog);
+            return check.IsSuccess ? catalog.Activate(skillId) : check;
+        }
+
+        /// <summary>Liên kết hai kỹ năng liên quan (hai chiều).</summary>
+        public ServiceResult LinkSkills(SkillCatalog catalog, Guid skillId, Guid relatedSkillId)
+        {
+            var check = CheckCanManageSkills(catalog);
+            return check.IsSuccess ? catalog.Link(skillId, relatedSkillId) : check;
+        }
+
+        /// <summary>Bỏ liên kết hai kỹ năng.</summary>
+        public ServiceResult UnlinkSkills(SkillCatalog catalog, Guid skillId, Guid relatedSkillId)
+        {
+            var check = CheckCanManageSkills(catalog);
+            return check.IsSuccess ? catalog.Unlink(skillId, relatedSkillId) : check;
+        }
+
+        private ServiceResult CheckCanManageSkills(SkillCatalog catalog)
+        {
+            if (Status != EntityStatus.Active)
+                return ServiceResult.Forbidden("Tài khoản không hoạt động.");
+            if (catalog is null)
+                return ServiceResult.NotFound("Không tìm thấy danh mục kỹ năng.");
+            return ServiceResult.Success();
+        }
+        #endregion
+
+        #region quản lý đề thi
+        /// <summary>Duyệt đề thi mới.</summary>
+        public ServiceResult ApproveTest(TestPaper testPaper)
+        {
+            var check = CheckCanManageTests(testPaper is not null);
+            return check.IsSuccess ? testPaper!.Approve() : check;
+        }
+
+        /// <summary>Từ chối đề thi đang chờ duyệt.</summary>
+        public ServiceResult RejectTest(TestPaper testPaper)
+        {
+            var check = CheckCanManageTests(testPaper is not null);
+            return check.IsSuccess ? testPaper!.Reject() : check;
+        }
+
+        /// <summary>Chấm câu tự luận hoặc câu nộp tệp.</summary>
+        public ServiceResult GradeAnswer(TestAttempt attempt, Guid questionId, decimal score)
+        {
+            var check = CheckCanManageTests(attempt is not null);
+            return check.IsSuccess ? attempt!.Grade(questionId, score) : check;
+        }
+
+        private ServiceResult CheckCanManageTests(bool found)
+        {
+            if (Status != EntityStatus.Active)
+                return ServiceResult.Forbidden("Tài khoản không hoạt động.");
+            return found ? ServiceResult.Success() : ServiceResult.NotFound("Không tìm thấy dữ liệu bài thi.");
+        }
+        #endregion
     }
     #endregion
 
@@ -155,7 +253,7 @@ namespace TaskMind.DomainLayers.Entities
         }
 
         /// <summary>Ghi nhận một kỹ năng đã được duyệt.</summary>
-        public ServiceResult AddSkill(Skill skill)
+        public ServiceResult AddSkill(Skill skill, SkillLevel level = SkillLevel.Beginner)
         {
             if (Status != EntityStatus.Active)
                 return ServiceResult.Forbidden("Tài khoản không hoạt động.");
@@ -163,12 +261,42 @@ namespace TaskMind.DomainLayers.Entities
                 return ServiceResult.NotFound("Không tìm thấy kỹ năng.");
             if (!skill.IsApproved || skill.Status != EntityStatus.Active)
                 return ServiceResult.Failure("Chỉ ghi nhận được kỹ năng đã được duyệt và còn hoạt động.");
+            if (!Enum.IsDefined(level))
+                return ServiceResult.Failure("Cấp kỹ năng không hợp lệ.");
             if (_skills.Any(s => s.SkillId == skill.Id))
                 return ServiceResult.Conflict("Kỹ năng đã được ghi nhận.");
 
-            _skills.Add(UserSkill.Create(Id, skill.Id));
+            _skills.Add(UserSkill.Create(Id, skill.Id, level));
             MarkUpdated();
             return ServiceResult.Success("Ghi nhận kỹ năng thành công.");
+        }
+
+        /// <summary>Nâng kỹ năng lên một bậc.</summary>
+        public ServiceResult UpgradeSkill(Guid skillId)
+        {
+            if (Status != EntityStatus.Active)
+                return ServiceResult.Forbidden("Tài khoản không hoạt động.");
+            var userSkill = _skills.FirstOrDefault(s => s.SkillId == skillId);
+            if (userSkill is null)
+                return ServiceResult.NotFound("Kỹ năng chưa được ghi nhận.");
+
+            var result = userSkill.Upgrade();
+            if (result.IsSuccess) MarkUpdated();
+            return result;
+        }
+
+        /// <summary>Hạ cấp kỹ năng, thấp nhất là Beginner.</summary>
+        public ServiceResult DowngradeSkill(Guid skillId, int steps = 1)
+        {
+            if (Status != EntityStatus.Active)
+                return ServiceResult.Forbidden("Tài khoản không hoạt động.");
+            var userSkill = _skills.FirstOrDefault(s => s.SkillId == skillId);
+            if (userSkill is null)
+                return ServiceResult.NotFound("Kỹ năng chưa được ghi nhận.");
+
+            var result = userSkill.Downgrade(steps);
+            if (result.IsSuccess) MarkUpdated();
+            return result;
         }
 
         /// <summary>Gỡ một kỹ năng đã ghi nhận.</summary>
@@ -182,17 +310,82 @@ namespace TaskMind.DomainLayers.Entities
             MarkUpdated();
             return ServiceResult.Success("Gỡ kỹ năng thành công.");
         }
+
+        /// <summary>
+        /// Áp dụng kết quả thi: cùng cấp thì đạt giữ nguyên, không đạt hạ một bậc;
+        /// cấp cao hơn thì đạt mới được lên cấp.
+        /// </summary>
+        public ServiceResult ApplyTestResult(TestAttempt attempt)
+        {
+            if (Status != EntityStatus.Active)
+                return ServiceResult.Forbidden("Tài khoản không hoạt động.");
+            if (attempt is null || attempt.UserId != Id)
+                return ServiceResult.NotFound("Không tìm thấy bài thi.");
+            if (attempt.Progress != AttemptStatus.Graded)
+                return ServiceResult.Conflict("Bài thi chưa chấm xong.");
+            if (attempt.IsResultApplied)
+                return ServiceResult.Conflict("Kết quả đã được áp dụng.");
+
+            var test = attempt.TestPaper;
+            var passed = attempt.IsPassed == true;
+            var userSkill = _skills.FirstOrDefault(s => s.SkillId == test.SkillId);
+
+            if (userSkill is null)
+            {
+                if (passed) _skills.Add(UserSkill.Create(Id, test.SkillId, test.Level));
+            }
+            else if (passed && test.Level > userSkill.Level)
+            {
+                var result = userSkill.Upgrade();
+                if (!result.IsSuccess) return result;
+            }
+            else if (!passed && test.Level == userSkill.Level && userSkill.Level != SkillLevel.Beginner)
+            {
+                var result = userSkill.Downgrade(1);
+                if (!result.IsSuccess) return result;
+            }
+
+            attempt.MarkResultApplied();
+            MarkUpdated();
+            return ServiceResult.Success("Cập nhật kết quả thi thành công.");
+        }
     }
+    #endregion
 
     #region user skill
+    /// <summary>Kỹ năng của một người dùng kèm cấp độ.</summary>
     public class UserSkill : EntityBase
     {
+        public Guid UserId { get; private set; }
+        public Guid SkillId { get; private set; }
+        public SkillLevel Level { get; private set; }
 
+        private UserSkill() { }
+
+        internal static UserSkill Create(Guid userId, Guid skillId, SkillLevel level) =>
+            new() { UserId = userId, SkillId = skillId, Level = level };
+
+        internal ServiceResult Upgrade()
+        {
+            if (Level == SkillLevel.Expert)
+                return ServiceResult.Conflict("Kỹ năng đã ở cấp cao nhất.");
+
+            Level = Level.Next();
+            MarkUpdated();
+            return ServiceResult.Success("Nâng cấp kỹ năng thành công.");
+        }
+
+        internal ServiceResult Downgrade(int steps)
+        {
+            if (steps <= 0)
+                return ServiceResult.Failure("Số bậc hạ cấp phải lớn hơn 0.");
+            if (Level == SkillLevel.Beginner)
+                return ServiceResult.Conflict("Kỹ năng đã ở cấp thấp nhất.");
+
+            Level = Level.Downgrade(steps);
+            MarkUpdated();
+            return ServiceResult.Success("Hạ cấp kỹ năng thành công.");
+        }
     }
-    #endregion
-
-    #region
-    #endregion
-
     #endregion
 }
