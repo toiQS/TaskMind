@@ -44,7 +44,21 @@ namespace TaskMind.DomainLayers.Entities
         public DateTime? EndedAt(DateTime nowUtc) =>
             TerminatedAtUtc ?? (ExpiryDateUtc <= nowUtc ? ExpiryDateUtc : null);
 
-        internal ServiceResult Submit() => Move(Progress == ContractStatus.Draft, ContractStatus.PendingSignature);
+        /// <summary>Đã ký đủ và đang trong thời gian hiệu lực.</summary>
+        public bool IsInForce(DateTime nowUtc) =>
+            Progress == ContractStatus.Active && EffectiveDateUtc <= nowUtc &&
+            (ExpiryDateUtc is null || nowUtc < ExpiryDateUtc);
+
+        /// <summary>Mốc nhắc gần nhất đã gửi (30 hoặc 7 ngày).</summary>
+        public int? LastReminderDays { get; private set; }
+
+        public int? DueReminder(DateTime nowUtc) => Progress == ContractStatus.Active
+            ? ExpiryReminder.Due(ExpiryDateUtc, LastReminderDays, nowUtc) : null;
+
+        /// <summary>Gọi sau khi gửi thông báo thành công.</summary>
+        public void MarkReminded(int days) { LastReminderDays = days; MarkUpdated(); }
+
+        internal virtual ServiceResult Submit() => Move(Progress == ContractStatus.Draft, ContractStatus.PendingSignature);
 
         internal ServiceResult Cancel() => Move(
             Progress is ContractStatus.Draft or ContractStatus.PendingSignature, ContractStatus.Cancelled);
@@ -131,9 +145,71 @@ namespace TaskMind.DomainLayers.Entities
     {
         public Guid CompanyAId { get; private set; }
         public Guid CompanyBId { get; private set; }
-        public decimal Value { get; private set; }
+        /// <summary>Giá trị chỉ Owner hai bên xem được (qua GetValue). Cần cấu hình EF cho thuộc tính internal.</summary>
+        internal decimal Value { get; private set; }
+
+        public decimal? GetValue(Company company, Guid userId) => CanSeeValue(company, userId) ? Value : null;
+
+        public decimal? GetItemValue(Company company, Guid userId, Guid itemId) =>
+            CanSeeValue(company, userId) ? _items.FirstOrDefault(i => i.Id == itemId)?.Value : null;
+
+        private bool CanSeeValue(Company company, Guid userId) =>
+            company is not null && (company.Id == CompanyAId || company.Id == CompanyBId) &&
+            company.HasRole(userId, CompanyType.Owner);
+
+        /// <summary>Điều khoản bảo mật, áp dụng cả sau khi hợp đồng kết thúc.</summary>
+        public string ConfidentialityClause { get; private set; } = string.Empty;
+        public DateTime? ConfidentialUntilUtc { get; private set; }
+
+        internal ServiceResult SetConfidentiality(string clause, DateTime untilUtc)
+        {
+            if (Progress != ContractStatus.Draft) return ServiceResult.Conflict("Chỉ sửa được khi còn nháp.");
+            if (string.IsNullOrWhiteSpace(clause) || untilUtc <= (ExpiryDateUtc ?? EffectiveDateUtc))
+                return ServiceResult.Failure("Điều khoản bảo mật phải kéo dài quá thời hạn hợp đồng.");
+            ConfidentialityClause = clause.Trim();
+            ConfidentialUntilUtc = untilUtc;
+            MarkUpdated();
+            return ServiceResult.Success();
+        }
+
+        internal override ServiceResult Submit() =>
+            ConfidentialUntilUtc is null &&
+            _items.Any(i => i.Kind is ExchangeKind.Project or ExchangeKind.Manpower)
+                ? ServiceResult.Failure("Trao đổi dự án hoặc nhân lực phải có điều khoản bảo mật.")
+                : base.Submit();
+
+        private readonly List<ExchangeItem> _items = new();
+        /// <summary>Các khoản trao đổi: nhân lực, dự án, công nghệ...</summary>
+        public IReadOnlyCollection<ExchangeItem> Items => _items.AsReadOnly();
 
         private EconomicContract() { }
+
+        /// <summary>Chỉ thêm khi còn nháp, để hai bên ký đúng nội dung đã xem.</summary>
+        internal ServiceResult AddItem(ExchangeKind kind, Guid providerCompanyId, string description,
+            decimal value, Guid? referenceId, DateTime dueAtUtc,
+            ProjectDealType? projectDeal = null, DateTime? licenseEndsAtUtc = null)
+        {
+            if (Progress != ContractStatus.Draft) return ServiceResult.Conflict("Chỉ thêm được khi còn nháp.");
+            if (!Enum.IsDefined(kind) || (providerCompanyId != CompanyAId && providerCompanyId != CompanyBId) ||
+                string.IsNullOrWhiteSpace(description) || value < 0 || dueAtUtc <= EffectiveDateUtc)
+                return ServiceResult.Failure("Khoản trao đổi không hợp lệ.");
+            if (kind == ExchangeKind.Project
+                    ? referenceId is null || projectDeal is not { } deal || !Enum.IsDefined(deal)
+                    : projectDeal is not null)
+                return ServiceResult.Failure("Khoản dự án phải chỉ rõ dự án và hình thức trao đổi.");
+            if (kind == ExchangeKind.Manpower && referenceId is null)
+                return ServiceResult.Failure("Khoản nhân lực phải chỉ rõ nhân sự.");
+            if (projectDeal == ProjectDealType.UsageLicense
+                    ? licenseEndsAtUtc is null || licenseEndsAtUtc <= dueAtUtc
+                    : licenseEndsAtUtc is not null)
+                return ServiceResult.Failure("Chỉ quyền sử dụng mới có thời hạn thuê, và phải sau hạn giao.");
+            var item = ExchangeItem.Create(Id, kind, providerCompanyId, description.Trim(), value,
+                referenceId, dueAtUtc);
+            item.SetProjectDeal(projectDeal, licenseEndsAtUtc);
+            _items.Add(item);
+            MarkUpdated();
+            return ServiceResult.Success();
+        }
 
         internal static ServiceResult<EconomicContract> Create(Guid companyAId, Guid companyBId, string number,
             string title, decimal value, DateTime effectiveUtc, DateTime? expiryUtc, string fileId)
@@ -145,6 +221,133 @@ namespace TaskMind.DomainLayers.Entities
             return result.IsSuccess
                 ? ServiceResult<EconomicContract>.Success(contract)
                 : ServiceResult<EconomicContract>.Failure(result.Message);
+        }
+    }
+
+    public class ExchangeItem : EntityBase
+    {
+        public Guid ContractId { get; private set; }
+        public ExchangeKind Kind { get; private set; }
+        public Guid ProviderCompanyId { get; private set; }
+        public string Description { get; private set; } = string.Empty;
+        internal decimal Value { get; private set; }
+        /// <summary>UserId (nhân lực) hoặc CompanyProjectId (dự án), nếu có.</summary>
+        public Guid? ReferenceId { get; private set; }
+        public DateTime DueAtUtc { get; private set; }
+        public ExchangeStatus Progress { get; private set; }
+        public ProjectDealType? ProjectDeal { get; private set; }
+        public DateTime? LicenseEndsAtUtc { get; private set; }
+
+        private ExchangeItem() { }
+
+        internal void SetProjectDeal(ProjectDealType? deal, DateTime? licenseEndsAtUtc)
+        {
+            ProjectDeal = deal;
+            LicenseEndsAtUtc = licenseEndsAtUtc;
+        }
+
+        internal static ExchangeItem Create(Guid contractId, ExchangeKind kind, Guid providerCompanyId,
+            string description, decimal value, Guid? referenceId, DateTime dueAtUtc) =>
+            new()
+            {
+                ContractId = contractId, Kind = kind, ProviderCompanyId = providerCompanyId,
+                Description = description, Value = value, ReferenceId = referenceId, DueAtUtc = dueAtUtc
+            };
+
+        public string? RejectionReason { get; private set; }
+        /// <summary>Admin nền tảng đã xử bên cung cấp đúng: bên nhận không từ chối lại được.</summary>
+        public bool IsArbitrated { get; private set; }
+
+        internal ServiceResult Reject(string reason)
+        {
+            if (IsArbitrated || string.IsNullOrWhiteSpace(reason))
+                return ServiceResult.Failure("Đã phân xử hoặc thiếu lý do từ chối.");
+            var result = Move(ExchangeStatus.Delivered, ExchangeStatus.Rejected);
+            if (result.IsSuccess) RejectionReason = reason.Trim();
+            return result;
+        }
+
+        internal ServiceResult Resolve(bool providerWins)
+        {
+            // Dự án vẫn phải qua ProjectExchange.Accept để thực sự chuyển giao
+            var to = !providerWins ? ExchangeStatus.Rejected
+                : Kind == ExchangeKind.Project ? ExchangeStatus.Delivered : ExchangeStatus.Confirmed;
+            var result = Move(ExchangeStatus.Disputed, to);
+            if (result.IsSuccess) IsArbitrated = true;
+            return result;
+        }
+
+        internal ServiceResult Move(ExchangeStatus from, ExchangeStatus to)
+        {
+            if (Progress != from) return ServiceResult.Conflict("Trạng thái khoản trao đổi không phù hợp.");
+            Progress = to;
+            MarkUpdated();
+            return ServiceResult.Success();
+        }
+    }
+
+    /// <summary>Hợp đồng hợp tác giữa hai công ty: cho phép gửi yêu cầu hỗ trợ.</summary>
+    public class CooperationContract : Contract
+    {
+        public Guid CompanyAId { get; private set; }
+        public Guid CompanyBId { get; private set; }
+        public string Scope { get; private set; } = string.Empty;
+
+        private CooperationContract() { }
+
+        internal static ServiceResult<CooperationContract> Create(Guid companyAId, Guid companyBId,
+            string number, string title, string scope, DateTime effectiveUtc, DateTime? expiryUtc, string fileId)
+        {
+            if (companyBId == Guid.Empty || companyAId == companyBId || string.IsNullOrWhiteSpace(scope))
+                return ServiceResult<CooperationContract>.Failure("Đối tác hoặc phạm vi hợp tác không hợp lệ.");
+            var contract = new CooperationContract
+                { CompanyAId = companyAId, CompanyBId = companyBId, Scope = scope.Trim() };
+            var result = contract.Initialize(number, title, effectiveUtc, expiryUtc, fileId);
+            return result.IsSuccess
+                ? ServiceResult<CooperationContract>.Success(contract)
+                : ServiceResult<CooperationContract>.Failure(result.Message);
+        }
+    }
+
+    /// <summary>Hợp đồng giữa nền tảng (A) và doanh nghiệp (B).</summary>
+    public class PlatformContract : Contract
+    {
+        public Guid CompanyId { get; private set; }
+        public decimal TransactionRatePercent { get; private set; }
+        /// <summary>Phí cố định mỗi giao dịch; khác null thì nền tảng không cần biết giá trị.</summary>
+        public decimal? FixedTransactionFee { get; private set; }
+        public decimal CooperationFee { get; private set; }
+        public decimal MonthlyMaintenanceFee { get; private set; }
+        public decimal AdvertisingFee { get; private set; }
+        /// <summary>Hỗ trợ và tính năng nền tảng cam kết.</summary>
+        public string SupportCommitment { get; private set; } = string.Empty;
+
+        private PlatformContract() { }
+
+        internal static ServiceResult<PlatformContract> Create(Guid companyId, string number,
+            decimal transactionRatePercent, decimal cooperationFee, decimal monthlyMaintenanceFee,
+            decimal advertisingFee, string supportCommitment, DateTime effectiveUtc, DateTime? expiryUtc,
+            string fileId, decimal? fixedTransactionFee)
+        {
+            if (fixedTransactionFee < 0 || (fixedTransactionFee is not null && transactionRatePercent != 0))
+                return ServiceResult<PlatformContract>.Failure("Chỉ chọn một: phí phần trăm hoặc phí cố định.");
+            if (companyId == Guid.Empty || transactionRatePercent is < 0 or > 100 || cooperationFee < 0 ||
+                monthlyMaintenanceFee < 0 || advertisingFee < 0 || string.IsNullOrWhiteSpace(supportCommitment))
+                return ServiceResult<PlatformContract>.Failure("Điều khoản phí hoặc hỗ trợ không hợp lệ.");
+            var contract = new PlatformContract
+            {
+                CompanyId = companyId,
+                TransactionRatePercent = transactionRatePercent,
+                FixedTransactionFee = fixedTransactionFee,
+                CooperationFee = cooperationFee,
+                MonthlyMaintenanceFee = monthlyMaintenanceFee,
+                AdvertisingFee = advertisingFee,
+                SupportCommitment = supportCommitment.Trim()
+            };
+            var result = contract.Initialize(number, "Hợp đồng dịch vụ nền tảng", effectiveUtc, expiryUtc, fileId);
+            return result.IsSuccess
+                ? ServiceResult<PlatformContract>.Success(contract)
+                : ServiceResult<PlatformContract>.Failure(result.Message);
         }
     }
 
@@ -169,6 +372,43 @@ namespace TaskMind.DomainLayers.Entities
                 ? ServiceResult<PartnershipContract>.Success(contract)
                 : ServiceResult<PartnershipContract>.Failure(result.Message);
         }
+    }
+    #endregion
+
+    #region platform contracting
+    /// <summary>Phía nền tảng: chỉ quản trị viên soạn và ký. Doanh nghiệp ký bằng SignAsCompanyB.</summary>
+    public static class PlatformContracting
+    {
+        private const string Denied = "Bạn không có quyền thực hiện thao tác này.";
+
+        private static bool IsPlatform(Admin admin) => admin is { Status: EntityStatus.Active };
+
+        public static ServiceResult<PlatformContract> Draft(Admin admin, Guid companyId, string number,
+            decimal transactionRatePercent, decimal cooperationFee, decimal monthlyMaintenanceFee,
+            decimal advertisingFee, string supportCommitment, DateTime effectiveUtc, DateTime? expiryUtc,
+            string fileId, decimal? fixedTransactionFee = null) =>
+            IsPlatform(admin)
+                ? PlatformContract.Create(companyId, number, transactionRatePercent, cooperationFee,
+                    monthlyMaintenanceFee, advertisingFee, supportCommitment, effectiveUtc, expiryUtc, fileId,
+                    fixedTransactionFee)
+                : ServiceResult<PlatformContract>.Forbidden(Denied);
+
+        public static ServiceResult Submit(PlatformContract contract, Admin admin) =>
+            contract is not null && IsPlatform(admin) ? contract.Submit() : ServiceResult.Forbidden(Denied);
+
+        public static ServiceResult Sign(PlatformContract contract, Admin admin, DateTime nowUtc) =>
+            contract is not null && IsPlatform(admin)
+                ? contract.Sign(ContractSide.A, admin.Id, nowUtc)
+                : ServiceResult.Forbidden(Denied);
+
+        public static ServiceResult Cancel(PlatformContract contract, Admin admin) =>
+            contract is not null && IsPlatform(admin) ? contract.Cancel() : ServiceResult.Forbidden(Denied);
+
+        public static ServiceResult Terminate(PlatformContract contract, Admin admin, string reason,
+            DateTime nowUtc) =>
+            contract is not null && IsPlatform(admin)
+                ? contract.Terminate(reason, nowUtc)
+                : ServiceResult.Forbidden(Denied);
     }
     #endregion
 
@@ -226,17 +466,116 @@ namespace TaskMind.DomainLayers.Entities
                 ? contract.Sign(ContractSide.B, user.Id, nowUtc)
                 : ServiceResult.Forbidden(Denied);
 
-        public static ServiceResult SignAsCompanyB(EconomicContract contract, Company companyB, Guid ownerUserId,
+        public static ServiceResult<CooperationContract> DraftCooperation(Company companyA, Guid actorUserId,
+            Guid companyBId, string number, string title, string scope, DateTime effectiveUtc,
+            DateTime? expiryUtc, string fileId) =>
+            IsOwner(companyA, actorUserId)
+                ? CooperationContract.Create(companyA.Id, companyBId, number, title, scope,
+                    effectiveUtc, expiryUtc, fileId)
+                : ServiceResult<CooperationContract>.Forbidden(Denied);
+
+        public static ServiceResult AddExchangeItem(EconomicContract contract, Company companyA, Guid actorUserId,
+            ExchangeKind kind, Guid providerCompanyId, string description, decimal value, Guid? referenceId,
+            DateTime dueAtUtc, ProjectDealType? projectDeal = null, DateTime? licenseEndsAtUtc = null) =>
+            contract is not null && IsOwner(companyA, actorUserId) && contract.CompanyAId == companyA.Id
+                ? contract.AddItem(kind, providerCompanyId, description, value, referenceId, dueAtUtc,
+                    projectDeal, licenseEndsAtUtc)
+                : ServiceResult.Forbidden(Denied);
+
+        /// <summary>Bên cung cấp báo đã giao.</summary>
+        public static ServiceResult DeliverItem(EconomicContract contract, Company provider, Guid actorUserId,
+            Guid itemId, DateTime nowUtc)
+        {
+            var item = contract?.Items.FirstOrDefault(i => i.Id == itemId);
+            if (item is null || !IsOwner(provider, actorUserId) || item.ProviderCompanyId != provider.Id)
+                return ServiceResult.Forbidden(Denied);
+            return contract!.IsInForce(nowUtc)
+                ? item.Move(item.Progress == ExchangeStatus.Rejected
+                    ? ExchangeStatus.Rejected : ExchangeStatus.Pending, ExchangeStatus.Delivered)
+                : ServiceResult.Conflict("Hợp đồng không còn hiệu lực.");
+        }
+
+        /// <summary>Bên nhận xác nhận, được phép sau khi hợp đồng kết thúc.</summary>
+        public static ServiceResult ConfirmItem(EconomicContract contract, Company receiver, Guid actorUserId,
+            Guid itemId)
+        {
+            var item = contract?.Items.FirstOrDefault(i => i.Id == itemId);
+            if (item is null || !IsOwner(receiver, actorUserId) || item.ProviderCompanyId == receiver.Id ||
+                (receiver.Id != contract!.CompanyAId && receiver.Id != contract.CompanyBId))
+                return ServiceResult.Forbidden(Denied);
+            if (item.Kind == ExchangeKind.Project)
+                return ServiceResult.Conflict("Khoản dự án được nhận qua ProjectExchange.Accept.");
+            return item.Move(ExchangeStatus.Delivered, ExchangeStatus.Confirmed);
+        }
+
+        public static ServiceResult SetConfidentiality(EconomicContract contract, Company companyA,
+            Guid actorUserId, string clause, DateTime untilUtc) =>
+            contract is not null && IsOwner(companyA, actorUserId) && contract.CompanyAId == companyA.Id
+                ? contract.SetConfidentiality(clause, untilUtc)
+                : ServiceResult.Forbidden(Denied);
+
+        public static ServiceResult RejectItem(EconomicContract contract, Company receiver, Guid actorUserId,
+            Guid itemId, string reason)
+        {
+            var item = contract?.Items.FirstOrDefault(i => i.Id == itemId);
+            return item is not null && IsOwner(receiver, actorUserId) && item.ProviderCompanyId != receiver.Id &&
+                   (receiver.Id == contract!.CompanyAId || receiver.Id == contract.CompanyBId)
+                ? item.Reject(reason)
+                : ServiceResult.Forbidden(Denied);
+        }
+
+        /// <summary>Bên cung cấp không đồng ý việc bị từ chối, chuyển admin nền tảng phân xử.</summary>
+        public static ServiceResult DisputeItem(EconomicContract contract, Company provider, Guid actorUserId,
+            Guid itemId)
+        {
+            var item = contract?.Items.FirstOrDefault(i => i.Id == itemId);
+            if (item is null || !IsOwner(provider, actorUserId) || item.ProviderCompanyId != provider.Id ||
+                item.IsArbitrated)
+                return ServiceResult.Forbidden(Denied);
+            return item.Move(ExchangeStatus.Rejected, ExchangeStatus.Disputed);
+        }
+
+        public static ServiceResult ResolveDispute(EconomicContract contract, Admin admin, Guid itemId,
+            bool providerWins)
+        {
+            var item = contract?.Items.FirstOrDefault(i => i.Id == itemId);
+            return item is not null && admin is { Status: EntityStatus.Active }
+                ? item.Resolve(providerWins)
+                : ServiceResult.Forbidden(Denied);
+        }
+
+        public static ServiceResult SignAsCompanyB(Contract contract, Company companyB, Guid ownerUserId,
             DateTime nowUtc) =>
-            contract is not null && IsOwner(companyB, ownerUserId) && contract.CompanyBId == companyB.Id
+            IsOwner(companyB, ownerUserId) && PartnerB(contract) == companyB.Id
                 ? contract.Sign(ContractSide.B, ownerUserId, nowUtc)
                 : ServiceResult.Forbidden(Denied);
 
-        /// <param name="isSchoolAdmin">Tầng ứng dụng xác định từ thành viên trường.</param>
-        public static ServiceResult SignAsSchool(PartnershipContract contract, Guid schoolId, Guid userId,
-            bool isSchoolAdmin, DateTime nowUtc) =>
-            contract is not null && isSchoolAdmin && contract.SchoolId == schoolId
+        public static ServiceResult TerminateAsCompanyB(Contract contract, Company companyB, Guid ownerUserId,
+            string reason, DateTime nowUtc) =>
+            IsOwner(companyB, ownerUserId) && PartnerB(contract) == companyB.Id
+                ? contract.Terminate(reason, nowUtc)
+                : ServiceResult.Forbidden(Denied);
+
+        private static Guid? PartnerB(Contract contract) => contract switch
+        {
+            EconomicContract c => c.CompanyBId,
+            CooperationContract c => c.CompanyBId,
+            PlatformContract c => c.CompanyId,
+            _ => null
+        };
+
+        public static ServiceResult SignAsSchool(PartnershipContract contract, School school, Guid userId,
+            DateTime nowUtc) =>
+            contract is not null && school is not null && contract.SchoolId == school.Id &&
+            school.IsSchoolAdmin(userId)
                 ? contract.Sign(ContractSide.B, userId, nowUtc)
+                : ServiceResult.Forbidden(Denied);
+
+        public static ServiceResult TerminateAsSchool(PartnershipContract contract, School school, Guid userId,
+            string reason, DateTime nowUtc) =>
+            contract is not null && school is not null && contract.SchoolId == school.Id &&
+            school.IsSchoolAdmin(userId)
+                ? contract.Terminate(reason, nowUtc)
                 : ServiceResult.Forbidden(Denied);
 
         /// <summary>Chấm dứt từ phía công ty A.</summary>
@@ -254,6 +593,7 @@ namespace TaskMind.DomainLayers.Entities
         {
             LaborContract c => c.CompanyId,
             EconomicContract c => c.CompanyAId,
+            CooperationContract c => c.CompanyAId,
             PartnershipContract c => c.CompanyId,
             _ => null
         };

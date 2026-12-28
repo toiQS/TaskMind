@@ -9,7 +9,9 @@
         HR,
         Trainer,
         Staff,
-        Intern
+        Intern,
+        /// <summary>Nhân sự được công ty đối tác cho mượn: chỉ làm dự án được giao.</summary>
+        Seconded
     }
     public enum JobPostingStatus { Draft, Open, Closed, Cancelled }
 

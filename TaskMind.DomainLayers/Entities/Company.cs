@@ -158,7 +158,7 @@ namespace TaskMind.DomainLayers.Entities
         {
             if (!CanManageMembers(actorUserId) || (type == CompanyType.Admin && !IsOwner(actorUserId)))
                 return ServiceResult.Forbidden(Denied);
-            if (type is CompanyType.None or CompanyType.Owner || !Enum.IsDefined(type))
+            if (type is CompanyType.None or CompanyType.Owner or CompanyType.Seconded || !Enum.IsDefined(type))
                 return ServiceResult.Failure("Vai trò công ty không hợp lệ.");
             var existing = _members.FirstOrDefault(m => m.UserId == userId);
             if (existing is not null)
@@ -182,7 +182,8 @@ namespace TaskMind.DomainLayers.Entities
             if (member is null) return ServiceResult.NotFound();
             if (!CanManage(actorUserId, member) || (type == CompanyType.Admin && !IsOwner(actorUserId)))
                 return ServiceResult.Forbidden(Denied);
-            if (type is CompanyType.None or CompanyType.Owner || !Enum.IsDefined(type))
+            if (type is CompanyType.None or CompanyType.Owner or CompanyType.Seconded || !Enum.IsDefined(type) ||
+                member.Type == CompanyType.Seconded)
                 return ServiceResult.Failure("Vai trò không hợp lệ. Đổi Owner bằng TransferOwnership.");
             if (member.Type == CompanyType.Intern && type is not (CompanyType.Intern or CompanyType.Staff))
                 return ServiceResult.Failure("Thực tập sinh được giữ lại phải bắt đầu ở vị trí Staff.");
@@ -282,7 +283,7 @@ namespace TaskMind.DomainLayers.Entities
 
         private ServiceResult ApplyTransfer(CompanyMember next, Guid? forcedByUserId, string? reason)
         {
-            if (next.Type == CompanyType.Intern)
+            if (next.Type is CompanyType.Intern or CompanyType.Seconded)
                 return ServiceResult.Failure("Không thể chuyển quyền sở hữu cho thực tập sinh.");
             var current = _members.FirstOrDefault(m => m.Type == CompanyType.Owner && m.Status == EntityStatus.Active);
             current?.ChangeType(CompanyType.Admin);
@@ -330,7 +331,9 @@ namespace TaskMind.DomainLayers.Entities
                 return ServiceResult.Failure("Công ty chưa đến hạn giải thể.");
             foreach (var project in _projects)
             {
-                if (project.Project.ProjectStatus is not (ProjectStatus.Completed or ProjectStatus.Cancelled))
+                // Dự án đang làm thuê thuộc công ty khác: giữ nguyên trạng thái để chủ sản phẩm nhận lại
+                if (!project.IsOutsourced &&
+                    project.Project.ProjectStatus is not (ProjectStatus.Completed or ProjectStatus.Cancelled))
                     project.Project.ChangeStatus(ProjectStatus.Cancelled);
                 foreach (var member in project.Members.Where(m => m.IsActive)) member.Leave();
                 foreach (var workspace in project.Repository?.Workspaces ?? Array.Empty<LocalProjectWorkspace>())
@@ -349,8 +352,8 @@ namespace TaskMind.DomainLayers.Entities
                 return ServiceResult<CompanyProject>.Forbidden(Denied);
             var owner = FindMember(ownerUserId);
             if (owner is null) return ServiceResult<CompanyProject>.NotFound("Owner phải là thành viên công ty.");
-            if (owner.Type == CompanyType.Intern)
-                return ServiceResult<CompanyProject>.Failure("Thực tập sinh không được làm Owner dự án.");
+            if (owner.Type is CompanyType.Intern or CompanyType.Seconded)
+                return ServiceResult<CompanyProject>.Failure("Thực tập sinh và nhân sự mượn không được làm Owner dự án.");
             var created = CompanyProject.Create(Id, title, description, owner.Id);
             if (created.IsSuccess && created.Data is not null)
             {
@@ -369,7 +372,80 @@ namespace TaskMind.DomainLayers.Entities
         public ServiceResult ChangeProjectStatus(Guid userId, Guid companyProjectId, ProjectStatus status)
         {
             var (p, _) = Authorize(companyProjectId, userId, ProjectRole.Owner, ProjectRole.ProjectManager);
-            return p is null ? ServiceResult.Forbidden(Denied) : From(p.Project.ChangeStatus(status));
+            if (p is null) return ServiceResult.Forbidden(Denied);
+            if (status == ProjectStatus.Completed && p.IsOutsourced &&
+                p.Project.Milestones.Any(m => !p.IsAccepted(m.Id)))
+                return ServiceResult.Conflict("Chủ sản phẩm chưa nghiệm thu hết các mốc.");
+            return From(p.Project.ChangeStatus(status));
+        }
+        #endregion
+
+        #region nhân sự mượn
+        /// <summary>Thêm người được cho mượn vào đúng một dự án. Gọi qua Secondment.</summary>
+        internal ServiceResult AddSecondee(Guid userId, Guid companyProjectId, ProjectRole role)
+        {
+            var project = FindProject(companyProjectId);
+            if (!IsOperational || project is null || project.IsTraining || role == ProjectRole.Owner)
+                return ServiceResult.Failure("Dự án hoặc vai trò không hợp lệ.");
+            var member = _members.FirstOrDefault(m => m.UserId == userId);
+            if (member?.Status == EntityStatus.Active)
+                return ServiceResult.Conflict("Người này đang thuộc công ty.");
+            var isNew = member is null;
+            if (member is null)
+            {
+                var created = CompanyMember.AddMember(userId, Id, CompanyType.Seconded);
+                if (created.Data is null) return ServiceResult.Failure("Thông tin thành viên không hợp lệ.");
+                member = created.Data;
+            }
+            var added = project.AddMember(member.Id, role);
+            if (!added.IsSuccess) return ServiceResult.Failure(added.Message);
+            if (isNew) _members.Add(member);
+            else
+            {
+                member.ChangeType(CompanyType.Seconded);
+                member.UpdateStatus(EntityStatus.Active);
+            }
+            MarkUpdated();
+            return ServiceResult.Success();
+        }
+
+        internal void RemoveSecondee(Guid userId)
+        {
+            var member = _members.FirstOrDefault(m => m.UserId == userId && m.Type == CompanyType.Seconded);
+            if (member is null) return;
+            foreach (var project in _projects)
+                foreach (var joined in project.Members.Where(m => m.IsActive && m.CompanyMemberId == member.Id).ToList())
+                {
+                    foreach (var workspace in project.Repository?.Workspaces.Where(w => w.MemberId == joined.Id)
+                             ?? Enumerable.Empty<LocalProjectWorkspace>())
+                        workspace.Revoke();
+                    joined.Leave();
+                }
+            member.UpdateStatus(EntityStatus.Paused);
+            MarkUpdated();
+        }
+        #endregion
+
+        #region chuyển giao dự án giữa công ty
+        internal CompanyProject? OwnedOrDevelopedProject(Guid companyProjectId) => FindProject(companyProjectId);
+
+        /// <summary>Chuyển dự án sang công ty khác. Gọi qua ProjectExchange để kiểm tra hợp đồng.</summary>
+        internal ServiceResult MoveProjectTo(Company target, Guid companyProjectId, Guid newOwnerUserId,
+            Guid? productOwnerCompanyId)
+        {
+            var project = FindProject(companyProjectId);
+            var owner = target.FindMember(newOwnerUserId);
+            if (project is null) return ServiceResult.NotFound("Không tìm thấy dự án.");
+            if (owner is null || owner.Type is CompanyType.Intern or CompanyType.Seconded)
+                return ServiceResult.Failure("Owner mới phải là nhân sự chính thức của công ty nhận.");
+
+            var moved = project.TransferTo(target.Id, owner.Id, productOwnerCompanyId);
+            if (!moved.IsSuccess) return moved;
+            _projects.Remove(project);
+            target._projects.Add(project);
+            MarkUpdated();
+            target.MarkUpdated();
+            return ServiceResult.Success();
         }
         #endregion
 
@@ -439,7 +515,11 @@ namespace TaskMind.DomainLayers.Entities
         public ServiceResult ChangeProjectOwner(Guid userId, Guid companyProjectId, Guid newOwnerMemberId)
         {
             var (p, _) = Authorize(companyProjectId, userId, ProjectRole.Owner);
-            return p is null ? ServiceResult.Forbidden(Denied) : From(p.ChangeOwner(newOwnerMemberId));
+            if (p is null) return ServiceResult.Forbidden(Denied);
+            var next = p.Members.FirstOrDefault(m => m.Id == newOwnerMemberId);
+            if (_members.Any(m => m.Id == next?.CompanyMemberId && m.Type == CompanyType.Seconded))
+                return ServiceResult.Failure("Nhân sự mượn không được làm Owner dự án.");
+            return From(p.ChangeOwner(newOwnerMemberId));
         }
         #endregion
 
@@ -461,7 +541,7 @@ namespace TaskMind.DomainLayers.Entities
             var (p, _) = Authorize(companyProjectId, userId, Planners);
             if (p is null) return ServiceResult.Forbidden(Denied);
             var milestone = p.Project.Milestones.FirstOrDefault(m => m.Id == milestoneId);
-            if (milestone is null || IsClosed(p.Project)) return ServiceResult.Failure("Không thể thêm yêu cầu.");
+            if (milestone is null || IsClosed(p.Project) || p.IsAccepted(milestoneId)) return ServiceResult.Failure("Không thể thêm yêu cầu.");
             return From(milestone.AddRequirement(title, weight));
         }
 
@@ -666,6 +746,38 @@ namespace TaskMind.DomainLayers.Entities
         public IReadOnlyCollection<CompanyProjectMember> Members => _members.AsReadOnly();
 
         private CompanyProject() { }
+
+        /// <summary>
+        /// Chủ sở hữu sản phẩm khi CompanyId chỉ là bên phát triển thuê; null là cùng một công ty.
+        /// </summary>
+        public Guid? ProductOwnerCompanyId { get; private set; }
+        [NotMapped]
+        public bool IsOutsourced => ProductOwnerCompanyId is not null;
+
+        private readonly List<MilestoneAcceptance> _acceptances = new();
+        public IReadOnlyCollection<MilestoneAcceptance> Acceptances => _acceptances.AsReadOnly();
+
+        public bool IsAccepted(Guid milestoneId) =>
+            _acceptances.Any(a => a.MilestoneId == milestoneId && a.Accepted);
+
+        /// <summary>Giữ toàn bộ lịch sử nghiệm thu, kể cả các lần từ chối.</summary>
+        internal void RecordAcceptance(Guid milestoneId, bool accepted, string note, Guid userId)
+        {
+            _acceptances.Add(MilestoneAcceptance.Create(Id, milestoneId, accepted, note, userId));
+            MarkUpdated();
+        }
+
+        /// <summary>Đổi công ty vận hành: nhân sự cũ rời dự án, thiết bị cũ bị thu hồi.</summary>
+        internal ServiceResult TransferTo(Guid companyId, Guid newOwnerMemberId, Guid? productOwnerCompanyId)
+        {
+            foreach (var member in _members.Where(m => m.IsActive)) member.Leave();
+            foreach (var workspace in Repository?.Workspaces ?? Array.Empty<LocalProjectWorkspace>())
+                workspace.Revoke();
+            CompanyId = companyId;
+            ProductOwnerCompanyId = productOwnerCompanyId;
+            var added = AddMember(newOwnerMemberId, ProjectRole.Owner, asCreator: true);
+            return added.IsSuccess ? ServiceResult.Success() : ServiceResult.Failure(added.Message);
+        }
 
         public bool IsTraining { get; private set; }
         internal void MarkTraining() { IsTraining = true; MarkUpdated(); }

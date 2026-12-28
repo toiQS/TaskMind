@@ -455,6 +455,10 @@ namespace TaskMind.DomainLayers.Entities
         public ProjectRevision? BaseRevision { get; private set; }
         public LocalWorkspaceStatus WorkspaceStatus { get; private set; }
 
+        private readonly List<WorkspaceSyncLog> _syncLogs = new();
+        /// <summary>Lịch sử thiết bị đã tải mã, giữ lại cả khi đã thu hồi.</summary>
+        public IReadOnlyCollection<WorkspaceSyncLog> SyncLogs => _syncLogs.AsReadOnly();
+
         private LocalProjectWorkspace() { }
 
         internal static ServiceResult<LocalProjectWorkspace> Create(Guid repositoryId, Guid memberId, string deviceName)
@@ -475,10 +479,23 @@ namespace TaskMind.DomainLayers.Entities
             if (WorkspaceStatus != LocalWorkspaceStatus.Active || revisionId == Guid.Empty)
                 return ServiceResult.Failure("Không thể đồng bộ.");
             BaseRevisionId = revisionId; MarkUpdated();
+            _syncLogs.Add(WorkspaceSyncLog.Create(Id, revisionId, DateTime.UtcNow));
             return ServiceResult.Success();
         }
 
         internal void Revoke() { WorkspaceStatus = LocalWorkspaceStatus.Revoked; MarkUpdated(); }
     }
     #endregion
+
+    public class WorkspaceSyncLog : EntityBase
+    {
+        public Guid WorkspaceId { get; private set; }
+        public Guid RevisionId { get; private set; }
+        public DateTime SyncedAtUtc { get; private set; }
+
+        private WorkspaceSyncLog() { }
+
+        internal static WorkspaceSyncLog Create(Guid workspaceId, Guid revisionId, DateTime syncedAtUtc) =>
+            new() { WorkspaceId = workspaceId, RevisionId = revisionId, SyncedAtUtc = syncedAtUtc };
+    }
 }
