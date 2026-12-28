@@ -8,6 +8,7 @@
         PM,
         HR,
         Trainer,
-        Staff
+        Staff,
+        Intern
     }
 }

@@ -8,8 +8,9 @@
         TechnicalLeader,
         ProjectManager,
         QaQc,
-        Developer,
-        Intern
+        Backend,
+        Frontend,
+        FullStack
     }
 
     public enum ProjectStatus

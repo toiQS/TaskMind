@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Enums;
 using TaskMind.DomainLayers.ObjectValues;
+using System.Net.Http.Headers;
 
 namespace TaskMind.DomainLayers.Entities
 {
@@ -109,6 +110,11 @@ namespace TaskMind.DomainLayers.Entities
         private bool HasCompanyRole(Guid userId, params CompanyType[] types) =>
             IsOperational && FindMember(userId) is { } m && types.Contains(m.Type);
 
+        /// <summary>Cho module khác hỏi vai trò; công ty không hoạt động thì luôn false.</summary>
+        internal bool HasRole(Guid userId, params CompanyType[] types) => HasCompanyRole(userId, types);
+
+        internal bool IsWorkingMember(Guid userId) => IsOperational && FindMember(userId) is not null;
+
         private bool IsOwner(Guid userId) => HasCompanyRole(userId, CompanyType.Owner);
 
         private bool IsAdmin(Guid userId) => HasCompanyRole(userId, CompanyType.Owner, CompanyType.Admin);
@@ -178,6 +184,8 @@ namespace TaskMind.DomainLayers.Entities
                 return ServiceResult.Forbidden(Denied);
             if (type is CompanyType.None or CompanyType.Owner || !Enum.IsDefined(type))
                 return ServiceResult.Failure("Vai trò không hợp lệ. Đổi Owner bằng TransferOwnership.");
+            if (member.Type == CompanyType.Intern && type is not (CompanyType.Intern or CompanyType.Staff))
+                return ServiceResult.Failure("Thực tập sinh được giữ lại phải bắt đầu ở vị trí Staff.");
             member.ChangeType(type);
             return ServiceResult.Success();
         }
@@ -274,6 +282,8 @@ namespace TaskMind.DomainLayers.Entities
 
         private ServiceResult ApplyTransfer(CompanyMember next, Guid? forcedByUserId, string? reason)
         {
+            if (next.Type == CompanyType.Intern)
+                return ServiceResult.Failure("Không thể chuyển quyền sở hữu cho thực tập sinh.");
             var current = _members.FirstOrDefault(m => m.Type == CompanyType.Owner && m.Status == EntityStatus.Active);
             current?.ChangeType(CompanyType.Admin);
             next.ChangeType(CompanyType.Owner);
@@ -339,6 +349,8 @@ namespace TaskMind.DomainLayers.Entities
                 return ServiceResult<CompanyProject>.Forbidden(Denied);
             var owner = FindMember(ownerUserId);
             if (owner is null) return ServiceResult<CompanyProject>.NotFound("Owner phải là thành viên công ty.");
+            if (owner.Type == CompanyType.Intern)
+                return ServiceResult<CompanyProject>.Failure("Thực tập sinh không được làm Owner dự án.");
             var created = CompanyProject.Create(Id, title, description, owner.Id);
             if (created.IsSuccess && created.Data is not null)
             {
@@ -366,10 +378,50 @@ namespace TaskMind.DomainLayers.Entities
         {
             var (p, _) = Authorize(companyProjectId, userId, ProjectRole.Owner, ProjectRole.ProjectManager);
             if (p is null) return ServiceResult.Forbidden(Denied);
+            if (p.IsTraining) return ServiceResult.Failure("Dự án training là của riêng một học viên.");
             var member = FindMember(newUserId);
-            return member is null
-                ? ServiceResult.NotFound("Người này chưa thuộc công ty.")
-                : From(p.AddMember(member.Id, role));
+            if (member is null) return ServiceResult.NotFound("Người này chưa thuộc công ty.");
+            if (member.Type == CompanyType.Intern)
+                return ServiceResult.Failure("Thực tập sinh chỉ làm dự án training riêng.");
+            var firstSharedProject = !_projects.Any(x => !x.IsTraining && x.Members.Any(m => m.CompanyMemberId == member.Id));
+            if (member.StartsFromLowest && firstSharedProject && role is not (ProjectRole.Backend or ProjectRole.Frontend or ProjectRole.FullStack))
+                return ServiceResult.Failure("Nhân sự mới giữ lại phải bắt đầu ở vị trí thấp nhất.");
+            return From(p.AddMember(member.Id, role));
+        }
+
+        internal ServiceResult AddTrainingMentor(Guid companyProjectId, Guid userId)
+        {
+            var project = FindProject(companyProjectId);
+            var member = FindMember(userId);
+            return project is { IsTraining: true } && member is not null
+                ? From(project.AddMember(member.Id, ProjectRole.TechnicalLeader))
+                : ServiceResult.Failure(Denied);
+        }
+
+        /// <summary>Tạo dự án training riêng cho một học viên, kèm kho mã.</summary>
+        internal ServiceResult<CompanyProject> CreateTrainingProject(Guid trainerUserId, Guid traineeUserId,
+            string title, ProjectStorageProvider provider, string rootRef)
+        {
+            var trainer = FindMember(trainerUserId);
+            var trainee = FindMember(traineeUserId);
+            if (!IsOperational || trainer is null || trainee is null)
+                return ServiceResult<CompanyProject>.Failure(Denied);
+
+            var created = CompanyProject.Create(Id, title, title, trainer.Id);
+            if (!created.IsSuccess || created.Data is null) return created;
+            var project = created.Data;
+
+            var joined = project.AddMember(trainee.Id, ProjectRole.FullStack);
+            if (!joined.IsSuccess) return joined;
+            var repository = project.CreateRepository(provider, rootRef);
+            if (!repository.IsSuccess) return ServiceResult<CompanyProject>.Failure(repository.Message);
+            var started = project.Project.ChangeStatus(ProjectStatus.InProgress);
+            if (!started.IsSuccess) return ServiceResult<CompanyProject>.Failure(started.Message);
+
+            project.MarkTraining();
+            _projects.Add(project);
+            MarkUpdated();
+            return created;
         }
 
         public ServiceResult RemoveProjectMember(Guid userId, Guid companyProjectId, Guid projectMemberId)
@@ -574,7 +626,15 @@ namespace TaskMind.DomainLayers.Entities
             return ServiceResult<CompanyMember>.Success(new CompanyMember(userId, companyId, type));
         }
 
-        internal void ChangeType(CompanyType type) { Type = type; MarkUpdated(); }
+        /// <summary>Được giữ lại từ thực tập sinh: dự án chung đầu tiên phải ở vị trí thấp nhất.</summary>
+        public bool StartsFromLowest { get; private set; }
+
+        internal void ChangeType(CompanyType type)
+        {
+            if (Type == CompanyType.Intern && type != CompanyType.Intern) StartsFromLowest = true;
+            Type = type;
+            MarkUpdated();
+        }
 
         internal void AllowLeave() { CanLeave = true; MarkUpdated(); }
 
@@ -606,6 +666,9 @@ namespace TaskMind.DomainLayers.Entities
         public IReadOnlyCollection<CompanyProjectMember> Members => _members.AsReadOnly();
 
         private CompanyProject() { }
+
+        public bool IsTraining { get; private set; }
+        internal void MarkTraining() { IsTraining = true; MarkUpdated(); }
 
         private CompanyProject(Guid companyId, Project project)
         {
@@ -745,4 +808,682 @@ namespace TaskMind.DomainLayers.Entities
 
     #endregion
 
+    #region company course lesson
+    /// <summary>Bài hướng dẫn của khóa đào tạo.</summary>
+    public class CompanyCourseLesson : EntityBase
+    {
+        public Guid CourseId { get; private set; }
+        public int Order { get; private set; }
+        public string Title { get; private set; } = string.Empty;
+        public string Content { get; private set; } = string.Empty;
+        /// <summary>Tệp đính kèm trên kho lưu trữ (nếu có).</summary>
+        public string? FileId { get; private set; }
+
+        private CompanyCourseLesson() { }
+
+        internal static CompanyCourseLesson Create(Guid courseId, int order, string title, string content, string? fileId) =>
+            new() { CourseId = courseId, Order = order, Title = title, Content = content, FileId = fileId };
+    }
+
+    /// <summary>Bài test của khóa. Chỉ bài cuối khóa mới làm thay đổi cấp kỹ năng.</summary>
+    public class CompanyCourseTest : EntityBase
+    {
+        public Guid CourseId { get; private set; }
+        public Guid TestPaperId { get; private set; }
+        [ForeignKey(nameof(TestPaperId))]
+        public TestPaper TestPaper { get; private set; } = null!;
+        public bool IsFinal { get; private set; }
+
+        private CompanyCourseTest() { }
+
+        internal static CompanyCourseTest Create(Guid courseId, TestPaper paper, bool isFinal) =>
+            new() { CourseId = courseId, TestPaper = paper, TestPaperId = paper.Id, IsFinal = isFinal };
+
+        internal void Replace(TestPaper paper)
+        {
+            TestPaper = paper;
+            TestPaperId = paper.Id;
+            MarkUpdated();
+        }
+    }
+
+    /// <summary>Đánh dấu học viên đã học xong một bài hướng dẫn.</summary>
+    public class CompanyLessonCompletion : EntityBase
+    {
+        public Guid EnrollmentId { get; private set; }
+        public Guid LessonId { get; private set; }
+
+        private CompanyLessonCompletion() { }
+
+        internal static CompanyLessonCompletion Create(Guid enrollmentId, Guid lessonId) =>
+            new() { EnrollmentId = enrollmentId, LessonId = lessonId };
+    }
+    #endregion
+
+    #region Company Enrollment
+    /// <summary>Ghi danh của một người dùng vào khóa đào tạo.</summary>
+    public class CompanyEnrollment : EntityBase
+    {
+        public Guid CourseId { get; private set; }
+        public Guid UserId { get; private set; }
+        public EnrollmentStatus Progress { get; private set; }
+        public Guid? CompanyProjectId { get; private set; }
+
+        private readonly List<CompanyLessonCompletion> _completedLessons = new();
+        public IReadOnlyCollection<CompanyLessonCompletion> CompletedLessons => _completedLessons.AsReadOnly();
+
+        private readonly List<TestAttempt> _attempts = new();
+        public IReadOnlyCollection<TestAttempt> Attempts => _attempts.AsReadOnly();
+
+        private CompanyEnrollment() { }
+
+        internal static CompanyEnrollment Create(Guid courseId, Guid userId) =>
+            new() { CourseId = courseId, UserId = userId };
+
+        /// <summary>Lượt thi đang làm, chờ chấm hoặc chưa ghi kết quả.</summary>
+        internal TestAttempt? PendingAttempt(Guid testPaperId) =>
+            _attempts.FirstOrDefault(a => a.TestPaperId == testPaperId && !a.IsResultApplied);
+
+        internal bool HasPendingAttempt => _attempts.Any(a => !a.IsResultApplied);
+
+        public bool HasPassed(Guid testPaperId) =>
+            _attempts.Any(a => a.TestPaperId == testPaperId && a.IsResultApplied && a.IsPassed == true);
+
+        public bool HasCompleted(Guid lessonId) => _completedLessons.Any(c => c.LessonId == lessonId);
+
+        internal void AttachProject(Guid companyProjectId)
+        {
+            CompanyProjectId = companyProjectId;
+            MarkUpdated();
+        }
+
+        internal void CompleteLesson(Guid lessonId)
+        {
+            if (HasCompleted(lessonId)) return;
+            _completedLessons.Add(CompanyLessonCompletion.Create(Id, lessonId));
+            if (Progress == EnrollmentStatus.Enrolled) Progress = EnrollmentStatus.Learning;
+            MarkUpdated();
+        }
+
+        internal ServiceResult<TestAttempt> StartTest(User trainee, TestPaper testPaper, DateTime nowUtc)
+        {
+            if (HasPassed(testPaper.Id))
+                return ServiceResult<TestAttempt>.Failure("Bạn đã đạt bài test này.");
+            if (PendingAttempt(testPaper.Id) is not null)
+                return ServiceResult<TestAttempt>.Failure("Lượt thi trước chưa có kết quả.");
+
+            var result = TestAttempt.Start(trainee, testPaper, nowUtc);
+            if (!result.IsSuccess) return result;
+
+            _attempts.Add(result.Data!);
+            if (Progress == EnrollmentStatus.Enrolled) Progress = EnrollmentStatus.Learning;
+            MarkUpdated();
+            return result;
+        }
+
+        internal void Complete(bool passed)
+        {
+            Progress = passed ? EnrollmentStatus.Passed : EnrollmentStatus.Failed;
+            MarkUpdated();
+        }
+    }
+    #endregion
+
+    #region CompanyTraining
+    /// <summary>Quyền đào tạo trong công ty: kiểm tra vai trò rồi gọi vào CompanyTrainingCourse.</summary>
+    public static class CompanyTraining
+    {
+        private const string Denied = "Bạn không có quyền thực hiện thao tác này.";
+
+        private static bool BelongsTo(CompanyTrainingCourse course, Company company) =>
+            course is not null && company is not null &&
+            course.CompanyId == company.Id;
+
+        private static bool IsTrainerOf(Company company, CompanyTrainingCourse course, Guid userId) =>
+            BelongsTo(course, company) && course.TrainerUserId == userId &&
+            company.HasRole(userId, CompanyType.Trainer);
+
+        private static bool IsAdminOf(Company company, CompanyTrainingCourse course, Guid userId) =>
+            BelongsTo(course, company) && company.HasRole(userId, CompanyType.Owner, CompanyType.Admin);
+
+        private static ServiceResult IfTrainer(Company company, CompanyTrainingCourse course, Guid userId,
+            Func<ServiceResult> action) =>
+            IsTrainerOf(company, course, userId) ? action() : ServiceResult.Forbidden(Denied);
+
+        private static ServiceResult IfAdmin(Company company, CompanyTrainingCourse course, Guid userId,
+            Func<ServiceResult> action) =>
+            IsAdminOf(company, course, userId) ? action() : ServiceResult.Forbidden(Denied);
+
+        #region Trainer
+        public static ServiceResult<CompanyTrainingCourse> CreateCourse(Company company, Guid trainerUserId, Skill skill,
+            SkillLevel targetLevel, string title, string content, DateTime dueAtUtc)
+        {
+            if (company is null || !company.HasRole(trainerUserId, CompanyType.Trainer))
+                return ServiceResult<CompanyTrainingCourse>.Failure(Denied);
+            return CompanyTrainingCourse.Create(company.Id, trainerUserId, skill,
+                targetLevel, title, content, dueAtUtc);
+        }
+
+        public static ServiceResult UpdateCourse(Company company, CompanyTrainingCourse course, Guid userId,
+            string title, string content, DateTime dueAtUtc) =>
+            IfTrainer(company, course, userId, () => course.Update(title, content, dueAtUtc));
+
+        public static ServiceResult SubmitCourse(Company company, CompanyTrainingCourse course, Guid userId) =>
+            IfTrainer(company, course, userId, course.SubmitForApproval);
+
+        public static ServiceResult AddLesson(Company company, CompanyTrainingCourse course, Guid userId,
+            string title, string content, string? fileId = null) =>
+            IfTrainer(company, course, userId, () => course.AddLesson(title, content, fileId));
+
+        public static ServiceResult RemoveLesson(Company company, CompanyTrainingCourse course, Guid userId,
+            Guid lessonId) =>
+            IfTrainer(company, course, userId, () => course.RemoveLesson(lessonId));
+
+        public static ServiceResult<TestPaper> AddTest(Company company, CompanyTrainingCourse course, Guid userId,
+            Skill skill, string title, int durationMinutes, decimal passPercent, bool isFinal) =>
+            IsTrainerOf(company, course, userId)
+                ? course.AddTest(skill, title, durationMinutes, passPercent, isFinal)
+                : ServiceResult<TestPaper>.Failure(Denied);
+
+        public static ServiceResult<TestPaper> ReplaceTest(Company company, CompanyTrainingCourse course, Guid userId,
+            Guid testPaperId, Skill skill, string title, int durationMinutes, decimal passPercent) =>
+            IsTrainerOf(company, course, userId)
+                ? course.ReplaceTest(testPaperId, skill, title, durationMinutes, passPercent)
+                : ServiceResult<TestPaper>.Failure(Denied);
+
+        public static ServiceResult AddQuestion(Company company, CompanyTrainingCourse course, Guid userId,
+            Guid testPaperId, string content, QuestionType type, decimal points,
+            IReadOnlyCollection<(string Content, bool IsCorrect)>? options = null) =>
+            IfTrainer(company, course, userId,
+                () => course.AddQuestion(testPaperId, content, type, points, options));
+
+        public static ServiceResult RemoveQuestion(Company company, CompanyTrainingCourse course, Guid userId,
+            Guid testPaperId, Guid questionId) =>
+            IfTrainer(company, course, userId, () => course.RemoveQuestion(testPaperId, questionId));
+
+        public static ServiceResult Grade(Company company, CompanyTrainingCourse course, Guid userId, User trainee,
+            Guid testPaperId, Guid questionId, decimal score) =>
+            IfTrainer(company, course, userId, () => course.Grade(trainee, testPaperId, questionId, score));
+
+        public static ServiceResult CloseCourse(Company company, CompanyTrainingCourse course, Guid userId) =>
+            IfTrainer(company, course, userId, () =>
+            {
+                var result = course.Close();
+                return result.IsSuccess
+                    ? EndProjects(company, course, userId, ProjectStatus.Completed)
+                    : result;
+            });
+
+        private static ServiceResult EndProjects(Company company, CompanyTrainingCourse course, Guid trainerUserId,
+            ProjectStatus status)
+        {
+            foreach (var projectId in course.Enrollments.Select(e => e.CompanyProjectId).OfType<Guid>())
+            {
+                var result = company.ChangeProjectStatus(trainerUserId, projectId, status);
+                if (!result.IsSuccess) return result;
+            }
+            return ServiceResult.Success();
+        }
+        #endregion
+
+        #region Owner/Admin
+        /// <summary>Duyệt khóa và chọn nơi lưu mã nguồn. Dự án được tạo khi ghi danh.</summary>
+        public static ServiceResult ApproveCourse(Company company, CompanyTrainingCourse course, Guid userId,
+            ProjectStorageProvider provider, string storageRootRef) =>
+            IfAdmin(company, course, userId, () =>
+            {
+                if (!Enum.IsDefined(provider) || string.IsNullOrWhiteSpace(storageRootRef))
+                    return ServiceResult.Failure("Thông tin kho không hợp lệ.");
+                var result = course.Approve();
+                if (result.IsSuccess) course.SetStorage(provider, storageRootRef.Trim());
+                return result;
+            });
+
+        public static ServiceResult ReturnCourse(Company company, CompanyTrainingCourse course, Guid userId,
+            string reason) =>
+            IfAdmin(company, course, userId, () => course.Return(reason));
+
+        public static ServiceResult CancelCourse(Company company, CompanyTrainingCourse course, Guid userId) =>
+            IfAdmin(company, course, userId, () =>
+            {
+                var result = course.Cancel();
+                return result.IsSuccess
+                    ? EndProjects(company, course, course.TrainerUserId, ProjectStatus.Cancelled)
+                    : result;
+            });
+
+        public static ServiceResult AssignTrainer(Company company, CompanyTrainingCourse course, Guid userId,
+            Guid newTrainerUserId) =>
+            IfAdmin(company, course, userId, () =>
+            {
+                if (!company.HasRole(newTrainerUserId, CompanyType.Trainer))
+                    return ServiceResult.Failure("Người nhận phải là Trainer của công ty.");
+
+                var oldTrainerUserId = course.TrainerUserId;
+                if (oldTrainerUserId == newTrainerUserId)
+                    return ServiceResult.Conflict("Người này đang phụ trách khóa.");
+
+                var result = course.ChangeTrainer(newTrainerUserId);
+                if (!result.IsSuccess) return result;
+                foreach (var projectId in course.Enrollments.Select(e => e.CompanyProjectId).OfType<Guid>())
+                {
+                    var moved = HandOverProject(company, projectId, oldTrainerUserId, newTrainerUserId);
+                    if (!moved.IsSuccess) return moved;
+                }
+                return result;
+            });
+
+        private static ServiceResult HandOverProject(Company company, Guid projectId, Guid fromUserId, Guid toUserId)
+        {
+            var added = company.AddTrainingMentor(projectId, toUserId);
+            if (!added.IsSuccess) return added;
+
+            var from = FindProjectMember(company, projectId, fromUserId)!;
+            var to = FindProjectMember(company, projectId, toUserId)!;
+            var changed = company.ChangeProjectOwner(fromUserId, projectId, to.Id);
+            return changed.IsSuccess ? company.RemoveProjectMember(toUserId, projectId, from.Id) : changed;
+        }
+
+        private static CompanyProjectMember? FindProjectMember(Company company, Guid projectId, Guid userId)
+        {
+            var member = company.Members.FirstOrDefault(m => m.UserId == userId);
+            return company.Projects.FirstOrDefault(p => p.Id == projectId)?.Members
+                .FirstOrDefault(m => m.IsActive && m.CompanyMemberId == member?.Id);
+        }
+        #endregion
+
+        #region ghi danh
+        /// <summary>Trainer phụ trách hoặc HR ghi danh thành viên công ty.</summary>
+        public static ServiceResult Enroll(Company company, CompanyTrainingCourse course, Guid actorUserId,
+            User trainee, DateTime nowUtc)
+        {
+            if (!BelongsTo(course, company) ||
+                !(IsTrainerOf(company, course, actorUserId) || company.HasRole(actorUserId, CompanyType.HR)))
+                return ServiceResult.Forbidden(Denied);
+            if (trainee is null || !company.IsWorkingMember(trainee.Id))
+                return ServiceResult.Failure("Học viên phải là thành viên đang hoạt động của công ty.");
+            var result = course.Enroll(trainee, nowUtc);
+            if (!result.IsSuccess) return result;
+
+            var project = company.CreateTrainingProject(course.TrainerUserId, trainee.Id,
+                $"Training: {course.Title}", course.StorageProvider,
+                $"{course.StorageRootRef}/{course.Id:N}/{trainee.Id:N}");
+            if (!project.IsSuccess) return ServiceResult.Failure(project.Message);
+
+            course.AttachProject(trainee.Id, project.Data!.Id);
+            return result;
+        }
+        #endregion
+
+        #region mã nguồn học viên
+        /// <summary>Học viên commit vào dự án training của riêng mình.</summary>
+        public static ServiceResult<ProjectRevision> CommitCode(Company company, CompanyTrainingCourse course,
+            Guid traineeUserId, Guid? expectedParentId, string message, IReadOnlyCollection<RevisionFile> files)
+        {
+            if (!BelongsTo(course, company) || course.Progress != CourseStatus.Open ||
+                course.ProjectOf(traineeUserId) is not { } projectId)
+                return ServiceResult<ProjectRevision>.Failure(Denied);
+            return company.Commit(traineeUserId, projectId, expectedParentId, message, files);
+        }
+        #endregion
+
+        #region thay đổi nhân sự
+        // Gọi qua đây thay vì gọi thẳng Company để không bỏ rơi khóa đang phụ trách.
+        // courses: các khóa chưa kết thúc của công ty.
+        public static ServiceResult ChangeMemberType(Company company, IEnumerable<CompanyTrainingCourse> courses,
+            Guid actorUserId, Guid userId, CompanyType type) =>
+            type != CompanyType.Trainer && IsResponsible(company, courses, userId)
+                ? NeedHandover()
+                : company.ChangeMemberType(actorUserId, userId, type);
+
+        public static ServiceResult RemoveMember(Company company, IEnumerable<CompanyTrainingCourse> courses,
+            Guid actorUserId, Guid userId) =>
+            IsResponsible(company, courses, userId) ? NeedHandover() : company.RemoveMember(actorUserId, userId);
+
+        public static ServiceResult LeaveCompany(Company company, IEnumerable<CompanyTrainingCourse> courses,
+            Guid userId) =>
+            IsResponsible(company, courses, userId) ? NeedHandover() : company.LeaveCompany(userId);
+
+        private static bool IsResponsible(Company company, IEnumerable<CompanyTrainingCourse> courses, Guid userId) =>
+            courses.Any(c => BelongsTo(c, company) && !c.IsFinished && c.TrainerUserId == userId);
+
+        private static ServiceResult NeedHandover() => ServiceResult.Conflict("Cần bàn giao khóa đào tạo trước.");
+        #endregion
+    }
+    #endregion
+
+    #region Company Training Course
+    /// <summary>
+    /// Khóa đào tạo nội bộ công ty. Phân quyền nằm ở CompanyTraining.
+    /// </summary>
+    public class CompanyTrainingCourse : EntityBase
+    {
+        public Guid CompanyId { get; private set; }
+        public Guid TrainerUserId { get; private set; }
+        public Guid SkillId { get; private set; }
+        public SkillLevel TargetLevel { get; private set; }
+        public string Title { get; private set; } = string.Empty;
+        public string Content { get; private set; } = string.Empty;
+        public DateTime DueAtUtc { get; private set; }
+        public CourseStatus Progress { get; private set; }
+        public string? ReturnReason { get; private set; }
+
+        /// <summary>Nơi lưu mã nguồn của các dự án training trong khóa.</summary>
+        public ProjectStorageProvider StorageProvider { get; private set; }
+        public string StorageRootRef { get; private set; } = string.Empty;
+
+        private readonly List<CompanyCourseLesson> _lessons = new();
+        public IReadOnlyCollection<CompanyCourseLesson> Lessons => _lessons.AsReadOnly();
+
+        private readonly List<CompanyCourseTest> _tests = new();
+        public IReadOnlyCollection<CompanyCourseTest> Tests => _tests.AsReadOnly();
+
+        private readonly List<CompanyEnrollment> _enrollments = new();
+        public IReadOnlyCollection<CompanyEnrollment> Enrollments => _enrollments.AsReadOnly();
+
+        [NotMapped]
+        public bool IsFinished => Progress is CourseStatus.Closed or CourseStatus.Cancelled;
+
+        [NotMapped]
+        public decimal PassRatePercent => _enrollments.Count == 0 ? 0
+            : _enrollments.Count(e => e.Progress == EnrollmentStatus.Passed) * 100m / _enrollments.Count;
+
+        private CompanyTrainingCourse() { }
+
+        #region lập và duyệt
+        internal static ServiceResult<CompanyTrainingCourse> Create(Guid companyId,
+            Guid trainerUserId, Skill skill, SkillLevel targetLevel, string title, string content, DateTime dueAtUtc)
+        {
+            if (skill is null || !skill.IsApproved || skill.Status != EntityStatus.Active)
+                return ServiceResult<CompanyTrainingCourse>.Failure("Kỹ năng phải được duyệt và còn hoạt động.");
+            if (!Enum.IsDefined(targetLevel))
+                return ServiceResult<CompanyTrainingCourse>.Failure("Cấp mục tiêu không hợp lệ.");
+
+            var course = new CompanyTrainingCourse
+            {
+                CompanyId = companyId,
+                TrainerUserId = trainerUserId,
+                SkillId = skill.Id,
+                TargetLevel = targetLevel
+            };
+            var result = course.Update(title, content, dueAtUtc);
+            return result.IsSuccess
+                ? ServiceResult<CompanyTrainingCourse>.Success(course)
+                : ServiceResult<CompanyTrainingCourse>.Failure(result.Message);
+        }
+
+        internal ServiceResult Update(string title, string content, DateTime dueAtUtc)
+        {
+            if (Progress != CourseStatus.Draft)
+                return ServiceResult.Conflict("Chỉ sửa được khóa ở trạng thái nháp.");
+            if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(content))
+                return ServiceResult.Failure("Tiêu đề và nội dung không được để trống.");
+            if (dueAtUtc <= DateTime.UtcNow)
+                return ServiceResult.Failure("Hạn hoàn thành phải ở tương lai.");
+
+            Title = title.Trim();
+            Content = content.Trim();
+            DueAtUtc = dueAtUtc;
+            MarkUpdated();
+            return ServiceResult.Success();
+        }
+
+        internal ServiceResult SubmitForApproval()
+        {
+            if (_lessons.Count == 0 || !_tests.Any(t => t.IsFinal))
+                return ServiceResult.Failure("Khóa cần ít nhất một bài hướng dẫn và một bài test cuối khóa.");
+            return Move(CourseStatus.Draft, CourseStatus.PendingApproval);
+        }
+
+        internal ServiceResult Approve()
+        {
+            var result = Move(CourseStatus.PendingApproval, CourseStatus.Open);
+            if (result.IsSuccess) ReturnReason = null;
+            return result;
+        }
+
+        internal ServiceResult Return(string reason)
+        {
+            if (string.IsNullOrWhiteSpace(reason)) return ServiceResult.Failure("Phải nêu lý do trả lại.");
+            var result = Move(CourseStatus.PendingApproval, CourseStatus.Draft);
+            if (result.IsSuccess) ReturnReason = reason.Trim();
+            return result;
+        }
+
+        internal ServiceResult Cancel()
+        {
+            if (IsFinished) return ServiceResult.Conflict("Khóa đã kết thúc.");
+            Progress = CourseStatus.Cancelled;
+            MarkUpdated();
+            return ServiceResult.Success();
+        }
+
+        internal ServiceResult Close()
+        {
+            if (_enrollments.Any(e => e.HasPendingAttempt))
+                return ServiceResult.Conflict("Còn bài thi chưa có kết quả.");
+            return Move(CourseStatus.Open, CourseStatus.Closed);
+        }
+
+        internal ServiceResult ChangeTrainer(Guid trainerUserId)
+        {
+            if (IsFinished) return ServiceResult.Conflict("Khóa đã kết thúc.");
+            if (FindEnrollment(trainerUserId) is not null)
+                return ServiceResult.Conflict("Người phụ trách mới đang là học viên của khóa.");
+            TrainerUserId = trainerUserId;
+            MarkUpdated();
+            return ServiceResult.Success();
+        }
+        #endregion
+
+        #region bài hướng dẫn
+        internal ServiceResult AddLesson(string title, string content, string? fileId)
+        {
+            if (Progress != CourseStatus.Draft)
+                return ServiceResult.Conflict("Chỉ sửa được bài hướng dẫn khi khóa còn nháp.");
+            if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(content))
+                return ServiceResult.Failure("Tiêu đề và nội dung không được để trống.");
+
+            var order = _lessons.Count == 0 ? 1 : _lessons.Max(l => l.Order) + 1;
+            _lessons.Add(CompanyCourseLesson.Create(Id, order, title.Trim(), content.Trim(), fileId));
+            MarkUpdated();
+            return ServiceResult.Success();
+        }
+
+        internal ServiceResult RemoveLesson(Guid lessonId)
+        {
+            if (Progress != CourseStatus.Draft)
+                return ServiceResult.Conflict("Chỉ sửa được bài hướng dẫn khi khóa còn nháp.");
+            if (_lessons.RemoveAll(l => l.Id == lessonId) == 0)
+                return ServiceResult.NotFound("Không tìm thấy bài hướng dẫn.");
+            MarkUpdated();
+            return ServiceResult.Success();
+        }
+
+        /// <summary>Học viên đánh dấu đã học xong.</summary>
+        public ServiceResult CompleteLesson(User trainee, Guid lessonId)
+        {
+            if (Progress != CourseStatus.Open) return ServiceResult.Conflict("Khóa không mở.");
+            var enrollment = trainee is null ? null : FindEnrollment(trainee.Id);
+            if (enrollment is null) return ServiceResult.NotFound("Người này chưa ghi danh.");
+            if (_lessons.All(l => l.Id != lessonId)) return ServiceResult.NotFound("Không tìm thấy bài hướng dẫn.");
+
+            enrollment.CompleteLesson(lessonId);
+            return ServiceResult.Success();
+        }
+
+        public int LearningPercent(Guid userId)
+        {
+            var enrollment = FindEnrollment(userId);
+            return enrollment is null || _lessons.Count == 0
+                ? 0
+                : _lessons.Count(l => enrollment.HasCompleted(l.Id)) * 100 / _lessons.Count;
+        }
+        #endregion
+
+        #region bài test
+        internal ServiceResult<TestPaper> AddTest(Skill skill, string title, int durationMinutes,
+            decimal passPercent, bool isFinal)
+        {
+            if (Progress != CourseStatus.Draft)
+                return ServiceResult<TestPaper>.Failure("Chỉ thêm được bài test khi khóa còn nháp.");
+            if (isFinal && _tests.Any(t => t.IsFinal))
+                return ServiceResult<TestPaper>.Failure("Khóa đã có bài test cuối khóa.");
+
+            var result = NewPaper(skill, title, durationMinutes, passPercent);
+            if (!result.IsSuccess) return result;
+
+            _tests.Add(CompanyCourseTest.Create(Id, result.Data!, isFinal));
+            MarkUpdated();
+            return result;
+        }
+
+        /// <summary>Thay đề chưa ai thi, ví dụ đề bị Admin từ chối.</summary>
+        internal ServiceResult<TestPaper> ReplaceTest(Guid testPaperId, Skill skill, string title,
+            int durationMinutes, decimal passPercent)
+        {
+            var test = FindTest(testPaperId);
+            if (IsFinished || test is null || test.TestPaper.HasAttempts)
+                return ServiceResult<TestPaper>.Failure("Không thay được đề này.");
+
+            var result = NewPaper(skill, title, durationMinutes, passPercent);
+            if (result.IsSuccess) test.Replace(result.Data!);
+            return result;
+        }
+
+        private ServiceResult<TestPaper> NewPaper(Skill skill, string title, int durationMinutes, decimal passPercent) =>
+            skill is null || skill.Id != SkillId
+                ? ServiceResult<TestPaper>.Failure("Kỹ năng không khớp với khóa học.")
+                : TestPaper.Create(skill, TrainerUserId, TargetLevel, title, durationMinutes, passPercent);
+
+        internal ServiceResult AddQuestion(Guid testPaperId, string content, QuestionType type, decimal points,
+            IReadOnlyCollection<(string Content, bool IsCorrect)>? options) =>
+            FindTest(testPaperId)?.TestPaper.AddQuestion(content, type, points, options)
+            ?? ServiceResult.NotFound("Không tìm thấy bài test.");
+
+        internal ServiceResult RemoveQuestion(Guid testPaperId, Guid questionId) =>
+            FindTest(testPaperId)?.TestPaper.RemoveQuestion(questionId)
+            ?? ServiceResult.NotFound("Không tìm thấy bài test.");
+
+        private CompanyCourseTest? FindTest(Guid testPaperId) => _tests.FirstOrDefault(t => t.TestPaperId == testPaperId);
+        #endregion
+
+        #region mã nguồn
+        internal void SetStorage(ProjectStorageProvider provider, string rootRef)
+        {
+            StorageProvider = provider;
+            StorageRootRef = rootRef;
+        }
+
+        internal void AttachProject(Guid userId, Guid companyProjectId) =>
+            FindEnrollment(userId)?.AttachProject(companyProjectId);
+
+        /// <summary>Dự án training riêng của học viên.</summary>
+        public Guid? ProjectOf(Guid userId) => FindEnrollment(userId)?.CompanyProjectId;
+        #endregion
+
+        #region ghi danh, thi và chấm
+        internal ServiceResult Enroll(User trainee, DateTime nowUtc)
+        {
+            if (Progress != CourseStatus.Open || nowUtc > DueAtUtc)
+                return ServiceResult.Conflict("Khóa không mở ghi danh.");
+            if (trainee is null || trainee.Status != EntityStatus.Active)
+                return ServiceResult.Failure("Học viên không hợp lệ.");
+            if (trainee.Id == TrainerUserId)
+                return ServiceResult.Failure("Người phụ trách không được ghi danh khóa của mình.");
+            if (FindEnrollment(trainee.Id) is not null)
+                return ServiceResult.Conflict("Đã ghi danh.");
+
+            var current = trainee.Skills.FirstOrDefault(s => s.SkillId == SkillId);
+            var eligible = current is null
+                ? TargetLevel == SkillLevel.Beginner
+                : TargetLevel.GetRank() - current.Level.GetRank() is 0 or 1;
+            if (!eligible)
+                return ServiceResult.Failure("Cấp hiện tại chưa phù hợp với cấp mục tiêu.");
+
+            _enrollments.Add(CompanyEnrollment.Create(Id, trainee.Id));
+            MarkUpdated();
+            return ServiceResult.Success("Ghi danh thành công.");
+        }
+
+        public ServiceResult<TestAttempt> StartTest(User trainee, Guid testPaperId, DateTime nowUtc)
+        {
+            if (Progress != CourseStatus.Open || nowUtc > DueAtUtc)
+                return ServiceResult<TestAttempt>.Failure("Khóa học không mở để thi.");
+            var enrollment = trainee is null ? null : FindEnrollment(trainee.Id);
+            if (enrollment is null) return ServiceResult<TestAttempt>.Failure("Người này chưa ghi danh.");
+            var test = FindTest(testPaperId);
+            if (test is null) return ServiceResult<TestAttempt>.Failure("Không tìm thấy bài test.");
+
+            // Bài cuối khóa chỉ mở khi đã học hết và đạt các bài còn lại
+            if (test.IsFinal && (_lessons.Any(l => !enrollment.HasCompleted(l.Id)) ||
+                _tests.Any(t => !t.IsFinal && !enrollment.HasPassed(t.TestPaperId))))
+                return ServiceResult<TestAttempt>.Failure("Cần học hết bài hướng dẫn và đạt các bài test trước.");
+
+            return enrollment.StartTest(trainee!, test.TestPaper, nowUtc);
+        }
+
+        /// <summary>Học viên nộp bài. Không có câu cần chấm tay thì ghi kết quả ngay.</summary>
+        public ServiceResult SubmitTest(User trainee, Guid testPaperId)
+        {
+            var attempt = FindAttempt(trainee, testPaperId);
+            if (attempt is null) return ServiceResult.NotFound("Không tìm thấy bài thi.");
+
+            var result = attempt.Submit();
+            if (!result.IsSuccess) return result;
+            return attempt.Progress == AttemptStatus.Graded ? RecordResult(trainee, testPaperId) : result;
+        }
+
+        /// <summary>Tác vụ nền gọi để nộp bài đã quá giờ.</summary>
+        public ServiceResult SubmitExpiredTest(User trainee, Guid testPaperId, DateTime nowUtc)
+        {
+            var attempt = FindAttempt(trainee, testPaperId);
+            if (attempt is null || attempt.Progress != AttemptStatus.InProgress || nowUtc <= attempt.DeadlineUtc)
+                return ServiceResult.Conflict("Không có bài quá giờ cần nộp.");
+            return SubmitTest(trainee, testPaperId);
+        }
+
+        internal ServiceResult Grade(User trainee, Guid testPaperId, Guid questionId, decimal score)
+        {
+            var attempt = FindAttempt(trainee, testPaperId);
+            if (attempt is null) return ServiceResult.NotFound("Không tìm thấy bài thi.");
+
+            var result = attempt.Grade(questionId, score);
+            if (!result.IsSuccess) return result;
+            return attempt.Progress == AttemptStatus.Graded ? RecordResult(trainee, testPaperId) : result;
+        }
+
+        /// <summary>Ghi kết quả. Bài cuối khóa mới cập nhật kỹ năng và kết quả ghi danh.</summary>
+        public ServiceResult RecordResult(User trainee, Guid testPaperId)
+        {
+            var attempt = FindAttempt(trainee, testPaperId);
+            if (attempt is null || attempt.Progress != AttemptStatus.Graded)
+                return ServiceResult.NotFound("Không có bài đã chấm cần ghi kết quả.");
+
+            if (FindTest(testPaperId) is not { IsFinal: true })
+            {
+                attempt.MarkResultApplied();
+                return ServiceResult.Success();
+            }
+
+            var result = trainee.ApplyTestResult(attempt);
+            if (result.IsSuccess) FindEnrollment(trainee.Id)!.Complete(attempt.IsPassed == true);
+            return result;
+        }
+        #endregion
+
+        private CompanyEnrollment? FindEnrollment(Guid userId) => _enrollments.FirstOrDefault(e => e.UserId == userId);
+
+        private TestAttempt? FindAttempt(User trainee, Guid testPaperId) =>
+            trainee is null ? null : FindEnrollment(trainee.Id)?.PendingAttempt(testPaperId);
+
+        private ServiceResult Move(CourseStatus from, CourseStatus to)
+        {
+            if (Progress != from) return ServiceResult.Conflict("Trạng thái khóa học không phù hợp.");
+            Progress = to;
+            MarkUpdated();
+            return ServiceResult.Success();
+        }
+    }
+    #endregion
 }
