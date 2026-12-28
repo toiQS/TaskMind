@@ -250,8 +250,13 @@ namespace TaskMind.DomainLayers.Entities
             string description, decimal value, Guid? referenceId, DateTime dueAtUtc) =>
             new()
             {
-                ContractId = contractId, Kind = kind, ProviderCompanyId = providerCompanyId,
-                Description = description, Value = value, ReferenceId = referenceId, DueAtUtc = dueAtUtc
+                ContractId = contractId,
+                Kind = kind,
+                ProviderCompanyId = providerCompanyId,
+                Description = description,
+                Value = value,
+                ReferenceId = referenceId,
+                DueAtUtc = dueAtUtc
             };
 
         public string? RejectionReason { get; private set; }
@@ -301,7 +306,7 @@ namespace TaskMind.DomainLayers.Entities
             if (companyBId == Guid.Empty || companyAId == companyBId || string.IsNullOrWhiteSpace(scope))
                 return ServiceResult<CooperationContract>.Failure("Đối tác hoặc phạm vi hợp tác không hợp lệ.");
             var contract = new CooperationContract
-                { CompanyAId = companyAId, CompanyBId = companyBId, Scope = scope.Trim() };
+            { CompanyAId = companyAId, CompanyBId = companyBId, Scope = scope.Trim() };
             var result = contract.Initialize(number, title, effectiveUtc, expiryUtc, fileId);
             return result.IsSuccess
                 ? ServiceResult<CooperationContract>.Success(contract)
@@ -322,18 +327,33 @@ namespace TaskMind.DomainLayers.Entities
         /// <summary>Hỗ trợ và tính năng nền tảng cam kết.</summary>
         public string SupportCommitment { get; private set; } = string.Empty;
 
+        /// <summary>Gói dịch vụ dùng để soạn; null nếu điều khoản được thỏa thuận riêng.</summary>
+        public Guid? ServicePackageId { get; internal set; }
+
         private PlatformContract() { }
+
+        internal static ServiceResult CheckTerms(decimal transactionRatePercent, decimal? fixedTransactionFee,
+            decimal cooperationFee, decimal monthlyMaintenanceFee, decimal advertisingFee,
+            string supportCommitment)
+        {
+            if (fixedTransactionFee < 0 || (fixedTransactionFee is not null && transactionRatePercent != 0))
+                return ServiceResult.Failure("Chỉ chọn một: phí phần trăm hoặc phí cố định.");
+            if (transactionRatePercent is < 0 or > 100 || cooperationFee < 0 || monthlyMaintenanceFee < 0 ||
+                advertisingFee < 0 || string.IsNullOrWhiteSpace(supportCommitment))
+                return ServiceResult.Failure("Điều khoản phí hoặc hỗ trợ không hợp lệ.");
+            return ServiceResult.Success();
+        }
 
         internal static ServiceResult<PlatformContract> Create(Guid companyId, string number,
             decimal transactionRatePercent, decimal cooperationFee, decimal monthlyMaintenanceFee,
             decimal advertisingFee, string supportCommitment, DateTime effectiveUtc, DateTime? expiryUtc,
             string fileId, decimal? fixedTransactionFee)
         {
-            if (fixedTransactionFee < 0 || (fixedTransactionFee is not null && transactionRatePercent != 0))
-                return ServiceResult<PlatformContract>.Failure("Chỉ chọn một: phí phần trăm hoặc phí cố định.");
-            if (companyId == Guid.Empty || transactionRatePercent is < 0 or > 100 || cooperationFee < 0 ||
-                monthlyMaintenanceFee < 0 || advertisingFee < 0 || string.IsNullOrWhiteSpace(supportCommitment))
-                return ServiceResult<PlatformContract>.Failure("Điều khoản phí hoặc hỗ trợ không hợp lệ.");
+            var terms = CheckTerms(transactionRatePercent, fixedTransactionFee, cooperationFee,
+                monthlyMaintenanceFee, advertisingFee, supportCommitment);
+            if (companyId == Guid.Empty || !terms.IsSuccess)
+                return ServiceResult<PlatformContract>.Failure(
+                    terms.IsSuccess ? "Doanh nghiệp không hợp lệ." : terms.Message);
             var contract = new PlatformContract
             {
                 CompanyId = companyId,

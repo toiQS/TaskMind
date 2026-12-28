@@ -64,6 +64,22 @@ namespace TaskMind.DomainLayers.Entities
 
         private bool IsAdmin(Guid userId) => IsOperational && FindMember(userId)?.Role == SchoolRole.Admin;
 
+        /// <summary>Người dùng là Admin của trường đang hoạt động.</summary>
+        internal bool IsSchoolAdmin(Guid userId) => IsAdmin(userId);
+
+        /// <summary>Người này đang cố vấn lớp hành chính có sinh viên đó.</summary>
+        internal bool AdvisesStudent(Guid adviserUserId, Guid studentUserId)
+        {
+            var adviser = FindMember(adviserUserId);
+            var student = FindMember(studentUserId);
+            if (!IsOperational || adviser is null || student?.Role != SchoolRole.Student) return false;
+
+            return _departments.Any(d => d.ClassManagements.Any(c =>
+                d.Members.Any(dm => dm.Id == c.AdviserId && dm.SchoolMemberId == adviser.Id &&
+                    dm.Status == EntityStatus.Active) &&
+                c.Members.Any(m => m.SchoolMemberId == student.Id && m.Status == EntityStatus.Active)));
+        }
+
         private Department? FindDepartment(Guid departmentId) =>
             _departments.FirstOrDefault(d => d.Id == departmentId);
 
