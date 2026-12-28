@@ -14,6 +14,11 @@ namespace TaskMind.DomainLayers.Entities
         /// <summary>Tên công ty/cơ sở đào tạo đề xuất; rỗng nếu Admin tự tạo trực tiếp.</summary>
         public string SuggestedBy { get; private set; } = string.Empty;
 
+        /// <summary>Kỹ năng gốc nếu đây là một nhánh mở rộng; null nếu là kỹ năng gốc.</summary>
+        public Guid? ParentSkillId { get; private set; }
+        [ForeignKey(nameof(ParentSkillId))]
+        public Skill? ParentSkill { get; private set; }
+
         private readonly List<RelatedSkill> _relatedSkills = new();
         public IReadOnlyCollection<RelatedSkill> RelatedSkills => _relatedSkills.AsReadOnly();
         [NotMapped]
@@ -95,6 +100,12 @@ namespace TaskMind.DomainLayers.Entities
             if (Status != EntityStatus.Blocked)
                 return ServiceResult.Conflict("Kỹ năng không ở trạng thái ngừng sử dụng.");
             return UpdateStatus(EntityStatus.Active);
+        }
+
+        internal void SetParent(Guid? parentSkillId)
+        {
+            ParentSkillId = parentSkillId;
+            MarkUpdated();
         }
 
         internal ServiceResult LinkRelatedSkill(Guid relatedSkillId)
@@ -206,6 +217,28 @@ namespace TaskMind.DomainLayers.Entities
 
             skill.UnlinkRelatedSkill(related.Id);
             related.UnlinkRelatedSkill(skill.Id);
+            return ServiceResult.Success();
+        }
+
+        internal ServiceResult SetParent(Guid skillId, Guid? parentSkillId)
+        {
+            var skill = Find(skillId);
+            if (skill is null) return NotFound();
+            if (parentSkillId is { } parentId)
+            {
+                var parent = Find(parentId);
+                if (parent is null) return NotFound();
+                if (!IsUsable(parent))
+                    return ServiceResult.Failure("Kỹ năng cha phải được duyệt và còn hoạt động.");
+                for (var node = parent; node is not null;
+                     node = node.ParentSkillId is { } next ? Find(next) : null)
+                {
+                    if (node.Id == skill.Id)
+                        return ServiceResult.Conflict("Quan hệ cha - con tạo thành vòng lặp.");
+                }
+            }
+
+            skill.SetParent(parentSkillId);
             return ServiceResult.Success();
         }
 

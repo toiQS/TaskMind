@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations.Schema;
+﻿using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations.Schema;
 using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Enums;
 using TaskMind.DomainLayers.ObjectValues;
@@ -156,18 +157,37 @@ namespace TaskMind.DomainLayers.Entities
         #endregion
 
         #region môn học, lớp hành chính, lớp học phần
-        public ServiceResult<Subject> CreateSubject(Guid actorUserId, Guid departmentId, string name, string description)
+        public ServiceResult<Subject> CreateSubject(Guid actorUserId, Guid departmentId, string name, string description,
+            Skill skill, SkillLevel targetLevel)
         {
             var department = ManagedDepartment(actorUserId, departmentId);
             return department is null
                 ? ServiceResult<Subject>.Forbidden(Denied)
-                : department.CreateSubject(name, description);
+                : department.CreateSubject(name, description, skill, targetLevel);
         }
 
         public ServiceResult SetSubjectOpen(Guid actorUserId, Guid departmentId, Guid subjectId, bool isOpen)
         {
             var subject = ManagedDepartment(actorUserId, departmentId)?.FindSubject(subjectId);
             return subject is null ? ServiceResult.Forbidden(Denied) : subject.SetOpen(isOpen);
+        }
+
+        /// <summary>Đặt môn bắt buộc phải đạt trước khi học một môn (có thể thuộc khoa khác).</summary>
+        public ServiceResult AddPrerequisite(Guid actorUserId, Guid departmentId, Guid subjectId, Guid requiredSubjectId)
+        {
+            var subject = ManagedDepartment(actorUserId, departmentId)?.FindSubject(subjectId);
+            if (subject is null) return ServiceResult.Forbidden(Denied);
+            var required = FindSubject(requiredSubjectId);
+            if (required is null) return ServiceResult.NotFound("Không tìm thấy môn bắt buộc trong trường.");
+            if (required.Id == subject.Id || Requires(required, subject.Id))
+                return ServiceResult.Conflict("Môn bắt buộc tạo thành vòng lặp.");
+            return subject.AddPrerequisite(required);
+        }
+
+        public ServiceResult RemovePrerequisite(Guid actorUserId, Guid departmentId, Guid subjectId, Guid requiredSubjectId)
+        {
+            var subject = ManagedDepartment(actorUserId, departmentId)?.FindSubject(subjectId);
+            return subject is null ? ServiceResult.Forbidden(Denied) : subject.RemovePrerequisite(requiredSubjectId);
         }
 
         public ServiceResult<ClassManagement> CreateClassManagement(Guid actorUserId, Guid departmentId,
@@ -235,6 +255,27 @@ namespace TaskMind.DomainLayers.Entities
         public PassSummary? SchoolSummary(Guid actorUserId) =>
             IsAdmin(actorUserId) ? PassSummary.Of(_departments.SelectMany(d => d.ClassManagements)) : null;
         #endregion
+
+        private Subject? FindSubject(Guid subjectId) =>
+            _departments.SelectMany(d => d.Subjects).FirstOrDefault(s => s.Id == subjectId);
+
+        /// <summary>Môn <paramref name="from"/> có yêu cầu (trực tiếp hoặc gián tiếp) môn đích không.</summary>
+        private bool Requires(Subject from, Guid targetId)
+        {
+            var seen = new HashSet<Guid>();
+            var pending = new Stack<Subject>();
+            pending.Push(from);
+            while (pending.Count > 0)
+            {
+                foreach (var item in pending.Pop().Prerequisites)
+                {
+                    if (item.RequiredSubjectId == targetId) return true;
+                    if (seen.Add(item.RequiredSubjectId) && FindSubject(item.RequiredSubjectId) is { } next)
+                        pending.Push(next);
+                }
+            }
+            return false;
+        }
 
         private bool IsMember(Guid userId, DepartmentMember departmentMember) =>
             IsOperational && FindMember(userId) is { } member && member.Id == departmentMember.SchoolMemberId;
@@ -321,12 +362,17 @@ namespace TaskMind.DomainLayers.Entities
             return ServiceResult.Success();
         }
 
-        internal ServiceResult<Subject> CreateSubject(string name, string description)
+        internal ServiceResult<Subject> CreateSubject(string name, string description,
+            Skill skill, SkillLevel targetLevel)
         {
+            if (skill is null || !skill.IsApproved || skill.Status != EntityStatus.Active)
+                return ServiceResult<Subject>.Failure("Môn học phải gắn với kỹ năng đã duyệt và còn hoạt động.");
+            if (!Enum.IsDefined(targetLevel))
+                return ServiceResult<Subject>.Failure("Cấp kỹ năng không hợp lệ.");
             if (string.IsNullOrWhiteSpace(name)) return ServiceResult<Subject>.Failure("Tên môn không được để trống.");
             if (_subjects.Any(s => string.Equals(s.Name, name.Trim(), StringComparison.OrdinalIgnoreCase)))
                 return ServiceResult<Subject>.Conflict("Môn đã tồn tại.");
-            var subject = Subject.Create(Id, name.Trim(), description?.Trim() ?? string.Empty);
+            var subject = Subject.Create(Id, name.Trim(), description?.Trim() ?? string.Empty, skill, targetLevel);
             _subjects.Add(subject);
             MarkUpdated();
             return ServiceResult<Subject>.Success(subject);
@@ -457,10 +503,46 @@ namespace TaskMind.DomainLayers.Entities
         [ForeignKey(nameof(DepartmentId))]
         public Department Department { get; private set; } = null!;
 
+        /// <summary>Kỹ năng (hoặc nhánh kỹ năng) mà người đạt môn được ghi nhận.</summary>
+        public Guid SkillId { get; private set; }
+        [ForeignKey(nameof(SkillId))]
+        public Skill Skill { get; private set; } = null!;
+        public SkillLevel TargetLevel { get; private set; }
+
+        private readonly List<SubjectPrerequisite> _prerequisites = new();
+        [InverseProperty(nameof(SubjectPrerequisite.Subject))]
+        public IReadOnlyCollection<SubjectPrerequisite> Prerequisites => _prerequisites.AsReadOnly();
+
         private Subject() { }
 
-        internal static Subject Create(Guid departmentId, string name, string description) =>
-            new() { DepartmentId = departmentId, Name = name, Description = description };
+        internal static Subject Create(Guid departmentId, string name, string description,
+            Skill skill, SkillLevel targetLevel) =>
+            new()
+            {
+                DepartmentId = departmentId,
+                Name = name,
+                Description = description,
+                Skill = skill,
+                SkillId = skill.Id,
+                TargetLevel = targetLevel
+            };
+
+        internal ServiceResult AddPrerequisite(Subject required)
+        {
+            if (_prerequisites.Any(p => p.RequiredSubjectId == required.Id))
+                return ServiceResult.Conflict("Môn bắt buộc đã được khai báo.");
+            _prerequisites.Add(SubjectPrerequisite.Create(Id, required));
+            MarkUpdated();
+            return ServiceResult.Success();
+        }
+
+        internal ServiceResult RemovePrerequisite(Guid requiredSubjectId)
+        {
+            if (_prerequisites.RemoveAll(p => p.RequiredSubjectId == requiredSubjectId) == 0)
+                return ServiceResult.NotFound("Môn này không nằm trong danh sách bắt buộc.");
+            MarkUpdated();
+            return ServiceResult.Success();
+        }
 
         internal ServiceResult SetOpen(bool isOpen)
         {
@@ -470,6 +552,27 @@ namespace TaskMind.DomainLayers.Entities
         }
     }
     #endregion
+
+    #region subject prerequisite - môn học bắt buộc
+    [PrimaryKey(nameof(SubjectId), nameof(RequiredSubjectId))]
+    public sealed class SubjectPrerequisite
+    {
+        public Guid SubjectId { get; private set; }
+        [ForeignKey(nameof(SubjectId))]
+        public Subject Subject { get; private set; } = null!;
+
+        public Guid RequiredSubjectId { get; private set; }
+        [ForeignKey(nameof(RequiredSubjectId))]
+        [DeleteBehavior(DeleteBehavior.Restrict)]
+        public Subject RequiredSubject { get; private set; } = null!;
+
+        private SubjectPrerequisite() { }
+
+        internal static SubjectPrerequisite Create(Guid subjectId, Subject required) =>
+            new() { SubjectId = subjectId, RequiredSubjectId = required.Id, RequiredSubject = required };
+    }
+    #endregion
+
 
     #region classroom - lớp học phần
     /// <summary>Lớp học phần. Người gọi truyền UserId của mình để kiểm tra quyền.</summary>
@@ -523,6 +626,11 @@ namespace TaskMind.DomainLayers.Entities
             if (IsFinished) return ServiceResult.Conflict("Lớp đã kết thúc.");
             if (_students.Any(s => s.ClassManagementMemberId == student.Id))
                 return ServiceResult.Conflict("Sinh viên đã ở trong lớp.");
+            var passed = student.Transcript.SubTables.Where(t => t.IsPassed).Select(t => t.SubjectId).ToHashSet();
+            var missing = Subject.Prerequisites.Where(p => !passed.Contains(p.RequiredSubjectId)).ToList();
+            if (missing.Count > 0)
+                return ServiceResult.Failure("Cần đạt môn bắt buộc trước: " +
+                    string.Join(", ", missing.Select(p => p.RequiredSubject.Name)) + ".");
 
             if (needsProject)
             {
@@ -649,6 +757,26 @@ namespace TaskMind.DomainLayers.Entities
             IsFinished = true;
             MarkUpdated();
             return ServiceResult.Success();
+        }
+
+        /// <summary>
+        /// Gọi sau Finish cho từng sinh viên: nếu đạt môn thì cập nhật kỹ năng vào tài khoản.
+        /// Mỗi bảng điểm chỉ được áp dụng một lần.
+        /// </summary>
+        public ServiceResult RecordResult(User trainee)
+        {
+            if (!IsFinished) return ServiceResult.Conflict("Lớp chưa kết thúc.");
+            var student = trainee is null ? null : FindStudent(trainee.Id);
+            if (student is null) return ServiceResult.NotFound("Người này không thuộc lớp.");
+            var table = student.ClassManagementMember.Transcript.SubTables
+                .FirstOrDefault(t => t.ClassRoomId == Id);
+            if (table is null) return ServiceResult.NotFound("Chưa có bảng điểm.");
+            if (!table.IsPassed) return ServiceResult.Failure("Sinh viên chưa đạt môn.");
+            if (table.IsSkillApplied) return ServiceResult.Conflict("Kết quả đã được áp dụng.");
+
+            var result = trainee!.ApplySubjectSkill(Subject.SkillId, Subject.TargetLevel);
+            if (result.IsSuccess) table.MarkSkillApplied();
+            return result;
         }
     }
 
@@ -820,6 +948,7 @@ namespace TaskMind.DomainLayers.Entities
         public Subject Subject { get; private set; } = null!;
         public Guid ClassRoomId { get; private set; }
         public bool ForcedFail { get; private set; }
+        public bool IsSkillApplied { get; private set; }
 
         private readonly List<TableRow> _rows = new();
         public IReadOnlyCollection<TableRow> Rows => _rows.AsReadOnly();
@@ -840,6 +969,11 @@ namespace TaskMind.DomainLayers.Entities
             _rows.Add(TableRow.Create(Id, name, examId, schoolProjectId, point, weight));
 
         internal void MarkFailed() => ForcedFail = true;
+        internal void MarkSkillApplied()
+        {
+            IsSkillApplied = true;
+            MarkUpdated();
+        }
     }
 
     public class TableRow : EntityBase

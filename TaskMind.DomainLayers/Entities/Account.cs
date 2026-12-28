@@ -192,6 +192,13 @@ namespace TaskMind.DomainLayers.Entities
             return check.IsSuccess ? catalog.Unlink(skillId, relatedSkillId) : check;
         }
 
+        /// <summary>Đặt kỹ năng cha (null để bỏ), ví dụ .NET là nhánh của C#.</summary>
+        public ServiceResult SetParentSkill(SkillCatalog catalog, Guid skillId, Guid? parentSkillId)
+        {
+            var check = CheckCanManageSkills(catalog);
+            return check.IsSuccess ? catalog.SetParent(skillId, parentSkillId) : check;
+        }
+
         private ServiceResult CheckCanManageSkills(SkillCatalog catalog)
         {
             if (Status != EntityStatus.Active)
@@ -322,6 +329,25 @@ namespace TaskMind.DomainLayers.Entities
         }
 
         /// <summary>
+        /// Ghi nhận kết quả đạt môn ở trường: chưa có kỹ năng thì thêm mới,
+        /// cấp thấp hơn thì nâng lên cấp của môn, không bao giờ hạ cấp.
+        /// </summary>
+        internal ServiceResult ApplySubjectSkill(Guid skillId, SkillLevel level)
+        {
+            if (Status != EntityStatus.Active)
+                return ServiceResult.Forbidden("Tài khoản không hoạt động.");
+
+            var userSkill = _skills.FirstOrDefault(s => s.SkillId == skillId);
+            if (userSkill is null)
+                _skills.Add(UserSkill.Create(Id, skillId, level));
+            else
+                userSkill.RaiseTo(level);
+
+            MarkUpdated();
+            return ServiceResult.Success("Cập nhật kỹ năng theo môn học thành công.");
+        }
+
+        /// <summary>
         /// Áp dụng kết quả thi: cùng cấp thì đạt giữ nguyên, không đạt hạ một bậc;
         /// cấp cao hơn thì đạt mới được lên cấp.
         /// </summary>
@@ -383,6 +409,13 @@ namespace TaskMind.DomainLayers.Entities
             Level = Level.Next();
             MarkUpdated();
             return ServiceResult.Success("Nâng cấp kỹ năng thành công.");
+        }
+
+        internal void RaiseTo(SkillLevel level)
+        {
+            if (level.GetRank() <= Level.GetRank()) return;
+            Level = level;
+            MarkUpdated();
         }
 
         internal ServiceResult Downgrade(int steps)
