@@ -202,6 +202,16 @@ namespace TaskMind.DomainLayers.Entities
         }
         #endregion
 
+        #region quản lý trường học
+        /// <summary>Xác minh trường đăng ký.</summary>
+        public ServiceResult ApproveSchool(School school)
+        {
+            if (Status != EntityStatus.Active)
+                return ServiceResult.Forbidden("Tài khoản không hoạt động.");
+            return school is null ? ServiceResult.NotFound("Không tìm thấy trường.") : school.Verify();
+        }
+        #endregion
+
         #region quản lý đề thi
         /// <summary>Duyệt đề thi mới.</summary>
         public ServiceResult ApproveTest(TestPaper testPaper)
@@ -334,7 +344,7 @@ namespace TaskMind.DomainLayers.Entities
             {
                 if (passed) _skills.Add(UserSkill.Create(Id, test.SkillId, test.Level));
             }
-            else if (passed && test.Level > userSkill.Level)
+            else if (passed && test.Level.GetRank() > userSkill.Level.GetRank())
             {
                 var result = userSkill.Upgrade();
                 if (!result.IsSuccess) return result;
