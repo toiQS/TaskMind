@@ -442,7 +442,7 @@ namespace TaskMind.DomainLayers.Entities
             company is not null && company.HasRole(userId, CompanyType.Owner);
 
         private static bool CanDraftLabor(Company? company, Guid userId) =>
-            company is not null && company.HasRole(userId, CompanyType.Owner, CompanyType.Admin, CompanyType.HR);
+            company is not null && company.CanDraftLaborContract(userId);
 
         public static ServiceResult<LaborContract> DraftLabor(Company company, Guid actorUserId, Guid userId,
             Guid? applicationId, string number, string position, string jobDescription, string workingSchedule,

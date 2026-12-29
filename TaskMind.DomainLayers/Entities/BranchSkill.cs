@@ -15,8 +15,7 @@ namespace TaskMind.DomainLayers.Entities
         public bool IsMarkedForTest { get; private set; }
 
 
-        public User User { get; private set; }
-        public Skill Skill { get; private set; }
+        
         
         private UserBranchSkill() { }
 

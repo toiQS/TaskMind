@@ -1,4 +1,4 @@
-using TaskMind.DomainLayers.Commons;
+﻿using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Enums;
 
 namespace TaskMind.DomainLayers.Entities
@@ -32,7 +32,7 @@ namespace TaskMind.DomainLayers.Entities
     {
         private static CompanyProject? Find(Company developer, Company client, Guid projectId, Guid userId) =>
             developer is not null && client is not null &&
-            client.HasRole(userId, CompanyType.Owner, CompanyType.Admin, CompanyType.PM)
+            client.CanManageProjects(userId)
                 ? developer.Projects.FirstOrDefault(p => p.Id == projectId && p.ProductOwnerCompanyId == client.Id)
                 : null;
 
@@ -85,7 +85,7 @@ namespace TaskMind.DomainLayers.Entities
         private Secondment() { }
 
         private static bool CanManage(Company company, Guid userId) =>
-            company.HasRole(userId, CompanyType.Owner, CompanyType.Admin, CompanyType.HR);
+            company.CanManageHr(userId);
 
         /// <param name="existing">Các lượt cho mượn của người này.</param>
         public static ServiceResult<Secondment> Propose(EconomicContract contract, Guid itemId,

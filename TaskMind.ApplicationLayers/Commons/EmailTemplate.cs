@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Net;
 using System.Text;
 
-namespace TaskMind.ApplicationLayer.Commons.Emails
+namespace TaskMind.ApplicationLayers.Commons
 {
     /// <summary>Email liên quan đến tài khoản (xác thực, đặt lại mật khẩu, kích hoạt...).</summary>
     public class EmailContent

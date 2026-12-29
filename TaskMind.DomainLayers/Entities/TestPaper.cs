@@ -1,7 +1,7 @@
 ﻿using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Enums
+namespace TaskMind.DomainLayers.Entities
 {
     public enum QuestionType { MultipleChoice, Essay, FileUpload }
 

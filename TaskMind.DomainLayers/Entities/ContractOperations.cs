@@ -128,7 +128,7 @@ namespace TaskMind.DomainLayers.Entities
 
         private bool IsRecruiter(Company company, Guid userId) =>
             company?.Id == CompanyId &&
-            company.HasRole(userId, CompanyType.Owner, CompanyType.Admin, CompanyType.HR);
+            company.CanRecruit(userId);
 
         private ServiceResult Move(NominationStatus from, NominationStatus to)
         {
@@ -159,7 +159,7 @@ namespace TaskMind.DomainLayers.Entities
         private SupportRequest() { }
 
         private static bool CanAct(Company? company, Guid userId) =>
-            company is not null && company.HasRole(userId, CompanyType.Owner, CompanyType.Admin, CompanyType.PM);
+            company is not null && company.CanManageProjects(userId);
 
         public static ServiceResult<SupportRequest> ToPartner(CooperationContract contract, Company from,
             Guid actorUserId, SupportCategory category, string title, string description,

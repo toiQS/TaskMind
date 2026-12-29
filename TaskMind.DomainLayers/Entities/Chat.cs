@@ -2,7 +2,7 @@
 using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Enums
+namespace TaskMind.DomainLayers.Entities
 {
     #region chat enums
     public enum ChatKind { Leadership, Department, Project, Partner, Recruitment, Direct }
