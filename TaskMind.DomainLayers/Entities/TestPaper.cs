@@ -86,6 +86,17 @@ namespace TaskMind.DomainLayers.Entities
             return ServiceResult.Success("Thêm câu hỏi thành công.");
         }
 
+        public ServiceResult AddBranchQuestion(Skill branch, IReadOnlyDictionary<Guid, Skill> skills,
+            string content, QuestionType type, decimal points,
+            IReadOnlyCollection<(string Content, bool IsCorrect)>? options = null)
+        {
+            if (branch is null || branch.Id == SkillId || UserBranchSkill.RootOf(branch, skills) != SkillId)
+                return ServiceResult.Failure("Nhánh không thuộc kỹ năng của đề.");
+            var result = AddQuestion(content, type, points, options);
+            if (result.IsSuccess) _questions[^1].BranchSkillId = branch.Id;
+            return result;
+        }
+
         public ServiceResult RemoveQuestion(Guid questionId)
         {
             var check = CheckEditable();
@@ -146,6 +157,8 @@ namespace TaskMind.DomainLayers.Entities
         public string Content { get; private set; } = string.Empty;
         public QuestionType Type { get; private set; }
         public decimal Points { get; private set; }
+        /// <summary>null là câu chung; có giá trị là câu của một nhánh.</summary>
+        public Guid? BranchSkillId { get; internal set; }
 
         private readonly List<AnswerOption> _options = new();
         public IReadOnlyCollection<AnswerOption> Options => _options.AsReadOnly();
@@ -192,10 +205,16 @@ namespace TaskMind.DomainLayers.Entities
         private readonly List<AttemptAnswer> _answers = new();
         public IReadOnlyCollection<AttemptAnswer> Answers => _answers.AsReadOnly();
 
+        /// <summary>Các nhánh được đánh dấu lúc bắt đầu thi.</summary>
+        public List<Guid> BranchSkillIds { get; private set; } = new();
+        private IEnumerable<Question> Questions => TestPaper.Questions
+            .Where(q => q.BranchSkillId is not { } id || BranchSkillIds.Contains(id));
+
         private TestAttempt() { }
 
         /// <summary>Bắt đầu làm bài: đúng cấp hiện tại (thi lại) hoặc cấp kế tiếp.</summary>
-        public static ServiceResult<TestAttempt> Start(User user, TestPaper testPaper, DateTime nowUtc)
+        public static ServiceResult<TestAttempt> Start(User user, TestPaper testPaper, DateTime nowUtc,
+            IEnumerable<UserBranchSkill>? branches = null)
         {
             if (user is null || user.Status != EntityStatus.Active)
                 return ServiceResult<TestAttempt>.Failure("Tài khoản không hoạt động.");
@@ -210,12 +229,17 @@ namespace TaskMind.DomainLayers.Entities
             if (!allowed)
                 return ServiceResult<TestAttempt>.Failure("Cấp độ của đề không phù hợp với cấp hiện tại.");
 
+            if (testPaper.Questions.All(q => q.BranchSkillId is not null))
+                return ServiceResult<TestAttempt>.Failure("Đề chưa có câu hỏi chung.");
             testPaper.MarkAttempted();
             return ServiceResult<TestAttempt>.Success(new TestAttempt
             {
                 UserId = user.Id,
                 TestPaperId = testPaper.Id,
                 TestPaper = testPaper,
+                BranchSkillIds = (branches ?? Enumerable.Empty<UserBranchSkill>())
+                    .Where(b => b.UserId == user.Id && b.RootSkillId == testPaper.SkillId && b.IsMarkedForTest)
+                    .Select(b => b.SkillId).ToList(),
                 Progress = AttemptStatus.InProgress,
                 DeadlineUtc = nowUtc.AddMinutes(testPaper.DurationMinutes)
             });
@@ -264,7 +288,7 @@ namespace TaskMind.DomainLayers.Entities
 
             foreach (var answer in _answers)
             {
-                var question = TestPaper.Questions.First(q => q.Id == answer.QuestionId);
+                var question = Questions.First(q => q.Id == answer.QuestionId);
                 if (question.Type != QuestionType.MultipleChoice) continue;
 
                 var correct = question.Options.Where(o => o.IsCorrect).Select(o => o.Id);
@@ -287,7 +311,7 @@ namespace TaskMind.DomainLayers.Entities
             if (answer is null)
                 return ServiceResult.NotFound("Không tìm thấy câu trả lời.");
 
-            var question = TestPaper.Questions.First(q => q.Id == questionId);
+            var question = Questions.First(q => q.Id == questionId);
             if (question.Type == QuestionType.MultipleChoice)
                 return ServiceResult.Failure("Câu trắc nghiệm được chấm tự động.");
             if (score < 0 || score > question.Points)
@@ -310,7 +334,7 @@ namespace TaskMind.DomainLayers.Entities
         {
             if (_answers.Any(a => a.Score is null)) return;
 
-            var total = TestPaper.Questions.Sum(q => q.Points);
+            var total = Questions.Sum(q => q.Points);
             var score = _answers.Sum(a => a.Score!.Value) * 100 / total;
             ScorePercent = score;
             IsPassed = score >= TestPaper.PassPercent;
@@ -319,7 +343,7 @@ namespace TaskMind.DomainLayers.Entities
 
         private ServiceResult CheckCanAnswer(Guid questionId, QuestionType type, DateTime nowUtc, out Question? question)
         {
-            question = TestPaper.Questions.FirstOrDefault(q => q.Id == questionId);
+            question = Questions.FirstOrDefault(q => q.Id == questionId);
             if (Progress != AttemptStatus.InProgress)
                 return ServiceResult.Conflict("Bài đã được nộp.");
             if (nowUtc > DeadlineUtc)

@@ -94,11 +94,14 @@ namespace TaskMind.DomainLayers.Entities
             DueAtUtc = dueAtUtc;
         }
 
-        internal ServiceResult<ProjectMilestone> AddRequirement(string title, int weight)
+        internal ServiceResult<ProjectMilestone> AddRequirement(string title, int weight, Skill? technology = null)
         {
             if (string.IsNullOrWhiteSpace(title) || weight is < 1 or > 100)
                 return ServiceResult<ProjectMilestone>.Failure("Cần tiêu đề và trọng số từ 1 đến 100.");
-            _requirements.Add(new ProjectMilestoneRequirement(Id, title.Trim(), weight)); MarkUpdated();
+            if (technology is not null && (!technology.IsApproved || technology.Status != EntityStatus.Active ||
+                technology.ParentSkillId is null))
+            return ServiceResult<ProjectMilestone>.Failure("Công nghệ phải là nhánh kỹ năng đã duyệt.");
+        _requirements.Add(new ProjectMilestoneRequirement(Id, title.Trim(), weight, technology?.Id)); MarkUpdated();
             return ServiceResult<ProjectMilestone>.Success(this);
         }
 
@@ -114,13 +117,14 @@ namespace TaskMind.DomainLayers.Entities
         public string Title { get; private set; } = string.Empty;
         public int Weight { get; private set; }
         public Guid? AssigneeMemberId { get; private set; }
-        [ForeignKey(nameof(AssigneeMemberId))]
-        public CompanyProjectMember? AssigneeMember { get; private set; }
+        /// <summary>Nhánh công nghệ dùng cho yêu cầu này.</summary>
+        public Guid? SkillId { get; private set; }
         public bool IsCompleted { get; private set; }
 
         private ProjectMilestoneRequirement() { }
-        internal ProjectMilestoneRequirement(Guid milestoneId, string title, int weight)
+        internal ProjectMilestoneRequirement(Guid milestoneId, string title, int weight, Guid? skillId = null)
         {
+            SkillId = skillId;
             MilestoneId = milestoneId;
             Title = title;
             Weight = weight;

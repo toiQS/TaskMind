@@ -537,13 +537,14 @@ namespace TaskMind.DomainLayers.Entities
             return p is null ? ServiceResult.Forbidden(Denied) : From(p.Project.AddMilestone(title, dueAtUtc));
         }
 
-        public ServiceResult AddRequirement(Guid userId, Guid companyProjectId, Guid milestoneId, string title, int weight)
+        public ServiceResult AddRequirement(Guid userId, Guid companyProjectId, Guid milestoneId, string title,
+            int weight, Skill? technology = null)
         {
             var (p, _) = Authorize(companyProjectId, userId, Planners);
             if (p is null) return ServiceResult.Forbidden(Denied);
             var milestone = p.Project.Milestones.FirstOrDefault(m => m.Id == milestoneId);
             if (milestone is null || IsClosed(p.Project) || p.IsAccepted(milestoneId)) return ServiceResult.Failure("Không thể thêm yêu cầu.");
-            return From(milestone.AddRequirement(title, weight));
+            return From(milestone.AddRequirement(title, weight, technology));
         }
 
         public ServiceResult AssignRequirement(Guid userId, Guid companyProjectId, Guid requirementId, Guid projectMemberId)
@@ -1280,14 +1281,15 @@ namespace TaskMind.DomainLayers.Entities
             MarkUpdated();
         }
 
-        internal ServiceResult<TestAttempt> StartTest(User trainee, TestPaper testPaper, DateTime nowUtc)
+        internal ServiceResult<TestAttempt> StartTest(User trainee, TestPaper testPaper, DateTime nowUtc,
+            IEnumerable<UserBranchSkill>? branches = null)
         {
             if (HasPassed(testPaper.Id))
                 return ServiceResult<TestAttempt>.Failure("Bạn đã đạt bài test này.");
             if (PendingAttempt(testPaper.Id) is not null)
                 return ServiceResult<TestAttempt>.Failure("Lượt thi trước chưa có kết quả.");
 
-            var result = TestAttempt.Start(trainee, testPaper, nowUtc);
+            var result = TestAttempt.Start(trainee, testPaper, nowUtc, branches);
             if (!result.IsSuccess) return result;
 
             _attempts.Add(result.Data!);
@@ -1787,7 +1789,8 @@ namespace TaskMind.DomainLayers.Entities
             return ServiceResult.Success("Ghi danh thành công.");
         }
 
-        public ServiceResult<TestAttempt> StartTest(User trainee, Guid testPaperId, DateTime nowUtc)
+        public ServiceResult<TestAttempt> StartTest(User trainee, Guid testPaperId, DateTime nowUtc,
+            IEnumerable<UserBranchSkill>? branches = null)
         {
             if (Progress != CourseStatus.Open || nowUtc > DueAtUtc)
                 return ServiceResult<TestAttempt>.Failure("Khóa học không mở để thi.");
@@ -1801,7 +1804,7 @@ namespace TaskMind.DomainLayers.Entities
                 _tests.Any(t => !t.IsFinal && !enrollment.HasPassed(t.TestPaperId))))
                 return ServiceResult<TestAttempt>.Failure("Cần học hết bài hướng dẫn và đạt các bài test trước.");
 
-            return enrollment.StartTest(trainee!, test.TestPaper, nowUtc);
+            return enrollment.StartTest(trainee!, test.TestPaper, nowUtc, branches);
         }
 
         /// <summary>Học viên nộp bài. Không có câu cần chấm tay thì ghi kết quả ngay.</summary>
@@ -1870,7 +1873,7 @@ namespace TaskMind.DomainLayers.Entities
 
     #region recruitment service
     /// <summary>Phân quyền tuyển dụng phía công ty. Thao tác của ứng viên gọi thẳng trên JobPosting.</summary>
-    public static class Recruitment
+    public static partial class Recruitment
     {
         private const string Denied = "Bạn không có quyền thực hiện thao tác này.";
 
@@ -1924,10 +1927,7 @@ namespace TaskMind.DomainLayers.Entities
             Guid applicationId, Guid interviewId) =>
             IfRecruiter(company, posting, actorUserId, () => posting.CancelInterview(applicationId, interviewId));
 
-        public static ServiceResult RecordInterviewResult(Company company, JobPosting posting, Guid actorUserId,
-            Guid applicationId, Guid interviewId, bool passed, string? note, DateTime nowUtc) =>
-            IfRecruiter(company, posting, actorUserId,
-                () => posting.RecordInterview(applicationId, interviewId, passed, note, nowUtc));
+        
 
         /// <summary>Kết quả đạt: trả ngày bắt đầu và thời gian làm việc.</summary>
         public static ServiceResult Offer(Company company, JobPosting posting, Guid actorUserId,
@@ -1935,9 +1935,7 @@ namespace TaskMind.DomainLayers.Entities
             IfRecruiter(company, posting, actorUserId,
                 () => posting.Offer(applicationId, startDateUtc, workingSchedule, nowUtc));
 
-        public static ServiceResult Reject(Company company, JobPosting posting, Guid actorUserId,
-            Guid applicationId, string reason) =>
-            IfRecruiter(company, posting, actorUserId, () => posting.Reject(applicationId, reason));
+        
 
         /// <summary>Hợp đồng lao động đã hiệu lực: đánh dấu đã tuyển và thêm vào công ty.</summary>
         public static ServiceResult CompleteHiring(Company company, JobPosting posting, Guid actorUserId,
@@ -1974,7 +1972,7 @@ namespace TaskMind.DomainLayers.Entities
 
     #region job posting
     /// <summary>Tin tuyển dụng, là gốc quản lý hồ sơ ứng tuyển.</summary>
-    public class JobPosting : EntityBase
+    public partial class JobPosting : EntityBase
     {
         public Guid CompanyId { get; private set; }
         public string Title { get; private set; } = string.Empty;
@@ -2018,7 +2016,11 @@ namespace TaskMind.DomainLayers.Entities
             });
         }
 
-        internal ServiceResult Publish() => Move(Progress == JobPostingStatus.Draft, JobPostingStatus.Open);
+        internal ServiceResult Publish()
+        {
+            var check = CheckTransparency();
+            return check.IsSuccess ? Move(Progress == JobPostingStatus.Draft, JobPostingStatus.Open) : check;
+        }
         internal ServiceResult Close() => Move(Progress == JobPostingStatus.Open, JobPostingStatus.Closed);
         internal ServiceResult Cancel() => Move(
             Progress is JobPostingStatus.Draft or JobPostingStatus.Open, JobPostingStatus.Cancelled);
@@ -2114,7 +2116,7 @@ namespace TaskMind.DomainLayers.Entities
     #endregion
 
     #region job application
-    public class JobApplication : EntityBase
+    public partial class JobApplication : EntityBase
     {
         public Guid JobPostingId { get; private set; }
         public Guid UserId { get; private set; }
@@ -2208,7 +2210,7 @@ namespace TaskMind.DomainLayers.Entities
 
     #region interview
     /// <summary>Một vòng phỏng vấn: công ty đề xuất khung giờ, ứng viên chọn một.</summary>
-    public class Interview : EntityBase
+    public partial class Interview : EntityBase
     {
         public Guid ApplicationId { get; private set; }
         public Guid CandidateUserId { get; private set; }
