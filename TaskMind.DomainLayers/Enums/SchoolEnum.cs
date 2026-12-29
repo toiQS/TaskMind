@@ -12,6 +12,14 @@ namespace TaskMind.DomainLayers.Enums
         Lecturer,
         Student
     }
+    public enum CompanyLevel
+    {
+        None,
+        Intern,
+
+        
+    }
+
     public enum JobTitle
     {
         None,

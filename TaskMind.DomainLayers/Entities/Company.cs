@@ -3,7 +3,6 @@ using System.ComponentModel.DataAnnotations.Schema;
 using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Enums;
 using TaskMind.DomainLayers.ObjectValues;
-using System.Net.Http.Headers;
 
 namespace TaskMind.DomainLayers.Entities
 {
@@ -35,8 +34,6 @@ namespace TaskMind.DomainLayers.Entities
             JoinDate = DateTime.UtcNow;
             RequestedByUserId = requestedByUserId;
         }
-
-
 
         #region đăng ký và trạng thái công ty
         /// <summary>Đăng ký công ty mới, chờ duyệt.</summary>
@@ -70,7 +67,9 @@ namespace TaskMind.DomainLayers.Entities
             var founder = CompanyMember.AddMember(RequestedByUserId, Id, CompanyType.Owner);
             if (!founder.IsSuccess || founder.Data is null) return ServiceResult.Failure("Không thể tạo Owner công ty.");
             _members.Add(founder.Data);
-            return UpdateStatus(EntityStatus.Active);
+            var result = UpdateStatus(EntityStatus.Active);
+            if (result.IsSuccess) SyncChats(); // khởi tạo hội thoại lãnh đạo
+            return result;
         }
 
         public ServiceResult RejectRegistration(bool isPlatformAdmin)
@@ -117,15 +116,6 @@ namespace TaskMind.DomainLayers.Entities
 
         private bool IsOwner(Guid userId) => HasCompanyRole(userId, CompanyType.Owner);
 
-        private bool IsAdmin(Guid userId) => HasCompanyRole(userId, CompanyType.Owner, CompanyType.Admin);
-
-        private bool CanManageMembers(Guid userId) => IsAdmin(userId) || HasCompanyRole(userId, CompanyType.HR);
-
-        /// <summary>Không ai quản lý được Owner; chỉ Owner quản lý được Admin.</summary>
-        private bool CanManage(Guid actorId, CompanyMember target) =>
-            target.Type != CompanyType.Owner &&
-            (target.Type == CompanyType.Admin ? IsOwner(actorId) : CanManageMembers(actorId));
-
         private CompanyMember? FindMember(Guid userId) =>
             _members.FirstOrDefault(m => m.UserId == userId && m.Status == EntityStatus.Active);
 
@@ -154,46 +144,40 @@ namespace TaskMind.DomainLayers.Entities
         #endregion
 
         #region thành viên công ty
-        public ServiceResult AddMember(Guid actorUserId, Guid userId, CompanyType type)
+        public ServiceResult AddMember(Guid actorUserId, Guid userId, bool isIntern = false)
         {
-            if (!CanManageMembers(actorUserId) || (type == CompanyType.Admin && !IsOwner(actorUserId)))
-                return ServiceResult.Forbidden(Denied);
-            if (type is CompanyType.None or CompanyType.Owner or CompanyType.Seconded || !Enum.IsDefined(type))
-                return ServiceResult.Failure("Vai trò công ty không hợp lệ.");
+            if (!CanManageHr(actorUserId)) return ServiceResult.Forbidden(Denied);
+            if (userId == Guid.Empty) return ServiceResult.Failure("Người dùng không hợp lệ.");
             var existing = _members.FirstOrDefault(m => m.UserId == userId);
             if (existing is not null)
             {
                 if (existing.Status == EntityStatus.Active) return ServiceResult.Conflict("Người này đã là thành viên.");
-                if (!CanManage(actorUserId, existing)) return ServiceResult.Forbidden(Denied);
-                existing.ChangeType(type);
-                return existing.UpdateStatus(EntityStatus.Active);
+                existing.Rejoin(isIntern);
+                SyncChats();
+                return ServiceResult.Success();
             }
-            var created = CompanyMember.AddMember(userId, Id, type);
+            var created = CompanyMember.AddMember(userId, Id, CompanyType.Staff);
             if (!created.IsSuccess || created.Data is null) return ServiceResult.Failure("Thông tin thành viên không hợp lệ.");
+            if (isIntern) created.Data.MarkIntern();
             _members.Add(created.Data);
             MarkUpdated();
             return ServiceResult.Success();
         }
 
-        public ServiceResult ChangeMemberType(Guid actorUserId, Guid userId, CompanyType type)
+        /// <summary>Giữ lại thực tập sinh thành nhân viên chính thức.</summary>
+        public ServiceResult PromoteIntern(Guid actorUserId, Guid userId)
         {
-            if (!IsAdmin(actorUserId)) return ServiceResult.Forbidden(Denied);
+            if (!CanManageHr(actorUserId)) return ServiceResult.Forbidden(Denied);
             var member = FindMember(userId);
             if (member is null) return ServiceResult.NotFound();
-            if (!CanManage(actorUserId, member) || (type == CompanyType.Admin && !IsOwner(actorUserId)))
-                return ServiceResult.Forbidden(Denied);
-            if (type is CompanyType.None or CompanyType.Owner or CompanyType.Seconded || !Enum.IsDefined(type) ||
-                member.Type == CompanyType.Seconded)
-                return ServiceResult.Failure("Vai trò không hợp lệ. Đổi Owner bằng TransferOwnership.");
-            if (member.Type == CompanyType.Intern && type is not (CompanyType.Intern or CompanyType.Staff))
-                return ServiceResult.Failure("Thực tập sinh được giữ lại phải bắt đầu ở vị trí Staff.");
-            member.ChangeType(type);
+            if (!member.IsIntern) return ServiceResult.Conflict("Người này không phải thực tập sinh.");
+            member.Promote();
             return ServiceResult.Success();
         }
 
         public ServiceResult RemoveMember(Guid actorUserId, Guid userId)
         {
-            if (!CanManageMembers(actorUserId)) return ServiceResult.Forbidden(Denied);
+            if (!CanManageHr(actorUserId)) return ServiceResult.Forbidden(Denied);
             var member = FindMember(userId);
             if (member is null) return ServiceResult.NotFound();
             return CanManage(actorUserId, member) ? Detach(member) : ServiceResult.Forbidden(Denied);
@@ -201,7 +185,7 @@ namespace TaskMind.DomainLayers.Entities
 
         public ServiceResult AllowMemberLeave(Guid adminUserId, Guid userId)
         {
-            if (!CanManageMembers(adminUserId)) return ServiceResult.Forbidden(Denied);
+            if (!CanManageHr(adminUserId)) return ServiceResult.Forbidden(Denied);
             var member = FindMember(userId);
             if (member is null) return ServiceResult.NotFound();
             if (!CanManage(adminUserId, member)) return ServiceResult.Forbidden(Denied);
@@ -226,7 +210,10 @@ namespace TaskMind.DomainLayers.Entities
             if (joined.Any(m => m.Role == ProjectRole.Owner))
                 return ServiceResult.Conflict("Cần chuyển quyền Owner trước.");
             joined.ForEach(m => m.Leave());
-            return member.UpdateStatus(EntityStatus.Paused);
+            LeaveAllDepartments(member.Id);
+            var result = member.UpdateStatus(EntityStatus.Paused);
+            SyncChats();
+            return result;
         }
         #endregion
 
@@ -283,13 +270,14 @@ namespace TaskMind.DomainLayers.Entities
 
         private ServiceResult ApplyTransfer(CompanyMember next, Guid? forcedByUserId, string? reason)
         {
-            if (next.Type is CompanyType.Intern or CompanyType.Seconded)
+            if (next.IsIntern || next.Type == CompanyType.Seconded)
                 return ServiceResult.Failure("Không thể chuyển quyền sở hữu cho thực tập sinh.");
             var current = _members.FirstOrDefault(m => m.Type == CompanyType.Owner && m.Status == EntityStatus.Active);
-            current?.ChangeType(CompanyType.Admin);
+            current?.ChangeType(CompanyType.Staff);
             next.ChangeType(CompanyType.Owner);
             _ownershipHistory.Add(new OwnershipTransfer(Id, current?.UserId, next.UserId, forcedByUserId, reason));
             ClearPendingTransfer();
+            SyncChats();
             return ServiceResult.Success();
         }
 
@@ -341,24 +329,29 @@ namespace TaskMind.DomainLayers.Entities
             }
             foreach (var member in _members.Where(m => m.Status == EntityStatus.Active))
                 member.UpdateStatus(EntityStatus.Paused);
-            return UpdateStatus(EntityStatus.Deleted);
+            var result = UpdateStatus(EntityStatus.Deleted);
+            SyncChats();
+            return result;
         }
         #endregion
 
         #region dự án
         public ServiceResult<CompanyProject> CreateProject(Guid adminUserId, Guid ownerUserId, string title, string description)
         {
-            if (!IsAdmin(adminUserId) && !HasCompanyRole(adminUserId, CompanyType.PM))
+            if (!CanManageProjects(adminUserId))
                 return ServiceResult<CompanyProject>.Forbidden(Denied);
             var owner = FindMember(ownerUserId);
             if (owner is null) return ServiceResult<CompanyProject>.NotFound("Owner phải là thành viên công ty.");
-            if (owner.Type is CompanyType.Intern or CompanyType.Seconded)
+            if (owner.Type != CompanyType.Owner && !IsInDepartment(owner.Id, DepartmentType.InformationTechnology))
+                return ServiceResult<CompanyProject>.Failure("Owner dự án phải thuộc phòng Kỹ thuật (CNTT - Dự án).");
+            if (owner.IsIntern || owner.Type == CompanyType.Seconded)
                 return ServiceResult<CompanyProject>.Failure("Thực tập sinh và nhân sự mượn không được làm Owner dự án.");
             var created = CompanyProject.Create(Id, title, description, owner.Id);
             if (created.IsSuccess && created.Data is not null)
             {
                 _projects.Add(created.Data);
                 MarkUpdated();
+                SyncChats();
             }
             return created;
         }
@@ -406,6 +399,7 @@ namespace TaskMind.DomainLayers.Entities
                 member.UpdateStatus(EntityStatus.Active);
             }
             MarkUpdated();
+            SyncChats();
             return ServiceResult.Success();
         }
 
@@ -423,6 +417,7 @@ namespace TaskMind.DomainLayers.Entities
                 }
             member.UpdateStatus(EntityStatus.Paused);
             MarkUpdated();
+            SyncChats();
         }
         #endregion
 
@@ -436,7 +431,7 @@ namespace TaskMind.DomainLayers.Entities
             var project = FindProject(companyProjectId);
             var owner = target.FindMember(newOwnerUserId);
             if (project is null) return ServiceResult.NotFound("Không tìm thấy dự án.");
-            if (owner is null || owner.Type is CompanyType.Intern or CompanyType.Seconded)
+            if (owner is null || owner.IsIntern || owner.Type == CompanyType.Seconded)
                 return ServiceResult.Failure("Owner mới phải là nhân sự chính thức của công ty nhận.");
 
             var moved = project.TransferTo(target.Id, owner.Id, productOwnerCompanyId);
@@ -445,6 +440,8 @@ namespace TaskMind.DomainLayers.Entities
             target._projects.Add(project);
             MarkUpdated();
             target.MarkUpdated();
+            SyncChats();
+            target.SyncChats();
             return ServiceResult.Success();
         }
         #endregion
@@ -457,12 +454,15 @@ namespace TaskMind.DomainLayers.Entities
             if (p.IsTraining) return ServiceResult.Failure("Dự án training là của riêng một học viên.");
             var member = FindMember(newUserId);
             if (member is null) return ServiceResult.NotFound("Người này chưa thuộc công ty.");
-            if (member.Type == CompanyType.Intern)
+            if (member.Type != CompanyType.Seconded && member.Type != CompanyType.Owner &&
+                !IsInDepartment(member.Id, DepartmentType.InformationTechnology))
+                return ServiceResult.Failure("Thành viên dự án phải thuộc phòng Kỹ thuật (CNTT - Dự án).");
+            if (member.IsIntern)
                 return ServiceResult.Failure("Thực tập sinh chỉ làm dự án training riêng.");
             var firstSharedProject = !_projects.Any(x => !x.IsTraining && x.Members.Any(m => m.CompanyMemberId == member.Id));
             if (member.StartsFromLowest && firstSharedProject && role is not (ProjectRole.Backend or ProjectRole.Frontend or ProjectRole.FullStack))
                 return ServiceResult.Failure("Nhân sự mới giữ lại phải bắt đầu ở vị trí thấp nhất.");
-            return From(p.AddMember(member.Id, role));
+            return Synced(From(p.AddMember(member.Id, role)));
         }
 
         internal ServiceResult AddTrainingMentor(Guid companyProjectId, Guid userId)
@@ -470,7 +470,7 @@ namespace TaskMind.DomainLayers.Entities
             var project = FindProject(companyProjectId);
             var member = FindMember(userId);
             return project is { IsTraining: true } && member is not null
-                ? From(project.AddMember(member.Id, ProjectRole.TechnicalLeader))
+                ? Synced(From(project.AddMember(member.Id, ProjectRole.TechnicalLeader)))
                 : ServiceResult.Failure(Denied);
         }
 
@@ -497,13 +497,14 @@ namespace TaskMind.DomainLayers.Entities
             project.MarkTraining();
             _projects.Add(project);
             MarkUpdated();
+            SyncChats();
             return created;
         }
 
         public ServiceResult RemoveProjectMember(Guid userId, Guid companyProjectId, Guid projectMemberId)
         {
             var (p, _) = Authorize(companyProjectId, userId, ProjectRole.Owner, ProjectRole.ProjectManager);
-            return p is null ? ServiceResult.Forbidden(Denied) : From(p.RemoveMember(projectMemberId));
+            return p is null ? ServiceResult.Forbidden(Denied) : Synced(From(p.RemoveMember(projectMemberId)));
         }
 
         public ServiceResult ChangeProjectRole(Guid userId, Guid companyProjectId, Guid projectMemberId, ProjectRole role)
@@ -607,6 +608,7 @@ namespace TaskMind.DomainLayers.Entities
             return p.Repository.Rollback(revision, actor);
         }
         #endregion
+
         #region workspace và che commit
         public ServiceResult<LocalProjectWorkspace> RegisterWorkspace(Guid userId, Guid companyProjectId, string deviceName)
         {
@@ -642,6 +644,209 @@ namespace TaskMind.DomainLayers.Entities
                 return ServiceResult.Forbidden(Denied);
             return revision.Redact();
         }
+        #endregion
+
+        #region phòng ban, phân quyền và hội thoại công ty
+        private readonly List<CompanyDepartment> _departments = new();
+        public IReadOnlyCollection<CompanyDepartment> Departments => _departments.AsReadOnly();
+
+        private readonly List<Chat> _chats = new();
+        public IReadOnlyCollection<Chat> Chats => _chats.AsReadOnly();
+
+        #region quyền theo vị trí
+        private CompanyDepartmentMember? Placement(Guid companyMemberId) =>
+            _departments.SelectMany(d => d.Members)
+                .FirstOrDefault(m => m.CompanyMemberId == companyMemberId && m.Status == EntityStatus.Active);
+
+        private bool IsInDepartment(Guid companyMemberId, DepartmentType type) =>
+            _departments.Any(d => d.Type == type && d.Members.Any(m =>
+                m.CompanyMemberId == companyMemberId && m.Status == EntityStatus.Active));
+
+        private bool Holds(Guid userId, params Enum[] positions)
+        {
+            if (!IsOperational || FindMember(userId) is not { } member || Placement(member.Id) is not { } placement)
+                return false;
+            var department = _departments.First(d => d.Members.Contains(placement));
+            return positions.Any(p => DepartmentPositions.DepartmentOf(p) == department.Type &&
+                Convert.ToInt32(p) == placement.PositionCode);
+        }
+
+        internal bool HasDepartment(DepartmentType type) => _departments.Any(d => d.Type == type);
+
+        private bool IsHrHead(Guid userId) => Holds(userId, HRPosition.Manager);
+
+        internal bool CanManageHr(Guid userId) => IsOwner(userId) ||
+            Holds(userId, HRPosition.Manager, HRPosition.DeputyManager, HRPosition.HRBusinessPartner);
+
+        internal bool CanRecruit(Guid userId) =>
+            CanManageHr(userId) || Holds(userId, HRPosition.RecruitmentSpecialist);
+
+        internal bool CanDraftLaborContract(Guid userId) =>
+            CanManageHr(userId) || Holds(userId, HRPosition.CompensationBenefits);
+
+        internal bool CanTrain(Guid userId) =>
+            Holds(userId, HRPosition.LearningDevelopment, ITPosition.Manager, ITPosition.TechnicalLeader);
+
+        internal bool CanApproveTraining(Guid userId) =>
+            IsOwner(userId) || Holds(userId, HRPosition.Manager, HRPosition.DeputyManager);
+
+        internal bool CanManageProjects(Guid userId) => IsOwner(userId) ||
+            Holds(userId, ITPosition.Manager, ITPosition.DeputyManager, ITPosition.ProjectManager);
+
+        /// <summary>Nhân sự HR hoặc cấp quản lý chỉ Owner/Trưởng phòng HR được đụng tới; quản lý HR chỉ Owner.</summary>
+        private bool CanTouch(Guid actorId, DepartmentType type, int code)
+        {
+            var isManagement = code >= DepartmentPositions.ManagementCode;
+            if (type == DepartmentType.HumanResources && isManagement) return IsOwner(actorId);
+            if (type == DepartmentType.HumanResources || isManagement) return IsOwner(actorId) || IsHrHead(actorId);
+            return CanManageHr(actorId);
+        }
+
+        private bool CanManage(Guid actorId, CompanyMember target)
+        {
+            if (target.Type == CompanyType.Owner) return false;
+            if (Placement(target.Id) is not { } placement) return CanManageHr(actorId);
+            var department = _departments.First(d => d.Members.Contains(placement));
+            return CanTouch(actorId, department.Type, placement.PositionCode);
+        }
+        #endregion
+
+        #region phòng ban
+        public ServiceResult<CompanyDepartment> CreateDepartment(Guid actorUserId, DepartmentType type,
+            string? name = null)
+        {
+            if (!CanManageHr(actorUserId)) return ServiceResult<CompanyDepartment>.Forbidden(Denied);
+            if (type == DepartmentType.None || !Enum.IsDefined(type))
+                return ServiceResult<CompanyDepartment>.Failure("Loại phòng ban không hợp lệ.");
+            if (HasDepartment(type)) return ServiceResult<CompanyDepartment>.Conflict("Phòng ban đã tồn tại.");
+
+            var department = CompanyDepartment.Create(Id, type,
+                string.IsNullOrWhiteSpace(name) ? type.ToString() : name.Trim());
+            _departments.Add(department);
+            MarkUpdated();
+            SyncChats();
+            return ServiceResult<CompanyDepartment>.Success(department);
+        }
+
+        /// <summary>Xếp vị trí hoặc điều chuyển; mỗi người chỉ thuộc một phòng ban.</summary>
+        public ServiceResult AssignPosition(Guid actorUserId, Guid userId, Enum position)
+        {
+            if (DepartmentPositions.DepartmentOf(position) is not { } type)
+                return ServiceResult.Failure("Vị trí không hợp lệ.");
+            var member = FindMember(userId);
+            var department = _departments.FirstOrDefault(d => d.Type == type);
+            if (member is null || department is null)
+                return ServiceResult.NotFound("Không tìm thấy thành viên hoặc phòng ban.");
+            var code = Convert.ToInt32(position);
+            if (!CanTouch(actorUserId, type, code) || (actorUserId == userId && !IsOwner(actorUserId)) ||
+                (member.Type != CompanyType.Owner && !CanManage(actorUserId, member)))
+                return ServiceResult.Forbidden(Denied);
+            if (member.Type == CompanyType.Seconded ||
+                (member.IsIntern && code >= DepartmentPositions.ManagementCode))
+                return ServiceResult.Failure("Nhân sự mượn hoặc thực tập sinh không được giữ vị trí này.");
+            if (type != DepartmentType.InformationTechnology && HasOpenProject(member))
+                return ServiceResult.Conflict("Cần rời các dự án trước khi chuyển khỏi phòng Kỹ thuật.");
+
+            LeaveAllDepartments(member.Id);
+            department.Add(member.Id, code);
+            MarkUpdated();
+            SyncChats();
+            return ServiceResult.Success();
+        }
+
+        public ServiceResult RemoveFromDepartment(Guid actorUserId, Guid userId)
+        {
+            var member = FindMember(userId);
+            if (member is null || Placement(member.Id) is null) return ServiceResult.NotFound();
+            var allowed = member.Type == CompanyType.Owner ? IsOwner(actorUserId) : CanManage(actorUserId, member);
+            if (!allowed) return ServiceResult.Forbidden(Denied);
+            if (member.Type != CompanyType.Owner && HasOpenProject(member))
+                return ServiceResult.Conflict("Cần rời các dự án trước.");
+
+            LeaveAllDepartments(member.Id);
+            MarkUpdated();
+            SyncChats();
+            return ServiceResult.Success();
+        }
+
+        private bool HasOpenProject(CompanyMember member) =>
+            _projects.Any(p => !p.IsTraining && !IsClosed(p.Project) &&
+                p.Members.Any(m => m.IsActive && m.CompanyMemberId == member.Id));
+
+        private void LeaveAllDepartments(Guid companyMemberId)
+        {
+            foreach (var department in _departments) department.Remove(companyMemberId);
+        }
+        #endregion
+
+        #region hội thoại
+        private ServiceResult Synced(ServiceResult result)
+        {
+            if (result.IsSuccess) SyncChats();
+            return result;
+        }
+
+        /// <summary>
+        /// Đồng bộ mọi hội thoại theo nhân sự hiện tại. Cần load Members, Departments, Projects (kèm Members)
+        /// và Chats (kèm Members) trước khi thao tác.
+        /// </summary>
+        internal void SyncChats()
+        {
+            var active = _members.Where(m => m.Status == EntityStatus.Active).ToDictionary(m => m.Id, m => m.UserId);
+            IEnumerable<Guid> Users(IEnumerable<Guid> memberIds) =>
+                memberIds.Where(active.ContainsKey).Select(id => active[id]);
+
+            var managers = _departments.SelectMany(d => d.Members)
+                .Where(m => m.Status == EntityStatus.Active && m.PositionCode >= DepartmentPositions.ManagementCode)
+                .Select(m => m.CompanyMemberId);
+            var owners = _members.Where(m => m.Type == CompanyType.Owner && m.Status == EntityStatus.Active)
+                .Select(m => m.Id);
+            Ensure(ChatKind.Leadership, Id, $"Lãnh đạo - {CompanyName}", Users(owners.Concat(managers)));
+
+            foreach (var d in _departments)
+                Ensure(ChatKind.Department, d.Id, d.Name,
+                    Users(d.Members.Where(m => m.Status == EntityStatus.Active).Select(m => m.CompanyMemberId)));
+
+            foreach (var p in _projects)
+                Ensure(ChatKind.Project, p.Id, p.Project.Title,
+                    Users(p.Members.Where(m => m.IsActive).Select(m => m.CompanyMemberId)));
+
+            // Dự án đã chuyển sang công ty khác: giữ lịch sử, không còn thành viên
+            foreach (var chat in _chats.Where(c => c.Kind == ChatKind.Project &&
+                         _projects.All(p => p.Id != c.ScopeId)))
+                chat.SyncMembers(Array.Empty<Guid>());
+
+            foreach (var chat in _chats.Where(c => c.Kind == ChatKind.Recruitment))
+                chat.SyncMembers(RecruiterIds().Append(chat.ScopeId));
+        }
+
+        private IEnumerable<Guid> RecruiterIds() =>
+            _members.Where(m => m.Status == EntityStatus.Active && CanRecruit(m.UserId)).Select(m => m.UserId);
+
+        private void Ensure(ChatKind kind, Guid scopeId, string name, IEnumerable<Guid> accountIds)
+        {
+            var chat = _chats.FirstOrDefault(c => c.Kind == kind && c.ScopeId == scopeId);
+            if (chat is null)
+            {
+                chat = Chat.Create(kind, scopeId, name, companyId: Id);
+                _chats.Add(chat);
+            }
+            chat.SyncMembers(accountIds);
+        }
+
+        /// <summary>Ứng viên hoặc bộ phận tuyển dụng mở hội thoại; đã có thì dùng lại.</summary>
+        public ServiceResult<Chat> OpenRecruitmentChat(Guid actorUserId, Guid candidateUserId)
+        {
+            if (!IsOperational || candidateUserId == Guid.Empty ||
+                (actorUserId != candidateUserId && !CanRecruit(actorUserId)) ||
+                FindMember(candidateUserId) is not null)
+                return ServiceResult<Chat>.Forbidden(Denied);
+            Ensure(ChatKind.Recruitment, candidateUserId, $"Tuyển dụng - {CompanyName}",
+                RecruiterIds().Append(candidateUserId));
+            return ServiceResult<Chat>.Success(
+                _chats.First(c => c.Kind == ChatKind.Recruitment && c.ScopeId == candidateUserId));
+        }
+        #endregion
         #endregion
     }
     #endregion
@@ -706,12 +911,29 @@ namespace TaskMind.DomainLayers.Entities
             return ServiceResult<CompanyMember>.Success(new CompanyMember(userId, companyId, type));
         }
 
+        public bool IsIntern { get; private set; }
+        internal void MarkIntern() => IsIntern = true;
+
+        internal void Promote()
+        {
+            IsIntern = false;
+            StartsFromLowest = true;
+            MarkUpdated();
+        }
+
+        internal void Rejoin(bool isIntern)
+        {
+            Type = CompanyType.Staff;
+            IsIntern = isIntern;
+            CanLeave = false;
+            UpdateStatus(EntityStatus.Active);
+        }
+
         /// <summary>Được giữ lại từ thực tập sinh: dự án chung đầu tiên phải ở vị trí thấp nhất.</summary>
         public bool StartsFromLowest { get; private set; }
 
         internal void ChangeType(CompanyType type)
         {
-            if (Type == CompanyType.Intern && type != CompanyType.Intern) StartsFromLowest = true;
             Type = type;
             MarkUpdated();
         }
@@ -726,8 +948,52 @@ namespace TaskMind.DomainLayers.Entities
             UpdateStatus(EntityStatus.Paused);
             return ServiceResult<CompanyMember>.Success(this);
         }
+    }
+    #endregion
 
+    #region company department - phòng ban công ty
+    public class CompanyDepartment : EntityBase
+    {
+        public Guid CompanyId { get; private set; }
+        [ForeignKey(nameof(CompanyId))]
+        public Company Company { get; private set; } = null!;
+        public DepartmentType Type { get; private set; }
+        public string Name { get; private set; } = string.Empty;
 
+        private readonly List<CompanyDepartmentMember> _members = new();
+        public IReadOnlyCollection<CompanyDepartmentMember> Members => _members.AsReadOnly();
+
+        private CompanyDepartment() { }
+
+        internal static CompanyDepartment Create(Guid companyId, DepartmentType type, string name) =>
+            new() { CompanyId = companyId, Type = type, Name = name };
+
+        internal void Add(Guid companyMemberId, int positionCode)
+        {
+            _members.Add(CompanyDepartmentMember.Create(Id, companyMemberId, positionCode));
+            MarkUpdated();
+        }
+
+        internal void Remove(Guid companyMemberId)
+        {
+            foreach (var member in _members.Where(m =>
+                         m.CompanyMemberId == companyMemberId && m.Status == EntityStatus.Active))
+                member.UpdateStatus(EntityStatus.Deleted);
+        }
+    }
+
+    /// <summary>Giữ lại bản ghi cũ để có lịch sử điều chuyển.</summary>
+    public class CompanyDepartmentMember : EntityBase
+    {
+        public Guid DepartmentId { get; private set; }
+        public Guid CompanyMemberId { get; private set; }
+        /// <summary>Giá trị trong enum vị trí của phòng ban.</summary>
+        public int PositionCode { get; private set; }
+
+        private CompanyDepartmentMember() { }
+
+        internal static CompanyDepartmentMember Create(Guid departmentId, Guid companyMemberId, int positionCode) =>
+            new() { DepartmentId = departmentId, CompanyMemberId = companyMemberId, PositionCode = positionCode };
     }
     #endregion
 
@@ -878,12 +1144,10 @@ namespace TaskMind.DomainLayers.Entities
         public DateTime? LeftAt { get; private set; }
         public bool IsActive => LeftAt == null;
 
-
         [ForeignKey(nameof(CompanyProjectId))]
         public CompanyProject CompanyProject { get; private set; } = null!;
         [ForeignKey(nameof(CompanyMemberId))]
         public CompanyMember CompanyMember { get; private set; } = null!;
-
 
         private CompanyProjectMember() { }
 
@@ -915,7 +1179,6 @@ namespace TaskMind.DomainLayers.Entities
             LeftAt = DateTime.UtcNow; MarkUpdated();
             return ServiceResult<CompanyProjectMember>.Success(this);
         }
-
     }
 
     #endregion
@@ -1053,10 +1316,10 @@ namespace TaskMind.DomainLayers.Entities
 
         private static bool IsTrainerOf(Company company, CompanyTrainingCourse course, Guid userId) =>
             BelongsTo(course, company) && course.TrainerUserId == userId &&
-            company.HasRole(userId, CompanyType.Trainer);
+            company.CanTrain(userId);
 
         private static bool IsAdminOf(Company company, CompanyTrainingCourse course, Guid userId) =>
-            BelongsTo(course, company) && company.HasRole(userId, CompanyType.Owner, CompanyType.Admin);
+            BelongsTo(course, company) && company.CanApproveTraining(userId);
 
         private static ServiceResult IfTrainer(Company company, CompanyTrainingCourse course, Guid userId,
             Func<ServiceResult> action) =>
@@ -1070,7 +1333,7 @@ namespace TaskMind.DomainLayers.Entities
         public static ServiceResult<CompanyTrainingCourse> CreateCourse(Company company, Guid trainerUserId, Skill skill,
             SkillLevel targetLevel, string title, string content, DateTime dueAtUtc)
         {
-            if (company is null || !company.HasRole(trainerUserId, CompanyType.Trainer))
+            if (company is null || !company.CanTrain(trainerUserId))
                 return ServiceResult<CompanyTrainingCourse>.Failure(Denied);
             return CompanyTrainingCourse.Create(company.Id, trainerUserId, skill,
                 targetLevel, title, content, dueAtUtc);
@@ -1168,7 +1431,7 @@ namespace TaskMind.DomainLayers.Entities
             Guid newTrainerUserId) =>
             IfAdmin(company, course, userId, () =>
             {
-                if (!company.HasRole(newTrainerUserId, CompanyType.Trainer))
+                if (!company.CanTrain(newTrainerUserId))
                     return ServiceResult.Failure("Người nhận phải là Trainer của công ty.");
 
                 var oldTrainerUserId = course.TrainerUserId;
@@ -1210,7 +1473,7 @@ namespace TaskMind.DomainLayers.Entities
             User trainee, DateTime nowUtc)
         {
             if (!BelongsTo(course, company) ||
-                !(IsTrainerOf(company, course, actorUserId) || company.HasRole(actorUserId, CompanyType.HR)))
+                !(IsTrainerOf(company, course, actorUserId) || company.CanManageHr(actorUserId)))
                 return ServiceResult.Forbidden(Denied);
             if (trainee is null || !company.IsWorkingMember(trainee.Id))
                 return ServiceResult.Failure("Học viên phải là thành viên đang hoạt động của công ty.");
@@ -1242,11 +1505,17 @@ namespace TaskMind.DomainLayers.Entities
         #region thay đổi nhân sự
         // Gọi qua đây thay vì gọi thẳng Company để không bỏ rơi khóa đang phụ trách.
         // courses: các khóa chưa kết thúc của công ty.
-        public static ServiceResult ChangeMemberType(Company company, IEnumerable<CompanyTrainingCourse> courses,
-            Guid actorUserId, Guid userId, CompanyType type) =>
-            type != CompanyType.Trainer && IsResponsible(company, courses, userId)
+        public static ServiceResult AssignPosition(Company company, IEnumerable<CompanyTrainingCourse> courses,
+            Guid actorUserId, Guid userId, Enum position) =>
+            IsResponsible(company, courses, userId)
                 ? NeedHandover()
-                : company.ChangeMemberType(actorUserId, userId, type);
+                : company.AssignPosition(actorUserId, userId, position);
+
+        public static ServiceResult RemoveFromDepartment(Company company, IEnumerable<CompanyTrainingCourse> courses,
+            Guid actorUserId, Guid userId) =>
+            IsResponsible(company, courses, userId)
+                ? NeedHandover()
+                : company.RemoveFromDepartment(actorUserId, userId);
 
         public static ServiceResult RemoveMember(Company company, IEnumerable<CompanyTrainingCourse> courses,
             Guid actorUserId, Guid userId) =>
@@ -1599,7 +1868,6 @@ namespace TaskMind.DomainLayers.Entities
     }
     #endregion
 
-
     #region recruitment service
     /// <summary>Phân quyền tuyển dụng phía công ty. Thao tác của ứng viên gọi thẳng trên JobPosting.</summary>
     public static class Recruitment
@@ -1607,7 +1875,7 @@ namespace TaskMind.DomainLayers.Entities
         private const string Denied = "Bạn không có quyền thực hiện thao tác này.";
 
         private static bool CanRecruit(Company company, Guid userId) =>
-            company is not null && company.HasRole(userId, CompanyType.Owner, CompanyType.Admin, CompanyType.HR);
+            company is not null && company.CanRecruit(userId);
 
         private static ServiceResult IfRecruiter(Company company, JobPosting posting, Guid actorUserId,
             Func<ServiceResult> action) =>
@@ -1615,11 +1883,23 @@ namespace TaskMind.DomainLayers.Entities
                 ? action()
                 : ServiceResult.Forbidden(Denied);
 
+        /// <param name="position">Vị trí theo phòng ban, ví dụ ITPosition.BackendDeveloper.</param>
         public static ServiceResult<JobPosting> CreatePosting(Company company, Guid actorUserId, string title,
-            string description, EmploymentType type, int openings, DateTime closesAtUtc) =>
-            CanRecruit(company, actorUserId)
-                ? JobPosting.Create(company.Id, title, description, type, openings, closesAtUtc)
-                : ServiceResult<JobPosting>.Forbidden(Denied);
+            string description, EmploymentType type, int openings, DateTime closesAtUtc, Enum? position = null)
+        {
+            if (!CanRecruit(company, actorUserId)) return ServiceResult<JobPosting>.Forbidden(Denied);
+            DepartmentType? department = null;
+            if (position is not null)
+            {
+                department = DepartmentPositions.DepartmentOf(position);
+                if (department is null || !company.HasDepartment(department.Value))
+                    return ServiceResult<JobPosting>.Failure("Công ty chưa có phòng ban của vị trí này.");
+            }
+            var result = JobPosting.Create(company.Id, title, description, type, openings, closesAtUtc);
+            if (result.IsSuccess && position is not null)
+                result.Data!.SetPosition(department!.Value, Convert.ToInt32(position));
+            return result;
+        }
 
         public static ServiceResult Publish(Company company, JobPosting posting, Guid actorUserId) =>
             IfRecruiter(company, posting, actorUserId, posting.Publish);
@@ -1661,7 +1941,7 @@ namespace TaskMind.DomainLayers.Entities
 
         /// <summary>Hợp đồng lao động đã hiệu lực: đánh dấu đã tuyển và thêm vào công ty.</summary>
         public static ServiceResult CompleteHiring(Company company, JobPosting posting, Guid actorUserId,
-            LaborContract contract, CompanyType memberType) =>
+            LaborContract contract) =>
             IfRecruiter(company, posting, actorUserId, () =>
             {
                 if (contract is null || contract.Progress != ContractStatus.Active ||
@@ -1675,8 +1955,16 @@ namespace TaskMind.DomainLayers.Entities
 
                 if (!company.IsWorkingMember(contract.UserId))
                 {
-                    var added = company.AddMember(actorUserId, contract.UserId, memberType);
+                    var added = company.AddMember(actorUserId, contract.UserId,
+                        posting.EmploymentType == EmploymentType.Internship);
                     if (!added.IsSuccess) return added;
+                }
+                // Đồng bộ tuyển dụng -> phòng ban (kéo theo hội thoại phòng ban)
+                if (posting.Department is { } department && posting.PositionCode is { } code)
+                {
+                    var assigned = company.AssignPosition(actorUserId, contract.UserId,
+                        DepartmentPositions.ToPosition(department, code));
+                    if (!assigned.IsSuccess) return assigned;
                 }
                 application.MarkHired();
                 return ServiceResult.Success("Hoàn tất tuyển dụng.");
@@ -1695,6 +1983,14 @@ namespace TaskMind.DomainLayers.Entities
         public int Openings { get; private set; }
         public DateTime ClosesAtUtc { get; private set; }
         public JobPostingStatus Progress { get; private set; }
+        public DepartmentType? Department { get; private set; }
+        public int? PositionCode { get; private set; }
+
+        internal void SetPosition(DepartmentType department, int positionCode)
+        {
+            Department = department;
+            PositionCode = positionCode;
+        }
 
         private readonly List<JobApplication> _applications = new();
         public IReadOnlyCollection<JobApplication> Applications => _applications.AsReadOnly();

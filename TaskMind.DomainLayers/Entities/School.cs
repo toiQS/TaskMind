@@ -23,8 +23,8 @@ namespace TaskMind.DomainLayers.Entities
         private readonly List<SchoolMember> _members = new();
         public IReadOnlyCollection<SchoolMember> Members => _members.AsReadOnly();
 
-        private readonly List<Department> _departments = new();
-        public IReadOnlyCollection<Department> Departments => _departments.AsReadOnly();
+        private readonly List<SchoolDepartment> _departments = new();
+        public IReadOnlyCollection<SchoolDepartment> Departments => _departments.AsReadOnly();
 
         private School() : base(EntityStatus.Pending) { }
 
@@ -53,7 +53,11 @@ namespace TaskMind.DomainLayers.Entities
         {
             if (IsVerified) return ServiceResult.Conflict("Trường đã được xác minh.");
             var result = UpdateStatus(EntityStatus.Active);
-            if (result.IsSuccess) IsVerified = true;
+            if (result.IsSuccess)
+            {
+                IsVerified = true;
+                SyncChats();
+            }
             return result;
         }
 
@@ -80,11 +84,11 @@ namespace TaskMind.DomainLayers.Entities
                 c.Members.Any(m => m.SchoolMemberId == student.Id && m.Status == EntityStatus.Active)));
         }
 
-        private Department? FindDepartment(Guid departmentId) =>
+        private SchoolDepartment? FindDepartment(Guid departmentId) =>
             _departments.FirstOrDefault(d => d.Id == departmentId);
 
         /// <summary>Admin trường, hoặc trưởng/phó của đúng khoa đó.</summary>
-        private Department? ManagedDepartment(Guid userId, Guid departmentId)
+        private SchoolDepartment? ManagedDepartment(Guid userId, Guid departmentId)
         {
             var department = FindDepartment(departmentId);
             if (!IsOperational || department is null) return null;
@@ -106,6 +110,7 @@ namespace TaskMind.DomainLayers.Entities
 
             _members.Add(SchoolMember.Create(Id, userId, role));
             MarkUpdated();
+            SyncChats();
             return ServiceResult.Success();
         }
 
@@ -121,7 +126,9 @@ namespace TaskMind.DomainLayers.Entities
                     _departments.Any(d => d.HasOpenWork(dm.Id))))
                 return ServiceResult.Conflict("Cần bàn giao lớp đang phụ trách trước.");
 
-            return member.UpdateStatus(EntityStatus.Deleted);
+            var result = member.UpdateStatus(EntityStatus.Deleted);
+            SyncChats();
+            return result;
         }
         #endregion
 
@@ -143,22 +150,24 @@ namespace TaskMind.DomainLayers.Entities
             var staff = department?.Members.FirstOrDefault(m => m.Id == departmentMemberId);
             if (room is null || room.IsFinished || staff is null) return ServiceResult.Forbidden(Denied);
             room.ChangeLecturer(staff);
+            SyncChats();
             return ServiceResult.Success();
         }
         #endregion
 
         #region khoa / bộ môn
-        public ServiceResult<Department> CreateDepartment(Guid actorUserId, string name, bool isInformationTechnology)
+        public ServiceResult<SchoolDepartment> CreateDepartment(Guid actorUserId, string name, bool isInformationTechnology)
         {
-            if (!IsAdmin(actorUserId)) return ServiceResult<Department>.Forbidden(Denied);
-            if (string.IsNullOrWhiteSpace(name)) return ServiceResult<Department>.Failure("Tên khoa không được để trống.");
+            if (!IsAdmin(actorUserId)) return ServiceResult<SchoolDepartment>.Forbidden(Denied);
+            if (string.IsNullOrWhiteSpace(name)) return ServiceResult<SchoolDepartment>.Failure("Tên khoa không được để trống.");
             if (_departments.Any(d => string.Equals(d.Name, name.Trim(), StringComparison.OrdinalIgnoreCase)))
-                return ServiceResult<Department>.Conflict("Khoa đã tồn tại.");
+                return ServiceResult<SchoolDepartment>.Conflict("Khoa đã tồn tại.");
 
-            var department = Department.Create(Id, name.Trim(), isInformationTechnology);
-            _departments.Add(department);
+            var schoolDepartment = SchoolDepartment.Create(Id, name.Trim(), isInformationTechnology);
+            _departments.Add(schoolDepartment);
             MarkUpdated();
-            return ServiceResult<Department>.Success(department);
+            SyncChats();
+            return ServiceResult<SchoolDepartment>.Success(schoolDepartment);
         }
 
         public ServiceResult AddDepartmentMember(Guid actorUserId, Guid departmentId, Guid userId, JobTitle title)
@@ -168,7 +177,9 @@ namespace TaskMind.DomainLayers.Entities
             var member = FindMember(userId);
             if (department is null || member is null) return ServiceResult.NotFound("Không tìm thấy khoa hoặc thành viên.");
             if (member.Role == SchoolRole.Student) return ServiceResult.Failure("Sinh viên không thuộc nhân sự khoa.");
-            return department.AddMember(member, title);
+            var result = department.AddMember(member, title);
+            if (result.IsSuccess) SyncChats();
+            return result;
         }
         #endregion
 
@@ -251,7 +262,9 @@ namespace TaskMind.DomainLayers.Entities
             if (room is null) return ServiceResult.Forbidden(Denied);
             var student = FindClassStudent(studentUserId);
             if (student is null) return ServiceResult.NotFound("Sinh viên chưa có lớp hành chính.");
-            return room.Enroll(student, department!.IsInformationTechnology);
+            var result = room.Enroll(student, department!.IsInformationTechnology);
+            if (result.IsSuccess) SyncChats();
+            return result;
         }
         #endregion
 
@@ -301,6 +314,58 @@ namespace TaskMind.DomainLayers.Entities
                 ? _departments.SelectMany(d => d.ClassManagements).SelectMany(c => c.Members)
                     .FirstOrDefault(m => m.SchoolMemberId == member.Id)
                 : null;
+
+        #region hội thoại nội bộ cơ sở đào tạo
+        private readonly List<Chat> _chats = new();
+        public IReadOnlyCollection<Chat> Chats => _chats.AsReadOnly();
+
+        internal bool IsStaff(Guid userId) =>
+            IsOperational && FindMember(userId) is { Role: not SchoolRole.Student };
+
+        internal IEnumerable<Guid> AdminUserIds() => _members
+            .Where(m => m.Role == SchoolRole.Admin && m.Status == EntityStatus.Active).Select(m => m.UserId);
+
+        internal void SyncChats()
+        {
+            var active = _members.Where(m => m.Status == EntityStatus.Active).ToDictionary(m => m.Id, m => m.UserId);
+            IEnumerable<Guid> Users(IEnumerable<DepartmentMember> staff) => staff
+                .Where(m => m.Status == EntityStatus.Active && active.ContainsKey(m.SchoolMemberId))
+                .Select(m => active[m.SchoolMemberId]);
+
+            var heads = _departments.SelectMany(d => Users(d.Members.Where(m =>
+                m.Title is JobTitle.DepartmentManager or JobTitle.DeputyDepartmentManager)));
+            Ensure(ChatKind.Leadership, Id, $"Lãnh đạo - {SchoolName}", AdminUserIds().Concat(heads));
+
+            foreach (var department in _departments)
+            {
+                Ensure(ChatKind.Department, department.Id, department.Name, Users(department.Members));
+
+                // Dự án môn học: sinh viên và giảng viên phụ trách
+                foreach (var room in department.ClassRooms)
+                    foreach (var project in room.Projects)
+                    {
+                        var student = room.Students.FirstOrDefault(s =>
+                            s.ClassManagementMemberId == project.ClassManagementMemberId);
+                        if (student is null) continue;
+                        var studentUserId = student.ClassManagementMember.SchoolMember.UserId;
+                        Ensure(ChatKind.Project, project.Id, $"Dự án - {room.NameRoom}",
+                            new[] { studentUserId, room.Lecturer.SchoolMember.UserId }
+                                .Where(active.ContainsValue));
+                    }
+            }
+        }
+
+        private void Ensure(ChatKind kind, Guid scopeId, string name, IEnumerable<Guid> accountIds)
+        {
+            var chat = _chats.FirstOrDefault(c => c.Kind == kind && c.ScopeId == scopeId);
+            if (chat is null)
+            {
+                chat = Chat.Create(kind, scopeId, name, schoolId: Id);
+                _chats.Add(chat);
+            }
+            chat.SyncMembers(accountIds);
+        }
+        #endregion
     }
     #endregion
 
@@ -335,8 +400,8 @@ namespace TaskMind.DomainLayers.Entities
     }
     #endregion
 
-    #region department - khoa
-    public class Department : EntityBase
+    #region SchoolDepartment - khoa
+    public class SchoolDepartment : EntityBase
     {
         public string Name { get; private set; } = string.Empty;
         /// <summary>Khoa thuộc ngành CNTT: mọi môn của khoa cần dự án môn học.</summary>
@@ -355,9 +420,9 @@ namespace TaskMind.DomainLayers.Entities
         private readonly List<ClassRoom> _classRooms = new();
         public IReadOnlyCollection<ClassRoom> ClassRooms => _classRooms.AsReadOnly();
 
-        private Department() { }
+        private SchoolDepartment() { }
 
-        internal static Department Create(Guid schoolId, string name, bool isInformationTechnology) =>
+        internal static SchoolDepartment Create(Guid schoolId, string name, bool isInformationTechnology) =>
             new() { SchoolId = schoolId, Name = name, IsInformationTechnology = isInformationTechnology };
 
         internal Subject? FindSubject(Guid id) => _subjects.FirstOrDefault(s => s.Id == id);
@@ -430,7 +495,7 @@ namespace TaskMind.DomainLayers.Entities
 
         public Guid DepartmentId { get; private set; }
         [ForeignKey(nameof(DepartmentId))]
-        public Department Department { get; private set; } = null!;
+        public SchoolDepartment SchoolDepartment { get; private set; } = null!;
 
         public JobTitle Title { get; private set; }
 
@@ -449,7 +514,7 @@ namespace TaskMind.DomainLayers.Entities
 
         public Guid DepartmentId { get; private set; }
         [ForeignKey(nameof(DepartmentId))]
-        public Department Department { get; private set; } = null!;
+        public SchoolDepartment SchoolDepartment { get; private set; } = null!;
 
         public Guid AdviserId { get; private set; }
         [ForeignKey(nameof(AdviserId))]
@@ -508,6 +573,7 @@ namespace TaskMind.DomainLayers.Entities
         }
     }
     #endregion
+
     #region subject - môn học
     public class Subject : EntityBase
     {
@@ -517,7 +583,7 @@ namespace TaskMind.DomainLayers.Entities
 
         public Guid DepartmentId { get; private set; }
         [ForeignKey(nameof(DepartmentId))]
-        public Department Department { get; private set; } = null!;
+        public SchoolDepartment SchoolDepartment { get; private set; } = null!;
 
         /// <summary>Kỹ năng (hoặc nhánh kỹ năng) mà người đạt môn được ghi nhận.</summary>
         public Guid SkillId { get; private set; }
@@ -588,7 +654,6 @@ namespace TaskMind.DomainLayers.Entities
             new() { SubjectId = subjectId, RequiredSubjectId = required.Id, RequiredSubject = required };
     }
     #endregion
-
 
     #region classroom - lớp học phần
     /// <summary>Lớp học phần. Người gọi truyền UserId của mình để kiểm tra quyền.</summary>
