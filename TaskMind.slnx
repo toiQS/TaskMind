@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="TaskMind.APIs/TaskMind.APIs.csproj" />
   <Project Path="TaskMind.ApplicationLayers/TaskMind.ApplicationLayers.csproj" Id="c581350c-b9c6-4afb-a5bd-90946b1edf2c" />
   <Project Path="TaskMind.DomainLayers/TaskMind.DomainLayers.csproj" Id="4f09b37c-17f9-4aa9-936c-3f029cc4dc1b" />
   <Project Path="TaskMInd.InfrastructureLayer/TaskMInd.InfrastructureLayer.csproj" Id="f4baaf61-1546-44cb-9f7e-8840f94f1c9f" />

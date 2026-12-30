@@ -19,8 +19,12 @@ namespace TaskMind.DomainLayers.Entities
             string note, Guid userId) =>
             new()
             {
-                CompanyProjectId = projectId, MilestoneId = milestoneId, Accepted = accepted,
-                Note = note, ReviewedByUserId = userId, ReviewedAtUtc = DateTime.UtcNow
+                CompanyProjectId = projectId,
+                MilestoneId = milestoneId,
+                Accepted = accepted,
+                Note = note,
+                ReviewedByUserId = userId,
+                ReviewedAtUtc = DateTime.UtcNow
             };
     }
 
@@ -104,9 +108,12 @@ namespace TaskMind.DomainLayers.Entities
 
             return ServiceResult<Secondment>.Success(new Secondment
             {
-                ContractId = contract.Id, ItemId = item.Id, FromCompanyId = provider.Id,
+                ContractId = contract.Id,
+                ItemId = item.Id,
+                FromCompanyId = provider.Id,
                 ToCompanyId = provider.Id == contract.CompanyAId ? contract.CompanyBId : contract.CompanyAId,
-                UserId = userId, EndsAtUtc = endsAtUtc
+                UserId = userId,
+                EndsAtUtc = endsAtUtc
             });
         }
 

@@ -19,8 +19,11 @@ namespace TaskMind.DomainLayers.Entities
             DateTime startsAtUtc, DateTime endsAtUtc) =>
             new()
             {
-                ContractId = contractId, CompanyProjectId = companyProjectId,
-                LicenseeCompanyId = licenseeId, StartsAtUtc = startsAtUtc, EndsAtUtc = endsAtUtc
+                ContractId = contractId,
+                CompanyProjectId = companyProjectId,
+                LicenseeCompanyId = licenseeId,
+                StartsAtUtc = startsAtUtc,
+                EndsAtUtc = endsAtUtc
             };
 
         public int? LastReminderDays { get; private set; }

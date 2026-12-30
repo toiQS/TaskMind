@@ -1,5 +1,4 @@
-﻿using System.Linq;
-using System.ComponentModel.DataAnnotations.Schema;
+﻿using System.ComponentModel.DataAnnotations.Schema;
 using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Enums;
 using TaskMind.DomainLayers.ObjectValues;
@@ -1927,7 +1926,7 @@ namespace TaskMind.DomainLayers.Entities
             Guid applicationId, Guid interviewId) =>
             IfRecruiter(company, posting, actorUserId, () => posting.CancelInterview(applicationId, interviewId));
 
-        
+
 
         /// <summary>Kết quả đạt: trả ngày bắt đầu và thời gian làm việc.</summary>
         public static ServiceResult Offer(Company company, JobPosting posting, Guid actorUserId,
@@ -1935,7 +1934,7 @@ namespace TaskMind.DomainLayers.Entities
             IfRecruiter(company, posting, actorUserId,
                 () => posting.Offer(applicationId, startDateUtc, workingSchedule, nowUtc));
 
-        
+
 
         /// <summary>Hợp đồng lao động đã hiệu lực: đánh dấu đã tuyển và thêm vào công ty.</summary>
         public static ServiceResult CompleteHiring(Company company, JobPosting posting, Guid actorUserId,

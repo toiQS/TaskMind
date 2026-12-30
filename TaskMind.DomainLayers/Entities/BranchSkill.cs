@@ -15,8 +15,8 @@ namespace TaskMind.DomainLayers.Entities
         public bool IsMarkedForTest { get; private set; }
 
 
-        
-        
+
+
         private UserBranchSkill() { }
 
         /// <summary>Cấp nhánh không vượt cấp kỹ năng chính; null nếu chưa có kỹ năng chính.</summary>

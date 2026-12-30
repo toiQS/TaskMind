@@ -189,8 +189,13 @@ namespace TaskMind.DomainLayers.Entities
                 return ServiceResult<SupportRequest>.Failure("Nội dung yêu cầu không hợp lệ.");
             return ServiceResult<SupportRequest>.Success(new SupportRequest
             {
-                ContractId = contract.Id, FromCompanyId = from, ToCompanyId = to, Category = category,
-                Title = title.Trim(), Description = description.Trim(), NeededByUtc = neededByUtc
+                ContractId = contract.Id,
+                FromCompanyId = from,
+                ToCompanyId = to,
+                Category = category,
+                Title = title.Trim(),
+                Description = description.Trim(),
+                NeededByUtc = neededByUtc
             });
         }
 
@@ -292,7 +297,7 @@ namespace TaskMind.DomainLayers.Entities
             if (amount <= 0) return ServiceResult<PlatformFee>.Failure("Không phát sinh phí.");
 
             return ServiceResult<PlatformFee>.Success(new PlatformFee
-                { ContractId = contract.Id, Kind = kind, Reference = key, Amount = amount });
+            { ContractId = contract.Id, Kind = kind, Reference = key, Amount = amount });
         }
 
         public ServiceResult MarkPaid(Admin admin) => Move(admin, FeeStatus.Paid);

@@ -1,6 +1,4 @@
 ﻿// Application Layer/TaskMind.Application.Commons/Emails/EmailTemplate.cs
-using System;
-using System.Collections.Generic;
 using System.Net;
 using System.Text;
 

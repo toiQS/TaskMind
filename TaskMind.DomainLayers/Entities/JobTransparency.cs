@@ -64,7 +64,10 @@ namespace TaskMind.DomainLayers.Entities
         internal void AddScores(IEnumerable<ScoreInput> inputs) =>
             _scores.AddRange(inputs.Select(s => new CriterionScore
             {
-                InterviewId = Id, CriterionId = s.CriterionId, Score = s.Score, Evidence = s.Evidence.Trim()
+                InterviewId = Id,
+                CriterionId = s.CriterionId,
+                Score = s.Score,
+                Evidence = s.Evidence.Trim()
             }));
     }
 
@@ -100,8 +103,11 @@ namespace TaskMind.DomainLayers.Entities
                 return ServiceResult.Conflict("Kỹ năng đã có trong yêu cầu.");
             _skillRequirements.Add(new JobSkillRequirement
             {
-                JobPostingId = Id, SkillId = skill.Id, MinLevel = minLevel,
-                IsMandatory = mandatory, UsedFor = usedFor.Trim()
+                JobPostingId = Id,
+                SkillId = skill.Id,
+                MinLevel = minLevel,
+                IsMandatory = mandatory,
+                UsedFor = usedFor.Trim()
             });
             MarkUpdated();
             return ServiceResult.Success();
@@ -115,8 +121,11 @@ namespace TaskMind.DomainLayers.Entities
                 return ServiceResult.Failure("Tiêu chí cần tên, mô tả thang điểm và điểm đạt hợp lệ.");
             _criteria.Add(new InterviewCriterion
             {
-                JobPostingId = Id, Name = name.Trim(), ScoringGuide = scoringGuide.Trim(),
-                MaxScore = maxScore, PassScore = passScore
+                JobPostingId = Id,
+                Name = name.Trim(),
+                ScoringGuide = scoringGuide.Trim(),
+                MaxScore = maxScore,
+                PassScore = passScore
             });
             MarkUpdated();
             return ServiceResult.Success();
@@ -176,7 +185,10 @@ namespace TaskMind.DomainLayers.Entities
                 return ServiceResult.Conflict("Bạn đã có báo cáo đang chờ xử lý.");
             _reports.Add(new JobPostingReport
             {
-                JobPostingId = Id, ReporterUserId = reporter.Id, Reason = reason, Detail = detail.Trim()
+                JobPostingId = Id,
+                ReporterUserId = reporter.Id,
+                Reason = reason,
+                Detail = detail.Trim()
             });
             MarkUpdated();
             return ServiceResult.Success();

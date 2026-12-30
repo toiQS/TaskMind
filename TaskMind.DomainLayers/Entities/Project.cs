@@ -100,8 +100,8 @@ namespace TaskMind.DomainLayers.Entities
                 return ServiceResult<ProjectMilestone>.Failure("Cần tiêu đề và trọng số từ 1 đến 100.");
             if (technology is not null && (!technology.IsApproved || technology.Status != EntityStatus.Active ||
                 technology.ParentSkillId is null))
-            return ServiceResult<ProjectMilestone>.Failure("Công nghệ phải là nhánh kỹ năng đã duyệt.");
-        _requirements.Add(new ProjectMilestoneRequirement(Id, title.Trim(), weight, technology?.Id)); MarkUpdated();
+                return ServiceResult<ProjectMilestone>.Failure("Công nghệ phải là nhánh kỹ năng đã duyệt.");
+            _requirements.Add(new ProjectMilestoneRequirement(Id, title.Trim(), weight, technology?.Id)); MarkUpdated();
             return ServiceResult<ProjectMilestone>.Success(this);
         }
 

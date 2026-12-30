@@ -1,9 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using System.Text.Json;
 using TaskMind.DomainLayers.Entities;
 using TaskMind.DomainLayers.Enums;
-using TaskMInd.InfrastructureLayer.Datas;
 
 namespace TaskMInd.InfrastructureLayer.Datas;
 

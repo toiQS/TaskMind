@@ -1,12 +1,8 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace TaskMind.DomainLayers.Enums
+﻿namespace TaskMind.DomainLayers.Enums
 {
     public enum SchoolRole
     {
-        None, 
+        None,
         Admin,
         Adviser,
         Lecturer,
@@ -17,7 +13,7 @@ namespace TaskMind.DomainLayers.Enums
         None,
         Intern,
 
-        
+
     }
 
     public enum JobTitle
