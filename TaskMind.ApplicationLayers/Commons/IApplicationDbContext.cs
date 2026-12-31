@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -76,7 +76,11 @@ public interface IApplicationDbContext
     DbSet<RevisionPromotion> RevisionPromotions { get; }
     DbSet<LocalProjectWorkspace> LocalProjectWorkspaces { get; }
     DbSet<WorkspaceSyncLog> WorkspaceSyncLogs { get; }
-    DbSet<ProjectLicense> ProjectLicenses { get; }
+    DbSet<ProjectLicense> ProjectLicenses { get; }
+    DbSet<ProjectPublication> ProjectPublications { get; }
+    DbSet<ProjectReport> ProjectReports { get; }
+    DbSet<ProjectStaffRequest> ProjectStaffRequests { get; }
+    DbSet<ProjectStaffOffer> ProjectStaffOffers { get; }
 
 
     // Hợp đồng, đối tác, phí

@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.DataProtection;
+﻿using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -93,7 +93,11 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<RevisionPromotion> RevisionPromotions => Set<RevisionPromotion>();
     public DbSet<LocalProjectWorkspace> LocalProjectWorkspaces => Set<LocalProjectWorkspace>();
     public DbSet<WorkspaceSyncLog> WorkspaceSyncLogs => Set<WorkspaceSyncLog>();
-    public DbSet<ProjectLicense> ProjectLicenses => Set<ProjectLicense>();
+    public DbSet<ProjectLicense> ProjectLicenses => Set<ProjectLicense>();
+    public DbSet<ProjectPublication> ProjectPublications => Set<ProjectPublication>();
+    public DbSet<ProjectReport> ProjectReports => Set<ProjectReport>();
+    public DbSet<ProjectStaffRequest> ProjectStaffRequests => Set<ProjectStaffRequest>();
+    public DbSet<ProjectStaffOffer> ProjectStaffOffers => Set<ProjectStaffOffer>();
 
     // Hợp đồng, đối tác, phí
     public DbSet<Contract> Contracts => Set<Contract>();

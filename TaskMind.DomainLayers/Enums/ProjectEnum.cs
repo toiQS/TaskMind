@@ -30,4 +30,10 @@
         School,
         OpenSource
     }
+
+    public enum ProjectVisibility { Private, Partners, Public }
+
+    public enum ProjectReportReason { Confidential, Misleading, Spam, Other }
+
+    public enum ProjectStaffOfferStatus { AwaitingEmployee, Submitted, Accepted, Rejected, Declined }
 }

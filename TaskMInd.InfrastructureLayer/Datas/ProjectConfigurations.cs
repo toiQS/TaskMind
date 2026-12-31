@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using TaskMind.DomainLayers.Entities;
 using TaskMind.DomainLayers.Enums;
@@ -19,7 +19,11 @@ public sealed class ProjectConfigurations :
     IEntityTypeConfiguration<RevisionPromotion>,
     IEntityTypeConfiguration<LocalProjectWorkspace>,
     IEntityTypeConfiguration<WorkspaceSyncLog>,
-    IEntityTypeConfiguration<ProjectLicense>,
+    IEntityTypeConfiguration<ProjectLicense>,
+    IEntityTypeConfiguration<ProjectPublication>,
+    IEntityTypeConfiguration<ProjectReport>,
+    IEntityTypeConfiguration<ProjectStaffRequest>,
+    IEntityTypeConfiguration<ProjectStaffOffer>,
     IEntityTypeConfiguration<Chat>,
     IEntityTypeConfiguration<ChatMember>,
     IEntityTypeConfiguration<Message>,
@@ -121,6 +125,32 @@ public sealed class ProjectConfigurations :
         b.Ref<EconomicContract>(nameof(ProjectLicense.ContractId))
             .Ref<CompanyProject>(nameof(ProjectLicense.CompanyProjectId))
             .Ref<Company>(nameof(ProjectLicense.LicenseeCompanyId));
+
+    public void Configure(EntityTypeBuilder<ProjectPublication> b)
+    {
+        b.HasOne(x => x.Project).WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
+        b.Ref<Company>(nameof(ProjectPublication.CompanyId))
+            .Ref<User>(nameof(ProjectPublication.PublishedByUserId));
+        b.HasMany(x => x.Reports).WithOne().HasForeignKey(x => x.PublicationId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => x.ProjectId).IsUnique();
+    }
+
+    public void Configure(EntityTypeBuilder<ProjectReport> b) =>
+        b.Ref<User>(nameof(ProjectReport.ReporterUserId));
+
+    public void Configure(EntityTypeBuilder<ProjectStaffRequest> b)
+    {
+        b.Ref<Company>(nameof(ProjectStaffRequest.CompanyId))
+            .Ref<CompanyProject>(nameof(ProjectStaffRequest.CompanyProjectId))
+            .Ref<Skill>(nameof(ProjectStaffRequest.SkillId));
+        b.HasMany(x => x.Offers).WithOne().HasForeignKey(x => x.RequestId).OnDelete(DeleteBehavior.Cascade);
+    }
+
+    public void Configure(EntityTypeBuilder<ProjectStaffOffer> b)
+    {
+        b.Ref<Company>(nameof(ProjectStaffOffer.CompanyId)).Ref<User>(nameof(ProjectStaffOffer.UserId));
+        b.HasIndex(x => new { x.RequestId, x.UserId }).IsUnique();
+    }
 
     public void Configure(EntityTypeBuilder<Chat> b)
     {

@@ -1,4 +1,4 @@
-using TaskMind.DomainLayers.Commons;
+﻿using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Enums;
 
 namespace TaskMind.DomainLayers.Entities
@@ -63,7 +63,7 @@ namespace TaskMind.DomainLayers.Entities
         public ServiceResult RespondInvitation(Guid userId, bool accept)
         {
             var member = Find(userId);
-            if (member is not { IsPending: true } || IsClosed) return ServiceResult.Forbidden(Denied);
+            if (member is not { IsPending: true, IsRequest: false } || IsClosed) return ServiceResult.Forbidden(Denied);
             if (accept) member.Join();
             else member.Leave();
             SyncChat();
@@ -95,7 +95,36 @@ namespace TaskMind.DomainLayers.Entities
         #endregion
 
         #region công việc
-        public ServiceResult ChangeStatus(Guid userId, ProjectStatus status) =>
+        /// <summary>Người dùng xin tham gia dự án đang công khai.</summary>
+        public ServiceResult RequestJoin(User user, ProjectPublication publication, DateTime nowUtc)
+        {
+            if (user is not { Status: EntityStatus.Active } || IsClosed || publication?.ProjectId != ProjectId ||
+                !publication.CanView(false, nowUtc))
+                return ServiceResult.Failure("Dự án không nhận yêu cầu tham gia.");
+            var member = Find(user.Id);
+            if (member is null) _members.Add(member = PersonalProjectMember.Invite(Id, user.Id));
+            else if (member.IsActive || member.IsPending)
+                return ServiceResult.Conflict("Bạn đã tham gia hoặc đang chờ phản hồi.");
+            else member.Reinvite();
+            member.MarkAsRequest();
+            MarkUpdated();
+            return ServiceResult.Success();
+        }
+
+        public ServiceResult RespondJoinRequest(Guid actorUserId, Guid userId, bool accept)
+        {
+            var member = Find(userId);
+            if (actorUserId != OwnerUserId || member is not { IsPending: true, IsRequest: true } || IsClosed)
+                return ServiceResult.Forbidden(Denied);
+            if (accept) member.Join();
+            else member.Leave();
+            SyncChat();
+            MarkUpdated();
+            return ServiceResult.Success();
+        }
+
+        
+public ServiceResult ChangeStatus(Guid userId, ProjectStatus status) =>
             userId == OwnerUserId ? From(Project.ChangeStatus(status)) : ServiceResult.Forbidden(Denied);
 
         public ServiceResult AddMilestone(Guid userId, string title, DateTimeOffset? dueAtUtc) =>
@@ -158,7 +187,11 @@ namespace TaskMind.DomainLayers.Entities
 
         internal void Join() { JoinedAtUtc = DateTime.UtcNow; MarkUpdated(); }
         internal void Leave() { LeftAtUtc = DateTime.UtcNow; MarkUpdated(); }
-        internal void Reinvite() { JoinedAtUtc = null; LeftAtUtc = null; MarkUpdated(); }
+        internal void Reinvite() { JoinedAtUtc = null; LeftAtUtc = null; IsRequest = false; MarkUpdated(); }
+
+        /// <summary>true: người dùng tự xin tham gia, chờ chủ dự án duyệt.</summary>
+        public bool IsRequest { get; private set; }
+        internal void MarkAsRequest() { IsRequest = true; MarkUpdated(); }
     }
     #endregion
 }
