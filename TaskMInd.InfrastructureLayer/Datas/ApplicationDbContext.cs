@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using TaskMind.ApplicationLayers.Commons;
@@ -93,10 +94,14 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<RevisionPromotion> RevisionPromotions => Set<RevisionPromotion>();
     public DbSet<LocalProjectWorkspace> LocalProjectWorkspaces => Set<LocalProjectWorkspace>();
     public DbSet<WorkspaceSyncLog> WorkspaceSyncLogs => Set<WorkspaceSyncLog>();
-    public DbSet<ProjectLicense> ProjectLicenses => Set<ProjectLicense>();
-    public DbSet<ProjectPublication> ProjectPublications => Set<ProjectPublication>();
-    public DbSet<ProjectReport> ProjectReports => Set<ProjectReport>();
-    public DbSet<ProjectStaffRequest> ProjectStaffRequests => Set<ProjectStaffRequest>();
+    public DbSet<ProjectLicense> ProjectLicenses => Set<ProjectLicense>();
+
+    public DbSet<ProjectPublication> ProjectPublications => Set<ProjectPublication>();
+
+    public DbSet<ProjectReport> ProjectReports => Set<ProjectReport>();
+
+    public DbSet<ProjectStaffRequest> ProjectStaffRequests => Set<ProjectStaffRequest>();
+
     public DbSet<ProjectStaffOffer> ProjectStaffOffers => Set<ProjectStaffOffer>();
 
     // Hợp đồng, đối tác, phí
@@ -170,6 +175,12 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
             .ToList();
         foreach (var clrType in entityTypes)
             modelBuilder.Entity(clrType).Property(nameof(EntityBase.Id)).ValueGeneratedNever();
+        
+        foreach (var type in modelBuilder.Model.GetEntityTypes()
+             .Where(t => typeof(EntityBase).IsAssignableFrom(t.ClrType)))
+        {
+            type.FindProperty(nameof(EntityBase.Id))!.ValueGenerated = ValueGenerated.Never;
+        }
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
