@@ -1,11 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore.Query.Internal;
-using Microsoft.Extensions.Logging;
-using System;
-using System.Collections.Generic;
-using System.Text;
-using TaskMind.ApplicationLayer.Features.Auths.Dtos;
+﻿using Microsoft.Extensions.Logging;
 using TaskMind.ApplicationLayers.Commons;
-using TaskMind.DomainLayers.Commons;
 
 namespace TaskMind.ApplicationLayers.Features.Auths
 {
@@ -15,6 +9,6 @@ namespace TaskMind.ApplicationLayers.Features.Auths
         private static readonly ILogger _logger;
 
 
-        public static ServiceResult<LoginStepDto>
+        
     }
 }
