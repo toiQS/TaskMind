@@ -1,7 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
 using TaskMind.ApplicationLayers.Commons;
 
-namespace TaskMind.ApplicationLayers.Features.Auths
+namespace TaskMind.ApplicationLayers.Features.BackgroundServices.Auths
 {
     public static class LoginServices
     {

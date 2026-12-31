@@ -1,32 +1,52 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
 using MediatR;
-using Microsoft.Extensions.Logging;
-using TaskMind.ApplicationLayers.Commons;
+using Microsoft.EntityFrameworkCore;
 using TaskMind.ApplicationLayers.Models.Dtos;
 using TaskMind.DomainLayers.Commons;
 
-namespace TaskMind.ApplicationLayers.Features.Services.Auths
-{
-    public class LoginCommand : IRequest<ServiceResult<LoginStepDto>>
-    {
-        public string Emaill { get; set; }
-        public string Password {  get; set; }
-    }
-    public class LoginHandler : IRequestHandler<LoginCommand, ServiceResult<LoginStepDto?>>
-    {
-        private readonly IApplicationDbContext _context;
-        private readonly ILogger _logger;
-        public LoginHandler(IApplicationDbContext context, ILogger<LoginHandler> logger)
-        {
-            _context = context;
-            _logger = logger;
-        }
-        public Task<ServiceResult<LoginStepDto?>> Handle(LoginCommand request, CancellationToken cancellationToken)
-        {
+namespace TaskMind.ApplicationLayers.Features.Auths;
 
-            throw new NotImplementedException();
+/// <summary>Đăng nhập bằng email và mật khẩu.</summary>
+public sealed record LoginCommand(string Email, string Password) : IRequest<ServiceResult<LoginStepDto>>;
+
+public sealed partial class LoginHandler : IRequestHandler<LoginCommand, ServiceResult<LoginStepDto>>
+{
+    public async Task<ServiceResult<LoginStepDto>> Handle(
+        LoginCommand command, CancellationToken cancellationToken)
+    {
+        var email = AuthRules.NormalizeEmail(command.Email);
+        if (!AuthRules.IsValidEmail(email) || string.IsNullOrWhiteSpace(command.Password))
+            return ServiceResult<LoginStepDto>.Unauthorized(InvalidCredentialsMessage);
+
+        var account = await _dbContext.Accounts
+            .SingleOrDefaultAsync(a => a.Profile.Email.ToLower() == email, cancellationToken);
+        if (account is null || !AuthRules.PasswordMatches(command.Password, account.Security.PasswordHash))
+            return ServiceResult<LoginStepDto>.Unauthorized(InvalidCredentialsMessage);
+
+        // Chỉ báo trạng thái tài khoản sau khi đã đúng mật khẩu.
+        var failure = GetEligibilityFailure(account);
+        if (failure is not null)
+            return ServiceResult<LoginStepDto>.Forbidden(failure);
+
+        var workspaces = await GetWorkspacesAsync(account, cancellationToken);
+        if (workspaces.Count == 1)
+        {
+            var authentication = await AuthenticateAsync(account, workspaces[0], cancellationToken);
+            if (!authentication.IsSuccess)
+                return ServiceResult<LoginStepDto>.Error(authentication.Message);
+
+            return ServiceResult<LoginStepDto>.Success(new LoginStepDto
+            {
+                UserId = account.Id,
+                Authentication = authentication.Data
+            }, "Đăng nhập thành công.");
         }
+
+        return ServiceResult<LoginStepDto>.Success(new LoginStepDto
+        {
+            UserId = account.Id,
+            RequiresRoleSelection = true,
+            AvailableRoles = workspaces.Select(WorkspaceKey.Format).ToArray(),
+            SelectionToken = _selectionTokenService.Create(account.Id, workspaces)
+        }, "Thông tin đã xác thực. Hãy chọn không gian làm việc để tiếp tục.");
     }
 }
