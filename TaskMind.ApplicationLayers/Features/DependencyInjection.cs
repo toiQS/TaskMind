@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
-namespace TaskMind.ApplicationLayers;
+namespace TaskMind.ApplicationLayers.Features;
 
 public static class DependencyInjection
 {

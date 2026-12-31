@@ -76,10 +76,14 @@ public interface IApplicationDbContext
     DbSet<RevisionPromotion> RevisionPromotions { get; }
     DbSet<LocalProjectWorkspace> LocalProjectWorkspaces { get; }
     DbSet<WorkspaceSyncLog> WorkspaceSyncLogs { get; }
-    DbSet<ProjectLicense> ProjectLicenses { get; }
-    DbSet<ProjectPublication> ProjectPublications { get; }
-    DbSet<ProjectReport> ProjectReports { get; }
-    DbSet<ProjectStaffRequest> ProjectStaffRequests { get; }
+    DbSet<ProjectLicense> ProjectLicenses { get; }
+
+    DbSet<ProjectPublication> ProjectPublications { get; }
+
+    DbSet<ProjectReport> ProjectReports { get; }
+
+    DbSet<ProjectStaffRequest> ProjectStaffRequests { get; }
+
     DbSet<ProjectStaffOffer> ProjectStaffOffers { get; }
 
 
@@ -122,6 +126,8 @@ public interface IApplicationDbContext
     DbSet<ChatMember> ChatMembers { get; }
     DbSet<Message> Messages { get; }
     DbSet<PartnerChatRequest> PartnerChatRequests { get; }
+
+    DbSet<Notification> Notifications { get; }
 
     /// <summary>Lấy và xóa danh sách thay đổi đã lưu, dùng để báo realtime.</summary>
     IReadOnlyCollection<EntityChange> DrainChanges();

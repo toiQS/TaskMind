@@ -140,6 +140,7 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<Chat> Chats => Set<Chat>();
     public DbSet<ChatMember> ChatMembers => Set<ChatMember>();
     public DbSet<Message> Messages => Set<Message>();
+    public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<PartnerChatRequest> PartnerChatRequests => Set<PartnerChatRequest>();
 
     public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default) =>

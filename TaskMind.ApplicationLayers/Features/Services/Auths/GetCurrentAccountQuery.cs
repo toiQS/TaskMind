@@ -5,7 +5,7 @@ using TaskMind.ApplicationLayers.Models.Dtos;
 using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.ApplicationLayers.Features.Auths;
+namespace TaskMind.ApplicationLayers.Features.Services.Auths;
 
 public sealed record GetCurrentAccountQuery(Guid AccountId) : IRequest<ServiceResult<CurrentAccountDto>>;
 
