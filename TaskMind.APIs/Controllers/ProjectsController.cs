@@ -1,11 +1,9 @@
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using MediatR;
-using TaskMind.ApplicationLayer.Features.Projects;
-using TaskMind.DomainLayer.TaskMind.Domain.Enums;
-using ProjectApiRequest = TaskMind.ApplicationLayer.Models.Projects.ProjectRequest;
 using ProjectApiMemberRequest = TaskMind.ApplicationLayer.Models.Projects.ProjectMemberRequest;
 using ProjectApiMilestoneRequirementRequest = TaskMind.ApplicationLayer.Models.Projects.ProjectMilestoneRequirementRequest;
+using ProjectApiRequest = TaskMind.ApplicationLayer.Models.Projects.ProjectRequest;
 
 namespace TaskMind.APIs.Controllers;
 

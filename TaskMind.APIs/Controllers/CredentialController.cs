@@ -1,8 +1,5 @@
 ﻿using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Infrastructure;
-using TaskMind.ApplicationLayer.Features.Oauths;
-using TaskMind.ApplicationLayer.Models.Oaths;
 
 namespace TaskMind.APIs.Controllers
 {

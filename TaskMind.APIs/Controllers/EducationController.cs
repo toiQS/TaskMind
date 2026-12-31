@@ -1,10 +1,5 @@
-using Microsoft.AspNetCore.Mvc;
 using MediatR;
-using TaskMind.ApplicationLayer.Features.Organizations;
-using TaskMind.ApplicationLayer.Features.Projects;
-using TaskMind.ApplicationLayer.Features.Communication;
-using TaskMind.ApplicationLayer.Features.Courses;
-using TaskMind.ApplicationLayer.Features.Education;
+using Microsoft.AspNetCore.Mvc;
 
 namespace TaskMind.APIs.Controllers;
 

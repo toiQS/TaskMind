@@ -1,7 +1,6 @@
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using MediatR;
-using TaskMind.ApplicationLayer.Features.Communication;
 
 namespace TaskMind.APIs.Controllers;
 

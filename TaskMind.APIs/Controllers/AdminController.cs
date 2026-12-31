@@ -1,14 +1,6 @@
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using MediatR;
-using TaskMind.ApplicationLayer.Features.Billing;
-using TaskMind.ApplicationLayer.Features.Auths;
-using TaskMind.ApplicationLayer.Features.Dashboards;
-using TaskMind.ApplicationLayer.Features.Administration;
-using TaskMind.ApplicationLayer.Features.Communication;
-using TaskMind.ApplicationLayer.Features.Skills;
-using TaskMind.ApplicationLayer.Features.Skills.Dtos;
-using TaskMind.DomainLayer.TaskMind.Domain.Enums;
 
 namespace TaskMind.APIs.Controllers;
 

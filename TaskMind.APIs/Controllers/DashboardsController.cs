@@ -1,6 +1,5 @@
-using Microsoft.AspNetCore.Mvc;
 using MediatR;
-using TaskMind.ApplicationLayer.Features.Dashboards;
+using Microsoft.AspNetCore.Mvc;
 
 namespace TaskMind.APIs.Controllers;
 

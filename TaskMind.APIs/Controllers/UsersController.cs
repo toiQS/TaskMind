@@ -1,10 +1,5 @@
-using Microsoft.AspNetCore.Mvc;
 using MediatR;
-using TaskMind.ApplicationLayer.Commons;
-using TaskMind.ApplicationLayer.Features.Auths;
-using TaskMind.ApplicationLayer.Features.Auths.Dtos;
-using TaskMind.ApplicationLayer.Features.Skills;
-using TaskMind.ApplicationLayer.Features.Skills.Dtos;
+using Microsoft.AspNetCore.Mvc;
 
 namespace TaskMind.APIs.Controllers;
 

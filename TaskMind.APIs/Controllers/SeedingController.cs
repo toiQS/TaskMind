@@ -1,7 +1,5 @@
 ﻿using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using TaskMind.ApplicationLayer.Commons;
-using TaskMind.ApplicationLayer.Features.Seeding;
 
 namespace TaskMind.APIs.Controllers
 {
