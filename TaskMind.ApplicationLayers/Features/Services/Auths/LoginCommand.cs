@@ -1,5 +1,7 @@
-using MediatR;
+﻿using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using TaskMind.ApplicationLayers.Features.Services.Auths;
 using TaskMind.ApplicationLayers.Models.Dtos;
 using TaskMind.DomainLayers.Commons;
 
@@ -20,7 +22,10 @@ public sealed partial class LoginHandler : IRequestHandler<LoginCommand, Service
         var account = await _dbContext.Accounts
             .SingleOrDefaultAsync(a => a.Profile.Email.ToLower() == email, cancellationToken);
         if (account is null || !AuthRules.PasswordMatches(command.Password, account.Security.PasswordHash))
+        {
+            _logger.LogWarning("Đăng nhập thất bại, AccountId: {AccountId}.", account?.Id);
             return ServiceResult<LoginStepDto>.Unauthorized(InvalidCredentialsMessage);
+        }
 
         // Chỉ báo trạng thái tài khoản sau khi đã đúng mật khẩu.
         var failure = GetEligibilityFailure(account);

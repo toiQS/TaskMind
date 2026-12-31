@@ -37,7 +37,7 @@ public sealed record AdminAccountUpdateRequest(string Status, IReadOnlyList<stri
 /// </summary>
 public sealed record AdminCategoryRequest(string Name, string Description);
 
-public sealed record AdminWorkflowDecisionRequest(AdminWorkflowStatus Status, string Reason);
+
 #endregion
 
 #region Create

@@ -1,4 +1,4 @@
-namespace TaskMind.ApplicationLayer.Features.Assessments.Dtos;
+namespace TaskMind.ApplicationLayers.Models.Dtos;
 
 /// <summary>Exposes a test paper and its questions to application clients.</summary>
 public sealed class TestPaperDto

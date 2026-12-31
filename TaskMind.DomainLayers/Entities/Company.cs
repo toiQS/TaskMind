@@ -682,6 +682,9 @@ namespace TaskMind.DomainLayers.Entities
         internal bool CanRecruit(Guid userId) =>
             CanManageHr(userId) || Holds(userId, HRPosition.RecruitmentSpecialist);
 
+        /// <summary>Cho tầng Application hỏi quyền tuyển dụng. Cần load Members và Departments.</summary>
+        public bool CanUserRecruit(Guid userId) => CanRecruit(userId);
+
         internal bool CanDraftLaborContract(Guid userId) =>
             CanManageHr(userId) || Holds(userId, HRPosition.CompensationBenefits);
 

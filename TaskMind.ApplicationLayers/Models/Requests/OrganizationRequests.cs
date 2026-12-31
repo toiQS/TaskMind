@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
+using TaskMind.DomainLayers.Enums;
 using TaskMind.ApplicationLayers.Models.Dtos;
 using TaskMind.ApplicationLayers.Models.Results;
 
@@ -91,7 +92,8 @@ public sealed record RejectCompanyTrainingProgramRequest
 #region Staff
 public sealed record StaffDepartmentRoleRequest(
     [property: JsonConverter(typeof(JsonStringEnumConverter))]
-    StaffDepartmentRole DepartmentRole);
+    DepartmentType Department,
+    int PositionCode);
 #endregion
 
 #region Student

@@ -1,4 +1,4 @@
-namespace TaskMind.ApplicationLayer.Features.Skills.Dtos;
+namespace TaskMind.ApplicationLayers.Models.Dtos;
 
 /// <summary>An approved catalog skill and its category.</summary>
 public sealed class SkillCatalogItemDto

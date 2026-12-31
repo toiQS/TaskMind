@@ -2,7 +2,7 @@ using System.Net.Mail;
 using System.Text;
 using TaskMind.ApplicationLayers.Commons;
 
-namespace TaskMind.ApplicationLayers.Features.Auths;
+namespace TaskMind.ApplicationLayers.Features.Services.Auths;
 
 /// <summary>Quy tắc dùng chung cho đăng ký và đăng nhập.</summary>
 internal static class AuthRules

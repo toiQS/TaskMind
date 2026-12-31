@@ -3,9 +3,10 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using MediatR;
-using TaskMind.ApplicationLayer.Commons;
+using Microsoft.Extensions.Logging;
+using TaskMind.DomainLayers.Commons;
 
-namespace TaskMind.ApplicationLayer.Features.Oauths
+namespace TaskMind.ApplicationLayers.Models.Dtos
 {
     public class TranslateMyMemoryQuery(string text, string? sourceLanguage = null, string? cacheKey = null)
         : IRequest<ServiceResult<List<string>>>
@@ -15,7 +16,8 @@ namespace TaskMind.ApplicationLayer.Features.Oauths
         public string CacheKey { get; } = cacheKey ?? text;
     }
 
-    public class TranslateMyMemoryQueryHandler : IRequestHandler<TranslateMyMemoryQuery, ServiceResult<List<string>>>
+    public class TranslateMyMemoryQueryHandler(ILogger<TranslateMyMemoryQueryHandler> logger)
+        : IRequestHandler<TranslateMyMemoryQuery, ServiceResult<List<string>>>
     {
         private const string ApiUrl = "https://api.mymemory.translated.net/get";
         private const int MaxQueryBytes = 500; // giới hạn của MyMemory cho tham số q
@@ -27,7 +29,7 @@ namespace TaskMind.ApplicationLayer.Features.Oauths
                 return Fail("Text is empty.");
 
             // 1. Đã dịch rồi thì trả về luôn
-            var cached = await TranslationCache.GetAsync(request.CacheKey, cancellationToken);
+            var cached = await TranslationCache.TryGetAsync(request.CacheKey, logger, cancellationToken);
             if (cached is not null)
                 return Ok(cached);
 
@@ -57,7 +59,10 @@ namespace TaskMind.ApplicationLayer.Features.Oauths
                 // MyMemory có thể trả HTTP 200 nhưng báo lỗi trong JSON,
                 // responseStatus lúc là số, lúc là chuỗi. Không được lưu cache trong trường hợp này.
                 if (root.TryGetProperty("quotaFinished", out var quota) && quota.ValueKind == JsonValueKind.True)
-                    return Fail("MyMemory daily quota finished.");
+                    {
+                        logger.LogWarning("MyMemory đã hết hạn mức trong ngày.");
+                        return Fail("MyMemory daily quota finished.");
+                    }
 
                 var status = root.GetProperty("responseStatus").ToString();
                 if (status != "200")
@@ -72,14 +77,15 @@ namespace TaskMind.ApplicationLayer.Features.Oauths
             catch (Exception ex) when (ex is HttpRequestException or JsonException
                                        || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
             {
-                return Fail($"Translate failed: {ex.Message}");
+                logger.LogError(ex, "Lỗi khi gọi MyMemory.");
+                return Fail("Translate failed.");
             }
 
             if (translated.Length == 0)
                 return Fail("Translate returned an empty result.");
 
             // 3. Ghi vào file JSON
-            await TranslationCache.SetAsync(request.CacheKey, translated, cancellationToken);
+            await TranslationCache.TrySetAsync(request.CacheKey, translated, logger, cancellationToken);
             return Ok(translated);
         }
 

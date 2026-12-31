@@ -11,15 +11,7 @@ namespace TaskMind.ApplicationLayers.Models.Requests;
 public sealed record ContractRequest(string Title, string Terms, decimal? Amount, DateOnly? StartsOn, DateOnly? EndsOn);
 #endregion
 
-#region Create
-public sealed record CreateCompanyFinancialEntryRequest(
-    FinancialEntryType EntryType,
-    string Category,
-    string Description,
-    decimal Amount,
-    string Currency,
-    DateTimeOffset? OccurredAtUtc);
-#endregion
+
 
 #region Report
 /// <summary>

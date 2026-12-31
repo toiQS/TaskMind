@@ -1,13 +1,14 @@
-using System.Net;
+﻿using System.Net;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using TaskMind.ApplicationLayers.Commons;
 using TaskMind.ApplicationLayers.Models.Dtos;
 using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Entities;
 
-namespace TaskMind.ApplicationLayers.Features.Auths;
+namespace TaskMind.ApplicationLayers.Features.Services.Auths;
 
 /// <summary>Yêu cầu đăng ký tài khoản cá nhân.</summary>
 public sealed record RegisterCommand(
@@ -20,7 +21,8 @@ public sealed record RegisterCommand(
 public sealed class RegisterHandler(
     IApplicationDbContext dbContext,
     IAuthenticationTokenService tokenService,
-    IEmailSender emailSender) : IRequestHandler<RegisterCommand, ServiceResult<RegisteredAccountDto>>
+    IEmailSender emailSender,
+    ILogger<RegisterHandler> logger) : IRequestHandler<RegisterCommand, ServiceResult<RegisteredAccountDto>>
 {
     private const string EmailTaken = "Email đã được sử dụng.";
 
@@ -84,10 +86,14 @@ public sealed class RegisterHandler(
         });
         // Không commit thì transaction tự rollback khi dispose.
         if (!await emailSender.SendAsync(email, "Xác minh tài khoản TaskMind", body, cancellationToken))
+        {
+            logger.LogError("Không gửi được email xác minh cho {AccountId}.", user.Id);
             return ServiceResult<RegisteredAccountDto>.Error(
                 "Không gửi được email xác minh. Vui lòng đăng ký lại sau.");
+        }
 
         await transaction.CommitAsync(cancellationToken);
+        logger.LogInformation("Đã đăng ký tài khoản {AccountId}.", user.Id);
         return ServiceResult<RegisteredAccountDto>.Success(new RegisteredAccountDto
         {
             AccountId = user.Id,

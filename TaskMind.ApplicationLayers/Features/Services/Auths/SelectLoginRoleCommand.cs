@@ -1,5 +1,7 @@
-using MediatR;
+﻿using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using TaskMind.ApplicationLayers.Features.Services.Auths;
 using TaskMind.ApplicationLayers.Models.Dtos;
 using TaskMind.DomainLayers.Commons;
 
@@ -31,7 +33,10 @@ public sealed partial class LoginHandler : IRequestHandler<SelectLoginRoleComman
         // Quyền có thể đã bị thu hồi sau khi token được cấp.
         var current = await GetWorkspacesAsync(account, cancellationToken);
         if (!current.Contains(workspace))
+        {
+            _logger.LogWarning("{AccountId} không còn quyền vào không gian {Workspace}.", account.Id, workspace.Kind);
             return ServiceResult<LoginResultDto>.Forbidden("Bạn không còn quyền vào không gian làm việc này.");
+        }
 
         return await AuthenticateAsync(account, workspace, cancellationToken);
     }

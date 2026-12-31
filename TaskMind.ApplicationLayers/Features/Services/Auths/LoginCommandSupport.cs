@@ -1,4 +1,5 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using TaskMind.ApplicationLayers.Commons;
 using TaskMind.ApplicationLayers.Models.Dtos;
 using TaskMind.DomainLayers.Commons;
@@ -13,15 +14,18 @@ public sealed partial class LoginHandler
     private readonly IApplicationDbContext _dbContext;
     private readonly IAuthenticationTokenService _tokenService;
     private readonly ILoginSelectionTokenService _selectionTokenService;
+    private readonly ILogger<LoginHandler> _logger;
 
     public LoginHandler(
         IApplicationDbContext dbContext,
         IAuthenticationTokenService tokenService,
-        ILoginSelectionTokenService selectionTokenService)
+        ILoginSelectionTokenService selectionTokenService,
+        ILogger<LoginHandler> logger)
     {
         _dbContext = dbContext;
         _tokenService = tokenService;
         _selectionTokenService = selectionTokenService;
+        _logger = logger;
     }
 
     private static string? GetEligibilityFailure(Account account)
@@ -103,14 +107,18 @@ public sealed partial class LoginHandler
             _tokenService.HashToken(tokens.RefreshToken),
             tokens.RefreshTokenExpiresAtUtc.UtcDateTime);
         if (!issued.IsSuccess)
+        {
+            _logger.LogError("Không cấp được refresh token cho {AccountId}: {Reason}", account.Id, issued.Message);
             return ServiceResult<LoginResultDto>.Error("Không thể tạo phiên đăng nhập.");
+        }
 
         try
         {
             await _dbContext.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateConcurrencyException ex)
         {
+            _logger.LogWarning(ex, "Xung đột khi tạo phiên cho {AccountId}.", account.Id);
             return ServiceResult<LoginResultDto>.Error("Phiên đăng nhập vừa được cập nhật. Vui lòng thử lại.");
         }
 
