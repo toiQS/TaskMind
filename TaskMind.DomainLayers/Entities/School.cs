@@ -127,6 +127,7 @@ namespace TaskMind.DomainLayers.Entities
                 return ServiceResult.Conflict("Cần bàn giao lớp đang phụ trách trước.");
 
             var result = member.UpdateStatus(EntityStatus.Deleted);
+            MarkUpdated();
             SyncChats();
             return result;
         }
@@ -208,7 +209,9 @@ namespace TaskMind.DomainLayers.Entities
             if (required is null) return ServiceResult.NotFound("Không tìm thấy môn bắt buộc trong trường.");
             if (required.Id == subject.Id || Requires(required, subject.Id))
                 return ServiceResult.Conflict("Môn bắt buộc tạo thành vòng lặp.");
-            return subject.AddPrerequisite(required);
+            var result = subject.AddPrerequisite(required);
+            if (result.IsSuccess) MarkUpdated();
+            return result;
         }
 
         public ServiceResult RemovePrerequisite(Guid actorUserId, Guid departmentId, Guid subjectId, Guid requiredSubjectId)
@@ -757,7 +760,6 @@ namespace TaskMind.DomainLayers.Entities
             else
                 return ServiceResult.Conflict("Bài đã được chấm.");
 
-            MarkUpdated();
             return ServiceResult.Success();
         }
 

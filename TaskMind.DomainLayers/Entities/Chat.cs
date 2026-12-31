@@ -96,7 +96,6 @@ namespace TaskMind.DomainLayers.Entities
             if (string.IsNullOrWhiteSpace(content) && string.IsNullOrWhiteSpace(fileId))
                 return ServiceResult.Failure("Tin nhắn không được để trống.");
             _messages.Add(Message.Create(Id, accountId, content?.Trim() ?? string.Empty, fileId));
-            MarkUpdated();
             return ServiceResult.Success();
         }
     }

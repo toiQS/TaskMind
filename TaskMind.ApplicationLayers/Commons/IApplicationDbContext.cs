@@ -123,6 +123,9 @@ public interface IApplicationDbContext
     DbSet<Message> Messages { get; }
     DbSet<PartnerChatRequest> PartnerChatRequests { get; }
 
+    /// <summary>Lấy và xóa danh sách thay đổi đã lưu, dùng để báo realtime.</summary>
+    IReadOnlyCollection<EntityChange> DrainChanges();
+
     IModel Model { get; }
     DatabaseFacade Database { get; }
 

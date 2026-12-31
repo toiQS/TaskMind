@@ -174,7 +174,10 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
             .Select(type => type.ClrType)
             .ToList();
         foreach (var clrType in entityTypes)
+        {
             modelBuilder.Entity(clrType).Property(nameof(EntityBase.Id)).ValueGeneratedNever();
+            modelBuilder.Entity(clrType).Property(nameof(EntityBase.Version)).IsConcurrencyToken();
+        }
         
         foreach (var type in modelBuilder.Model.GetEntityTypes()
              .Where(t => typeof(EntityBase).IsAssignableFrom(t.ClrType)))
@@ -188,7 +191,9 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
         var trails = AddAuditTrails();
         try
         {
-            return base.SaveChanges(acceptAllChangesOnSuccess) - trails.Count;
+            var written = base.SaveChanges(acceptAllChangesOnSuccess);
+            CommitChanges();
+            return written - trails.Count;
         }
         catch
         {
@@ -204,7 +209,9 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
         var trails = AddAuditTrails();
         try
         {
-            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken) - trails.Count;
+            var written = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+            CommitChanges();
+            return written - trails.Count;
         }
         catch
         {
@@ -220,9 +227,78 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
             Entry(trail).State = EntityState.Detached;
     }
 
+    private readonly List<EntityChange> _staged = new();
+    private readonly List<EntityChange> _saved = new();
+
+    public IReadOnlyCollection<EntityChange> DrainChanges()
+    {
+        var changes = _saved.Distinct().ToList();
+        _saved.Clear();
+        return changes;
+    }
+
+    private void StageChanges()
+    {
+        _staged.Clear();
+        foreach (var entry in ChangeTracker.Entries<EntityBase>())
+        {
+            var change = ToChange(entry.Entity, entry.State);
+            if (change is not null) _staged.Add(change);
+        }
+    }
+
+    private void CommitChanges()
+    {
+        _saved.AddRange(_staged);
+        _staged.Clear();
+    }
+
+    // Bản ghi con báo về gốc, Version để null vì không phải Version của gốc.
+    private static EntityChange? ToChange(EntityBase entity, EntityState state)
+    {
+        var modified = state == EntityState.Modified;
+        if (!modified && state != EntityState.Added) return null;
+
+        return entity switch
+        {
+            Message m when !modified => new("Chat", m.ChatId, null),
+            Contract c when modified => new("Contract", c.Id, c.Version),
+            ExchangeItem i => new("Contract", i.ContractId, null),
+            JobPosting j when modified => new("JobPosting", j.Id, j.Version),
+            TestPaper t when modified => new("TestPaper", t.Id, t.Version),
+            Question q => new("TestPaper", q.TestPaperId, null),
+            Project p when modified => new("Project", p.Id, p.Version),
+            ProjectMilestone m => new("Project", m.ProjectId, null),
+            ProjectMilestoneRequirement { Milestone: { } m } => new("Project", m.ProjectId, null),
+            _ => null
+        };
+    }
+
+    private void BumpVersions()
+    {
+        foreach (var entry in ChangeTracker.Entries<EntityBase>().ToList())
+        {
+            if (entry.State != EntityState.Modified &&
+                !(entry.State == EntityState.Unchanged && OwnedDataChanged(entry)))
+                continue;
+
+            var version = entry.Property(x => x.Version);
+            version.CurrentValue = version.OriginalValue + 1;
+        }
+    }
+
+    // Profile, Address đổi thì chủ sở hữu cũng đổi phiên bản.
+    // Bỏ qua Security để đăng nhập/làm mới token không gây xung đột giả.
+    private static bool OwnedDataChanged(EntityEntry entry) =>
+        entry.References.Any(reference => reference.TargetEntry is { } target &&
+            target.Metadata.IsOwned() && target.Metadata.ClrType != typeof(Security) &&
+            (target.State is EntityState.Added or EntityState.Modified || OwnedDataChanged(target)));
+
     private List<AuditTrail> AddAuditTrails()
     {
         ChangeTracker.DetectChanges();
+        BumpVersions();
+        StageChanges();
         var userId = _sessionProvider.GetUserId();
         var now = DateTimeOffset.UtcNow;
         var trails = new List<AuditTrail>();

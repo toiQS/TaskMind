@@ -768,8 +768,10 @@ namespace TaskMind.DomainLayers.Entities
                 return ServiceResult.Forbidden(Denied);
             if (accept && _offers.Count(o => o.Progress == ProjectStaffOfferStatus.Accepted) >= Headcount)
                 return ServiceResult.Conflict("Đã đủ số người.");
-            return offer.Move(ProjectStaffOfferStatus.Submitted,
+            var result = offer.Move(ProjectStaffOfferStatus.Submitted,
                 accept ? ProjectStaffOfferStatus.Accepted : ProjectStaffOfferStatus.Rejected);
+            if (result.IsSuccess) MarkUpdated();
+            return result;
         }
 
         /// <summary>Sau khi ký hợp đồng kinh tế có khoản nhân lực, chuyển sang quy trình cho mượn.</summary>

@@ -239,6 +239,7 @@ namespace TaskMind.DomainLayers.Entities
             }
 
             skill.SetParent(parentSkillId);
+            MarkUpdated();
             return ServiceResult.Success();
         }
 

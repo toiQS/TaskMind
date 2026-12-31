@@ -211,6 +211,7 @@ namespace TaskMind.DomainLayers.Entities
             joined.ForEach(m => m.Leave());
             LeaveAllDepartments(member.Id);
             var result = member.UpdateStatus(EntityStatus.Paused);
+            MarkUpdated();
             SyncChats();
             return result;
         }
@@ -2036,7 +2037,6 @@ namespace TaskMind.DomainLayers.Entities
 
             var application = JobApplication.Create(Id, candidate.Id, cvFileId, nowUtc);
             _applications.Add(application);
-            MarkUpdated();
             return ServiceResult<JobApplication>.Success(application);
         }
 
@@ -2057,7 +2057,9 @@ namespace TaskMind.DomainLayers.Entities
                 if (accept && _applications.Count(x => x.Progress is ApplicationStatus.OfferAccepted
                         or ApplicationStatus.Hired) >= Openings)
                     return ServiceResult.Conflict("Vị trí đã đủ người.");
-                return a.Respond(accept);
+                var result = a.Respond(accept);
+                if (result.IsSuccess && accept) MarkUpdated();
+                return result;
             });
 
         public ServiceResult Withdraw(Guid candidateUserId, Guid applicationId) =>

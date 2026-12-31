@@ -11,6 +11,15 @@ namespace TaskMind.DomainLayers.Commons
         public DateTime CreateAt { get; private set; } = DateTime.UtcNow;
         public DateTime UpdateAt { get; private set; } = DateTime.UtcNow;
         public EntityStatus Status { get; private set; }
+
+        /// <summary>Tăng mỗi lần lưu thay đổi; dùng để phát hiện người khác đã sửa trước.</summary>
+        public long Version { get; private set; } = 1;
+
+        /// <summary>So phiên bản người dùng đã mở với phiên bản hiện tại.</summary>
+        public ServiceResult CheckVersion(long expectedVersion) =>
+            Version == expectedVersion
+                ? ServiceResult.Success()
+                : ServiceResult.Conflict("Dữ liệu đã được người khác thay đổi. Hãy tải lại rồi thử lại.");
         protected EntityBase() : this(EntityStatus.Active) { }
 
         protected EntityBase(EntityStatus initialStatus)
