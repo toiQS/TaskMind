@@ -51,6 +51,14 @@ public sealed record ImportRequest(string FileName, string ContentType, string S
 /// <para>VI: Thông tin chủ đề dự án trường học, hạn chót và trạng thái đăng ký.</para>
 /// </summary>
 public sealed record ProjectTopicRequest(string Title, string Description, DateOnly? Deadline, bool IsOpen);
+
+public sealed record SetSchoolProjectTopicOpenRequest(bool IsOpen);
+
+public sealed record SubmitSchoolProjectTeamRequest(
+    Guid ClassRoomId,
+    string Title,
+    string Description,
+    IReadOnlyList<Guid> MemberUserIds);
 #endregion
 
 #region Schedule

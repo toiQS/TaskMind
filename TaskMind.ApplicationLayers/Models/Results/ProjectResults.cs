@@ -63,4 +63,23 @@ public sealed record ProjectTaskResult(Guid Id, string Title, string Status, Gui
 /// <para>VI: Thông tin workspace dự án đã đăng ký trả về cho cộng tác viên.</para>
 /// </summary>
 public sealed record ProjectWorkspaceResult(Guid Id, string Name, string Environment, string Status);
+
+public sealed record ProjectRepositoryResult(
+    Guid Id,
+    string StorageProvider,
+    string StorageRootRef,
+    IReadOnlyList<ProjectEnvironmentResult> Environments);
+
+public sealed record ProjectWorkspaceSnapshotResult(
+    Guid WorkspaceId,
+    Guid? RevisionId,
+    string? RevisionMessage,
+    IReadOnlyList<TaskMind.DomainLayers.Entities.RevisionFile> Files);
+
+public sealed record RevisionPromotionResult(
+    Guid Id,
+    Guid RevisionId,
+    string TargetEnvironment,
+    string Actor,
+    DateTimeOffset PromotedAt);
 #endregion

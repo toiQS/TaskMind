@@ -1,0 +1,17 @@
+global using TaskMind.ApplicationLayers.Commons;
+global using TaskMind.ApplicationLayers.Features.Auths;
+global using TaskMind.ApplicationLayers.Features;
+global using TaskMind.ApplicationLayers.Features.Services.Admins;
+global using TaskMind.ApplicationLayers.Features.Services.Auths;
+global using TaskMind.ApplicationLayers.Features.Services.Companies;
+global using TaskMind.ApplicationLayers.Features.Services.Conversations;
+global using TaskMind.ApplicationLayers.Features.Services.Notifications;
+global using TaskMind.ApplicationLayers.Features.Services.Skills;
+global using TaskMind.ApplicationLayers.Features.Services.Users;
+global using TaskMind.ApplicationLayers.Models.Dtos;
+global using TaskMind.ApplicationLayers.Models.Requests;
+global using TaskMind.ApplicationLayers.Models.Results;
+global using TaskMind.DomainLayers.Commons;
+global using TaskMind.DomainLayers.Enums;
+global using TaskMInd.InfrastructureLayer.Datas;
+global using TaskMind.APIs.Hosting;

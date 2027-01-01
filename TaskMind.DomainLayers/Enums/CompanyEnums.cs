@@ -14,6 +14,13 @@
 
     public enum EmploymentType { FullTime, PartTime, Internship, Freelance }
 
+    public enum CompanyFinancialEntryType { Income, Expense }
+
+    public enum CompanyAgreementStatus { Pending, Active, Rejected, Completed, Disputed }
+
+    public enum CompanyAppointmentProgress { Scheduled, Completed, Cancelled }
+
+
     public enum ApplicationStatus
     {
         Submitted,      // đã nộp

@@ -36,12 +36,8 @@ public sealed class UsersController : ApiScaffoldControllerBase
         [FromBody] UpdateProfileRequest request,
         CancellationToken cancellationToken)
     {
-        var names = request.DisplayName.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
-        var firstName = names.FirstOrDefault();
-        var lastName = names.Length > 1 ? names[1] : null;
         var result = await Mediator.Send(new UpdateCurrentProfileCommand(
-            firstName, lastName, null, request.Biography, null, request.Phone,
-            request.Location, null, null), cancellationToken);
+            request.DisplayName, request.Phone, request.Biography, request.Location), cancellationToken);
         if (!result.IsSuccess)
             return StatusCode(GetStatusCode(result.Status),
                 new ApiResult<ProfileResult>(false, result.Status.ToString().ToLowerInvariant(), result.Message, null));
@@ -161,15 +157,12 @@ public sealed class UsersController : ApiScaffoldControllerBase
         [FromQuery] int pageSize = 50,
         CancellationToken cancellationToken = default)
     {
-        var result = await Mediator.Send(new GetMySkillsQuery(), cancellationToken);
-        var items = result.Data?.Items.Select(item =>
-            new SkillResult(item.SkillId, item.Name, item.Level, item.Category)).ToArray()
-            ?? Array.Empty<SkillResult>();
+        var result = await Mediator.Send(new GetMySkillsQuery(page, pageSize), cancellationToken);
         var response = new ApiResult<PageResult<SkillResult>>(
             result.IsSuccess,
             result.Status.ToString().ToLowerInvariant(),
             result.Message,
-            result.IsSuccess ? new PageResult<SkillResult>(items, page, pageSize, items.Length) : null);
+            result.IsSuccess ? result.Data : null);
         return StatusCode(GetStatusCode(result.Status), response);
     }
 
@@ -192,11 +185,11 @@ public sealed class UsersController : ApiScaffoldControllerBase
             var data = result.Data;
             return StatusCode(StatusCodes.Status200OK,
                 new ApiResult<SkillResult>(true, "success", result.Message,
-                    new SkillResult(data.SkillId, data.Name, data.Level, data.Category)));
+                    data));
         }
 
         var proposal = await Mediator.Send(
-            new ProposeSkillCommand(new TaskMind.ApplicationLayer.Features.Skills.SkillProposalRequest(request.Name, request.Evidence)),
+            new ProposeSkillCommand(request.Name, request.Evidence),
             cancellationToken);
         return StatusCode(GetStatusCode(proposal.Status),
             new ApiResult<SkillResult>(proposal.IsSuccess, proposal.Status.ToString().ToLowerInvariant(), proposal.Message,
@@ -216,7 +209,7 @@ public sealed class UsersController : ApiScaffoldControllerBase
         CancellationToken cancellationToken)
     {
         var result = await Mediator.Send(new CreateSkillLevelUpRequestCommand(
-            new SkillLevelUpRequestBody(skillId, "Assessment", null)), cancellationToken);
+            new SkillLevelUpRequestBody(skillId, request.Description, request.AssessmentSubmissionId)), cancellationToken);
         var response = new ApiResult<OperationResult>(
             result.IsSuccess,
             result.Status.ToString().ToLowerInvariant(),
@@ -237,17 +230,11 @@ public sealed class UsersController : ApiScaffoldControllerBase
         CancellationToken cancellationToken = default)
     {
         var result = await Mediator.Send(new GetMySkillHistoryQuery(page, pageSize), cancellationToken);
-        var items = result.Data?.Items.Select(item =>
-            new SkillResult(item.SkillId, item.SkillName ?? string.Empty,
-                item.LevelAfter ?? item.LevelBefore ?? string.Empty, string.Empty)).ToArray()
-            ?? Array.Empty<SkillResult>();
         var response = new ApiResult<PageResult<SkillResult>>(
             result.IsSuccess,
             result.Status.ToString().ToLowerInvariant(),
             result.Message,
-            result.IsSuccess && result.Data is not null
-                ? new PageResult<SkillResult>(items, result.Data.Page, result.Data.PageSize, result.Data.TotalCount)
-                : null);
+            result.IsSuccess ? result.Data : null);
         return StatusCode(GetStatusCode(result.Status), response);
     }
 
@@ -264,17 +251,12 @@ public sealed class UsersController : ApiScaffoldControllerBase
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
-        var result = await Mediator.Send(new ListMyNotificationsQuery(null, page, pageSize), cancellationToken);
-        var items = result.Data?.Items.Select(item =>
-            new NotificationResult(item.Id, item.Title, item.Message, item.CreatedAtUtc, item.IsRead, null)).ToArray()
-            ?? Array.Empty<NotificationResult>();
+        var result = await Mediator.Send(new ListMyNotificationsQuery(page, pageSize), cancellationToken);
         var response = new ApiResult<PageResult<NotificationResult>>(
             result.IsSuccess,
             result.Status.ToString().ToLowerInvariant(),
             result.Message,
-            result.IsSuccess && result.Data is not null
-                ? new PageResult<NotificationResult>(items, result.Data.Page, result.Data.PageSize, result.Data.TotalCount)
-                : null);
+            result.IsSuccess ? result.Data : null);
         return StatusCode(GetStatusCode(result.Status), response);
     }
 

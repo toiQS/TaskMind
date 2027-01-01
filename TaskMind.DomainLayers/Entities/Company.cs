@@ -18,6 +18,7 @@ namespace TaskMind.DomainLayers.Entities
         public Guid RequestedByUserId { get; private set; }
         [ForeignKey(nameof(RequestedByUserId))]
         public User RequestedByUser { get; private set; } = null!;
+        public int TrainingProgramSequence { get; private set; }
 
         private Company() { }
 
@@ -684,6 +685,62 @@ namespace TaskMind.DomainLayers.Entities
 
         /// <summary>Cho tầng Application hỏi quyền tuyển dụng. Cần load Members và Departments.</summary>
         public bool CanUserRecruit(Guid userId) => CanRecruit(userId);
+
+        public bool IsActiveMember(Guid userId) =>
+            IsOperational && FindMember(userId) is not null;
+
+        public bool CanUserReviewStaffSkills(Guid userId) => CanManageHr(userId);
+
+        public bool CanUserReviewStaffSkill(Guid userId, Guid staffUserId) =>
+            CanManageHr(userId) && IsActiveStaffMember(staffUserId);
+
+        public bool IsActiveStaffMember(Guid userId) =>
+            IsOperational && FindMember(userId)?.Type == CompanyType.Staff;
+
+        public bool CanUserTrain(Guid userId) => CanTrain(userId);
+
+        public bool CanUserApproveTraining(Guid userId) => CanApproveTraining(userId);
+
+        public ServiceResult<int> ReserveTrainingProgramSequence(Guid userId)
+        {
+            if (!CanApproveTraining(userId))
+                return ServiceResult<int>.Forbidden("Bạn không có quyền duyệt chương trình đào tạo.");
+            if (TrainingProgramSequence == int.MaxValue)
+                return ServiceResult<int>.Failure("Đã đạt giới hạn số chương trình đào tạo.");
+            TrainingProgramSequence++;
+            MarkUpdated();
+            return ServiceResult<int>.Success(TrainingProgramSequence);
+        }
+
+        public bool CanManageFinancials(Guid userId) =>
+            IsOwner(userId) || Holds(userId,
+                AccountingPosition.Manager,
+                AccountingPosition.DeputyManager,
+                AccountingPosition.ChiefAccountant,
+                AccountingPosition.GeneralAccountant,
+                AccountingPosition.Treasurer,
+                AccountingPosition.FinancialAnalyst);
+
+        public bool CanUserManageContracts(Guid userId) => IsOwner(userId);
+
+        public bool CanUserManageAppointments(Guid userId) =>
+            CanManageHr(userId) || CanManageProjects(userId);
+
+        public bool CanUserManageCompanyInformation(Guid userId) => CanManageHr(userId);
+
+        public ServiceResult UpdateInformation(Guid actorUserId, string name, string email, string phone, Address address)
+        {
+            if (!CanManageHr(actorUserId)) return ServiceResult.Forbidden(Denied);
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(email) ||
+                string.IsNullOrWhiteSpace(phone) || address is null)
+                return ServiceResult.Failure("Tên, email, số điện thoại và địa chỉ không được để trống.");
+            CompanyName = name.Trim();
+            Email = email.Trim();
+            Phone = phone.Trim();
+            Address = address;
+            MarkUpdated();
+            return ServiceResult.Success("Đã cập nhật thông tin công ty.");
+        }
 
         internal bool CanDraftLaborContract(Guid userId) =>
             CanManageHr(userId) || Holds(userId, HRPosition.CompensationBenefits);

@@ -383,7 +383,8 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     public async Task<ActionResult<ApiResult<OperationResult>>> AssignStaffDepartmentRole(
         Guid companyId, Guid staffId, [FromBody] StaffDepartmentRoleRequest request,
         CancellationToken cancellationToken) =>
-        await Execute(new AssignStaffDepartmentRoleCommand(companyId, staffId, request.DepartmentRole),
+        await Execute(new AssignStaffDepartmentRoleCommand(
+                companyId, staffId, request.Department, request.PositionCode),
             (success, message) => new OperationResult(staffId, success ? "success" : "failed", message),
             cancellationToken);
 
@@ -406,7 +407,7 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Returns recruitment permissions for the currently authenticated organization member.
     /// <para>VI: Trả về quyền tuyển dụng của thành viên tổ chức đang đăng nhập.</para>
     /// </summary>
-    public async Task<ActionResult<ApiResult<RecruitmentAccessDto>>> GetRecruitmentAccess(
+    public async Task<ActionResult<ApiResult<RecruitmentAccessResult>>> GetRecruitmentAccess(
         CancellationToken cancellationToken) =>
         await Execute(new GetRecruitmentAccessQuery(), result => result, cancellationToken);
 
@@ -464,11 +465,11 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Lists companies that can receive student nominations from this school.
     /// <para>VI: Liệt kê công ty có thể nhận đề cử học viên từ trường này.</para>
     /// </summary>
-    public async Task<ActionResult<ApiResult<PageResult<NominationCompanyDto>>>> ListNominationCompanies(
+    public async Task<ActionResult<ApiResult<PageResult<OrganizationResult>>>> ListNominationCompanies(
         Guid schoolId, [FromQuery] int page = 1, [FromQuery] int pageSize = 100,
         CancellationToken cancellationToken = default) =>
         await Execute(new ListNominationCompaniesQuery(schoolId, page, pageSize),
-            result => new PageResult<NominationCompanyDto>(
+            result => new PageResult<OrganizationResult>(
                 result.Items.ToArray(), result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
     [HttpGet("schools/{schoolId:guid}/teachers/{teacherId:guid}/student-nomination-candidates")]
@@ -479,10 +480,10 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Lists students the selected teacher is permitted to nominate to a company.
     /// <para>VI: Liệt kê học viên mà giáo viên được chọn có quyền đề cử đến công ty.</para>
     /// </summary>
-    public async Task<ActionResult<ApiResult<PageResult<TeacherNominationCandidateDto>>>> ListTeacherNominationCandidates(
+    public async Task<ActionResult<ApiResult<PageResult<StudentResult>>>> ListTeacherNominationCandidates(
         Guid schoolId, Guid teacherId, CancellationToken cancellationToken) =>
         await Execute(new ListTeacherNominationCandidatesQuery(schoolId, teacherId), result =>
-            new PageResult<TeacherNominationCandidateDto>(
+            new PageResult<StudentResult>(
                 result.Items.ToArray(), 1, result.Items.Count, result.Items.Count), cancellationToken);
 
     [HttpPost("schools/{schoolId:guid}/student-nominations")]
@@ -523,7 +524,7 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     /// </summary>
     public async Task<ActionResult<ApiResult<StudentNominationResult>>> ForwardStudentNomination(
         Guid schoolId, Guid nominationId,
-        [FromBody] TaskMind.ApplicationLayer.Models.Organizations.ForwardStudentNominationRequest request,
+        [FromBody] ForwardStudentNominationRequest request,
         CancellationToken cancellationToken)
     {
         var forwarded = await Mediator.Send(new ForwardStudentNominationCommand(
@@ -606,10 +607,10 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Lists collaboration proposals received by a company from other companies.
     /// <para>VI: Liệt kê đề xuất hợp tác công ty nhận được từ các công ty khác.</para>
     /// </summary>
-    public async Task<ActionResult<ApiResult<PageResult<CompanyCollaborationRequestDto>>>> ListCompanyCollaborationRequests(
+    public async Task<ActionResult<ApiResult<PageResult<CollaborationResult>>>> ListCompanyCollaborationRequests(
         Guid companyId, CancellationToken cancellationToken) =>
         await Execute(new ListCompanyCollaborationRequestsQuery(companyId),
-            result => new PageResult<CompanyCollaborationRequestDto>(
+            result => new PageResult<CollaborationResult>(
                 result.Items.ToArray(), 1, Math.Max(1, result.Items.Count), result.Items.Count), cancellationToken);
 
     [HttpPost("companies/{companyId:guid}/collaboration-requests")]
@@ -633,9 +634,7 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     public async Task<ActionResult<ApiResult<OperationResult>>> DecideCompanyCollaborationRequest(
         Guid companyId, Guid requestId, [FromBody] NominationDecisionRequest request,
         CancellationToken cancellationToken) =>
-        await Execute(new DecideCompanyCollaborationRequestCommand(companyId, requestId,
-                new TaskMind.ApplicationLayer.Features.Organizations.DecideCompanyCollaborationRequest(
-                    request.Decision, request.Note)),
+        await Execute(new DecideCompanyCollaborationRequestCommand(companyId, requestId, request),
             (success, message) => new OperationResult(requestId,
                 request.Decision, message), cancellationToken);
 

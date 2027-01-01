@@ -39,10 +39,10 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
         [FromBody] CreateConversationRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await Mediator.Send(new CreateChatGroupCommand(request.ParticipantIds), cancellationToken);
+        var result = await Mediator.Send(new CreateChatGroupCommand(request.Title, request.ParticipantIds), cancellationToken);
         var conversation = result.IsSuccess
-            ? new ConversationResult(result.Data, request.Title,
-                request.ParticipantIds.Select(id => new ConversationParticipantResult(id, id.ToString(), "Member")).ToArray(), null)
+            ? new ConversationResult(result.Data.Id, result.Data.Title,
+                result.Data.MemberAccountIds.Select(id => new ConversationParticipantResult(id, id.ToString(), "Member")).ToArray(), null)
             : null;
         return StatusCode(GetStatusCode(result.Status), new ApiResult<ConversationResult>(
             result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message, conversation));
@@ -77,8 +77,10 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
             new ListChatMessagesQuery(conversationId, null, pageSize),
             result => new PageResult<MessageResult>(
                 result.Items.Select(message => new MessageResult(message.Id, conversationId, message.SenderAccountId,
-                    message.Content ?? string.Empty, new DateTimeOffset(message.SentAtUtc), message.Status == "Withdrawn")).ToArray(),
-                page, pageSize, result.Items.Count),
+                    message.Content ?? string.Empty,
+                    new DateTimeOffset(DateTime.SpecifyKind(message.SentAtUtc, DateTimeKind.Utc)),
+                    message.Status == "Withdrawn")).ToArray(),
+                result.Page, result.PageSize, result.TotalCount),
             cancellationToken);
 
     /// <summary>
@@ -91,9 +93,13 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
         Guid conversationId, [FromBody] SendMessageRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await Mediator.Send(new SendChatMessageCommand(conversationId, request.Content), cancellationToken);
+        var result = await Mediator.Send(new SendChatMessageCommand(
+            conversationId, request.Content, request.AttachmentReferences), cancellationToken);
         var message = result.IsSuccess
-            ? new MessageResult(result.Data, conversationId, Guid.Empty, request.Content, DateTimeOffset.UtcNow, false)
+            ? new MessageResult(result.Data.Id, conversationId, result.Data.SenderAccountId,
+                result.Data.Content,
+                new DateTimeOffset(DateTime.SpecifyKind(result.Data.SentAtUtc, DateTimeKind.Utc)),
+                result.Data.Status == "Withdrawn")
             : null;
         return StatusCode(GetStatusCode(result.Status), new ApiResult<MessageResult>(
             result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message, message));
@@ -168,7 +174,8 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
         CancellationToken cancellationToken) =>
         await Execute(
             new AdminChatAccessCommand(conversationId, request.Reason, null, 50),
-            result => new OperationResult(conversationId, "success", "Đã ghi nhận yêu cầu truy cập hội thoại."),
+            (success, message) => new OperationResult(
+                conversationId, success ? "success" : "failed", message),
             cancellationToken);
 
     /// <summary>
@@ -182,7 +189,7 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
         Guid conversationId, [FromBody] ModerationDecisionRequest request,
         CancellationToken cancellationToken) =>
         await Execute(
-            new WithdrawAllChatMessagesCommand(conversationId),
+            new WithdrawAllChatMessagesCommand(conversationId, request.Reason),
             (success, message) => new OperationResult(conversationId, success ? "success" : "failed", message),
             cancellationToken);
 }

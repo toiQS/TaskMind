@@ -1,5 +1,6 @@
 ﻿using TaskMind.ApplicationLayers.Models.Dtos;
 using TaskMind.ApplicationLayers.Models.Requests;
+using TaskMind.DomainLayers.Enums;
 
 namespace TaskMind.ApplicationLayers.Models.Results;
 
@@ -22,5 +23,10 @@ public sealed record ReportResult(string Title, DateOnly From, DateOnly To, deci
 ///     A single data row in a report.
 /// <para>VI: Một dòng số liệu trong báo cáo.</para>
 /// </summary>
-public sealed record ReportRowResult(string Label, string Category, decimal Amount, DateOnly Date);
+public sealed record ReportRowResult(
+    string Label,
+    string Category,
+    decimal Amount,
+    DateOnly Date,
+    CompanyFinancialEntryType? Type = null);
 #endregion

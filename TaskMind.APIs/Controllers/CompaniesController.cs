@@ -97,7 +97,7 @@ public sealed class CompaniesController : ApiScaffoldControllerBase
     [HttpPost("companies/{companyId:guid}/financials")]
     [EndpointSummary("Create company financial entry / Tạo khoản mục tài chính công ty")]
     public async Task<ActionResult<ApiResult<ReportRowResult>>> CreateFinancialEntry(
-        Guid companyId, [FromBody] TaskMind.ApplicationLayer.Models.Companies.CreateCompanyFinancialEntryRequest request,
+        Guid companyId, [FromBody] CreateCompanyFinancialEntryRequest request,
         CancellationToken cancellationToken) =>
         await Execute(new CreateCompanyFinancialEntryCommand(companyId, request), result => result, cancellationToken);
 
@@ -143,7 +143,8 @@ public sealed class CompaniesController : ApiScaffoldControllerBase
     public async Task<ActionResult<ApiResult<ContractResult>>> UpdateContractStatus(
         Guid companyId, Guid contractId, [FromBody] NominationDecisionRequest request,
         CancellationToken cancellationToken) =>
-        await Execute(new DecideCompanyContractCommand(companyId, contractId, request.Decision), result => result, cancellationToken);
+        await Execute(new DecideCompanyContractCommand(
+            companyId, contractId, request.Decision, request.Note), result => result, cancellationToken);
 
     /// <summary>
     ///     Lists appointments and interviews scheduled by the company.

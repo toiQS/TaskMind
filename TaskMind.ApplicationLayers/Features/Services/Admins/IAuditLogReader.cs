@@ -1,6 +1,6 @@
 using TaskMind.ApplicationLayers.Models.Results;
 
-namespace TaskMind.ApplicationLayers.Commons;
+namespace TaskMind.ApplicationLayers.Features.Services.Admins;
 
 public sealed record AuditLogItemDto(Guid Id, Guid? ActorAccountId, string Action, string EntityType,
     string? EntityId, DateTime CreatedAtUtc);

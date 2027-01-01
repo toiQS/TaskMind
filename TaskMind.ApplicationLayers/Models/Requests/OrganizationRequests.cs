@@ -21,6 +21,8 @@ public sealed record AssignCompanyTrainingProgramRequest
 /// <para>VI: Yêu cầu hợp tác giữa công ty và trường học.</para>
 /// </summary>
 public sealed record CollaborationRequest(Guid SchoolId, string Purpose, string Message);
+
+public sealed record CreateCompanyCollaborationRequest(Guid TargetCompanyId, string Purpose, string Message);
 #endregion
 
 #region Company
@@ -78,6 +80,9 @@ public sealed record OrganizationPermissionRequest(bool CanManageRecruitment);
 /// <para>VI: Tạo hoặc cập nhật thông tin cơ bản của công ty/trường học.</para>
 /// </summary>
 public sealed record OrganizationRequest(string Name, string Email, string Phone, string Address, string Description);
+public sealed record OrganizationAddressDto(string Street, string City, string Country);
+public sealed record OrganizationUpdateDto(
+    string Name, string Description, string Email, string Phone, OrganizationAddressDto Address);
 #endregion
 
 #region Reject

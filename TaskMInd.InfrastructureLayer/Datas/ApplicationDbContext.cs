@@ -43,8 +43,11 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<UserBranchSkill> UserBranchSkills => Set<UserBranchSkill>();
     public DbSet<SkillCatalog> SkillCatalogs => Set<SkillCatalog>();
     public DbSet<Skill> Skills => Set<Skill>();
+    public DbSet<SkillLevelUpRequest> SkillLevelUpRequests => Set<SkillLevelUpRequest>();
+    public DbSet<SkillReflectionRequest> SkillReflectionRequests => Set<SkillReflectionRequest>();
     public DbSet<Skill.RelatedSkill> RelatedSkills => Set<Skill.RelatedSkill>();
     public DbSet<WorkExperience> WorkExperiences => Set<WorkExperience>();
+    public DbSet<PersonalExperience> PersonalExperiences => Set<PersonalExperience>();
     public DbSet<ProjectExperience> ProjectExperiences => Set<ProjectExperience>();
 
     // Đề thi
@@ -56,6 +59,9 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
 
     // Công ty
     public DbSet<Company> Companies => Set<Company>();
+    public DbSet<CompanyFinancialEntry> CompanyFinancialEntries => Set<CompanyFinancialEntry>();
+    public DbSet<CompanyServiceAgreement> CompanyServiceAgreements => Set<CompanyServiceAgreement>();
+    public DbSet<CompanyAppointment> CompanyAppointments => Set<CompanyAppointment>();
     public DbSet<CompanyMember> CompanyMembers => Set<CompanyMember>();
     public DbSet<CompanyDepartment> CompanyDepartments => Set<CompanyDepartment>();
     public DbSet<CompanyDepartmentMember> CompanyDepartmentMembers => Set<CompanyDepartmentMember>();
@@ -66,6 +72,8 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
 
     // Đào tạo nội bộ
     public DbSet<CompanyTrainingCourse> CompanyTrainingCourses => Set<CompanyTrainingCourse>();
+    public DbSet<CompanyTrainingProgram> CompanyTrainingPrograms => Set<CompanyTrainingProgram>();
+    public DbSet<CompanyTrainingProgramTask> CompanyTrainingProgramTasks => Set<CompanyTrainingProgramTask>();
     public DbSet<CompanyCourseLesson> CompanyCourseLessons => Set<CompanyCourseLesson>();
     public DbSet<CompanyCourseTest> CompanyCourseTests => Set<CompanyCourseTest>();
     public DbSet<CompanyEnrollment> CompanyEnrollments => Set<CompanyEnrollment>();
@@ -140,6 +148,8 @@ public class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<Chat> Chats => Set<Chat>();
     public DbSet<ChatMember> ChatMembers => Set<ChatMember>();
     public DbSet<Message> Messages => Set<Message>();
+    public DbSet<AdminChatAccessRequest> AdminChatAccessRequests => Set<AdminChatAccessRequest>();
+    public DbSet<AccountAccessAppeal> AccountAccessAppeals => Set<AccountAccessAppeal>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<PartnerChatRequest> PartnerChatRequests => Set<PartnerChatRequest>();
 

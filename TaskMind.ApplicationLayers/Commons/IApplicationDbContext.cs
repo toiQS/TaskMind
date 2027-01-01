@@ -20,8 +20,11 @@ public interface IApplicationDbContext
     DbSet<UserBranchSkill> UserBranchSkills { get; }
     DbSet<SkillCatalog> SkillCatalogs { get; }
     DbSet<Skill> Skills { get; }
+    DbSet<SkillLevelUpRequest> SkillLevelUpRequests { get; }
+    DbSet<SkillReflectionRequest> SkillReflectionRequests { get; }
     DbSet<Skill.RelatedSkill> RelatedSkills { get; }
     DbSet<WorkExperience> WorkExperiences { get; }
+    DbSet<PersonalExperience> PersonalExperiences { get; }
     DbSet<ProjectExperience> ProjectExperiences { get; }
 
 
@@ -35,6 +38,9 @@ public interface IApplicationDbContext
 
     // Công ty
     DbSet<Company> Companies { get; }
+    DbSet<CompanyFinancialEntry> CompanyFinancialEntries { get; }
+    DbSet<CompanyServiceAgreement> CompanyServiceAgreements { get; }
+    DbSet<CompanyAppointment> CompanyAppointments { get; }
     DbSet<CompanyMember> CompanyMembers { get; }
     DbSet<CompanyDepartment> CompanyDepartments { get; }
     DbSet<CompanyDepartmentMember> CompanyDepartmentMembers { get; }
@@ -46,6 +52,8 @@ public interface IApplicationDbContext
 
     // Đào tạo nội bộ
     DbSet<CompanyTrainingCourse> CompanyTrainingCourses { get; }
+    DbSet<CompanyTrainingProgram> CompanyTrainingPrograms { get; }
+    DbSet<CompanyTrainingProgramTask> CompanyTrainingProgramTasks { get; }
     DbSet<CompanyCourseLesson> CompanyCourseLessons { get; }
     DbSet<CompanyCourseTest> CompanyCourseTests { get; }
     DbSet<CompanyEnrollment> CompanyEnrollments { get; }
@@ -125,6 +133,8 @@ public interface IApplicationDbContext
     DbSet<Chat> Chats { get; }
     DbSet<ChatMember> ChatMembers { get; }
     DbSet<Message> Messages { get; }
+    DbSet<AdminChatAccessRequest> AdminChatAccessRequests { get; }
+    DbSet<AccountAccessAppeal> AccountAccessAppeals { get; }
     DbSet<PartnerChatRequest> PartnerChatRequests { get; }
 
     DbSet<Notification> Notifications { get; }

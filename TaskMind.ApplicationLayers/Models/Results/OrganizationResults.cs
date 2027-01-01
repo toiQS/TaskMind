@@ -55,6 +55,8 @@ public sealed record OrganizationMemberResult(
     Guid UserId, string DisplayName, string Email, string MemberType, string Status,
     string? DepartmentRole = null);
 
+public sealed record RecruitmentAccessResult(bool CanManageRecruitment);
+
 /// <summary>
 ///     Details of a company or school organization.
 /// <para>VI: Thông tin tổ chức công ty hoặc trường học.</para>

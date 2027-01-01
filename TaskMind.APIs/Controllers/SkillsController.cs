@@ -39,11 +39,11 @@ public sealed class SkillsController : ApiScaffoldControllerBase
     [HttpPost("skill-proposals")]
     [EndpointSummary("Propose a skill / Đề xuất kỹ năng")]
     public async Task<ActionResult<ApiResult<OperationResult>>> ProposeSkill(
-        [FromBody] TaskMind.ApplicationLayer.Models.Skills.SkillProposalRequest request,
+        [FromBody] SkillProposalRequest request,
         CancellationToken cancellationToken)
     {
         var result = await Mediator.Send(
-            new ProposeSkillCommand(new TaskMind.ApplicationLayer.Features.Skills.SkillProposalRequest(request.Name, request.Category)),
+            new ProposeSkillCommand(request.Name, request.Category),
             cancellationToken);
         return StatusCode(GetStatusCode(result.Status), new ApiResult<OperationResult>(
             result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
@@ -61,7 +61,7 @@ public sealed class SkillsController : ApiScaffoldControllerBase
         [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default) =>
         await Execute(
-            new ListSkillProposalsQuery(null, page, pageSize),
+            new ListSkillProposalsQuery("pending", page, pageSize),
             result => new PageResult<SkillResult>(
                 result.Items.Select(item => new SkillResult(item.Id, item.Name, item.Status, item.Category)).ToArray(),
                 result.Page, result.PageSize, result.TotalCount),
@@ -105,14 +105,19 @@ public sealed class SkillsController : ApiScaffoldControllerBase
     [HttpPost("admin/skills")]
     [EndpointSummary("Create approved skill / Tạo kỹ năng đã duyệt")]
     public async Task<ActionResult<ApiResult<SkillResult>>> CreateSkill(
-        [FromBody] TaskMind.ApplicationLayer.Models.Skills.SkillProposalRequest request,
+        [FromBody] SkillProposalRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await Mediator.Send(new CreateSkillByAdminCommand(
-            new TaskMind.ApplicationLayer.Features.Skills.SkillProposalRequest(request.Name, request.Category)), cancellationToken);
+        if (!Enum.TryParse<SkillCategory>(request.Category, true, out var category) ||
+            !Enum.IsDefined(category))
+            return BadRequest(new ApiResult<SkillResult>(
+                false, "failed", "Danh mục kỹ năng không hợp lệ.", null));
+
+        var result = await Mediator.Send(new CreateAdminSkillCommand(
+            request.Name, category), cancellationToken);
         return StatusCode(GetStatusCode(result.Status), new ApiResult<SkillResult>(
             result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
-            result.IsSuccess ? new SkillResult(result.Data, request.Name, "", request.Category) : null));
+            result.IsSuccess ? new SkillResult(result.Data, request.Name, "", category.ToString()) : null));
     }
 
     /// <summary>
@@ -126,7 +131,7 @@ public sealed class SkillsController : ApiScaffoldControllerBase
         CancellationToken cancellationToken) =>
         await Execute(
             new CreateSkillLevelUpRequestCommand(new SkillLevelUpRequestBody(
-                request.SkillId, "Assessment", null)),
+                request.SkillId, request.Description, request.AssessmentSubmissionId)),
             result => new OperationResult(result, "success", "Đã gửi yêu cầu xét cấp độ."),
             cancellationToken);
 
@@ -143,7 +148,7 @@ public sealed class SkillsController : ApiScaffoldControllerBase
             new ListMySkillLevelUpRequestsQuery(null, 1, 100),
             result => new PageResult<SkillLevelRequestResult>(
                 result.Items.Select(item => new SkillLevelRequestResult(
-                    item.Id, item.SkillId, item.SkillName, item.CurrentLevel, item.Status, item.RejectionReason)).ToArray(),
+                    item.Id, item.SkillId, item.SkillName, item.RequestedLevel, item.Status, item.DecisionNote)).ToArray(),
                 result.Page, result.PageSize, result.TotalCount),
             cancellationToken);
 
@@ -167,6 +172,7 @@ public sealed class SkillsController : ApiScaffoldControllerBase
     /// <para>VI: Phê duyệt yêu cầu nâng cấp đang chờ và cập nhật cấp độ đã xác minh của người
     ///     dùng.</para>
     /// </summary>
+    [Authorize(Roles = "Admin")]
     [HttpPost("skill-level-requests/{requestId:guid}/approve")]
     [EndpointSummary("Approve skill-level request / Phê duyệt yêu cầu cấp độ kỹ năng")]
     public async Task<ActionResult<ApiResult<OperationResult>>> ApproveSkillLevelRequest(
@@ -181,6 +187,7 @@ public sealed class SkillsController : ApiScaffoldControllerBase
     ///     Rejects a skill-level request and returns a decision note.
     /// <para>VI: Từ chối yêu cầu cấp độ kỹ năng và trả về ghi chú quyết định.</para>
     /// </summary>
+    [Authorize(Roles = "Admin")]
     [HttpPost("skill-level-requests/{requestId:guid}/reject")]
     [EndpointSummary("Reject skill-level request / Từ chối yêu cầu cấp độ kỹ năng")]
     public async Task<ActionResult<ApiResult<OperationResult>>> RejectSkillLevelRequest(
@@ -202,7 +209,7 @@ public sealed class SkillsController : ApiScaffoldControllerBase
         CancellationToken cancellationToken) =>
         await Execute(
             new CreateSkillReflectionRequestCommand(companyId, staffId,
-                new SkillReflectionRequestBody(request.SkillId, "ManagerReview", null, null, request.Evidence, null)),
+                new SkillReflectionRequestBody(request.SkillId, request.Evidence, request.Message)),
             result => new OperationResult(result, "success", "Đã tạo yêu cầu đánh giá kỹ năng."),
             cancellationToken);
 
@@ -219,8 +226,8 @@ public sealed class SkillsController : ApiScaffoldControllerBase
             new ListSkillReflectionRequestsQuery(companyId, null, 1, 100),
             result => new PageResult<SkillReflectionRequestResult>(
                 result.Items.Select(item => new SkillReflectionRequestResult(
-                    item.Id, item.StaffAccountId, item.StaffAccountId.ToString(), item.SkillId,
-                    item.SkillId.ToString(), item.Status, item.RejectionReason)).ToArray(),
+                    item.Id, item.StaffId, item.StaffName, item.SkillId,
+                    item.SkillName, item.Status, item.DecisionNote)).ToArray(),
                 result.Page, result.PageSize, result.TotalCount),
             cancellationToken);
 
@@ -232,10 +239,10 @@ public sealed class SkillsController : ApiScaffoldControllerBase
     [HttpPost("skill-reflection-requests/{requestId:guid}/assessments")]
     [EndpointSummary("Assign reflection assessment / Giao bài đánh giá kỹ năng")]
     public async Task<ActionResult<ApiResult<OperationResult>>> AssignReflectionAssessment(
-        Guid requestId, [FromBody] SkillAssessmentRequest request,
+        Guid requestId, [FromBody] SkillReflectionAssessmentRequest request,
         CancellationToken cancellationToken) =>
         await Execute(
-            new AssignReflectionTestPaperCommand(requestId, request.AssessmentSubmissionId ?? Guid.Empty),
+            new AssignReflectionTestPaperCommand(requestId, request.TestPaperId),
             (success, message) => new OperationResult(requestId, success ? "success" : "failed", message),
             cancellationToken);
 

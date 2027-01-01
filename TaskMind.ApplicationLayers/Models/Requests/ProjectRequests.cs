@@ -1,11 +1,14 @@
 ﻿using TaskMind.ApplicationLayers.Models.Dtos;
 using TaskMind.ApplicationLayers.Models.Results;
+using TaskMind.DomainLayers.Enums;
 
 namespace TaskMind.ApplicationLayers.Models.Requests;
 
 #region Project
 /// <summary>Identifies the course to associate with a project.</summary>
 public sealed record ProjectCourseLinkRequest(Guid CourseId);
+
+public sealed record CreateProjectRepositoryRequest(ProjectStorageProvider StorageProvider, string StorageRootRef);
 
 /// <summary>
 ///     Source environment configuration used by a project's contributors.

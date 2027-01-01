@@ -50,8 +50,8 @@ public sealed class AuthController : ApiScaffoldControllerBase
     [EndpointSummary("Log out / Đăng xuất")]
     public async Task<ActionResult<ApiResult<OperationResult>>> Logout(CancellationToken ct) =>
         TryGetAccountId(out var accountId)
-            ? Execute(new LogoutCommand(accountId), ToOperationResult, ct)
-            : UnknownAccount<OperationResult>();
+            ? await Execute(new LogoutCommand(accountId), ToOperationResult, ct)
+            : await UnknownAccount<OperationResult>();
 
     [HttpPost("auth/email-verification-requests")]
     [AllowAnonymous, EnableRateLimiting("auth")]
@@ -86,9 +86,9 @@ public sealed class AuthController : ApiScaffoldControllerBase
     [EndpointSummary("Get current account / Lấy tài khoản hiện tại")]
     public async Task<ActionResult<ApiResult<AccountResult>>> GetCurrentAccount(CancellationToken ct) =>
         TryGetAccountId(out var accountId)
-            ? Execute(new GetCurrentAccountQuery(accountId),
+            ? await Execute(new GetCurrentAccountQuery(accountId),
                 a => new AccountResult(a.AccountId, a.Email, a.FullName, [a.Role]), ct)
-            : UnknownAccount<AccountResult>();
+            : await UnknownAccount<AccountResult>();
 
     private bool TryGetAccountId(out Guid accountId) => Guid.TryParse(
         User.FindFirst("sub")?.Value ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out accountId);

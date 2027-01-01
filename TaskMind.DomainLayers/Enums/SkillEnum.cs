@@ -19,6 +19,9 @@
         Expert = 4
     }
 
+    public enum SkillLevelRequestStatus { Pending, Approved, Rejected }
+    public enum SkillReflectionStatus { Pending, Approved, Rejected }
+
     public static class SkillLevelExtensions
     {
         public static int GetRank(this SkillLevel level) => level switch

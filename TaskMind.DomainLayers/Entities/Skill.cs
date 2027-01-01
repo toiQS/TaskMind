@@ -13,6 +13,7 @@ namespace TaskMind.DomainLayers.Entities
 
         /// <summary>Tên công ty/cơ sở đào tạo đề xuất; rỗng nếu Admin tự tạo trực tiếp.</summary>
         public string SuggestedBy { get; private set; } = string.Empty;
+        public string? DecisionNote { get; private set; }
 
         /// <summary>Kỹ năng gốc nếu đây là một nhánh mở rộng; null nếu là kỹ năng gốc.</summary>
         public Guid? ParentSkillId { get; private set; }
@@ -66,11 +67,17 @@ namespace TaskMind.DomainLayers.Entities
             return ServiceResult.Success("Duyệt kỹ năng thành công.");
         }
 
-        internal ServiceResult Reject()
+        internal ServiceResult Reject(string? reason)
         {
             if (IsApproved) return ServiceResult.Failure("Không thể từ chối kỹ năng đã được duyệt.");
             if (Status != EntityStatus.Active) return ServiceResult.Failure("Kỹ năng không còn chờ duyệt.");
-            return UpdateStatus(EntityStatus.Deleted);
+            var result = UpdateStatus(EntityStatus.Deleted);
+            if (result.IsSuccess)
+            {
+                DecisionNote = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+                MarkUpdated();
+            }
+            return result;
         }
 
         internal static string Normalize(string name) => name.Trim().ToUpperInvariant();
@@ -155,7 +162,7 @@ namespace TaskMind.DomainLayers.Entities
         private readonly List<Skill> _skills = new();
         public IReadOnlyCollection<Skill> Skills => _skills.AsReadOnly();
 
-        internal ServiceResult<Skill> AddByAdmin(string name, SkillCategory category)
+        public ServiceResult<Skill> AddByAdmin(string name, SkillCategory category)
         {
             if (NameExists(name))
                 return ServiceResult<Skill>.Failure("Kỹ năng đã tồn tại trong danh mục.");
@@ -175,12 +182,12 @@ namespace TaskMind.DomainLayers.Entities
             return result;
         }
 
-        internal ServiceResult Approve(Guid skillId) =>
+        public ServiceResult Approve(Guid skillId) =>
             Find(skillId)?.Approve() ?? NotFound();
 
         // Giữ lại bản ghi (xóa mềm) để còn lịch sử đề xuất
-        internal ServiceResult Reject(Guid skillId) =>
-            Find(skillId)?.Reject() ?? NotFound();
+        public ServiceResult Reject(Guid skillId, string? reason = null) =>
+            Find(skillId)?.Reject(reason) ?? NotFound();
 
         internal ServiceResult Update(Guid skillId, string name, SkillCategory category)
         {

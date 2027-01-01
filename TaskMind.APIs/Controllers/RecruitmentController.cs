@@ -26,7 +26,7 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
         await Execute(
             new ListOpenJobPostingsQuery(page, pageSize, search, location),
             result => new PageResult<JobResult>(
-                result.Items.Select(ToJobResult).ToArray(),
+                result.Items.ToArray(),
                 result.Page,
                 result.PageSize,
                 result.TotalCount),
@@ -44,7 +44,7 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
         await Execute(
             new ListCompanyJobPostingsQuery(companyId, status, page, pageSize),
             result => new PageResult<JobResult>(
-                result.Items.Select(ToJobResult).ToArray(),
+                result.Items.ToArray(),
                 result.Page,
                 result.PageSize,
                 result.TotalCount),
@@ -60,14 +60,14 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
         Guid companyId, [FromBody] JobRequest request, CancellationToken cancellationToken)
     {
         var created = await Mediator.Send(
-            new CreateJobPostingCommand(companyId, ToJobPostingRequest(request)),
+            new CreateJobPostingCommand(companyId, request),
             cancellationToken);
         if (!created.IsSuccess)
             return StatusCode(GetStatusCode(created.Status),
                 new ApiResult<JobResult>(false, created.Status.ToString().ToLowerInvariant(), created.Message, null));
         return await Execute(
             new GetJobPostingQuery(created.Data),
-            ToJobResult,
+            result => result,
             cancellationToken);
     }
 
@@ -79,7 +79,7 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     [AllowAnonymous]
     [EndpointSummary("Get job posting / Lấy tin tuyển dụng")]
     public async Task<ActionResult<ApiResult<JobResult>>> GetJob(Guid jobId, CancellationToken cancellationToken) =>
-        await Execute(new GetJobPostingQuery(jobId), ToJobResult, cancellationToken);
+        await Execute(new GetJobPostingQuery(jobId), result => result, cancellationToken);
 
     /// <summary>
     ///     Updates the complete content of a job posting.
@@ -91,12 +91,12 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
         Guid jobId, [FromBody] JobRequest request, CancellationToken cancellationToken)
     {
         var updated = await Mediator.Send(
-            new UpdateJobPostingCommand(jobId, ToJobPostingRequest(request)),
+            new UpdateJobPostingCommand(jobId, request),
             cancellationToken);
         if (!updated.IsSuccess)
             return StatusCode(GetStatusCode(updated.Status),
                 new ApiResult<JobResult>(false, updated.Status.ToString().ToLowerInvariant(), updated.Message, null));
-        return await Execute(new GetJobPostingQuery(jobId), ToJobResult, cancellationToken);
+        return await Execute(new GetJobPostingQuery(jobId), result => result, cancellationToken);
     }
 
     /// <summary>
@@ -200,7 +200,7 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
         await Execute(
             new ListJobApplicationsQuery(jobId, status, page, pageSize),
             result => new PageResult<JobApplicationResult>(
-                result.Items.Select(ToJobApplicationResult).ToArray(),
+                result.Items.ToArray(),
                 result.Page,
                 result.PageSize,
                 result.TotalCount),
@@ -242,7 +242,7 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
         CancellationToken cancellationToken) =>
         await Execute(
             new TransitionJobApplicationCommand(applicationId, request.Status),
-            ToJobApplicationResult,
+            result => result,
             cancellationToken);
 
     /// <summary>
@@ -269,8 +269,7 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     public async Task<ActionResult<ApiResult<ReviewResult>>> CreateReview(
         [FromBody] ReviewRequest request, CancellationToken cancellationToken) =>
         await Execute(
-            new CreateReviewCommand(new TaskMind.ApplicationLayer.Features.Recruitment.CreateReviewRequest(
-                request.TargetType, request.SubjectId, request.Rating, request.Comment)),
+            new CreateReviewCommand(request),
             reviewId => new ReviewResult(
                 reviewId, User.Identity?.Name ?? string.Empty, request.Rating,
                 request.Comment, DateTimeOffset.UtcNow),
@@ -287,7 +286,7 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
         Guid userId, CancellationToken cancellationToken) =>
         await Execute(
             new ListReviewsQuery(ReviewTargetType.User, userId, 1, 100),
-            ToReviewPage,
+            result => result,
             cancellationToken);
 
     /// <summary>
@@ -301,7 +300,7 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
         Guid companyId, CancellationToken cancellationToken) =>
         await Execute(
             new ListReviewsQuery(ReviewTargetType.Company, companyId, 1, 100),
-            ToReviewPage,
+            result => result,
             cancellationToken);
 
     /// <summary>
@@ -315,7 +314,7 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
         Guid schoolId, CancellationToken cancellationToken) =>
         await Execute(
             new ListReviewsQuery(ReviewTargetType.School, schoolId, 1, 100),
-            ToReviewPage,
+            result => result,
             cancellationToken);
 
     /// <summary>
@@ -333,25 +332,4 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
             (succeeded, message) => new OperationResult(reviewId, succeeded ? "success" : "failed", message),
             cancellationToken);
 
-    private static JobPostingRequest ToJobPostingRequest(JobRequest request) =>
-        new(request.Title, Array.Empty<Guid>(), request.Description, request.Location,
-            request.EmploymentType, request.Position ?? string.Empty, request.WorkingTime ?? string.Empty,
-            request.SalaryMin, request.SalaryMax, request.Benefits ?? string.Empty,
-            request.Requirements ?? string.Empty);
-
-    private static JobResult ToJobResult(JobPostingDto posting) =>
-        new(posting.Id, posting.Title, posting.CompanyName, posting.Location,
-            posting.EmploymentType, posting.Status, posting.Position, posting.WorkingTime,
-            posting.SalaryMin, posting.SalaryMax, posting.Benefits, posting.Description,
-            posting.Requirements);
-
-    private static JobApplicationResult ToJobApplicationResult(JobApplicationItemDto application) =>
-        new(application.Id, application.JobPostingId, application.ApplicantName, application.Status,
-            new DateTimeOffset(application.AppliedAtUtc, TimeSpan.Zero));
-
-    private static PageResult<ReviewResult> ToReviewPage(ReviewPageDto page) =>
-        new(page.Items.Select(item => new ReviewResult(
-            item.Id, item.ReviewerName, item.Rating, item.Comment,
-            new DateTimeOffset(item.CreatedAtUtc, TimeSpan.Zero))).ToArray(),
-            page.Page, page.PageSize, page.TotalCount);
 }

@@ -55,7 +55,7 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("schools/{schoolId:guid}/departments")]
     [EndpointSummary("List school departments / Liệt kê khoa bộ môn")]
-    public async Task<ActionResult<ApiResult<PageResult<TaskMind.ApplicationLayer.Models.Education.SchoolDepartmentResult>>>> ListDepartments(
+    public async Task<ActionResult<ApiResult<PageResult<SchoolDepartmentResult>>>> ListDepartments(
         Guid schoolId, CancellationToken cancellationToken) =>
         await Execute(new ListSchoolDepartmentsQuery(schoolId), result => result, cancellationToken);
 
@@ -65,7 +65,7 @@ public sealed class EducationController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("schools/{schoolId:guid}/departments")]
     [EndpointSummary("Create school department / Tạo khoa bộ môn")]
-    public async Task<ActionResult<ApiResult<TaskMind.ApplicationLayer.Models.Education.SchoolDepartmentResult>>> CreateDepartment(
+    public async Task<ActionResult<ApiResult<SchoolDepartmentResult>>> CreateDepartment(
         Guid schoolId, [FromBody] AdminCategoryRequest request, CancellationToken cancellationToken) =>
         await Execute(new CreateSchoolDepartmentCommand(schoolId, request), result => result, cancellationToken);
 
@@ -135,7 +135,7 @@ public sealed class EducationController : ApiScaffoldControllerBase
     [HttpPost("schools/{schoolId:guid}/courses")]
     [EndpointSummary("Create school course / Tạo khóa học")]
     public async Task<ActionResult<ApiResult<CourseResult>>> CreateCourse(
-        Guid schoolId, [FromBody] TaskMind.ApplicationLayer.Models.Education.CourseRequest request,
+        Guid schoolId, [FromBody] CourseRequest request,
         CancellationToken cancellationToken)
     {
         var result = await Mediator.Send(new CreateCourseCommand(schoolId, request.Name, request.TeacherId ?? Guid.Empty), cancellationToken);
@@ -165,7 +165,7 @@ public sealed class EducationController : ApiScaffoldControllerBase
     [HttpPatch("courses/{courseId:guid}")]
     [EndpointSummary("Update course / Cập nhật khóa học")]
     public async Task<ActionResult<ApiResult<CourseResult>>> UpdateCourse(
-        Guid courseId, [FromBody] TaskMind.ApplicationLayer.Models.Education.CourseRequest request,
+        Guid courseId, [FromBody] CourseRequest request,
         CancellationToken cancellationToken)
     {
         var result = await Mediator.Send(new UpdateCourseCommand(courseId, request.Name), cancellationToken);
@@ -243,14 +243,10 @@ public sealed class EducationController : ApiScaffoldControllerBase
     [HttpPost("schools/{schoolId:guid}/course-offerings")]
     [EndpointSummary("Create course offering / Tạo đợt mở khóa học")]
     public async Task<ActionResult<ApiResult<CourseOfferingResult>>> CreateCourseOffering(
-        Guid schoolId, [FromBody] TaskMind.ApplicationLayer.Models.Education.CourseOfferingRequest request,
+        Guid schoolId, [FromBody] CourseOfferingRequest request,
         CancellationToken cancellationToken)
     {
-        var featureRequest = new TaskMind.ApplicationLayer.Features.Courses.CourseOfferingRequest(
-            request.CourseId, Guid.Empty, request.Term,
-            request.StartsAt.ToString("HH:mm"), request.EndsAt.ToString("HH:mm"),
-            string.Empty, request.Capacity);
-        var result = await Mediator.Send(new CreateCourseOfferingCommand(schoolId, featureRequest), cancellationToken);
+        var result = await Mediator.Send(new CreateCourseOfferingCommand(schoolId, request), cancellationToken);
         return StatusCode(GetStatusCode(result.Status), new ApiResult<CourseOfferingResult>(
             result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
             result.IsSuccess ? new CourseOfferingResult(result.Data, request.CourseId, string.Empty,
@@ -264,12 +260,10 @@ public sealed class EducationController : ApiScaffoldControllerBase
     [HttpPatch("schools/{schoolId:guid}/course-offerings/{offeringId:guid}")]
     [EndpointSummary("Update course offering / Cập nhật đợt mở khóa học")]
     public async Task<ActionResult<ApiResult<CourseOfferingResult>>> UpdateCourseOffering(
-        Guid schoolId, Guid offeringId, [FromBody] TaskMind.ApplicationLayer.Models.Education.CourseOfferingRequest request,
+        Guid schoolId, Guid offeringId, [FromBody] CourseOfferingRequest request,
         CancellationToken cancellationToken)
     {
-        var featureRequest = new UpdateCourseOfferingRequest(request.Term,
-            request.StartsAt.ToString("HH:mm"), request.EndsAt.ToString("HH:mm"), string.Empty, request.Capacity);
-        var result = await Mediator.Send(new UpdateCourseOfferingCommand(schoolId, offeringId, featureRequest), cancellationToken);
+        var result = await Mediator.Send(new UpdateCourseOfferingCommand(schoolId, offeringId, request), cancellationToken);
         return StatusCode(GetStatusCode(result.Status), new ApiResult<CourseOfferingResult>(
             result.IsSuccess, result.Status.ToString().ToLowerInvariant(), result.Message,
             result.IsSuccess ? new CourseOfferingResult(offeringId, request.CourseId, string.Empty,
@@ -384,11 +378,11 @@ public sealed class EducationController : ApiScaffoldControllerBase
     [HttpPost("schools/{schoolId:guid}/project-topics")]
     [EndpointSummary("Create school project topic / Tạo chủ đề dự án")]
     public async Task<ActionResult<ApiResult<ProjectTopicResult>>> CreateProjectTopic(
-        Guid schoolId, [FromBody] CreateSchoolProjectTopicRequest request,
+        Guid schoolId,         [FromBody] ProjectTopicRequest request,
         CancellationToken cancellationToken) =>
         await Execute(new CreateSchoolProjectTopicCommand(schoolId, request),
             id => new ProjectTopicResult(id, request.Title, request.Description,
-                request.DueDate, true), cancellationToken);
+                request.Deadline, request.IsOpen), cancellationToken);
 
     /// <summary>
     ///     Opens or closes a project topic so teams can submit or update proposals.
@@ -397,7 +391,7 @@ public sealed class EducationController : ApiScaffoldControllerBase
     [HttpPatch("project-topics/{topicId:guid}")]
     [EndpointSummary("Update project topic / Cập nhật chủ đề dự án")]
     public async Task<ActionResult<ApiResult<OperationResult>>> UpdateProjectTopic(
-        Guid topicId, [FromBody] SetSchoolProjectTopicOpenRequest request,
+        Guid topicId,         [FromBody] SetSchoolProjectTopicOpenRequest request,
         CancellationToken cancellationToken) =>
         await Execute(new SetSchoolProjectTopicOpenCommand(topicId, request.IsOpen),
             (success, message) => new OperationResult(topicId,

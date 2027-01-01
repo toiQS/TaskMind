@@ -5,7 +5,7 @@ using TaskMind.DomainLayers.Enums;
 namespace TaskMind.DomainLayers.Entities
 {
     #region chat enums
-    public enum ChatKind { Leadership, Department, Project, Partner, Recruitment, Direct }
+    public enum ChatKind { Leadership, Department, Project, Partner, Recruitment, Direct, Group }
 
     public enum PartnerChatRequestStatus { Pending, Accepted, Rejected, Cancelled }
     #endregion
@@ -59,6 +59,19 @@ namespace TaskMind.DomainLayers.Entities
             return ServiceResult<Chat>.Success(chat);
         }
 
+        public static ServiceResult<Chat> OpenGroup(IEnumerable<User> participants, string name)
+        {
+            var users = participants?.DistinctBy(user => user.Id).ToArray() ?? Array.Empty<User>();
+            if (users.Length < 2 || users.Any(user => user.Status != EntityStatus.Active))
+                return ServiceResult<Chat>.Failure("Nhóm cần ít nhất hai người dùng đang hoạt động.");
+            if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 100)
+                return ServiceResult<Chat>.Failure("Tên hội thoại bắt buộc và tối đa 100 ký tự.");
+
+            var chat = Create(ChatKind.Group, users[0].Id, name.Trim());
+            chat.SyncMembers(users.Select(user => user.Id));
+            return ServiceResult<Chat>.Success(chat);
+        }
+
         public static string DirectKeyOf(Guid a, Guid b) =>
             a.CompareTo(b) < 0 ? $"{a:N}:{b:N}" : $"{b:N}:{a:N}";
 
@@ -79,6 +92,32 @@ namespace TaskMind.DomainLayers.Entities
                 changed = true;
             }
             if (changed) MarkUpdated();
+        }
+
+        public ServiceResult AddMembers(Guid actorId, IEnumerable<Guid> accountIds)
+        {
+            if (!_members.Any(member => member.IsActive && member.AccountId == actorId))
+                return ServiceResult.Forbidden("Bạn không thuộc hội thoại này.");
+            if (IsClosed) return ServiceResult.Conflict("Hội thoại đã đóng.");
+            var ids = accountIds?.Where(id => id != Guid.Empty).Distinct().ToArray() ?? Array.Empty<Guid>();
+            if (ids.Length == 0) return ServiceResult.Failure("Chọn ít nhất một thành viên.");
+            SyncMembers(MemberIds.Concat(ids));
+            return ServiceResult.Success("Đã thêm thành viên vào hội thoại.");
+        }
+
+        public ServiceResult WithdrawAllMessages(string reason)
+        {
+            if (string.IsNullOrWhiteSpace(reason))
+                return ServiceResult.Failure("Phải nêu lý do kiểm duyệt.");
+            if (_messages.Count == 0)
+                return ServiceResult.Conflict("Hội thoại không có tin nhắn để thu hồi.");
+            foreach (var message in _messages)
+            {
+                var result = message.WithdrawFromModeration(reason);
+                if (!result.IsSuccess && !message.IsWithdrawn) return result;
+            }
+            MarkUpdated();
+            return ServiceResult.Success("Đã thu hồi toàn bộ tin nhắn.");
         }
 
         /// <summary>Khóa gửi tin, giữ nguyên thành viên và lịch sử.</summary>
@@ -125,11 +164,61 @@ namespace TaskMind.DomainLayers.Entities
         public Guid SenderId { get; private set; }
         public string Content { get; private set; } = string.Empty;
         public string? FileId { get; private set; }
+        public bool IsWithdrawn { get; private set; }
+        public string? ModerationNote { get; private set; }
 
         private Message() { }
 
         internal static Message Create(Guid chatId, Guid senderId, string content, string? fileId) =>
             new() { ChatId = chatId, SenderId = senderId, Content = content, FileId = fileId };
+
+        public ServiceResult Withdraw(Guid actorId)
+        {
+            if (SenderId != actorId) return ServiceResult.Forbidden("Chỉ người gửi mới được thu hồi tin nhắn.");
+            if (IsWithdrawn) return ServiceResult.Conflict("Tin nhắn đã được thu hồi.");
+            IsWithdrawn = true;
+            Content = string.Empty;
+            MarkUpdated();
+            return ServiceResult.Success("Đã thu hồi tin nhắn.");
+        }
+
+        internal ServiceResult WithdrawFromModeration(string reason)
+        {
+            if (IsWithdrawn) return ServiceResult.Success();
+            if (string.IsNullOrWhiteSpace(reason)) return ServiceResult.Failure("Phải nêu lý do kiểm duyệt.");
+            IsWithdrawn = true;
+            Content = string.Empty;
+            ModerationNote = reason.Trim();
+            MarkUpdated();
+            return ServiceResult.Success();
+        }
+    }
+
+    public class AdminChatAccessRequest : EntityBase
+    {
+        public Guid ChatId { get; private set; }
+        public Guid AdminUserId { get; private set; }
+        public string Reason { get; private set; } = string.Empty;
+        public int MessageLimit { get; private set; }
+
+        private AdminChatAccessRequest() { }
+
+        public static ServiceResult<AdminChatAccessRequest> Create(
+            Guid chatId, Guid adminUserId, string reason, int messageLimit)
+        {
+            if (chatId == Guid.Empty || adminUserId == Guid.Empty ||
+                string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 1000)
+                return ServiceResult<AdminChatAccessRequest>.Failure("Thông tin yêu cầu truy cập không hợp lệ.");
+            if (messageLimit is < 1 or > 100)
+                return ServiceResult<AdminChatAccessRequest>.Failure("Giới hạn tin nhắn phải từ 1 đến 100.");
+            return ServiceResult<AdminChatAccessRequest>.Success(new AdminChatAccessRequest
+            {
+                ChatId = chatId,
+                AdminUserId = adminUserId,
+                Reason = reason.Trim(),
+                MessageLimit = messageLimit
+            });
+        }
     }
     #endregion
 

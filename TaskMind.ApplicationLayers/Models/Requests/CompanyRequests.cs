@@ -1,5 +1,6 @@
 ﻿using TaskMind.ApplicationLayers.Models.Dtos;
 using TaskMind.ApplicationLayers.Models.Results;
+using TaskMind.DomainLayers.Enums;
 
 namespace TaskMind.ApplicationLayers.Models.Requests;
 
@@ -8,7 +9,17 @@ namespace TaskMind.ApplicationLayers.Models.Requests;
 ///     Fields used to create a contract or propose exchange terms.
 /// <para>VI: Tạo hợp đồng hoặc đề xuất điều khoản trao đổi.</para>
 /// </summary>
-public sealed record ContractRequest(string Title, string Terms, decimal? Amount, DateOnly? StartsOn, DateOnly? EndsOn);
+public sealed record ContractRequest(
+    Guid PartnerCompanyId, string Title, string Terms, decimal? Amount, DateOnly? StartsOn, DateOnly? EndsOn);
+#endregion
+
+#region Financial
+public sealed record CreateCompanyFinancialEntryRequest(
+    string Label,
+    string Category,
+    decimal Amount,
+    DateOnly Date,
+    CompanyFinancialEntryType Type);
 #endregion
 
 
