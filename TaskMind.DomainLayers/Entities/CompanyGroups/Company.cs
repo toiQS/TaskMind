@@ -283,11 +283,13 @@ public partial class Company : EntityBase
         {
             if (member.Type == CompanyType.Owner)
                 return ServiceResult.Conflict("Cần chuyển quyền sở hữu công ty trước.");
-            var joined = _projects.SelectMany(p => p.Members)
-                .Where(m => m.IsActive && m.CompanyMemberId == member.Id).ToList();
-            if (joined.Any(m => m.Role == ProjectRole.Owner))
+            var ownsOpenProject = _projects.Any(p => !IsClosed(p.Project) &&
+                p.Members.Any(m => m.IsActive && m.CompanyMemberId == member.Id && m.Role == ProjectRole.Owner));
+            if (ownsOpenProject)
                 return ServiceResult.Conflict("Cần chuyển quyền Owner trước.");
-            joined.ForEach(m => m.Leave());
+            foreach (var projectMember in _projects.SelectMany(p => p.Members)
+                         .Where(m => m.IsActive && m.CompanyMemberId == member.Id))
+                projectMember.Leave();
             LeaveAllDepartments(member.Id);
             var result = member.UpdateStatus(EntityStatus.Paused);
             MarkUpdated();

@@ -87,18 +87,64 @@ namespace TaskMind.DomainLayers.Entities.CompanyGroups;
         public static ServiceResult CloseCourse(Company company, CompanyTrainingCourse course, Guid userId) =>
             IfTrainer(company, course, userId, () =>
             {
-                var result = course.Close();
-                return result.IsSuccess
-                    ? EndProjects(company, course, userId, ProjectStatus.Completed)
-                    : result;
+                var canClose = course.CanClose();
+                if (!canClose.IsSuccess) return canClose;
+
+                var ended = EndProjects(company, course, userId, ProjectStatus.Completed);
+                return ended.IsSuccess ? course.Close() : ended;
             });
 
         private static ServiceResult EndProjects(Company company, CompanyTrainingCourse course, Guid trainerUserId,
             ProjectStatus status)
         {
-            foreach (var projectId in course.Enrollments.Select(e => e.CompanyProjectId).OfType<Guid>())
+            if (status is not (ProjectStatus.Completed or ProjectStatus.Cancelled))
+                return ServiceResult.Failure("Trạng thái kết thúc dự án không hợp lệ.");
+
+            var trainer = company.Members.FirstOrDefault(m =>
+                m.UserId == trainerUserId && m.Status == EntityStatus.Active);
+
+            var projects = new List<CompanyProject>();
+            foreach (var projectId in course.Enrollments.Select(e => e.CompanyProjectId)
+                         .OfType<Guid>().Distinct())
             {
-                var result = company.ChangeProjectStatus(trainerUserId, projectId, status);
+                var project = company.Projects.FirstOrDefault(p => p.Id == projectId &&
+                    p.Status == EntityStatus.Active);
+                if (project is null)
+                    return ServiceResult.NotFound("Không tìm thấy dự án của học viên.");
+
+                var current = project.Project.ProjectStatus;
+                if (current is ProjectStatus.Completed or ProjectStatus.Cancelled) continue;
+                if (trainer is null || !company.IsActiveMember(trainerUserId))
+                    return ServiceResult.Forbidden(Denied);
+                if (!project.Members.Any(m => m.IsActive && m.CompanyMemberId == trainer.Id &&
+                        m.Role is (ProjectRole.Owner or ProjectRole.ProjectManager)))
+                    return ServiceResult.Forbidden(Denied);
+
+                if (status == ProjectStatus.Completed)
+                {
+                    if (current is not (ProjectStatus.Pending or ProjectStatus.InProgress or ProjectStatus.Paused))
+                        return ServiceResult.Conflict("Trạng thái dự án không thể hoàn tất.");
+                    if (project.IsOutsourced && project.Project.Milestones.Any(m => !project.IsAccepted(m.Id)))
+                        return ServiceResult.Conflict("Chủ sản phẩm chưa nghiệm thu hết các mốc.");
+                }
+                else if (current is not (ProjectStatus.Pending or ProjectStatus.InProgress or ProjectStatus.Paused))
+                {
+                    return ServiceResult.Conflict("Trạng thái dự án không thể hủy.");
+                }
+
+                projects.Add(project);
+            }
+
+            foreach (var project in projects)
+            {
+                if (status == ProjectStatus.Completed &&
+                    project.Project.ProjectStatus is ProjectStatus.Pending or ProjectStatus.Paused)
+                {
+                    var resumed = company.ChangeProjectStatus(trainerUserId, project.Id, ProjectStatus.InProgress);
+                    if (!resumed.IsSuccess) return resumed;
+                }
+
+                var result = company.ChangeProjectStatus(trainerUserId, project.Id, status);
                 if (!result.IsSuccess) return result;
             }
             return ServiceResult.Success();
@@ -125,10 +171,11 @@ namespace TaskMind.DomainLayers.Entities.CompanyGroups;
         public static ServiceResult CancelCourse(Company company, CompanyTrainingCourse course, Guid userId) =>
             IfAdmin(company, course, userId, () =>
             {
-                var result = course.Cancel();
-                return result.IsSuccess
-                    ? EndProjects(company, course, course.TrainerUserId, ProjectStatus.Cancelled)
-                    : result;
+                var canCancel = course.CanCancel();
+                if (!canCancel.IsSuccess) return canCancel;
+
+                var ended = EndProjects(company, course, course.TrainerUserId, ProjectStatus.Cancelled);
+                return ended.IsSuccess ? course.Cancel() : ended;
             });
 
         public static ServiceResult AssignTrainer(Company company, CompanyTrainingCourse course, Guid userId,

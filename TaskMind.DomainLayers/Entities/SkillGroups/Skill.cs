@@ -109,9 +109,10 @@ namespace TaskMind.DomainLayers.Entities.SkillGroups;
             return UpdateStatus(EntityStatus.Active);
         }
 
-        internal void SetParent(Guid? parentSkillId)
+        internal void SetParent(Skill? parent)
         {
-            ParentSkillId = parentSkillId;
+            ParentSkill = parent;
+            ParentSkillId = parent?.Id;
             MarkUpdated();
         }
 

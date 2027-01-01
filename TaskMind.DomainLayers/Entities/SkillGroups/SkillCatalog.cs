@@ -78,9 +78,10 @@ namespace TaskMind.DomainLayers.Entities.SkillGroups;
         {
             var skill = Find(skillId);
             if (skill is null) return NotFound();
+            Skill? parent = null;
             if (parentSkillId is { } parentId)
             {
-                var parent = Find(parentId);
+                parent = Find(parentId);
                 if (parent is null) return NotFound();
                 if (!IsUsable(parent))
                     return ServiceResult.Failure("Kỹ năng cha phải được duyệt và còn hoạt động.");
@@ -92,7 +93,7 @@ namespace TaskMind.DomainLayers.Entities.SkillGroups;
                 }
             }
 
-            skill.SetParent(parentSkillId);
+            skill.SetParent(parent);
             MarkUpdated();
             return ServiceResult.Success();
         }

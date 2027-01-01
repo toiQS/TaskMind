@@ -6,7 +6,7 @@ using TaskMind.DomainLayers.Enums;
 namespace TaskMind.DomainLayers.Entities.SkillGroups
 {
     #region branch skill
-    /// <summary>Nhánh công nghệ người dùng đã dùng trong dự án hoàn thành. Cần chỉ mục duy nhất (UserId, SkillId).</summary>
+    /// <summary>Kỹ năng nhánh có bằng chứng từ dự án và/hoặc kết quả đào tạo.</summary>
     public class UserBranchSkill : EntityBase
     {
         public Guid UserId { get; private set; }
@@ -14,6 +14,7 @@ namespace TaskMind.DomainLayers.Entities.SkillGroups
         public Guid RootSkillId { get; private set; }
         /// <summary>Độ thuần thục: tổng trọng số yêu cầu đã làm.</summary>
         public int Proficiency { get; private set; }
+        public SkillLevel? CourseLevel { get; private set; }
         public bool IsMarkedForTest { get; private set; }
 
 
@@ -34,6 +35,8 @@ namespace TaskMind.DomainLayers.Entities.SkillGroups
                 >= 100 => SkillLevel.Basic,
                 _ => SkillLevel.Beginner
             };
+            if (CourseLevel is { } courseLevel && courseLevel.GetRank() > own.GetRank())
+                own = courseLevel;
             return own.GetRank() <= main.Level.GetRank() ? own : main.Level;
         }
 
@@ -43,6 +46,24 @@ namespace TaskMind.DomainLayers.Entities.SkillGroups
             IsMarkedForTest = marked;
             MarkUpdated();
             return ServiceResult.Success();
+        }
+
+        internal static UserBranchSkill FromCourse(Guid userId, Guid skillId, Guid rootSkillId,
+            SkillLevel level) =>
+            new()
+            {
+                UserId = userId,
+                SkillId = skillId,
+                RootSkillId = rootSkillId,
+                CourseLevel = level
+            };
+
+        internal void RecordCourseLevel(Guid rootSkillId, SkillLevel level)
+        {
+            RootSkillId = rootSkillId;
+            if (CourseLevel is null || level.GetRank() > CourseLevel.Value.GetRank())
+                CourseLevel = level;
+            MarkUpdated();
         }
 
         /// <summary>Tính lại từ toàn bộ dự án, nên gọi nhiều lần không bị cộng trùng.</summary>
@@ -65,10 +86,12 @@ namespace TaskMind.DomainLayers.Entities.SkillGroups
             foreach (var group in totals)
             {
                 if (!skills.TryGetValue(group.Key, out var skill) || skill.ParentSkillId is null) continue;
+                var rootSkillId = RootOf(skill, skills);
+                if (rootSkillId == Guid.Empty) continue;
                 var item = existing.FirstOrDefault(b => b.UserId == userId && b.SkillId == skill.Id);
                 if (item is null)
                     added.Add(item = new UserBranchSkill { UserId = userId, SkillId = skill.Id });
-                item.RootSkillId = RootOf(skill, skills);
+                item.RootSkillId = rootSkillId;
                 item.Proficiency = group.Sum();
                 item.MarkUpdated();
             }
@@ -77,8 +100,13 @@ namespace TaskMind.DomainLayers.Entities.SkillGroups
 
         internal static Guid RootOf(Skill skill, IReadOnlyDictionary<Guid, Skill> skills)
         {
-            while (skill.ParentSkillId is { } parentId && skills.TryGetValue(parentId, out var parent))
+            var visited = new HashSet<Guid> { skill.Id };
+            while (skill.ParentSkillId is { } parentId)
+            {
+                if (!skills.TryGetValue(parentId, out var parent) || !visited.Add(parent.Id))
+                    return Guid.Empty;
                 skill = parent;
+            }
             return skill.Id;
         }
     }

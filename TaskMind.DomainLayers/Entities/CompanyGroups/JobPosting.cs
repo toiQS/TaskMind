@@ -57,8 +57,13 @@ namespace TaskMind.DomainLayers.Entities;
             return check.IsSuccess ? Move(Progress == JobPostingStatus.Draft, JobPostingStatus.Open) : check;
         }
         internal ServiceResult Close() => Move(Progress == JobPostingStatus.Open, JobPostingStatus.Closed);
-        internal ServiceResult Cancel() => Move(
-            Progress is JobPostingStatus.Draft or JobPostingStatus.Open, JobPostingStatus.Cancelled);
+        internal ServiceResult Cancel()
+        {
+            var result = Move(Progress is JobPostingStatus.Draft or JobPostingStatus.Open,
+                JobPostingStatus.Cancelled);
+            if (result.IsSuccess) CancelOpenInterviews();
+            return result;
+        }
 
         #region thao tác của ứng viên
         public ServiceResult<JobApplication> Apply(User candidate, string? cvFileId, DateTime nowUtc)
@@ -97,8 +102,15 @@ namespace TaskMind.DomainLayers.Entities;
                 return result;
             });
 
-        public ServiceResult Withdraw(Guid candidateUserId, Guid applicationId) =>
-            AsCandidate(candidateUserId, applicationId, a => a.Withdraw());
+        public ServiceResult Withdraw(Guid candidateUserId, Guid applicationId)
+        {
+            var application = FindApplication(applicationId);
+            if (application is null || application.UserId != candidateUserId)
+                return ServiceResult.Forbidden("Bạn không có quyền với hồ sơ này.");
+            return Progress == JobPostingStatus.Cancelled
+                ? application.Withdraw()
+                : OnApplication(applicationId, a => a.Withdraw());
+        }
         #endregion
 
         #region thao tác của công ty (gọi qua Recruitment)
@@ -124,6 +136,12 @@ namespace TaskMind.DomainLayers.Entities;
 
         internal JobApplication? FindApplication(Guid applicationId) =>
             _applications.FirstOrDefault(a => a.Id == applicationId);
+
+        internal void CancelOpenInterviews()
+        {
+            foreach (var application in _applications)
+                application.CancelOpenInterviews();
+        }
 
         private ServiceResult OnApplication(Guid applicationId, Func<JobApplication, ServiceResult> action)
         {

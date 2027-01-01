@@ -206,7 +206,11 @@ namespace TaskMind.DomainLayers.Entities
             if (string.IsNullOrWhiteSpace(note)) return ServiceResult.Failure("Phải ghi kết luận.");
             report.Progress = upheld ? JobReportStatus.Upheld : JobReportStatus.Dismissed;
             report.AdminNote = note.Trim();
-            if (upheld && takeDown) Progress = JobPostingStatus.Cancelled;
+            if (upheld && takeDown)
+            {
+                Progress = JobPostingStatus.Cancelled;
+                CancelOpenInterviews();
+            }
             MarkUpdated();
             return ServiceResult.Success();
         }

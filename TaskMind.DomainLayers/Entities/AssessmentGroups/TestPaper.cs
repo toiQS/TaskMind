@@ -29,6 +29,8 @@ namespace TaskMind.DomainLayers.Entities.AssessmentGroups;
                 return ServiceResult<TestPaper>.Failure("Không tìm thấy kỹ năng.");
             if (!skill.IsApproved || skill.Status != EntityStatus.Active)
                 return ServiceResult<TestPaper>.Failure("Chỉ tạo được đề cho kỹ năng đã duyệt và còn hoạt động.");
+            if (skill.ParentSkillId is not null)
+                return ServiceResult<TestPaper>.Failure("Đề thi cấp độ phải gắn với kỹ năng chính.");
             if (authorId == Guid.Empty)
                 return ServiceResult<TestPaper>.Failure("Người soạn đề không hợp lệ.");
             if (!Enum.IsDefined(level))

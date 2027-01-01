@@ -10,6 +10,8 @@ namespace TaskMind.DomainLayers.Entities.AccountGroups;
     {
         private readonly List<UserSkill> _skills = new();
         public IReadOnlyCollection<UserSkill> Skills => _skills.AsReadOnly();
+        private readonly List<UserBranchSkill> _branchSkills = new();
+        public IReadOnlyCollection<UserBranchSkill> BranchSkills => _branchSkills.AsReadOnly();
 
         private User() { }
 
@@ -31,6 +33,8 @@ namespace TaskMind.DomainLayers.Entities.AccountGroups;
                 return ServiceResult.NotFound("Không tìm thấy kỹ năng.");
             if (!skill.IsApproved || skill.Status != EntityStatus.Active)
                 return ServiceResult.Failure("Chỉ ghi nhận được kỹ năng đã được duyệt và còn hoạt động.");
+            if (skill.ParentSkillId is not null)
+                return ServiceResult.Failure("Kỹ năng nhánh không thể được tự thêm như kỹ năng chính.");
             if (!Enum.IsDefined(level))
                 return ServiceResult.Failure("Cấp kỹ năng không hợp lệ.");
             if (_skills.Any(s => s.SkillId == skill.Id))
@@ -82,19 +86,38 @@ namespace TaskMind.DomainLayers.Entities.AccountGroups;
         }
 
         /// <summary>
-        /// Ghi nhận kết quả đạt môn ở trường: chưa có kỹ năng thì thêm mới,
-        /// cấp thấp hơn thì nâng lên cấp của môn, không bao giờ hạ cấp.
+        /// Ghi nhận kết quả môn học vào kỹ năng chính hoặc nhánh tương ứng.
         /// </summary>
-        internal ServiceResult ApplySubjectSkill(Guid skillId, SkillLevel level)
+        internal ServiceResult ApplySubjectSkill(Skill skill, SkillLevel level,
+            IReadOnlyDictionary<Guid, Skill> skills)
         {
             if (Status != EntityStatus.Active)
                 return ServiceResult.Forbidden("Tài khoản không hoạt động.");
+            if (skill is null || !skill.IsApproved || skill.Status != EntityStatus.Active)
+                return ServiceResult.Failure("Kỹ năng môn học không còn khả dụng.");
+            if (!Enum.IsDefined(level))
+                return ServiceResult.Failure("Cấp kỹ năng không hợp lệ.");
 
-            var userSkill = _skills.FirstOrDefault(s => s.SkillId == skillId);
-            if (userSkill is null)
-                _skills.Add(UserSkill.Create(Id, skillId, level));
+            if (skill.ParentSkillId is null)
+            {
+                var userSkill = _skills.FirstOrDefault(s => s.SkillId == skill.Id);
+                if (userSkill is null)
+                    _skills.Add(UserSkill.Create(Id, skill.Id, level));
+                else
+                    userSkill.RaiseTo(level);
+            }
             else
-                userSkill.RaiseTo(level);
+            {
+                var rootSkillId = UserBranchSkill.RootOf(skill, skills);
+                if (rootSkillId == Guid.Empty)
+                    return ServiceResult.Failure("Không thể xác định đầy đủ kỹ năng gốc của nhánh.");
+
+                var branchSkill = _branchSkills.FirstOrDefault(s => s.SkillId == skill.Id);
+                if (branchSkill is null)
+                    _branchSkills.Add(UserBranchSkill.FromCourse(Id, skill.Id, rootSkillId, level));
+                else
+                    branchSkill.RecordCourseLevel(rootSkillId, level);
+            }
 
             MarkUpdated();
             return ServiceResult.Success("Cập nhật kỹ năng theo môn học thành công.");

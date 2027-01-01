@@ -26,6 +26,8 @@ public sealed partial class SkillLevelUpRequestHandler
         var skill = await db.Skills.SingleOrDefaultAsync(item =>
             item.Id == command.Request.SkillId && item.IsApproved && item.Status == EntityStatus.Active, ct);
         if (skill is null) return ServiceResult<Guid>.NotFound("Không tìm thấy kỹ năng đã được duyệt.");
+        if (skill.ParentSkillId is not null)
+            return ServiceResult<Guid>.Failure("Yêu cầu cấp độ chỉ áp dụng cho kỹ năng chính.");
 
         var currentLevel = user.Skills.SingleOrDefault(item => item.SkillId == skill.Id)?.Level;
         if (await db.SkillLevelUpRequests.AnyAsync(item =>

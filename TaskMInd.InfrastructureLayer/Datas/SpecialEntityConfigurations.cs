@@ -83,8 +83,11 @@ public sealed class SpecialEntityConfigurations :
         b.Navigation(x => x.Security).IsRequired();
     }
 
-    public void Configure(EntityTypeBuilder<User> b) =>
+    public void Configure(EntityTypeBuilder<User> b)
+    {
         b.HasMany(x => x.Skills).WithOne().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        b.HasMany(x => x.BranchSkills).WithOne().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
 
     public void Configure(EntityTypeBuilder<UserSkill> b)
     {
@@ -94,8 +97,7 @@ public sealed class SpecialEntityConfigurations :
 
     public void Configure(EntityTypeBuilder<UserBranchSkill> b)
     {
-        b.Ref<User>(nameof(UserBranchSkill.UserId))
-            .Ref<Skill>(nameof(UserBranchSkill.SkillId))
+        b.Ref<Skill>(nameof(UserBranchSkill.SkillId))
             .Ref<Skill>(nameof(UserBranchSkill.RootSkillId));
         b.HasIndex(x => new { x.UserId, x.SkillId }).IsUnique();
     }

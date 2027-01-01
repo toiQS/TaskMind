@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations.Schema;
 using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Entities.AccountGroups;
+using TaskMind.DomainLayers.Entities.SkillGroups;
 using TaskMind.DomainLayers.Enums;
 using TaskMind.DomainLayers.ObjectValues;
 
@@ -194,7 +195,10 @@ namespace TaskMind.DomainLayers.Entities.SchoolGroups;
         /// Gọi sau Finish cho từng sinh viên: nếu đạt môn thì cập nhật kỹ năng vào tài khoản.
         /// Mỗi bảng điểm chỉ được áp dụng một lần.
         /// </summary>
-        public ServiceResult RecordResult(User trainee)
+        public ServiceResult RecordResult(User trainee) =>
+            RecordResult(trainee, SubjectSkillHierarchy());
+
+        public ServiceResult RecordResult(User trainee, IReadOnlyDictionary<Guid, Skill> skills)
         {
             if (!IsFinished) return ServiceResult.Conflict("Lớp chưa kết thúc.");
             var student = trainee is null ? null : FindStudent(trainee.Id);
@@ -205,8 +209,20 @@ namespace TaskMind.DomainLayers.Entities.SchoolGroups;
             if (!table.IsPassed) return ServiceResult.Failure("Sinh viên chưa đạt môn.");
             if (table.IsSkillApplied) return ServiceResult.Conflict("Kết quả đã được áp dụng.");
 
-            var result = trainee!.ApplySubjectSkill(Subject.SkillId, Subject.TargetLevel);
+            var result = trainee!.ApplySubjectSkill(Subject.Skill, Subject.TargetLevel, skills);
             if (result.IsSuccess) table.MarkSkillApplied();
             return result;
+        }
+
+        private IReadOnlyDictionary<Guid, Skill> SubjectSkillHierarchy()
+        {
+            var skills = new Dictionary<Guid, Skill>();
+            var current = Subject.Skill;
+            while (skills.TryAdd(current.Id, current) && current.ParentSkillId is { } parentId)
+            {
+                if (current.ParentSkill is not { } parent || parent.Id != parentId) break;
+                current = parent;
+            }
+            return skills;
         }
     }

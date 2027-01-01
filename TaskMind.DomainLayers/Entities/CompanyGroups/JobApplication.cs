@@ -81,7 +81,7 @@ namespace TaskMind.DomainLayers.Entities;
 
         internal void MarkHired() => Set(ApplicationStatus.Hired);
 
-        private void CancelOpenInterviews()
+        internal void CancelOpenInterviews()
         {
             foreach (var interview in _interviews.Where(i =>
                          i.Progress is InterviewStatus.Invited or InterviewStatus.Confirmed))

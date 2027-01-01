@@ -28,6 +28,8 @@ public sealed partial class SkillLevelUpRequestHandler
             if (user is null || user.Status != EntityStatus.Active ||
                 skill is null || skill.Status != EntityStatus.Active || !skill.IsApproved)
                 return ServiceResult.Conflict("Tài khoản hoặc kỹ năng không còn khả dụng.");
+            if (skill.ParentSkillId is not null)
+                return ServiceResult.Conflict("Yêu cầu cấp độ chỉ áp dụng cho kỹ năng chính.");
 
             if (request.AssessmentSubmissionId is { } submissionId)
             {

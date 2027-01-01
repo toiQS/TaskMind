@@ -51,6 +51,8 @@ namespace TaskMind.DomainLayers.Entities.CompanyGroups;
         {
             if (skill is null || !skill.IsApproved || skill.Status != EntityStatus.Active)
                 return ServiceResult<CompanyTrainingCourse>.Failure("Kỹ năng phải được duyệt và còn hoạt động.");
+            if (skill.ParentSkillId is not null)
+                return ServiceResult<CompanyTrainingCourse>.Failure("Khóa đào tạo phải gắn với kỹ năng chính.");
             if (!Enum.IsDefined(targetLevel))
                 return ServiceResult<CompanyTrainingCourse>.Failure("Cấp mục tiêu không hợp lệ.");
 
@@ -107,16 +109,29 @@ namespace TaskMind.DomainLayers.Entities.CompanyGroups;
 
         internal ServiceResult Cancel()
         {
-            if (IsFinished) return ServiceResult.Conflict("Khóa đã kết thúc.");
+            var check = CanCancel();
+            if (!check.IsSuccess) return check;
             Progress = CourseStatus.Cancelled;
             MarkUpdated();
             return ServiceResult.Success();
         }
 
-        internal ServiceResult Close()
+        internal ServiceResult CanCancel() =>
+            IsFinished ? ServiceResult.Conflict("Khóa đã kết thúc.") : ServiceResult.Success();
+
+        internal ServiceResult CanClose()
         {
             if (_enrollments.Any(e => e.HasPendingAttempt))
                 return ServiceResult.Conflict("Còn bài thi chưa có kết quả.");
+            return Progress == CourseStatus.Open
+                ? ServiceResult.Success()
+                : ServiceResult.Conflict("Trạng thái khóa không phù hợp.");
+        }
+
+        internal ServiceResult Close()
+        {
+            var check = CanClose();
+            if (!check.IsSuccess) return check;
             return Move(CourseStatus.Open, CourseStatus.Closed);
         }
 
