@@ -43,7 +43,7 @@ public sealed class CompanyOrganizationHandlers(IApplicationDbContext db, ICurre
     public async Task<ServiceResult<Guid>> Handle(InviteOrganizationMemberCommand command, CancellationToken ct)
     {
         if (session.GetUserId() is not { } userId) return ServiceResult<Guid>.Unauthorized();
-        var company = await LoadCompany(command.OrganizationId, ct);
+        var company = await LoadCompanyForMembershipChange(command.OrganizationId, ct);
         if (company is null) return ServiceResult<Guid>.NotFound("Không tìm thấy công ty.");
         if (!company.CanUserManageCompanyInformation(userId))
             return ServiceResult<Guid>.Forbidden("Bạn không có quyền thêm nhân viên vào công ty.");
@@ -72,5 +72,12 @@ public sealed class CompanyOrganizationHandlers(IApplicationDbContext db, ICurre
     private Task<Company?> LoadCompany(Guid id, CancellationToken ct) =>
         db.Companies.Include(item => item.Members)
             .Include(item => item.Departments).ThenInclude(department => department.Members)
+            .SingleOrDefaultAsync(item => item.Id == id, ct);
+
+    private Task<Company?> LoadCompanyForMembershipChange(Guid id, CancellationToken ct) =>
+        db.Companies.Include(item => item.Members)
+            .Include(item => item.Departments).ThenInclude(department => department.Members)
+            .Include(item => item.Projects).ThenInclude(project => project.Members)
+            .Include(item => item.Chats).ThenInclude(chat => chat.Members)
             .SingleOrDefaultAsync(item => item.Id == id, ct);
 }

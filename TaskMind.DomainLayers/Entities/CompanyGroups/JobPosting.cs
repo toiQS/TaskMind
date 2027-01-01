@@ -57,6 +57,11 @@ namespace TaskMind.DomainLayers.Entities;
             return check.IsSuccess ? Move(Progress == JobPostingStatus.Draft, JobPostingStatus.Open) : check;
         }
         internal ServiceResult Close() => Move(Progress == JobPostingStatus.Open, JobPostingStatus.Closed);
+        public ServiceResult CloseIfExpired(DateTime nowUtc) =>
+            nowUtc >= ClosesAtUtc
+                ? Close()
+                : ServiceResult.Failure("Tin tuyển dụng chưa đến hạn đóng.");
+
         internal ServiceResult Cancel()
         {
             var result = Move(Progress is JobPostingStatus.Draft or JobPostingStatus.Open,

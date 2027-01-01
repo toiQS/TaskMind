@@ -61,6 +61,23 @@ public partial class School : EntityBase
             return result;
         }
 
+        public ServiceResult UpdateInformation(Guid actorUserId, string name, string field,
+            string email, string phone, Address address)
+        {
+            if (!IsAdmin(actorUserId))
+                return ServiceResult.Forbidden(Denied);
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(email) || address is null)
+                return ServiceResult.Failure("Thiếu tên, email hoặc địa chỉ.");
+
+            SchoolName = name.Trim();
+            Field = field?.Trim() ?? string.Empty;
+            Email = email.Trim();
+            Phone = phone?.Trim() ?? string.Empty;
+            Address = address;
+            MarkUpdated();
+            return ServiceResult.Success();
+        }
+
         private bool IsOperational => IsVerified && Status == EntityStatus.Active;
 
         private SchoolMember? FindMember(Guid userId) =>
