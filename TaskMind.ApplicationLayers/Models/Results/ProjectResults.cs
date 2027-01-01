@@ -1,5 +1,6 @@
 ﻿using TaskMind.ApplicationLayers.Models.Dtos;
 using TaskMind.ApplicationLayers.Models.Requests;
+using TaskMind.DomainLayers.Entities.ProjectGroups;
 
 namespace TaskMind.ApplicationLayers.Models.Results;
 
@@ -74,7 +75,7 @@ public sealed record ProjectWorkspaceSnapshotResult(
     Guid WorkspaceId,
     Guid? RevisionId,
     string? RevisionMessage,
-    IReadOnlyList<TaskMind.DomainLayers.Entities.RevisionFile> Files);
+    IReadOnlyList<RevisionFile> Files);
 
 public sealed record RevisionPromotionResult(
     Guid Id,

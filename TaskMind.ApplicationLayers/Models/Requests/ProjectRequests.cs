@@ -1,5 +1,6 @@
 ﻿using TaskMind.ApplicationLayers.Models.Dtos;
 using TaskMind.ApplicationLayers.Models.Results;
+using TaskMind.DomainLayers.Entities.ProjectGroups;
 using TaskMind.DomainLayers.Enums;
 
 namespace TaskMind.ApplicationLayers.Models.Requests;
@@ -68,7 +69,7 @@ public sealed record ProjectRevisionRequest(
     Guid WorkspaceId,
     Guid? BaseRevisionId,
     string Message,
-    IReadOnlyCollection<TaskMind.DomainLayers.Entities.RevisionFile> Files);
+    IReadOnlyCollection<RevisionFile> Files);
 
 /// <summary>
 ///     Review decision and feedback for a submitted project revision.

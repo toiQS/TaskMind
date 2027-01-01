@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using TaskMind.DomainLayers.Commons;
 
-namespace TaskMind.DomainLayers.Entities
+namespace TaskMind.DomainLayers.Entities.AccountGroups
 {
     /// <summary>Thông tin bảo mật của tài khoản.</summary>
     [Owned]

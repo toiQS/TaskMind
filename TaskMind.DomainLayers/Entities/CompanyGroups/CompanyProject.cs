@@ -1,9 +1,11 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using TaskMind.DomainLayers.Commons;
+using TaskMind.DomainLayers.Entities.ContractGroups;
+using TaskMind.DomainLayers.Entities.ProjectGroups;
 using TaskMind.DomainLayers.Enums;
 using TaskMind.DomainLayers.ObjectValues;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.CompanyGroups;
 
     public class CompanyProject : EntityBase
     {

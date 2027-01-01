@@ -1,8 +1,9 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using TaskMind.DomainLayers.Commons;
+using TaskMind.DomainLayers.Entities.CompanyGroups;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.ProjectGroups;
 
     /// <summary>Kho của một dự án. Mọi thay đổi Dev/Test/Product đều đi qua đây.</summary>
     public class ProjectRepository : EntityBase

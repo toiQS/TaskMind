@@ -3,7 +3,7 @@ using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Enums;
 using TaskMind.DomainLayers.ObjectValues;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.CompanyGroups;
 
     /// <summary>Đánh dấu học viên đã học xong một bài hướng dẫn.</summary>
     public class CompanyLessonCompletion : EntityBase

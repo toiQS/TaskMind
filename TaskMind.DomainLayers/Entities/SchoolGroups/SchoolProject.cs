@@ -1,10 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations.Schema;
 using TaskMind.DomainLayers.Commons;
+using TaskMind.DomainLayers.Entities.ProjectGroups;
 using TaskMind.DomainLayers.Enums;
 using TaskMind.DomainLayers.ObjectValues;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.SchoolGroups;
 
     /// <summary>Dự án môn học, mỗi sinh viên một dự án riêng.</summary>
     public class SchoolProject : EntityBase

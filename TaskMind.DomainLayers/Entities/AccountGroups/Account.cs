@@ -1,7 +1,7 @@
 using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.AccountGroups;
 
     /// <summary>Tài khoản người dùng, gồm hồ sơ và thông tin bảo mật.</summary>
     public abstract class Account : EntityBase

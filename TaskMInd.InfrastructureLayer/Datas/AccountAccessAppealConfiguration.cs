@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using TaskMind.DomainLayers.Entities;
+using TaskMind.DomainLayers.Entities.AccountGroups;
 
 namespace TaskMInd.InfrastructureLayer.Datas;
 

@@ -1,8 +1,9 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using TaskMind.DomainLayers.Commons;
+using TaskMind.DomainLayers.Entities.ContractGroups;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.ChatGroups;
 
     /// <summary>
     /// Lời mời trao đổi: bên nào cũng được chủ động gửi, không cần có hợp đồng trước. Thành viên hội thoại gồm

@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.ProjectGroups;
 
     public class Project : EntityBase
     {

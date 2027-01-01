@@ -1,7 +1,8 @@
 using TaskMind.DomainLayers.Commons;
+using TaskMind.DomainLayers.Entities.AccountGroups;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.ContractGroups;
 
     /// <summary>Phía nền tảng: chỉ quản trị viên soạn và ký. Doanh nghiệp ký bằng SignAsCompanyB.</summary>
     public static class PlatformContracting

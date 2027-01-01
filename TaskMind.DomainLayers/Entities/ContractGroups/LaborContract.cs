@@ -1,7 +1,7 @@
 using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.ContractGroups;
 
     /// <summary>Hợp đồng lao động: công ty (A) và người dùng (B).</summary>
     public class LaborContract : Contract

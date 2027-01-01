@@ -1,7 +1,7 @@
 using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.AssessmentGroups;
 
     /// <summary>Câu hỏi trong đề thi.</summary>
     public class Question : EntityBase

@@ -1,7 +1,9 @@
 using TaskMind.DomainLayers.Commons;
+using TaskMind.DomainLayers.Entities.AccountGroups;
+using TaskMind.DomainLayers.Entities.SkillGroups;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.AssessmentGroups;
 
     /// <summary>Một lượt làm bài của người dùng.</summary>
     public class TestAttempt : EntityBase

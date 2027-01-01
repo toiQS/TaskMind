@@ -4,7 +4,7 @@ using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Enums;
 using TaskMind.DomainLayers.ObjectValues;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.SchoolGroups;
 
     /// <summary>Điểm một môn trong một lớp học phần.</summary>
     public class SubTable : EntityBase

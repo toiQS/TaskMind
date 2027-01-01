@@ -1,7 +1,10 @@
 ﻿using TaskMind.DomainLayers.Commons;
+using TaskMind.DomainLayers.Entities.AccountGroups;
+using TaskMind.DomainLayers.Entities.ChatGroups;
+using TaskMind.DomainLayers.Entities.SkillGroups;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities
+namespace TaskMind.DomainLayers.Entities.ProjectGroups
 {
     #region personal project
     /// <summary>Dự án cá nhân, không thuộc công ty hay nhà trường.</summary>

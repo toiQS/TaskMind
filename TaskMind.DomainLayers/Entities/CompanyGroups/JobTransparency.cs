@@ -1,4 +1,6 @@
 using TaskMind.DomainLayers.Commons;
+using TaskMind.DomainLayers.Entities.AccountGroups;
+using TaskMind.DomainLayers.Entities.SkillGroups;
 using TaskMind.DomainLayers.Enums;
 namespace TaskMind.DomainLayers.Entities
 {

@@ -1,7 +1,8 @@
 using TaskMind.DomainLayers.Commons;
+using TaskMind.DomainLayers.Entities.ProjectGroups;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.ContractGroups;
 
     /// <summary>Phần chung của hợp đồng. Bên A luôn là công ty lập hợp đồng.</summary>
     public abstract class Contract : EntityBase

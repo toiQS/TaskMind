@@ -1,7 +1,8 @@
 using TaskMind.DomainLayers.Commons;
+using TaskMind.DomainLayers.Entities.AssessmentGroups;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.SkillGroups;
 
 public sealed class SkillReflectionRequest : EntityBase
 {

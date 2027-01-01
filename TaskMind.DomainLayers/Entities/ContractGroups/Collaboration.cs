@@ -1,7 +1,8 @@
 ﻿using TaskMind.DomainLayers.Commons;
+using TaskMind.DomainLayers.Entities.CompanyGroups;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities
+namespace TaskMind.DomainLayers.Entities.ContractGroups
 {
     #region client access
     public class MilestoneAcceptance : EntityBase

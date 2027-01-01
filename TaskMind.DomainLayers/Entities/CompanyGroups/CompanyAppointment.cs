@@ -1,7 +1,7 @@
 using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.CompanyGroups;
 
 public sealed class CompanyAppointment : EntityBase
 {

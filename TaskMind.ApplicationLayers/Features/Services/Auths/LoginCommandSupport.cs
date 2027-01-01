@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 using TaskMind.ApplicationLayers.Commons;
 using TaskMind.ApplicationLayers.Models.Dtos;
 using TaskMind.DomainLayers.Commons;
-using TaskMind.DomainLayers.Entities;
+using TaskMind.DomainLayers.Entities.AccountGroups;
 using TaskMind.DomainLayers.Enums;
 
 namespace TaskMind.ApplicationLayers.Features.Auths;

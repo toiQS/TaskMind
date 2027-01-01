@@ -1,8 +1,10 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using TaskMind.DomainLayers.Commons;
+using TaskMind.DomainLayers.Entities.AccountGroups;
+using TaskMind.DomainLayers.Entities.SchoolGroups;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.ProjectGroups;
 
     /// <summary>Tin công khai dự án. Chỉ lộ mô tả, kỹ năng và tiến độ; không lộ mã nguồn, giá trị hay nhân sự.</summary>
     public class ProjectPublication : EntityBase

@@ -1,7 +1,7 @@
 using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.AssessmentGroups;
 
     /// <summary>Đáp án lựa chọn của câu trắc nghiệm.</summary>
     public class AnswerOption : EntityBase

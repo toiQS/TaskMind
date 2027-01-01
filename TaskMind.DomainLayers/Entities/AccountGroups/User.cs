@@ -1,7 +1,9 @@
 using TaskMind.DomainLayers.Commons;
+using TaskMind.DomainLayers.Entities.AssessmentGroups;
+using TaskMind.DomainLayers.Entities.SkillGroups;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.AccountGroups;
 
     /// <summary>Người dùng, là đối tượng duy nhất được ghi nhận kỹ năng.</summary>
     public class User : Account

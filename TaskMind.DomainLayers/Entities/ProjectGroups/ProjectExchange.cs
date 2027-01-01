@@ -1,7 +1,8 @@
 ﻿using TaskMind.DomainLayers.Commons;
+using TaskMind.DomainLayers.Entities.ContractGroups;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities
+namespace TaskMind.DomainLayers.Entities.ProjectGroups
 {
     #region project license
     /// <summary>Quyền sử dụng thương mại (thuê): không chuyển sở hữu, không cấp mã nguồn.</summary>

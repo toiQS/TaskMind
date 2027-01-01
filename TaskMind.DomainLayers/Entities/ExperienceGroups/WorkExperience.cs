@@ -1,7 +1,8 @@
 using TaskMind.DomainLayers.Commons;
+using TaskMind.DomainLayers.Entities.ContractGroups;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.ExperienceGroups;
 
     /// <summary>Kinh nghiệm làm việc, chỉ sinh từ hợp đồng lao động (người dùng không tự nhập).</summary>
     public class WorkExperience : EntityBase

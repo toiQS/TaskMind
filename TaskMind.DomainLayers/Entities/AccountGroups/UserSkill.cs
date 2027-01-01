@@ -1,7 +1,7 @@
 using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.AccountGroups;
 
     /// <summary>Kỹ năng của một người dùng kèm cấp độ.</summary>
     public class UserSkill : EntityBase

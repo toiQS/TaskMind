@@ -2,6 +2,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using System.Text.Json;
 using TaskMind.DomainLayers.Entities;
+using TaskMind.DomainLayers.Entities.AccountGroups;
+using TaskMind.DomainLayers.Entities.AssessmentGroups;
+using TaskMind.DomainLayers.Entities.CompanyGroups;
+using TaskMind.DomainLayers.Entities.ContractGroups;
+using TaskMind.DomainLayers.Entities.ExperienceGroups;
+using TaskMind.DomainLayers.Entities.SkillGroups;
 using TaskMind.DomainLayers.Enums;
 
 namespace TaskMInd.InfrastructureLayer.Datas;

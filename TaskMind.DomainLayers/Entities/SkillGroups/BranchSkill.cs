@@ -1,7 +1,9 @@
 using TaskMind.DomainLayers.Commons;
+using TaskMind.DomainLayers.Entities.AccountGroups;
+using TaskMind.DomainLayers.Entities.ProjectGroups;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities
+namespace TaskMind.DomainLayers.Entities.SkillGroups
 {
     #region branch skill
     /// <summary>Nhánh công nghệ người dùng đã dùng trong dự án hoàn thành. Cần chỉ mục duy nhất (UserId, SkillId).</summary>

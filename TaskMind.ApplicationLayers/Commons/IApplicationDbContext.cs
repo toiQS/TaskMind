@@ -4,6 +4,15 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage;
 using TaskMind.DomainLayers.Entities;
+using TaskMind.DomainLayers.Entities.AccountGroups;
+using TaskMind.DomainLayers.Entities.AssessmentGroups;
+using TaskMind.DomainLayers.Entities.ChatGroups;
+using TaskMind.DomainLayers.Entities.CompanyGroups;
+using TaskMind.DomainLayers.Entities.ContractGroups;
+using TaskMind.DomainLayers.Entities.ExperienceGroups;
+using TaskMind.DomainLayers.Entities.ProjectGroups;
+using TaskMind.DomainLayers.Entities.SchoolGroups;
+using TaskMind.DomainLayers.Entities.SkillGroups;
 
 namespace TaskMind.ApplicationLayers.Commons;
 

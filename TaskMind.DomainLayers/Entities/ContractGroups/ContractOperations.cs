@@ -1,7 +1,8 @@
 ﻿using TaskMind.DomainLayers.Commons;
+using TaskMind.DomainLayers.Entities.AccountGroups;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities
+namespace TaskMind.DomainLayers.Entities.ContractGroups
 {
     #region student nomination
     /// <summary>Cố vấn tiến cử sinh viên cho công ty đối tác.</summary>

@@ -1,7 +1,8 @@
 using TaskMind.DomainLayers.Commons;
+using TaskMind.DomainLayers.Entities.SkillGroups;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.AssessmentGroups;
 
     /// <summary>Đề thi của một kỹ năng ở một cấp độ.</summary>
     public class TestPaper : EntityBase

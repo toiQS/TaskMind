@@ -1,9 +1,10 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using TaskMind.DomainLayers.Commons;
+using TaskMind.DomainLayers.Entities.AssessmentGroups;
 using TaskMind.DomainLayers.Enums;
 using TaskMind.DomainLayers.ObjectValues;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.CompanyGroups;
 
     /// <summary>Bài test của khóa. Chỉ bài cuối khóa mới làm thay đổi cấp kỹ năng.</summary>
     public class CompanyCourseTest : EntityBase

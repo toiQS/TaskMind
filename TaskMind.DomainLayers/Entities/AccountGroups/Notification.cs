@@ -1,6 +1,6 @@
 using TaskMind.DomainLayers.Commons;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.AccountGroups;
 
 /// <summary>Thông báo trong hộp thư của một tài khoản.</summary>
 public class Notification : EntityBase

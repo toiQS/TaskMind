@@ -1,7 +1,7 @@
 using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.ContractGroups;
 
     /// <summary>Hợp đồng giữa nền tảng (A) và doanh nghiệp (B).</summary>
     public class PlatformContract : Contract

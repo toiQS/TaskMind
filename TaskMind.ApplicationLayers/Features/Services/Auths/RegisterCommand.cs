@@ -6,7 +6,7 @@ using Npgsql;
 using TaskMind.ApplicationLayers.Commons;
 using TaskMind.ApplicationLayers.Models.Dtos;
 using TaskMind.DomainLayers.Commons;
-using TaskMind.DomainLayers.Entities;
+using TaskMind.DomainLayers.Entities.AccountGroups;
 
 namespace TaskMind.ApplicationLayers.Features.Services.Auths;
 

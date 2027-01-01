@@ -4,7 +4,7 @@ using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Enums;
 using TaskMind.DomainLayers.ObjectValues;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.SchoolGroups;
 
     [PrimaryKey(nameof(SubjectId), nameof(RequiredSubjectId))]
     public sealed class SubjectPrerequisite

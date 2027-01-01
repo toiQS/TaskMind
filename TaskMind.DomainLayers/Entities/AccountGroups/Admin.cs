@@ -1,7 +1,11 @@
 using TaskMind.DomainLayers.Commons;
+using TaskMind.DomainLayers.Entities.AssessmentGroups;
+using TaskMind.DomainLayers.Entities.ChatGroups;
+using TaskMind.DomainLayers.Entities.ContractGroups;
+using TaskMind.DomainLayers.Entities.SkillGroups;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.AccountGroups;
 
     /// <summary>Tài khoản quản trị hệ thống.</summary>
     public class Admin : Account

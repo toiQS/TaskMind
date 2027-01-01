@@ -1,7 +1,8 @@
 using TaskMind.DomainLayers.Commons;
+using TaskMind.DomainLayers.Entities.CompanyGroups;
 using TaskMind.DomainLayers.Enums;
 
-namespace TaskMind.DomainLayers.Entities;
+namespace TaskMind.DomainLayers.Entities.ExperienceGroups;
 
     /// <summary>Kinh nghiệm dự án của một lượt tham gia.</summary>
     public class ProjectExperience : EntityBase
