@@ -168,6 +168,26 @@ namespace TaskMind.DomainLayers.Entities.CompanyGroups;
             string reason) =>
             IfAdmin(company, course, userId, () => course.Return(reason));
 
+        public static ServiceResult ApproveProgram(Company company, CompanyTrainingProgram program,
+            Guid userId, int sequenceNumber)
+        {
+            if (company is null || program is null || program.CompanyId != company.Id)
+                return ServiceResult.NotFound("Không tìm thấy chương trình đào tạo.");
+            return company.CanUserApproveTraining(userId)
+                ? program.Approve(userId, sequenceNumber)
+                : ServiceResult.Forbidden(Denied);
+        }
+
+        public static ServiceResult RejectProgram(Company company, CompanyTrainingProgram program,
+            Guid userId, string reason)
+        {
+            if (company is null || program is null || program.CompanyId != company.Id)
+                return ServiceResult.NotFound("Không tìm thấy chương trình đào tạo.");
+            return company.CanUserApproveTraining(userId)
+                ? program.Reject(userId, reason)
+                : ServiceResult.Forbidden(Denied);
+        }
+
         public static ServiceResult CancelCourse(Company company, CompanyTrainingCourse course, Guid userId) =>
             IfAdmin(company, course, userId, () =>
             {

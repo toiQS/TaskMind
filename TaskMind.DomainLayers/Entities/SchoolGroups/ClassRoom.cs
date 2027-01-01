@@ -49,13 +49,32 @@ namespace TaskMind.DomainLayers.Entities.SchoolGroups;
                 ProjectWeight = projectWeight
             };
 
-        private bool IsLecturer(Guid userId) => Lecturer.SchoolMember.UserId == userId;
+        private bool IsSchoolOperational =>
+            Subject?.SchoolDepartment?.School is { IsVerified: true, Status: EntityStatus.Active };
+
+        private bool IsLecturer(Guid userId) =>
+            IsSchoolOperational &&
+            Lecturer.Status == EntityStatus.Active &&
+            Lecturer.SchoolMember.Status == EntityStatus.Active &&
+            Lecturer.SchoolMember.SchoolId == Subject.SchoolDepartment.SchoolId &&
+            Lecturer.SchoolMember.UserId == userId;
 
         private ClassRoomMember? FindStudent(Guid userId) =>
-            _students.FirstOrDefault(s => s.ClassManagementMember.SchoolMember.UserId == userId);
+            IsSchoolOperational
+                ? _students.FirstOrDefault(s =>
+                    s.ClassManagementMember.Status == EntityStatus.Active &&
+                    s.ClassManagementMember.SchoolMember.Status == EntityStatus.Active &&
+                    s.ClassManagementMember.SchoolMember.SchoolId == Subject.SchoolDepartment.SchoolId &&
+                    s.ClassManagementMember.SchoolMember.UserId == userId)
+                : null;
 
         internal ServiceResult Enroll(ClassManagementMember student, bool needsProject)
         {
+            if (!IsSchoolOperational || student is null ||
+                student.Status != EntityStatus.Active ||
+                student.SchoolMember.Status != EntityStatus.Active ||
+                student.SchoolMember.SchoolId != Subject.SchoolDepartment.SchoolId)
+                return ServiceResult.Forbidden(Denied);
             if (IsFinished) return ServiceResult.Conflict("Lớp đã kết thúc.");
             if (_students.Any(s => s.ClassManagementMemberId == student.Id))
                 return ServiceResult.Conflict("Sinh viên đã ở trong lớp.");

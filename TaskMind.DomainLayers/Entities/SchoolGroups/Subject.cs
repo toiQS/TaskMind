@@ -29,11 +29,12 @@ namespace TaskMind.DomainLayers.Entities.SchoolGroups;
 
         private Subject() { }
 
-        internal static Subject Create(Guid departmentId, string name, string description,
+        internal static Subject Create(SchoolDepartment department, string name, string description,
             Skill skill, SkillLevel targetLevel) =>
             new()
             {
-                DepartmentId = departmentId,
+                SchoolDepartment = department,
+                DepartmentId = department.Id,
                 Name = name,
                 Description = description,
                 Skill = skill,

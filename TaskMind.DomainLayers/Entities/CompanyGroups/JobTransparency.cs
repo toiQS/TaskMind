@@ -209,7 +209,7 @@ namespace TaskMind.DomainLayers.Entities
             if (upheld && takeDown)
             {
                 Progress = JobPostingStatus.Cancelled;
-                CancelOpenInterviews();
+                CancelApplications();
             }
             MarkUpdated();
             return ServiceResult.Success();

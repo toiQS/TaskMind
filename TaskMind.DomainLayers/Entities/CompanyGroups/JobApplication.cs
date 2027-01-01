@@ -79,6 +79,15 @@ namespace TaskMind.DomainLayers.Entities;
             return Set(ApplicationStatus.Withdrawn);
         }
 
+        internal void CancelForPostingClosure()
+        {
+            if (Progress is not (ApplicationStatus.Submitted or ApplicationStatus.Interviewing
+                or ApplicationStatus.Offered))
+                return;
+            CancelOpenInterviews();
+            Set(ApplicationStatus.CancelledByPosting);
+        }
+
         internal void MarkHired() => Set(ApplicationStatus.Hired);
 
         internal void CancelOpenInterviews()

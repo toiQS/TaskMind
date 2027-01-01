@@ -61,7 +61,7 @@ namespace TaskMind.DomainLayers.Entities;
         {
             var result = Move(Progress is JobPostingStatus.Draft or JobPostingStatus.Open,
                 JobPostingStatus.Cancelled);
-            if (result.IsSuccess) CancelOpenInterviews();
+            if (result.IsSuccess) CancelApplications();
             return result;
         }
 
@@ -122,25 +122,17 @@ namespace TaskMind.DomainLayers.Entities;
         internal ServiceResult CancelInterview(Guid applicationId, Guid interviewId) =>
             OnApplication(applicationId, a => a.FindInterview(interviewId)?.Cancel() ?? InterviewNotFound());
 
-        internal ServiceResult RecordInterview(Guid applicationId, Guid interviewId, bool passed,
-            string? note, DateTime nowUtc) =>
-            OnApplication(applicationId,
-                a => a.FindInterview(interviewId)?.Complete(passed, note, nowUtc) ?? InterviewNotFound());
-
         internal ServiceResult Offer(Guid applicationId, DateTime startDateUtc, string schedule, DateTime nowUtc) =>
             OnApplication(applicationId, a => a.Offer(startDateUtc, schedule, nowUtc));
-
-        internal ServiceResult Reject(Guid applicationId, string reason) =>
-            OnApplication(applicationId, a => a.Reject(reason));
         #endregion
 
         internal JobApplication? FindApplication(Guid applicationId) =>
             _applications.FirstOrDefault(a => a.Id == applicationId);
 
-        internal void CancelOpenInterviews()
+        internal void CancelApplications()
         {
             foreach (var application in _applications)
-                application.CancelOpenInterviews();
+                application.CancelForPostingClosure();
         }
 
         private ServiceResult OnApplication(Guid applicationId, Func<JobApplication, ServiceResult> action)

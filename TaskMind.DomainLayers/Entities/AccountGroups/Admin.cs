@@ -1,6 +1,7 @@
 using TaskMind.DomainLayers.Commons;
 using TaskMind.DomainLayers.Entities.AssessmentGroups;
 using TaskMind.DomainLayers.Entities.ChatGroups;
+using TaskMind.DomainLayers.Entities.CompanyGroups;
 using TaskMind.DomainLayers.Entities.ContractGroups;
 using TaskMind.DomainLayers.Entities.SkillGroups;
 using TaskMind.DomainLayers.Enums;
@@ -32,6 +33,12 @@ namespace TaskMind.DomainLayers.Entities.AccountGroups;
         public ServiceResult UnblockUser(User user) => OnTarget(user, () => user.Unblock());
 
         public ServiceResult DeleteUser(User user) => OnTarget(user, () => user.Delete());
+
+        public ServiceResult UpgradeUserSkill(User user, Guid skillId) =>
+            OnTarget(user, () => user.UpgradeSkill(skillId));
+
+        public ServiceResult DecideSkillLevelUpRequest(SkillLevelUpRequest request, bool approve, string? reason) =>
+            OnTarget(request, () => request.Decide(approve, reason));
         #endregion
 
         #region quản lý hội thoại

@@ -30,7 +30,8 @@
         OfferDeclined,
         Failed,
         Withdrawn,
-        Hired           // hợp đồng lao động đã hiệu lực
+        Hired,          // hợp đồng lao động đã hiệu lực
+        CancelledByPosting
     }
 
     public enum InterviewStatus { Invited, Confirmed, Declined, Cancelled, Completed }

@@ -27,7 +27,7 @@ public sealed partial class CompanyTrainingProgramHandlers
         if (program is null)
             return ServiceResult<CompanyTrainingProgramResponse>.NotFound("Không tìm thấy chương trình đào tạo.");
 
-        var rejected = program.Reject(userId, command.Request.Reason);
+        var rejected = CompanyTraining.RejectProgram(company, program, userId, command.Request.Reason);
         if (!rejected.IsSuccess)
             return ServiceResult<CompanyTrainingProgramResponse>.Failure(rejected.Message);
         await db.SaveChangesAsync(ct);

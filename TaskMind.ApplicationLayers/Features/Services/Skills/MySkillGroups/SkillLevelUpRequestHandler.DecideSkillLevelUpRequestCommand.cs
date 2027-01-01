@@ -15,8 +15,14 @@ public sealed partial class SkillLevelUpRequestHandler
 {
     public async Task<ServiceResult> Handle(DecideSkillLevelUpRequestCommand command, CancellationToken ct)
     {
+        if (session.GetUserId() is not { } adminId)
+            return ServiceResult.Unauthorized();
         if (session.GetWorkspace()?.Kind != WorkspaceKind.Admin)
             return ServiceResult.Forbidden("Chỉ quản trị viên được xét yêu cầu cấp độ kỹ năng.");
+        var admin = await db.Admins.SingleOrDefaultAsync(item =>
+            item.Id == adminId && item.Status == EntityStatus.Active, ct);
+        if (admin is null)
+            return ServiceResult.Forbidden("Tài khoản quản trị không hoạt động.");
 
         var request = await db.SkillLevelUpRequests.SingleOrDefaultAsync(item => item.Id == command.RequestId, ct);
         if (request is null) return ServiceResult.NotFound("Không tìm thấy yêu cầu xét cấp độ.");
@@ -54,12 +60,12 @@ public sealed partial class SkillLevelUpRequestHandler
                 if (request.CurrentLevel != current ||
                     current.Next() != request.RequestedLevel)
                     return ServiceResult.Conflict("Cấp độ kỹ năng đã thay đổi kể từ khi gửi yêu cầu.");
-                var upgraded = user.UpgradeSkill(request.SkillId);
+                var upgraded = admin.UpgradeUserSkill(user, request.SkillId);
                 if (!upgraded.IsSuccess) return upgraded;
             }
         }
 
-        var decision = request.Decide(command.Approve, command.Reason);
+        var decision = admin.DecideSkillLevelUpRequest(request, command.Approve, command.Reason);
         if (!decision.IsSuccess) return decision;
         await db.SaveChangesAsync(ct);
         return decision;

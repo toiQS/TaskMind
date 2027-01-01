@@ -58,7 +58,7 @@ public sealed class CompanyTrainingProgram : EntityBase
         return ServiceResult<CompanyTrainingProgram>.Success(program);
     }
 
-    public ServiceResult Approve(Guid reviewerUserId, int sequenceNumber)
+    internal ServiceResult Approve(Guid reviewerUserId, int sequenceNumber)
     {
         if (Progress != CompanyTrainingProgramStatus.PendingApproval)
             return ServiceResult.Conflict("Chỉ duyệt được chương trình đang chờ.");
@@ -73,7 +73,7 @@ public sealed class CompanyTrainingProgram : EntityBase
         return ServiceResult.Success("Đã duyệt chương trình đào tạo.");
     }
 
-    public ServiceResult Reject(Guid reviewerUserId, string reason)
+    internal ServiceResult Reject(Guid reviewerUserId, string reason)
     {
         if (Progress != CompanyTrainingProgramStatus.PendingApproval)
             return ServiceResult.Conflict("Chỉ từ chối được chương trình đang chờ.");

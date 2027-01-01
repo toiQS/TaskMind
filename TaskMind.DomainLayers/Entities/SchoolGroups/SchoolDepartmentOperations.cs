@@ -17,7 +17,7 @@ public partial class School : EntityBase
             if (_departments.Any(d => string.Equals(d.Name, name.Trim(), StringComparison.OrdinalIgnoreCase)))
                 return ServiceResult<SchoolDepartment>.Conflict("Khoa đã tồn tại.");
 
-            var schoolDepartment = SchoolDepartment.Create(Id, name.Trim(), isInformationTechnology);
+            var schoolDepartment = SchoolDepartment.Create(this, name.Trim(), isInformationTechnology);
             _departments.Add(schoolDepartment);
             MarkUpdated();
             SyncChats();

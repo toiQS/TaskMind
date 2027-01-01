@@ -58,7 +58,7 @@ public sealed class SkillLevelUpRequest : EntityBase
         return ServiceResult.Success("Đã liên kết minh chứng đánh giá.");
     }
 
-    public ServiceResult Decide(bool approved, string? reason)
+    internal ServiceResult Decide(bool approved, string? reason)
     {
         if (Progress != SkillLevelRequestStatus.Pending)
             return ServiceResult.Conflict("Yêu cầu đã được xử lý.");

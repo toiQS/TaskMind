@@ -46,7 +46,7 @@ namespace TaskMind.DomainLayers.Entities.AccountGroups;
         }
 
         /// <summary>Nâng kỹ năng lên một bậc.</summary>
-        public ServiceResult UpgradeSkill(Guid skillId)
+        internal ServiceResult UpgradeSkill(Guid skillId)
         {
             if (Status != EntityStatus.Active)
                 return ServiceResult.Forbidden("Tài khoản không hoạt động.");

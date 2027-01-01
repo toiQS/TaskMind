@@ -57,7 +57,7 @@ namespace TaskMind.DomainLayers.Entities.ContractGroups;
             var to = !providerWins ? ExchangeStatus.Rejected
                 : Kind == ExchangeKind.Project ? ExchangeStatus.Delivered : ExchangeStatus.Confirmed;
             var result = Move(ExchangeStatus.Disputed, to);
-            if (result.IsSuccess) IsArbitrated = true;
+            if (result.IsSuccess) IsArbitrated = providerWins;
             return result;
         }
 

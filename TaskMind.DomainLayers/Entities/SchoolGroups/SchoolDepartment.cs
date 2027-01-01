@@ -28,8 +28,14 @@ namespace TaskMind.DomainLayers.Entities.SchoolGroups;
 
         private SchoolDepartment() { }
 
-        internal static SchoolDepartment Create(Guid schoolId, string name, bool isInformationTechnology) =>
-            new() { SchoolId = schoolId, Name = name, IsInformationTechnology = isInformationTechnology };
+        internal static SchoolDepartment Create(School school, string name, bool isInformationTechnology) =>
+            new()
+            {
+                School = school,
+                SchoolId = school.Id,
+                Name = name,
+                IsInformationTechnology = isInformationTechnology
+            };
 
         internal Subject? FindSubject(Guid id) => _subjects.FirstOrDefault(s => s.Id == id);
         internal ClassManagement? FindClass(Guid id) => _classManagements.FirstOrDefault(c => c.Id == id);
@@ -71,7 +77,7 @@ namespace TaskMind.DomainLayers.Entities.SchoolGroups;
             if (string.IsNullOrWhiteSpace(name)) return ServiceResult<Subject>.Failure("Tên môn không được để trống.");
             if (_subjects.Any(s => string.Equals(s.Name, name.Trim(), StringComparison.OrdinalIgnoreCase)))
                 return ServiceResult<Subject>.Conflict("Môn đã tồn tại.");
-            var subject = Subject.Create(Id, name.Trim(), description?.Trim() ?? string.Empty, skill, targetLevel);
+            var subject = Subject.Create(this, name.Trim(), description?.Trim() ?? string.Empty, skill, targetLevel);
             _subjects.Add(subject);
             MarkUpdated();
             return ServiceResult<Subject>.Success(subject);

@@ -99,11 +99,12 @@ public partial class Company : EntityBase
 
         /// <summary>Chuyển dự án sang công ty khác. Gọi qua ProjectExchange để kiểm tra hợp đồng.</summary>
         internal ServiceResult MoveProjectTo(Company target, Guid companyProjectId, Guid newOwnerUserId,
-            Guid? productOwnerCompanyId)
+            Guid? productOwnerCompanyId, IReadOnlyCollection<ProjectPublication> publications)
         {
             var project = FindProject(companyProjectId);
             var owner = target.FindMember(newOwnerUserId);
-            if (project is null) return ServiceResult.NotFound("Không tìm thấy dự án.");
+            if (project is null || publications is null)
+                return ServiceResult.NotFound("Không tìm thấy dự án hoặc dữ liệu tin công khai.");
             if (owner is null)
                 return ServiceResult.Failure("Owner mới phải là nhân sự chính thức của công ty nhận.");
             var eligibility = target.ValidateProjectOwner(owner);
@@ -111,6 +112,8 @@ public partial class Company : EntityBase
 
             var moved = project.TransferTo(target.Id, owner.Id, productOwnerCompanyId);
             if (!moved.IsSuccess) return moved;
+            foreach (var publication in publications.Where(p => p.ProjectId == project.ProjectId))
+                publication.TransferToCompany(target.Id, newOwnerUserId, productOwnerCompanyId);
             _projects.Remove(project);
             target._projects.Add(project);
             MarkUpdated();

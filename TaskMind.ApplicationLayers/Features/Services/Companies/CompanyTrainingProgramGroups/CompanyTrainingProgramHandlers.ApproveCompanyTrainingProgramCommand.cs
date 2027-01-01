@@ -32,7 +32,7 @@ public sealed partial class CompanyTrainingProgramHandlers
         var sequence = company.ReserveTrainingProgramSequence(userId);
         if (!sequence.IsSuccess)
             return ServiceResult<CompanyTrainingProgramResponse>.Forbidden(sequence.Message);
-        var approved = program.Approve(userId, sequence.Data);
+        var approved = CompanyTraining.ApproveProgram(company, program, userId, sequence.Data);
         if (!approved.IsSuccess)
             return ServiceResult<CompanyTrainingProgramResponse>.Failure(approved.Message);
 

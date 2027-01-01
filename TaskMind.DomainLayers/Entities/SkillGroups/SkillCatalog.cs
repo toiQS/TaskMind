@@ -29,11 +29,11 @@ namespace TaskMind.DomainLayers.Entities.SkillGroups;
             return result;
         }
 
-        public ServiceResult Approve(Guid skillId) =>
+        internal ServiceResult Approve(Guid skillId) =>
             Find(skillId)?.Approve() ?? NotFound();
 
         // Giữ lại bản ghi (xóa mềm) để còn lịch sử đề xuất
-        public ServiceResult Reject(Guid skillId, string? reason = null) =>
+        internal ServiceResult Reject(Guid skillId, string? reason = null) =>
             Find(skillId)?.Reject(reason) ?? NotFound();
 
         internal ServiceResult Update(Guid skillId, string name, SkillCategory category)

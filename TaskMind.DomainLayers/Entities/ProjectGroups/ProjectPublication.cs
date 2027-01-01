@@ -104,6 +104,16 @@ namespace TaskMind.DomainLayers.Entities.ProjectGroups;
             return result;
         }
 
+        internal void TransferToCompany(Guid companyId, Guid publisherUserId, Guid? productOwnerCompanyId)
+        {
+            CompanyId = companyId;
+            PublishedByUserId = publisherUserId;
+            ProductOwnerCompanyId = productOwnerCompanyId;
+            Visibility = ProjectVisibility.Private;
+            IsProductOwnerApproved = false;
+            MarkUpdated();
+        }
+
         private ServiceResult Apply(ProjectVisibility visibility, string summary,
             IReadOnlyCollection<Guid> skillIds, DateTime expiresAtUtc, DateTime nowUtc)
         {
