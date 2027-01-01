@@ -4,11 +4,11 @@ using TaskMind.ApplicationLayers.Commons;
 
 namespace TaskMInd.InfrastructureLayer.Datas;
 
-/// <summary>Tên claim dùng chung với dịch vụ tạo access token.</summary>
+/// <summary>Compatibility alias for the shared workspace claim names.</summary>
 public static class WorkspaceClaimTypes
 {
-    public const string Kind = "workspace";
-    public const string OrganizationId = "organization_id";
+    public const string Kind = TaskMind.ApplicationLayers.Commons.WorkspaceClaimTypes.Kind;
+    public const string OrganizationId = TaskMind.ApplicationLayers.Commons.WorkspaceClaimTypes.OrganizationId;
 }
 
 public class CurrentSessionProvider : ICurrentSessionProvider
