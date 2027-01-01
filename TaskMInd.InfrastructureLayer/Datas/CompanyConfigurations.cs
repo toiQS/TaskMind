@@ -56,7 +56,7 @@ public sealed class CompanyConfigurations :
     {
         b.HasOne(x => x.FromUser).WithMany().HasForeignKey(x => x.FromUserId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.ToUser).WithMany().HasForeignKey(x => x.ToUserId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne(x => x.ForcedByUser).WithMany()
+        b.HasOne(x => x.ForcedByAdmin).WithMany()
             .HasForeignKey(x => x.ForcedByUserId).OnDelete(DeleteBehavior.Restrict);
     }
 

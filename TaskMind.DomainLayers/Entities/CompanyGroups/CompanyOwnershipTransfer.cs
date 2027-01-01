@@ -20,7 +20,7 @@ namespace TaskMind.DomainLayers.Entities.CompanyGroups;
         public User ToUser { get; private set; } = null!;
         public Guid? ForcedByUserId { get; private set; }
         [ForeignKey(nameof(ForcedByUserId))]
-        public User? ForcedByUser { get; private set; }
+        public Admin? ForcedByAdmin { get; private set; }
         public string? Reason { get; private set; }
 
         private OwnershipTransfer() { }

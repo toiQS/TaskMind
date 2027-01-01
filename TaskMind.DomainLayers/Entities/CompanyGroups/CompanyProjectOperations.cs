@@ -17,10 +17,8 @@ public partial class Company : EntityBase
                 return ServiceResult<CompanyProject>.Forbidden(Denied);
             var owner = FindMember(ownerUserId);
             if (owner is null) return ServiceResult<CompanyProject>.NotFound("Owner phải là thành viên công ty.");
-            if (owner.Type != CompanyType.Owner && !IsInDepartment(owner.Id, DepartmentType.InformationTechnology))
-                return ServiceResult<CompanyProject>.Failure("Owner dự án phải thuộc phòng Kỹ thuật (CNTT - Dự án).");
-            if (owner.IsIntern || owner.Type == CompanyType.Seconded)
-                return ServiceResult<CompanyProject>.Failure("Thực tập sinh và nhân sự mượn không được làm Owner dự án.");
+            var eligibility = ValidateProjectOwner(owner);
+            if (!eligibility.IsSuccess) return ServiceResult<CompanyProject>.Failure(eligibility.Message);
             var created = CompanyProject.Create(Id, title, description, owner.Id);
             if (created.IsSuccess && created.Data is not null)
             {
@@ -106,8 +104,10 @@ public partial class Company : EntityBase
             var project = FindProject(companyProjectId);
             var owner = target.FindMember(newOwnerUserId);
             if (project is null) return ServiceResult.NotFound("Không tìm thấy dự án.");
-            if (owner is null || owner.IsIntern || owner.Type == CompanyType.Seconded)
+            if (owner is null)
                 return ServiceResult.Failure("Owner mới phải là nhân sự chính thức của công ty nhận.");
+            var eligibility = target.ValidateProjectOwner(owner);
+            if (!eligibility.IsSuccess) return eligibility;
 
             var moved = project.TransferTo(target.Id, owner.Id, productOwnerCompanyId);
             if (!moved.IsSuccess) return moved;
@@ -117,6 +117,15 @@ public partial class Company : EntityBase
             target.MarkUpdated();
             SyncChats();
             target.SyncChats();
+            return ServiceResult.Success();
+        }
+
+        private ServiceResult ValidateProjectOwner(CompanyMember owner)
+        {
+            if (owner.IsIntern || owner.Type == CompanyType.Seconded)
+                return ServiceResult.Failure("Thực tập sinh và nhân sự mượn không được làm Owner dự án.");
+            if (owner.Type != CompanyType.Owner && !IsInDepartment(owner.Id, DepartmentType.InformationTechnology))
+                return ServiceResult.Failure("Owner dự án phải thuộc phòng Kỹ thuật (CNTT - Dự án).");
             return ServiceResult.Success();
         }
         #endregion

@@ -12,7 +12,7 @@ namespace TaskMind.DomainLayers.Commons
         public DateTime UpdateAt { get; private set; } = DateTime.UtcNow;
         public EntityStatus Status { get; private set; }
 
-        /// <summary>Tăng mỗi lần lưu thay đổi; dùng để phát hiện người khác đã sửa trước.</summary>
+        /// <summary>Tăng sau mỗi thay đổi nghiệp vụ để phát hiện dữ liệu đã bị thay đổi từ nơi khác.</summary>
         public long Version { get; private set; } = 1;
 
         /// <summary>So phiên bản người dùng đã mở với phiên bản hiện tại.</summary>
@@ -45,11 +45,15 @@ namespace TaskMind.DomainLayers.Commons
                 return ServiceResult.Conflict("Không thể thay đổi trạng thái của dữ liệu đã xóa.");
 
             Status = status;
-            UpdateAt = DateTime.UtcNow;
+            MarkUpdated();
             return ServiceResult.Success("Cập nhật trạng thái thành công.");
         }
 
         /// <summary>Ghi nhận thời điểm thực thể vừa được thay đổi.</summary>
-        protected void MarkUpdated() => UpdateAt = DateTime.UtcNow;
+        protected void MarkUpdated()
+        {
+            Version++;
+            UpdateAt = DateTime.UtcNow;
+        }
     }
 }

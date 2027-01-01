@@ -12,9 +12,9 @@ namespace TaskMind.DomainLayers.Entities.CompanyGroups;
         public Guid ProjectId { get; private set; }
         public Guid CompanyId { get; private set; }
 
-        [ForeignKey(nameof(Company))]
+        [ForeignKey(nameof(CompanyId))]
         public Company Company { get; private set; } = null!;
-        [ForeignKey(nameof(Project))]
+        [ForeignKey(nameof(ProjectId))]
         public Project Project { get; private set; } = null!;
 
         private readonly List<CompanyProjectMember> _members = new();

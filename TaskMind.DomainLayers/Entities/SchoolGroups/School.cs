@@ -95,7 +95,8 @@ public partial class School : EntityBase
             if (IsAdmin(userId)) return department;
             var member = FindMember(userId);
             return member is not null && department.Members.Any(m => m.SchoolMemberId == member.Id &&
-                    m.Title is JobTitle.DepartmentManager or JobTitle.DeputyDepartmentManager)
+                    m.Status == EntityStatus.Active &&
+                    m.Title is (JobTitle.DepartmentManager or JobTitle.DeputyDepartmentManager))
                 ? department : null;
         }
 

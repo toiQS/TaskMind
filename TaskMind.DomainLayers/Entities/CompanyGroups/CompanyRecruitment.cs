@@ -85,19 +85,10 @@ namespace TaskMind.DomainLayers.Entities;
                     application.Progress != ApplicationStatus.OfferAccepted)
                     return ServiceResult.Conflict("Hồ sơ chưa ở trạng thái nhận việc.");
 
-                if (!company.IsWorkingMember(contract.UserId))
-                {
-                    var added = company.AddMember(actorUserId, contract.UserId,
-                        posting.EmploymentType == EmploymentType.Internship);
-                    if (!added.IsSuccess) return added;
-                }
-                // Đồng bộ tuyển dụng -> phòng ban (kéo theo hội thoại phòng ban)
-                if (posting.Department is { } department && posting.PositionCode is { } code)
-                {
-                    var assigned = company.AssignPosition(actorUserId, contract.UserId,
-                        DepartmentPositions.ToPosition(department, code));
-                    if (!assigned.IsSuccess) return assigned;
-                }
+                var hired = company.CompleteRecruitmentHire(actorUserId, contract.UserId,
+                    posting.EmploymentType == EmploymentType.Internship, posting.Department, posting.PositionCode);
+                if (!hired.IsSuccess) return hired;
+
                 application.MarkHired();
                 return ServiceResult.Success("Hoàn tất tuyển dụng.");
             });

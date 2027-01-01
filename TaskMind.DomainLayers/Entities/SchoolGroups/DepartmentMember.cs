@@ -22,4 +22,6 @@ namespace TaskMind.DomainLayers.Entities.SchoolGroups;
 
         internal static DepartmentMember Create(Guid departmentId, SchoolMember member, JobTitle title) =>
             new() { DepartmentId = departmentId, SchoolMember = member, SchoolMemberId = member.Id, Title = title };
+
+        internal void Revoke() => UpdateStatus(EntityStatus.Deleted);
     }

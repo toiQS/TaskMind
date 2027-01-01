@@ -34,7 +34,19 @@ namespace TaskMind.DomainLayers.Entities.SchoolGroups;
         internal Subject? FindSubject(Guid id) => _subjects.FirstOrDefault(s => s.Id == id);
         internal ClassManagement? FindClass(Guid id) => _classManagements.FirstOrDefault(c => c.Id == id);
         internal ClassRoom? FindClassRoom(Guid id) => _classRooms.FirstOrDefault(r => r.Id == id);
-        private DepartmentMember? FindStaff(Guid id) => _members.FirstOrDefault(m => m.Id == id);
+        internal DepartmentMember? FindStaff(Guid id) =>
+            _members.FirstOrDefault(m => m.Id == id && m.Status == EntityStatus.Active);
+
+        internal void RemoveMember(Guid schoolMemberId)
+        {
+            var staff = _members.Where(m => m.SchoolMemberId == schoolMemberId &&
+                m.Status == EntityStatus.Active).ToList();
+            if (staff.Count == 0) return;
+
+            foreach (var member in staff)
+                member.Revoke();
+            MarkUpdated();
+        }
 
         internal bool HasOpenWork(Guid departmentMemberId) =>
             _classRooms.Any(r => !r.IsFinished && r.LecturerId == departmentMemberId) ||

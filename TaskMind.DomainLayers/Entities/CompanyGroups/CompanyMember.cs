@@ -11,9 +11,9 @@ namespace TaskMind.DomainLayers.Entities.CompanyGroups;
         public Guid UserId { get; private set; }
         public Guid CompanyId { get; private set; }
         public CompanyType Type { get; private set; } = CompanyType.None;
-        [ForeignKey(nameof(User))]
+        [ForeignKey(nameof(UserId))]
         public User User { get; private set; } = null!;
-        [ForeignKey(nameof(Company))]
+        [ForeignKey(nameof(CompanyId))]
         public Company Company { get; private set; } = null!;
         public bool CanLeave { get; private set; } = false;
 
@@ -45,12 +45,18 @@ namespace TaskMind.DomainLayers.Entities.CompanyGroups;
             MarkUpdated();
         }
 
-        internal void Rejoin(bool isIntern)
+        internal ServiceResult Rejoin(bool isIntern)
         {
+            if (Status == EntityStatus.Deleted)
+                return ServiceResult.Conflict("Thành viên đã bị xóa khỏi công ty.");
+
+            var result = UpdateStatus(EntityStatus.Active);
+            if (!result.IsSuccess) return result;
+
             Type = CompanyType.Staff;
             IsIntern = isIntern;
             CanLeave = false;
-            UpdateStatus(EntityStatus.Active);
+            return ServiceResult.Success();
         }
 
         /// <summary>Được giữ lại từ thực tập sinh: dự án chung đầu tiên phải ở vị trí thấp nhất.</summary>

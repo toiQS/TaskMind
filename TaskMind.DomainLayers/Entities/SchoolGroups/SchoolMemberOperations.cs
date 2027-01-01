@@ -37,6 +37,9 @@ public partial class School : EntityBase
                 return ServiceResult.Conflict("Cần bàn giao lớp đang phụ trách trước.");
 
             var result = member.UpdateStatus(EntityStatus.Deleted);
+            if (!result.IsSuccess) return result;
+            foreach (var department in _departments)
+                department.RemoveMember(member.Id);
             MarkUpdated();
             SyncChats();
             return result;
@@ -48,7 +51,7 @@ public partial class School : EntityBase
         {
             var department = ManagedDepartment(actorUserId, departmentId);
             var cls = department?.FindClass(classId);
-            var staff = department?.Members.FirstOrDefault(m => m.Id == departmentMemberId);
+            var staff = department?.FindStaff(departmentMemberId);
             if (cls is null || staff is null) return ServiceResult.Forbidden(Denied);
             cls.ChangeAdviser(staff);
             return ServiceResult.Success();
@@ -58,7 +61,7 @@ public partial class School : EntityBase
         {
             var department = ManagedDepartment(actorUserId, departmentId);
             var room = department?.FindClassRoom(classRoomId);
-            var staff = department?.Members.FirstOrDefault(m => m.Id == departmentMemberId);
+            var staff = department?.FindStaff(departmentMemberId);
             if (room is null || room.IsFinished || staff is null) return ServiceResult.Forbidden(Denied);
             room.ChangeLecturer(staff);
             SyncChats();

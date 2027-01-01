@@ -149,12 +149,86 @@ public partial class Company : EntityBase
         public ServiceResult AddMember(Guid actorUserId, Guid userId, bool isIntern = false)
         {
             if (!CanManageHr(actorUserId)) return ServiceResult.Forbidden(Denied);
+            return AddMemberCore(userId, isIntern, out _);
+        }
+
+        internal ServiceResult CompleteRecruitmentHire(Guid actorUserId, Guid userId, bool isIntern,
+            DepartmentType? departmentType, int? positionCode)
+        {
+            if (!CanRecruit(actorUserId)) return ServiceResult.Forbidden(Denied);
+            if (userId == Guid.Empty) return ServiceResult.Failure("Người dùng không hợp lệ.");
+            if (departmentType.HasValue != positionCode.HasValue)
+                return ServiceResult.Failure("Phòng ban và vị trí tuyển dụng không khớp.");
+
+            var existing = _members.FirstOrDefault(m => m.UserId == userId);
+            if (existing?.Status == EntityStatus.Deleted)
+                return ServiceResult.Conflict("Không thể tuyển lại thành viên đã bị xóa khỏi công ty.");
+
+            var activeMember = existing is { Status: EntityStatus.Active } ? existing : null;
+            var memberType = activeMember?.Type ?? CompanyType.Staff;
+            var memberIsIntern = activeMember?.IsIntern ?? isIntern;
+            CompanyDepartment? department = null;
+            var code = 0;
+
+            if (departmentType is { } type && positionCode is { } requestedCode)
+            {
+                if (!Enum.IsDefined(type) || type == DepartmentType.None)
+                    return ServiceResult.Failure("Phòng ban tuyển dụng không hợp lệ.");
+
+                var position = DepartmentPositions.ToPosition(type, requestedCode);
+                if (DepartmentPositions.DepartmentOf(position) != type)
+                    return ServiceResult.Failure("Vị trí tuyển dụng không hợp lệ.");
+
+                department = _departments.FirstOrDefault(d => d.Type == type);
+                if (department is null)
+                    return ServiceResult.NotFound("Không tìm thấy phòng ban tuyển dụng.");
+
+                code = requestedCode;
+                if (memberType == CompanyType.Seconded ||
+                    (memberIsIntern && code >= DepartmentPositions.ManagementCode))
+                    return ServiceResult.Failure("Nhân sự mượn hoặc thực tập sinh không được giữ vị trí này.");
+                if ((type == DepartmentType.HumanResources || code >= DepartmentPositions.ManagementCode) &&
+                    !CanTouch(actorUserId, type, code))
+                    return ServiceResult.Forbidden(Denied);
+                if (memberType == CompanyType.Owner && !CanManageHr(actorUserId))
+                    return ServiceResult.Forbidden(Denied);
+                if (type != DepartmentType.InformationTechnology && activeMember is not null &&
+                    HasOpenProject(activeMember))
+                    return ServiceResult.Conflict("Cần rời các dự án trước khi chuyển khỏi phòng Kỹ thuật.");
+            }
+
+            CompanyMember? member = activeMember;
+            if (activeMember is null)
+            {
+                var added = AddMemberCore(userId, isIntern, out member);
+                if (!added.IsSuccess) return added;
+            }
+
+            if (department is not null)
+            {
+                if (member is null)
+                    throw new InvalidOperationException("Thành viên tuyển dụng không được khởi tạo.");
+                LeaveAllDepartments(member.Id);
+                department.Add(member.Id, code);
+                MarkUpdated();
+                SyncChats();
+            }
+
+            return ServiceResult.Success("Hoàn tất tuyển dụng.");
+        }
+
+        private ServiceResult AddMemberCore(Guid userId, bool isIntern, out CompanyMember? member)
+        {
+            member = null;
             if (userId == Guid.Empty) return ServiceResult.Failure("Người dùng không hợp lệ.");
             var existing = _members.FirstOrDefault(m => m.UserId == userId);
             if (existing is not null)
             {
                 if (existing.Status == EntityStatus.Active) return ServiceResult.Conflict("Người này đã là thành viên.");
-                existing.Rejoin(isIntern);
+                var rejoined = existing.Rejoin(isIntern);
+                if (!rejoined.IsSuccess) return rejoined;
+                member = existing;
+                MarkUpdated();
                 SyncChats();
                 return ServiceResult.Success();
             }
@@ -162,7 +236,9 @@ public partial class Company : EntityBase
             if (!created.IsSuccess || created.Data is null) return ServiceResult.Failure("Thông tin thành viên không hợp lệ.");
             if (isIntern) created.Data.MarkIntern();
             _members.Add(created.Data);
+            member = created.Data;
             MarkUpdated();
+            SyncChats();
             return ServiceResult.Success();
         }
 

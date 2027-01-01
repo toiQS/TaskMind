@@ -3,6 +3,9 @@ using TaskMind.DomainLayers.Enums;
 
 namespace TaskMind.DomainLayers.Entities.CompanyGroups;
 
+/// <summary>
+/// Thỏa thuận dịch vụ song phương đơn giản; không thay thế hợp đồng có quy trình ký và hồ sơ riêng.
+/// </summary>
 public sealed class CompanyServiceAgreement : EntityBase
 {
     public Guid ProposingCompanyId { get; private set; }
