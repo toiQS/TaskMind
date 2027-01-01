@@ -19,10 +19,10 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("assessments/available")]
     [EndpointSummary("List available assessments / Liệt kê bài đánh giá khả dụng")]
-    public Task<ActionResult<ApiResult<PageResult<AssessmentResult>>>> ListAvailable(
+    public async Task<ActionResult<ApiResult<PageResult<AssessmentResult>>>> ListAvailable(
         [FromQuery] string? category, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default) =>
-        Execute(new ListAvailableTestPapersQuery(page, pageSize, category),
+        await Execute(new ListAvailableTestPapersQuery(page, pageSize, category),
             result => new PageResult<AssessmentResult>(
                 result.Items.Select(item => new AssessmentResult(item.Id, item.Title, item.Category,
                     item.QuestionCount, item.DueAtUtc, item.Status, item.Description)).ToArray(),
@@ -34,10 +34,10 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("me/assessments")]
     [EndpointSummary("List managed assessments / Liệt kê bài đánh giá đang quản lý")]
-    public Task<ActionResult<ApiResult<PageResult<AssessmentResult>>>> ListManaged(
+    public async Task<ActionResult<ApiResult<PageResult<AssessmentResult>>>> ListManaged(
         [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default) =>
-        Execute(new ListManagedTestPapersQuery(page, pageSize),
+        await Execute(new ListManagedTestPapersQuery(page, pageSize),
             result => new PageResult<AssessmentResult>(
                 result.Items.Select(item => new AssessmentResult(item.Id, item.Title, item.Category,
                     item.QuestionCount, item.DueAtUtc, item.Status, item.Description)).ToArray(),
@@ -50,10 +50,10 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     [Authorize(Roles = "Admin")]
     [HttpGet("admin/assessments")]
     [EndpointSummary("List platform assessments / Liệt kê bài đánh giá toàn nền tảng")]
-    public Task<ActionResult<ApiResult<PageResult<AssessmentResult>>>> ListPlatformAssessments(
+    public async Task<ActionResult<ApiResult<PageResult<AssessmentResult>>>> ListPlatformAssessments(
         [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default) =>
-        Execute(new ListPlatformTestPapersQuery(status, page, pageSize),
+        await Execute(new ListPlatformTestPapersQuery(status, page, pageSize),
             result => new PageResult<AssessmentResult>(
                 result.Items.Select(item => new AssessmentResult(item.Id, item.Title, item.Category,
                     item.QuestionCount, item.DueAtUtc, item.Status, item.Description)).ToArray(),
@@ -66,9 +66,9 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     [Authorize(Roles = "Admin")]
     [HttpPost("admin/assessments")]
     [EndpointSummary("Create platform assessment / Tạo bài đánh giá toàn nền tảng")]
-    public Task<ActionResult<ApiResult<AssessmentResult>>> CreatePlatformAssessment(
+    public async Task<ActionResult<ApiResult<AssessmentResult>>> CreatePlatformAssessment(
         [FromBody] AssessmentRequest request, CancellationToken cancellationToken) =>
-        Execute(new CreateTestPaperCommand(TestOwnerType.Platform, Guid.Empty,
+        await Execute(new CreateTestPaperCommand(TestOwnerType.Platform, Guid.Empty,
                 request.Title, 60, request.Description, request.Category, request.DueAt),
             paper => new AssessmentResult(paper.Id, paper.Title, paper.Category,
                 paper.QuestionCount, paper.DueAtUtc, paper.Status, paper.Description), cancellationToken);
@@ -81,10 +81,10 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("companies/{companyId:guid}/assessments")]
     [EndpointSummary("List company assessments / Liệt kê bài đánh giá của công ty")]
-    public Task<ActionResult<ApiResult<PageResult<AssessmentResult>>>> ListCompanyAssessments(
+    public async Task<ActionResult<ApiResult<PageResult<AssessmentResult>>>> ListCompanyAssessments(
         Guid companyId,
         CancellationToken cancellationToken) =>
-        Execute(new ListTestPapersQuery(TestOwnerType.Company, companyId),
+        await Execute(new ListTestPapersQuery(TestOwnerType.Company, companyId),
             result => new PageResult<AssessmentResult>(
                 result.Items.Select(item => new AssessmentResult(item.Id, item.Title, item.Category,
                     item.QuestionCount, item.DueAtUtc, item.Status, item.Description)).ToArray(),
@@ -96,10 +96,10 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("schools/{schoolId:guid}/assessments")]
     [EndpointSummary("List school assessments / Liệt kê bài đánh giá của trường")]
-    public Task<ActionResult<ApiResult<PageResult<AssessmentResult>>>> ListSchoolAssessments(
+    public async Task<ActionResult<ApiResult<PageResult<AssessmentResult>>>> ListSchoolAssessments(
         Guid schoolId,
         CancellationToken cancellationToken) =>
-        Execute(new ListTestPapersQuery(TestOwnerType.School, schoolId),
+        await Execute(new ListTestPapersQuery(TestOwnerType.School, schoolId),
             result => new PageResult<AssessmentResult>(
                 result.Items.Select(item => new AssessmentResult(item.Id, item.Title, item.Category,
                     item.QuestionCount, item.DueAtUtc, item.Status, item.Description)).ToArray(),
@@ -111,10 +111,10 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("companies/{companyId:guid}/assessments")]
     [EndpointSummary("Create company assessment / Tạo bài đánh giá công ty")]
-    public Task<ActionResult<ApiResult<AssessmentResult>>> CreateCompanyAssessment(
+    public async Task<ActionResult<ApiResult<AssessmentResult>>> CreateCompanyAssessment(
         Guid companyId, [FromBody] AssessmentRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new CreateTestPaperCommand(TestOwnerType.Company, companyId, request.Title, 60,
+        await Execute(new CreateTestPaperCommand(TestOwnerType.Company, companyId, request.Title, 60,
                 request.Description, request.Category, request.DueAt),
             paper => new AssessmentResult(paper.Id, paper.Title, paper.Category,
                 paper.QuestionCount, paper.DueAtUtc, paper.Status, paper.Description), cancellationToken);
@@ -125,10 +125,10 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("schools/{schoolId:guid}/assessments")]
     [EndpointSummary("Create school assessment / Tạo bài đánh giá trường học")]
-    public Task<ActionResult<ApiResult<AssessmentResult>>> CreateSchoolAssessment(
+    public async Task<ActionResult<ApiResult<AssessmentResult>>> CreateSchoolAssessment(
         Guid schoolId, [FromBody] AssessmentRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new CreateTestPaperCommand(TestOwnerType.School, schoolId, request.Title, 60,
+        await Execute(new CreateTestPaperCommand(TestOwnerType.School, schoolId, request.Title, 60,
                 request.Description, request.Category, request.DueAt),
             paper => new AssessmentResult(paper.Id, paper.Title, paper.Category,
                 paper.QuestionCount, paper.DueAtUtc, paper.Status, paper.Description), cancellationToken);
@@ -139,10 +139,10 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("assessments/{assessmentId:guid}")]
     [EndpointSummary("Get assessment / Lấy bài đánh giá")]
-    public Task<ActionResult<ApiResult<AssessmentResult>>> GetAssessment(
+    public async Task<ActionResult<ApiResult<AssessmentResult>>> GetAssessment(
         Guid assessmentId,
         CancellationToken cancellationToken) =>
-        Execute(new GetTestPaperQuery(assessmentId),
+        await Execute(new GetTestPaperQuery(assessmentId),
             paper => new AssessmentResult(paper.Id, paper.Title, paper.Category,
                 paper.QuestionCount, paper.DueAtUtc, paper.Status, paper.Description), cancellationToken);
 
@@ -152,10 +152,10 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("assessments/{assessmentId:guid}")]
     [EndpointSummary("Update assessment / Cập nhật bài đánh giá")]
-    public Task<ActionResult<ApiResult<AssessmentResult>>> UpdateAssessment(
+    public async Task<ActionResult<ApiResult<AssessmentResult>>> UpdateAssessment(
         Guid assessmentId, [FromBody] AssessmentRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new UpdateTestPaperCommand(assessmentId, request.Title, 60,
+        await Execute(new UpdateTestPaperCommand(assessmentId, request.Title, 60,
                 request.Description, request.Category, request.DueAt),
             paper => new AssessmentResult(paper.Id, paper.Title, paper.Category,
                 paper.QuestionCount, paper.DueAtUtc, paper.Status, paper.Description), cancellationToken);
@@ -166,10 +166,10 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("assessments/{assessmentId:guid}/questions")]
     [EndpointSummary("Add assessment question / Thêm câu hỏi đánh giá")]
-    public Task<ActionResult<ApiResult<AssessmentQuestionResult>>> AddQuestion(
+    public async Task<ActionResult<ApiResult<AssessmentQuestionResult>>> AddQuestion(
         Guid assessmentId, [FromBody] AssessmentQuestionRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new AddTestQuestionCommand(assessmentId, request.Prompt, request.Options,
+        await Execute(new AddTestQuestionCommand(assessmentId, request.Prompt, request.Options,
             request.CorrectOptionIndex, request.Points),
             question => new AssessmentQuestionResult(question.Id, question.Prompt,
                 question.Options.ToArray(), 1), cancellationToken);
@@ -180,10 +180,10 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("assessments/{assessmentId:guid}/submissions")]
     [EndpointSummary("List assessment submissions / Liệt kê bài nộp đánh giá")]
-    public Task<ActionResult<ApiResult<PageResult<AssessmentSubmissionResult>>>> ListSubmissions(
+    public async Task<ActionResult<ApiResult<PageResult<AssessmentSubmissionResult>>>> ListSubmissions(
         Guid assessmentId, [FromQuery] string? status, [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default) =>
-        Execute(new ListTestPaperSubmissionsQuery(assessmentId, status, page, pageSize),
+        await Execute(new ListTestPaperSubmissionsQuery(assessmentId, status, page, pageSize),
             result => new PageResult<AssessmentSubmissionResult>(
                 result.Items.Select(item => new AssessmentSubmissionResult(item.Id, assessmentId,
                     item.Status, item.Score,
@@ -237,10 +237,10 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("me/assessment-submissions")]
     [EndpointSummary("List my assessment submissions / Liệt kê bài nộp của tôi")]
-    public Task<ActionResult<ApiResult<PageResult<AssessmentSubmissionResult>>>> ListMySubmissions(
+    public async Task<ActionResult<ApiResult<PageResult<AssessmentSubmissionResult>>>> ListMySubmissions(
         [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default) =>
-        Execute(new ListMySubmissionsQuery(null, page, pageSize),
+        await Execute(new ListMySubmissionsQuery(null, page, pageSize),
             result => new PageResult<AssessmentSubmissionResult>(
                 result.Items.Select(item => new AssessmentSubmissionResult(item.Id, item.TestPaperId,
                     item.Status, item.Score,
@@ -253,10 +253,10 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("assessment-submissions/{submissionId:guid}")]
     [EndpointSummary("Get assessment submission / Lấy bài nộp đánh giá")]
-    public Task<ActionResult<ApiResult<AssessmentSubmissionResult>>> GetSubmission(
+    public async Task<ActionResult<ApiResult<AssessmentSubmissionResult>>> GetSubmission(
         Guid submissionId,
         CancellationToken cancellationToken) =>
-        Execute(new GetSubmissionQuery(submissionId),
+        await Execute(new GetSubmissionQuery(submissionId),
             submission => new AssessmentSubmissionResult(submission.Id, submission.TestPaperId,
                 submission.IsGraded ? "Graded" : submission.SubmittedAtUtc.HasValue ? "Submitted" : "Draft",
                 submission.Score,
@@ -307,10 +307,10 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("me/certificates")]
     [EndpointSummary("List my certificates / Liệt kê chứng chỉ của tôi")]
-    public Task<ActionResult<ApiResult<PageResult<CertificateResult>>>> ListCertificates(
+    public async Task<ActionResult<ApiResult<PageResult<CertificateResult>>>> ListCertificates(
         [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default) =>
-        Execute(new ListMyCertificatesQuery(page, pageSize),
+        await Execute(new ListMyCertificatesQuery(page, pageSize),
             result => new PageResult<CertificateResult>(
                 result.Items.Select(item => new CertificateResult(item.Id, "Assessment certificate",
                     item.VerificationCode,
@@ -325,10 +325,10 @@ public sealed class AssessmentsController : ApiScaffoldControllerBase
     [HttpGet("certificates/{verificationCode}/verification")]
     [AllowAnonymous]
     [EndpointSummary("Verify certificate / Xác minh chứng chỉ")]
-    public Task<ActionResult<ApiResult<CertificateResult>>> VerifyCertificate(
+    public async Task<ActionResult<ApiResult<CertificateResult>>> VerifyCertificate(
         string verificationCode,
         CancellationToken cancellationToken) =>
-        Execute(new VerifyCertificateQuery(verificationCode),
+        await Execute(new VerifyCertificateQuery(verificationCode),
             result => new CertificateResult(Guid.Empty, result.TestPaperTitle ?? "Chứng chỉ", verificationCode,
                 result.IssuedAtUtc, result.IsValid ? "Valid" : "Invalid"), cancellationToken);
 }

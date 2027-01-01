@@ -18,10 +18,10 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("conversations")]
     [EndpointSummary("List my conversations / Liệt kê hội thoại của tôi")]
-    public Task<ActionResult<ApiResult<PageResult<ConversationResult>>>> ListConversations(
+    public async Task<ActionResult<ApiResult<PageResult<ConversationResult>>>> ListConversations(
         [FromQuery] int page = 1, [FromQuery] int pageSize = 30,
         CancellationToken cancellationToken = default) =>
-        Execute(
+        await Execute(
             new ListChatGroupsQuery(page, pageSize),
             result => new PageResult<ConversationResult>(
                 result.Items.Select(chat => new ConversationResult(chat.Id, "Hội thoại", chat.MemberAccountIds
@@ -55,10 +55,10 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("conversations/{conversationId:guid}")]
     [EndpointSummary("Get conversation / Lấy hội thoại")]
-    public Task<ActionResult<ApiResult<ConversationResult>>> GetConversation(
+    public async Task<ActionResult<ApiResult<ConversationResult>>> GetConversation(
         Guid conversationId,
         CancellationToken cancellationToken) =>
-        Execute(
+        await Execute(
             new GetChatGroupQuery(conversationId),
             chat => new ConversationResult(chat.Id, "Hội thoại", chat.MemberAccountIds
                 .Select(id => new ConversationParticipantResult(id, id.ToString(), "Member")).ToArray(), null),
@@ -70,10 +70,10 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("conversations/{conversationId:guid}/messages")]
     [EndpointSummary("List conversation messages / Liệt kê tin nhắn hội thoại")]
-    public Task<ActionResult<ApiResult<PageResult<MessageResult>>>> ListMessages(
+    public async Task<ActionResult<ApiResult<PageResult<MessageResult>>>> ListMessages(
         Guid conversationId, [FromQuery] int page = 1, [FromQuery] int pageSize = 50,
         CancellationToken cancellationToken = default) =>
-        Execute(
+        await Execute(
             new ListChatMessagesQuery(conversationId, null, pageSize),
             result => new PageResult<MessageResult>(
                 result.Items.Select(message => new MessageResult(message.Id, conversationId, message.SenderAccountId,
@@ -123,10 +123,10 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("conversations/{conversationId:guid}/messages/{messageId:guid}/withdrawal")]
     [EndpointSummary("Withdraw conversation message / Thu hồi tin nhắn hội thoại")]
-    public Task<ActionResult<ApiResult<OperationResult>>> WithdrawMessage(
+    public async Task<ActionResult<ApiResult<OperationResult>>> WithdrawMessage(
         Guid conversationId, Guid messageId,
         CancellationToken cancellationToken) =>
-        Execute(
+        await Execute(
             new WithdrawChatMessageCommand(conversationId, messageId),
             (success, message) => new OperationResult(messageId, success ? "success" : "failed", message),
             cancellationToken);
@@ -138,11 +138,11 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
     [Authorize(Roles = "Admin")]
     [HttpGet("admin/conversation-audit-logs")]
     [EndpointSummary("List conversation audit logs / Liệt kê nhật ký hội thoại")]
-    public Task<ActionResult<ApiResult<PageResult<AuditLogResult>>>> ListConversationAuditLogs(
+    public async Task<ActionResult<ApiResult<PageResult<AuditLogResult>>>> ListConversationAuditLogs(
         [FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to,
         [FromQuery] int page = 1, [FromQuery] int pageSize = 50,
         CancellationToken cancellationToken = default) =>
-        Execute(
+        await Execute(
             new ListAuditLogsQuery(null, null, from, to, page, pageSize),
             result => new PageResult<AuditLogResult>(
                 result.Items.Select(item => new AuditLogResult(
@@ -163,10 +163,10 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
     [EndpointSummary(
         "Request admin conversation access / " +
         "Yêu cầu quyền quản trị truy cập hội thoại")]
-    public Task<ActionResult<ApiResult<OperationResult>>> RequestAdminAccess(
+    public async Task<ActionResult<ApiResult<OperationResult>>> RequestAdminAccess(
         Guid conversationId, [FromBody] OrganizationDecisionRequest request,
         CancellationToken cancellationToken) =>
-        Execute(
+        await Execute(
             new AdminChatAccessCommand(conversationId, request.Reason, null, 50),
             result => new OperationResult(conversationId, "success", "Đã ghi nhận yêu cầu truy cập hội thoại."),
             cancellationToken);
@@ -178,10 +178,10 @@ public sealed class ConversationsController : ApiScaffoldControllerBase
     [Authorize(Roles = "Admin")]
     [HttpPost("admin/conversations/{conversationId:guid}/message-withdrawals")]
     [EndpointSummary("Withdraw all conversation messages / Thu hồi toàn bộ tin nhắn")]
-    public Task<ActionResult<ApiResult<OperationResult>>> WithdrawAllMessages(
+    public async Task<ActionResult<ApiResult<OperationResult>>> WithdrawAllMessages(
         Guid conversationId, [FromBody] ModerationDecisionRequest request,
         CancellationToken cancellationToken) =>
-        Execute(
+        await Execute(
             new WithdrawAllChatMessagesCommand(conversationId),
             (success, message) => new OperationResult(conversationId, success ? "success" : "failed", message),
             cancellationToken);

@@ -19,10 +19,10 @@ public sealed class CompaniesController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("companies/{companyId:guid}/dashboard")]
     [EndpointSummary("Get company dashboard / Lấy bảng điều khiển công ty")]
-    public Task<ActionResult<ApiResult<DashboardResult>>> GetDashboard(
+    public async Task<ActionResult<ApiResult<DashboardResult>>> GetDashboard(
         Guid companyId,
         CancellationToken cancellationToken) =>
-        Execute(new GetRoleDashboardQuery("AdminCompany"), result => result, cancellationToken);
+        await Execute(new GetRoleDashboardQuery("AdminCompany"), result => result, cancellationToken);
 
     /// <summary>
     ///     Returns editable organization information for the company settings screen.
@@ -85,10 +85,10 @@ public sealed class CompaniesController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("companies/{companyId:guid}/financials")]
     [EndpointSummary("Get company financials / Lấy dữ liệu tài chính công ty")]
-    public Task<ActionResult<ApiResult<ReportResult>>> GetFinancials(
+    public async Task<ActionResult<ApiResult<ReportResult>>> GetFinancials(
         Guid companyId, [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] string? category,
         CancellationToken cancellationToken = default) =>
-        Execute(new GetCompanyFinancialReportQuery(companyId, from, to, category), result => result, cancellationToken);
+        await Execute(new GetCompanyFinancialReportQuery(companyId, from, to, category), result => result, cancellationToken);
 
     /// <summary>
     ///     Creates a finance entry to track an income or expense.
@@ -96,10 +96,10 @@ public sealed class CompaniesController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("companies/{companyId:guid}/financials")]
     [EndpointSummary("Create company financial entry / Tạo khoản mục tài chính công ty")]
-    public Task<ActionResult<ApiResult<ReportRowResult>>> CreateFinancialEntry(
+    public async Task<ActionResult<ApiResult<ReportRowResult>>> CreateFinancialEntry(
         Guid companyId, [FromBody] TaskMind.ApplicationLayer.Models.Companies.CreateCompanyFinancialEntryRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new CreateCompanyFinancialEntryCommand(companyId, request), result => result, cancellationToken);
+        await Execute(new CreateCompanyFinancialEntryCommand(companyId, request), result => result, cancellationToken);
 
     /// <summary>
     ///     Generates a company report for a date range and optional category.
@@ -107,10 +107,10 @@ public sealed class CompaniesController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("companies/{companyId:guid}/reports")]
     [EndpointSummary("Generate company report / Tạo báo cáo công ty")]
-    public Task<ActionResult<ApiResult<ReportResult>>> GenerateReport(
+    public async Task<ActionResult<ApiResult<ReportResult>>> GenerateReport(
         Guid companyId, [FromBody] ReportRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new GenerateCompanyReportCommand(companyId, request), result => result, cancellationToken);
+        await Execute(new GenerateCompanyReportCommand(companyId, request), result => result, cancellationToken);
 
     /// <summary>
     ///     Lists service or exchange contracts associated with a company.
@@ -118,10 +118,10 @@ public sealed class CompaniesController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("companies/{companyId:guid}/contracts")]
     [EndpointSummary("List company contracts / Liệt kê hợp đồng công ty")]
-    public Task<ActionResult<ApiResult<PageResult<ContractResult>>>> ListContracts(
+    public async Task<ActionResult<ApiResult<PageResult<ContractResult>>>> ListContracts(
         Guid companyId, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default) =>
-        Execute(new ListCompanyContractsQuery(companyId, status, page, pageSize), result => result, cancellationToken);
+        await Execute(new ListCompanyContractsQuery(companyId, status, page, pageSize), result => result, cancellationToken);
 
     /// <summary>
     ///     Creates a contract proposal for company and partner review.
@@ -129,10 +129,10 @@ public sealed class CompaniesController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("companies/{companyId:guid}/contracts")]
     [EndpointSummary("Create company contract / Tạo hợp đồng công ty")]
-    public Task<ActionResult<ApiResult<ContractResult>>> CreateContract(
+    public async Task<ActionResult<ApiResult<ContractResult>>> CreateContract(
         Guid companyId, [FromBody] ContractRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new CreateCompanyContractCommand(companyId, request), result => result, cancellationToken);
+        await Execute(new CreateCompanyContractCommand(companyId, request), result => result, cancellationToken);
 
     /// <summary>
     ///     Changes a contract state, for example accepting, completing or disputing it.
@@ -140,10 +140,10 @@ public sealed class CompaniesController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("companies/{companyId:guid}/contracts/{contractId:guid}/decisions")]
     [EndpointSummary("Update company contract status / Cập nhật trạng thái hợp đồng")]
-    public Task<ActionResult<ApiResult<ContractResult>>> UpdateContractStatus(
+    public async Task<ActionResult<ApiResult<ContractResult>>> UpdateContractStatus(
         Guid companyId, Guid contractId, [FromBody] NominationDecisionRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new DecideCompanyContractCommand(companyId, contractId, request.Decision), result => result, cancellationToken);
+        await Execute(new DecideCompanyContractCommand(companyId, contractId, request.Decision), result => result, cancellationToken);
 
     /// <summary>
     ///     Lists appointments and interviews scheduled by the company.
@@ -151,10 +151,10 @@ public sealed class CompaniesController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("companies/{companyId:guid}/appointments")]
     [EndpointSummary("List company appointments / Liệt kê lịch hẹn công ty")]
-    public Task<ActionResult<ApiResult<PageResult<ScheduleEntryResult>>>> ListAppointments(
+    public async Task<ActionResult<ApiResult<PageResult<ScheduleEntryResult>>>> ListAppointments(
         Guid companyId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to,
         CancellationToken cancellationToken = default) =>
-        Execute(new ListCompanyAppointmentsQuery(companyId, from, to), result => result, cancellationToken);
+        await Execute(new ListCompanyAppointmentsQuery(companyId, from, to), result => result, cancellationToken);
 
     /// <summary>
     ///     Schedules an appointment or interview and optionally links it to a related record.
@@ -162,10 +162,10 @@ public sealed class CompaniesController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("companies/{companyId:guid}/appointments")]
     [EndpointSummary("Create company appointment / Tạo lịch hẹn công ty")]
-    public Task<ActionResult<ApiResult<ScheduleEntryResult>>> CreateAppointment(
+    public async Task<ActionResult<ApiResult<ScheduleEntryResult>>> CreateAppointment(
         Guid companyId, [FromBody] ScheduleEntryRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new CreateCompanyAppointmentCommand(companyId, request), result => result, cancellationToken);
+        await Execute(new CreateCompanyAppointmentCommand(companyId, request), result => result, cancellationToken);
 
     /// <summary>
     ///     Completes or cancels an appointment visible to the authenticated PM or HR member.
@@ -173,11 +173,11 @@ public sealed class CompaniesController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPatch("companies/{companyId:guid}/appointments/{appointmentId:guid}/status")]
     [EndpointSummary("Update company appointment status / Cập nhật trạng thái lịch hẹn")]
-    public Task<ActionResult<ApiResult<ScheduleEntryResult>>> UpdateAppointmentStatus(
+    public async Task<ActionResult<ApiResult<ScheduleEntryResult>>> UpdateAppointmentStatus(
         Guid companyId,
         Guid appointmentId,
         [FromBody] CompanyAppointmentStatusRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new UpdateCompanyAppointmentStatusCommand(companyId, appointmentId, request),
+        await Execute(new UpdateCompanyAppointmentStatusCommand(companyId, appointmentId, request),
             result => result, cancellationToken);
 }

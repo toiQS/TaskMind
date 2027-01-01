@@ -19,36 +19,36 @@ public sealed class AuthController : ApiScaffoldControllerBase
     [HttpPost("auth/registrations")]
     [AllowAnonymous, EnableRateLimiting("auth")]
     [EndpointSummary("Register an account / Đăng ký tài khoản")]
-    public Task<ActionResult<ApiResult<AccountResult>>> Register(
+    public async Task<ActionResult<ApiResult<AccountResult>>> Register(
         [FromBody] RegisterRequest request, CancellationToken ct) =>
-        Execute(new RegisterCommand(request.Email, request.Password, request.CitizenId,
+        await Execute(new RegisterCommand(request.Email, request.Password, request.CitizenId,
                 request.DisplayName, request.AccountType),
             r => new AccountResult(r.AccountId, r.Email, request.DisplayName, ["User"]), ct);
 
     [HttpPost("auth/login")]
     [AllowAnonymous, EnableRateLimiting("auth")]
     [EndpointSummary("Log in / Đăng nhập")]
-    public Task<ActionResult<ApiResult<AuthenticationResult>>> Login(
+    public async Task<ActionResult<ApiResult<AuthenticationResult>>> Login(
         [FromBody] LoginRequest request, CancellationToken ct) =>
-        Execute(new LoginCommand(request.Email, request.Password), ToAuthenticationResult, ct);
+        await Execute(new LoginCommand(request.Email, request.Password), ToAuthenticationResult, ct);
 
     [HttpPost("auth/login/roles")]
     [AllowAnonymous, EnableRateLimiting("auth")]
     [EndpointSummary("Select a login role / Chọn vai trò đăng nhập")]
-    public Task<ActionResult<ApiResult<AuthenticationResult>>> SelectRole(
+    public async Task<ActionResult<ApiResult<AuthenticationResult>>> SelectRole(
         [FromBody] SelectRoleRequest request, CancellationToken ct) =>
-        Execute(new SelectLoginRoleCommand(request.SelectionToken, request.Role), ToAuthenticationResult, ct);
+        await Execute(new SelectLoginRoleCommand(request.SelectionToken, request.Role), ToAuthenticationResult, ct);
 
     [HttpPost("auth/refresh-tokens")]
     [AllowAnonymous, EnableRateLimiting("auth")]
     [EndpointSummary("Refresh session tokens / Làm mới token phiên")]
-    public Task<ActionResult<ApiResult<AuthenticationResult>>> RefreshTokens(
+    public async Task<ActionResult<ApiResult<AuthenticationResult>>> RefreshTokens(
         [FromBody] RefreshTokenRequest request, CancellationToken ct) =>
-        Execute(new RefreshTokensCommand(request.RefreshToken), ToAuthenticationResult, ct);
+        await Execute(new RefreshTokensCommand(request.RefreshToken), ToAuthenticationResult, ct);
 
     [HttpPost("auth/logout")]
     [EndpointSummary("Log out / Đăng xuất")]
-    public Task<ActionResult<ApiResult<OperationResult>>> Logout(CancellationToken ct) =>
+    public async Task<ActionResult<ApiResult<OperationResult>>> Logout(CancellationToken ct) =>
         TryGetAccountId(out var accountId)
             ? Execute(new LogoutCommand(accountId), ToOperationResult, ct)
             : UnknownAccount<OperationResult>();
@@ -56,35 +56,35 @@ public sealed class AuthController : ApiScaffoldControllerBase
     [HttpPost("auth/email-verification-requests")]
     [AllowAnonymous, EnableRateLimiting("auth")]
     [EndpointSummary("Request email verification / Yêu cầu xác minh email")]
-    public Task<ActionResult<ApiResult<OperationResult>>> RequestEmailVerification(
+    public async Task<ActionResult<ApiResult<OperationResult>>> RequestEmailVerification(
         [FromBody] EmailRequest request, CancellationToken ct) =>
-        Execute(new RequestEmailVerificationCommand(request.Email), ToOperationResult, ct);
+        await Execute(new RequestEmailVerificationCommand(request.Email), ToOperationResult, ct);
 
     [HttpPost("auth/email-verifications/confirm")]
     [AllowAnonymous, EnableRateLimiting("auth")]
     [EndpointSummary("Confirm email verification / Xác nhận email")]
-    public Task<ActionResult<ApiResult<OperationResult>>> ConfirmEmailVerification(
+    public async Task<ActionResult<ApiResult<OperationResult>>> ConfirmEmailVerification(
         [FromBody] AccountVerificationRequest request, CancellationToken ct) =>
-        Execute(new ConfirmEmailVerificationCommand(request.Email, request.Token), ToOperationResult, ct);
+        await Execute(new ConfirmEmailVerificationCommand(request.Email, request.Token), ToOperationResult, ct);
 
     [HttpPost("auth/password-reset-requests")]
     [AllowAnonymous, EnableRateLimiting("auth")]
     [EndpointSummary("Request password reset / Yêu cầu đặt lại mật khẩu")]
-    public Task<ActionResult<ApiResult<OperationResult>>> RequestPasswordReset(
+    public async Task<ActionResult<ApiResult<OperationResult>>> RequestPasswordReset(
         [FromBody] EmailRequest request, CancellationToken ct) =>
-        Execute(new RequestPasswordResetCommand(request.Email), ToOperationResult, ct);
+        await Execute(new RequestPasswordResetCommand(request.Email), ToOperationResult, ct);
 
     [HttpPost("auth/password-reset-requests/confirm")]
     [AllowAnonymous, EnableRateLimiting("auth")]
     [EndpointSummary("Confirm password reset / Xác nhận đặt lại mật khẩu")]
-    public Task<ActionResult<ApiResult<OperationResult>>> ConfirmPasswordReset(
+    public async Task<ActionResult<ApiResult<OperationResult>>> ConfirmPasswordReset(
         [FromBody] AccountVerificationRequest request, CancellationToken ct) =>
-        Execute(new ConfirmPasswordResetCommand(request.Email, request.Token,
+        await Execute(new ConfirmPasswordResetCommand(request.Email, request.Token,
             request.NewPassword ?? string.Empty), ToOperationResult, ct);
 
     [HttpGet("me")]
     [EndpointSummary("Get current account / Lấy tài khoản hiện tại")]
-    public Task<ActionResult<ApiResult<AccountResult>>> GetCurrentAccount(CancellationToken ct) =>
+    public async Task<ActionResult<ApiResult<AccountResult>>> GetCurrentAccount(CancellationToken ct) =>
         TryGetAccountId(out var accountId)
             ? Execute(new GetCurrentAccountQuery(accountId),
                 a => new AccountResult(a.AccountId, a.Email, a.FullName, [a.Role]), ct)

@@ -147,6 +147,14 @@ namespace TaskMind.DomainLayers.Entities
         public ServiceResult DeleteUser(User user) => OnTarget(user, () => user.Delete());
         #endregion
 
+        #region quản lý hội thoại
+        public ServiceResult CloseChat(Chat chat) => OnTarget(chat, () =>
+        {
+            chat.Close();
+            return ServiceResult.Success();
+        });
+        #endregion
+
         #region quản lý công ty
         public ServiceResult ApproveCompany(Company company) =>
             OnTarget(company, () => company.Approve(isPlatformAdmin: true));

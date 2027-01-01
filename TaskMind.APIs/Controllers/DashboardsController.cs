@@ -19,10 +19,10 @@ public sealed class DashboardsController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("dashboards/{role}")]
     [EndpointSummary("Get role dashboard / Lấy bảng điều khiển theo vai trò")]
-    public Task<ActionResult<ApiResult<DashboardResult>>> GetDashboard(
+    public async Task<ActionResult<ApiResult<DashboardResult>>> GetDashboard(
         string role,
         CancellationToken cancellationToken) =>
-        Execute(
+        await Execute(
             new GetRoleDashboardQuery(role),
             result => result,
             cancellationToken);

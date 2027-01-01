@@ -31,6 +31,23 @@ public sealed record AccountAccessAppealResponse(
 /// </summary>
 public sealed record AdminAccountResult(Guid Id, string Email, string DisplayName, string Role, string Status);
 
+public sealed record AdminAccountDetailResult(
+    Guid Id,
+    string Email,
+    string DisplayName,
+    string NickName,
+    string PhoneNumber,
+    string ImageUrl,
+    string Bio,
+    string? Street,
+    string? City,
+    string? Country,
+    string Role,
+    string Status,
+    bool IsVerified,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);
+
 /// <summary>
 ///     Category or skill taxonomy entry managed by an administrator.
 /// <para>VI: Mục danh mục hoặc kỹ năng do quản trị viên quản lý.</para>

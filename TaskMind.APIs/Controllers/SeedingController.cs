@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
 namespace TaskMind.APIs.Controllers
@@ -49,16 +49,16 @@ namespace TaskMind.APIs.Controllers
         [Consumes("multipart/form-data")]
         [RequestSizeLimit(MaxUploadBytes)]
         [RequestFormLimits(MultipartBodyLengthLimit = MaxUploadBytes)]
-        public Task<IActionResult> Preview([FromForm] SeedingRequest request, CancellationToken ct) =>
-            WorkingExcelAsync(request, isSeeding: false, ct);
+        public async Task<IActionResult> Preview([FromForm] SeedingRequest request, CancellationToken ct) =>
+            await WorkingExcelAsync(request, isSeeding: false, ct);
 
         /// <summary>Nạp dữ liệu từ file Excel vào CSDL (tất cả hoặc không gì cả).</summary>
         [HttpPost("import")]
         [Consumes("multipart/form-data")]
         [RequestSizeLimit(MaxUploadBytes)]
         [RequestFormLimits(MultipartBodyLengthLimit = MaxUploadBytes)]
-        public Task<IActionResult> Import([FromForm] SeedingRequest request, CancellationToken ct) =>
-            WorkingExcelAsync(request, isSeeding: true, ct);
+        public async Task<IActionResult> Import([FromForm] SeedingRequest request, CancellationToken ct) =>
+            await WorkingExcelAsync(request, isSeeding: true, ct);
 
         // ------------------------------------------------------------------ helpers
 

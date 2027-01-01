@@ -19,11 +19,11 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     [HttpGet("job-postings")]
     [AllowAnonymous]
     [EndpointSummary("List open jobs / Liệt kê việc làm đang mở")]
-    public Task<ActionResult<ApiResult<PageResult<JobResult>>>> ListOpenJobs(
+    public async Task<ActionResult<ApiResult<PageResult<JobResult>>>> ListOpenJobs(
         [FromQuery] string? search, [FromQuery] string? location,
         [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default) =>
-        Execute(
+        await Execute(
             new ListOpenJobPostingsQuery(page, pageSize, search, location),
             result => new PageResult<JobResult>(
                 result.Items.Select(ToJobResult).ToArray(),
@@ -38,10 +38,10 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("companies/{companyId:guid}/job-postings")]
     [EndpointSummary("List company jobs / Liệt kê tin tuyển dụng công ty")]
-    public Task<ActionResult<ApiResult<PageResult<JobResult>>>> ListCompanyJobs(
+    public async Task<ActionResult<ApiResult<PageResult<JobResult>>>> ListCompanyJobs(
         Guid companyId, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default) =>
-        Execute(
+        await Execute(
             new ListCompanyJobPostingsQuery(companyId, status, page, pageSize),
             result => new PageResult<JobResult>(
                 result.Items.Select(ToJobResult).ToArray(),
@@ -78,8 +78,8 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     [HttpGet("job-postings/{jobId:guid}")]
     [AllowAnonymous]
     [EndpointSummary("Get job posting / Lấy tin tuyển dụng")]
-    public Task<ActionResult<ApiResult<JobResult>>> GetJob(Guid jobId, CancellationToken cancellationToken) =>
-        Execute(new GetJobPostingQuery(jobId), ToJobResult, cancellationToken);
+    public async Task<ActionResult<ApiResult<JobResult>>> GetJob(Guid jobId, CancellationToken cancellationToken) =>
+        await Execute(new GetJobPostingQuery(jobId), ToJobResult, cancellationToken);
 
     /// <summary>
     ///     Updates the complete content of a job posting.
@@ -105,8 +105,8 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("job-postings/{jobId:guid}/publish")]
     [EndpointSummary("Publish job posting / Đăng tin tuyển dụng")]
-    public Task<ActionResult<ApiResult<OperationResult>>> PublishJob(Guid jobId, CancellationToken cancellationToken) =>
-        Execute(
+    public async Task<ActionResult<ApiResult<OperationResult>>> PublishJob(Guid jobId, CancellationToken cancellationToken) =>
+        await Execute(
             new PublishJobPostingCommand(jobId),
             (succeeded, message) => new OperationResult(jobId, succeeded ? "success" : "failed", message),
             cancellationToken);
@@ -117,8 +117,8 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("job-postings/{jobId:guid}/close")]
     [EndpointSummary("Close job posting / Đóng tin tuyển dụng")]
-    public Task<ActionResult<ApiResult<OperationResult>>> CloseJob(Guid jobId, CancellationToken cancellationToken) =>
-        Execute(
+    public async Task<ActionResult<ApiResult<OperationResult>>> CloseJob(Guid jobId, CancellationToken cancellationToken) =>
+        await Execute(
             new CloseJobPostingCommand(jobId),
             (succeeded, message) => new OperationResult(jobId, succeeded ? "success" : "failed", message),
             cancellationToken);
@@ -129,9 +129,9 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("job-postings/{jobId:guid}/cancel")]
     [EndpointSummary("Cancel job posting / Hủy tin tuyển dụng")]
-    public Task<ActionResult<ApiResult<OperationResult>>> CancelJob(
+    public async Task<ActionResult<ApiResult<OperationResult>>> CancelJob(
         Guid jobId, [FromBody] OrganizationDecisionRequest request, CancellationToken cancellationToken) =>
-        Execute(
+        await Execute(
             new CancelJobPostingCommand(jobId, request.Reason, false),
             (succeeded, message) => new OperationResult(jobId, succeeded ? "success" : "failed", message),
             cancellationToken);
@@ -143,9 +143,9 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     [Authorize(Roles = "Admin")]
     [HttpPost("admin/job-postings/{jobId:guid}/cancel")]
     [EndpointSummary("Moderate and cancel job posting / Kiểm duyệt và hủy tin tuyển dụng")]
-    public Task<ActionResult<ApiResult<OperationResult>>> AdminCancelJob(
+    public async Task<ActionResult<ApiResult<OperationResult>>> AdminCancelJob(
         Guid jobId, [FromBody] ModerationDecisionRequest request, CancellationToken cancellationToken) =>
-        Execute(
+        await Execute(
             new CancelJobPostingCommand(jobId, request.Reason, true),
             (succeeded, message) => new OperationResult(jobId, succeeded ? "success" : "failed", message),
             cancellationToken);
@@ -156,9 +156,9 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("job-postings/{jobId:guid}/applications")]
     [EndpointSummary("Apply to job / Ứng tuyển việc làm")]
-    public Task<ActionResult<ApiResult<JobApplicationResult>>> Apply(
+    public async Task<ActionResult<ApiResult<JobApplicationResult>>> Apply(
         Guid jobId, [FromBody] JobApplicationRequest request, CancellationToken cancellationToken) =>
-        Execute(
+        await Execute(
             new ApplyToJobCommand(jobId, request.ResumeReference, request.CoverLetter),
             application => new JobApplicationResult(
                 application.Id,
@@ -174,10 +174,10 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("me/job-applications")]
     [EndpointSummary("List my job applications / Liệt kê đơn ứng tuyển của tôi")]
-    public Task<ActionResult<ApiResult<PageResult<JobApplicationResult>>>> ListMyApplications(
+    public async Task<ActionResult<ApiResult<PageResult<JobApplicationResult>>>> ListMyApplications(
         [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default) =>
-        Execute(
+        await Execute(
             new ListMyJobApplicationsQuery(status, page, pageSize),
             result => new PageResult<JobApplicationResult>(
                 result.Items.Select(item => new JobApplicationResult(
@@ -194,10 +194,10 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("job-postings/{jobId:guid}/applications")]
     [EndpointSummary("List job applicants / Liệt kê ứng viên")]
-    public Task<ActionResult<ApiResult<PageResult<JobApplicationResult>>>> ListJobApplications(
+    public async Task<ActionResult<ApiResult<PageResult<JobApplicationResult>>>> ListJobApplications(
         Guid jobId, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default) =>
-        Execute(
+        await Execute(
             new ListJobApplicationsQuery(jobId, status, page, pageSize),
             result => new PageResult<JobApplicationResult>(
                 result.Items.Select(ToJobApplicationResult).ToArray(),
@@ -213,10 +213,10 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpGet("companies/{companyId:guid}/job-applications")]
     [EndpointSummary("List company applications / Liệt kê đơn ứng tuyển của công ty")]
-    public Task<ActionResult<ApiResult<PageResult<JobApplicationResult>>>> ListCompanyApplications(
+    public async Task<ActionResult<ApiResult<PageResult<JobApplicationResult>>>> ListCompanyApplications(
         Guid companyId, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default) =>
-        Execute(
+        await Execute(
             new ListCompanyJobApplicationsQuery(companyId, status, page, pageSize),
             result => new PageResult<JobApplicationResult>(
                 result.Items.Select(item => new JobApplicationResult(
@@ -237,10 +237,10 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("job-applications/{applicationId:guid}/status-transitions")]
     [EndpointSummary("Transition job application / Chuyển trạng thái đơn ứng tuyển")]
-    public Task<ActionResult<ApiResult<JobApplicationResult>>> TransitionApplication(
+    public async Task<ActionResult<ApiResult<JobApplicationResult>>> TransitionApplication(
         Guid applicationId, [FromBody] JobApplicationDecisionRequest request,
         CancellationToken cancellationToken) =>
-        Execute(
+        await Execute(
             new TransitionJobApplicationCommand(applicationId, request.Status),
             ToJobApplicationResult,
             cancellationToken);
@@ -251,10 +251,10 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("job-applications/{applicationId:guid}/staff-invitations")]
     [EndpointSummary("Invite successful applicant / Mời ứng viên trúng tuyển")]
-    public Task<ActionResult<ApiResult<OperationResult>>> InviteSuccessfulApplicant(
+    public async Task<ActionResult<ApiResult<OperationResult>>> InviteSuccessfulApplicant(
         Guid applicationId, [FromBody] OrganizationMemberRequest request,
         CancellationToken cancellationToken) =>
-        Execute(
+        await Execute(
             new InviteSuccessfulApplicantCommand(applicationId),
             invitationId => new OperationResult(
                 invitationId, "success", "Đã gửi lời mời nhân sự cho ứng viên."),
@@ -266,9 +266,9 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     /// </summary>
     [HttpPost("reviews")]
     [EndpointSummary("Create review / Tạo đánh giá")]
-    public Task<ActionResult<ApiResult<ReviewResult>>> CreateReview(
+    public async Task<ActionResult<ApiResult<ReviewResult>>> CreateReview(
         [FromBody] ReviewRequest request, CancellationToken cancellationToken) =>
-        Execute(
+        await Execute(
             new CreateReviewCommand(new TaskMind.ApplicationLayer.Features.Recruitment.CreateReviewRequest(
                 request.TargetType, request.SubjectId, request.Rating, request.Comment)),
             reviewId => new ReviewResult(
@@ -283,9 +283,9 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     [HttpGet("users/{userId:guid}/reviews")]
     [AllowAnonymous]
     [EndpointSummary("List user reviews / Liệt kê đánh giá người dùng")]
-    public Task<ActionResult<ApiResult<PageResult<ReviewResult>>>> ListUserReviews(
+    public async Task<ActionResult<ApiResult<PageResult<ReviewResult>>>> ListUserReviews(
         Guid userId, CancellationToken cancellationToken) =>
-        Execute(
+        await Execute(
             new ListReviewsQuery(ReviewTargetType.User, userId, 1, 100),
             ToReviewPage,
             cancellationToken);
@@ -297,9 +297,9 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     [HttpGet("companies/{companyId:guid}/reviews")]
     [AllowAnonymous]
     [EndpointSummary("List company reviews / Liệt kê đánh giá công ty")]
-    public Task<ActionResult<ApiResult<PageResult<ReviewResult>>>> ListCompanyReviews(
+    public async Task<ActionResult<ApiResult<PageResult<ReviewResult>>>> ListCompanyReviews(
         Guid companyId, CancellationToken cancellationToken) =>
-        Execute(
+        await Execute(
             new ListReviewsQuery(ReviewTargetType.Company, companyId, 1, 100),
             ToReviewPage,
             cancellationToken);
@@ -311,9 +311,9 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     [HttpGet("schools/{schoolId:guid}/reviews")]
     [AllowAnonymous]
     [EndpointSummary("List school reviews / Liệt kê đánh giá trường học")]
-    public Task<ActionResult<ApiResult<PageResult<ReviewResult>>>> ListSchoolReviews(
+    public async Task<ActionResult<ApiResult<PageResult<ReviewResult>>>> ListSchoolReviews(
         Guid schoolId, CancellationToken cancellationToken) =>
-        Execute(
+        await Execute(
             new ListReviewsQuery(ReviewTargetType.School, schoolId, 1, 100),
             ToReviewPage,
             cancellationToken);
@@ -325,10 +325,10 @@ public sealed class RecruitmentController : ApiScaffoldControllerBase
     [Authorize(Roles = "Admin")]
     [HttpPost("admin/reviews/{reviewId:guid}/removal")]
     [EndpointSummary("Moderate review / Kiểm duyệt đánh giá")]
-    public Task<ActionResult<ApiResult<OperationResult>>> RemoveReview(
+    public async Task<ActionResult<ApiResult<OperationResult>>> RemoveReview(
         Guid reviewId, [FromBody] ModerationDecisionRequest request,
         CancellationToken cancellationToken) =>
-        Execute(
+        await Execute(
             new RemoveReviewCommand(reviewId, request.Reason),
             (succeeded, message) => new OperationResult(reviewId, succeeded ? "success" : "failed", message),
             cancellationToken);

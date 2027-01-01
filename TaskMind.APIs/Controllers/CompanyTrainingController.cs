@@ -13,23 +13,23 @@ public sealed class CompanyTrainingController : ApiScaffoldControllerBase
     /// <summary>Lists training programs visible to the authenticated company member.</summary>
     [HttpGet("companies/{companyId:guid}/training-programs")]
     [EndpointSummary("List company training programs / Liệt kê chương trình đào tạo")]
-    public Task<ActionResult<ApiResult<PageResult<CompanyTrainingProgramResponse>>>> ListTrainingPrograms(
+    public async Task<ActionResult<ApiResult<PageResult<CompanyTrainingProgramResponse>>>> ListTrainingPrograms(
         Guid companyId,
         [FromQuery] string? status,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default) =>
-        Execute(new ListCompanyTrainingProgramsQuery(companyId, status, page, pageSize),
+        await Execute(new ListCompanyTrainingProgramsQuery(companyId, status, page, pageSize),
             result => result, cancellationToken);
 
     /// <summary>Returns a training program visible to the authenticated company member.</summary>
     [HttpGet("companies/{companyId:guid}/training-programs/{programId:guid}")]
     [EndpointSummary("Get company training program / Xem chương trình đào tạo")]
-    public Task<ActionResult<ApiResult<CompanyTrainingProgramResponse>>> GetTrainingProgram(
+    public async Task<ActionResult<ApiResult<CompanyTrainingProgramResponse>>> GetTrainingProgram(
         Guid companyId,
         Guid programId,
         CancellationToken cancellationToken) =>
-        Execute(new GetCompanyTrainingProgramQuery(companyId, programId),
+        await Execute(new GetCompanyTrainingProgramQuery(companyId, programId),
             result => result, cancellationToken);
 
     /// <summary>Submits a project-linked training program for company administrator review.</summary>
@@ -60,44 +60,44 @@ public sealed class CompanyTrainingController : ApiScaffoldControllerBase
     /// <summary>Approves a pending training program and assigns its company sequence number.</summary>
     [HttpPost("companies/{companyId:guid}/training-programs/{programId:guid}/approve")]
     [EndpointSummary("Approve training program / Duyệt chương trình đào tạo")]
-    public Task<ActionResult<ApiResult<CompanyTrainingProgramResponse>>> ApproveTrainingProgram(
+    public async Task<ActionResult<ApiResult<CompanyTrainingProgramResponse>>> ApproveTrainingProgram(
         Guid companyId,
         Guid programId,
         CancellationToken cancellationToken) =>
-        Execute(new ApproveCompanyTrainingProgramCommand(companyId, programId),
+        await Execute(new ApproveCompanyTrainingProgramCommand(companyId, programId),
             result => result, cancellationToken);
 
     /// <summary>Rejects a pending training program with a review reason.</summary>
     [HttpPost("companies/{companyId:guid}/training-programs/{programId:guid}/reject")]
     [EndpointSummary("Reject training program / Từ chối chương trình đào tạo")]
-    public Task<ActionResult<ApiResult<CompanyTrainingProgramResponse>>> RejectTrainingProgram(
+    public async Task<ActionResult<ApiResult<CompanyTrainingProgramResponse>>> RejectTrainingProgram(
         Guid companyId,
         Guid programId,
         [FromBody] RejectCompanyTrainingProgramRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new RejectCompanyTrainingProgramCommand(companyId, programId, request),
+        await Execute(new RejectCompanyTrainingProgramCommand(companyId, programId, request),
             result => result, cancellationToken);
 
     /// <summary>Assigns an approved program to an active staff member of the same company.</summary>
     [HttpPost("companies/{companyId:guid}/training-programs/{programId:guid}/assignment")]
     [EndpointSummary("Assign training program / Giao chương trình đào tạo")]
-    public Task<ActionResult<ApiResult<CompanyTrainingProgramResponse>>> AssignTrainingProgram(
+    public async Task<ActionResult<ApiResult<CompanyTrainingProgramResponse>>> AssignTrainingProgram(
         Guid companyId,
         Guid programId,
         [FromBody] AssignCompanyTrainingProgramRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new AssignCompanyTrainingProgramCommand(companyId, programId, request),
+        await Execute(new AssignCompanyTrainingProgramCommand(companyId, programId, request),
             result => result, cancellationToken);
 
     /// <summary>Updates a task's completion state for the staff member assigned to its program.</summary>
     [HttpPatch("companies/{companyId:guid}/training-programs/{programId:guid}/tasks/{taskId:guid}")]
     [EndpointSummary("Update training task / Cập nhật đầu việc đào tạo")]
-    public Task<ActionResult<ApiResult<CompanyTrainingProgramResponse>>> UpdateTrainingTask(
+    public async Task<ActionResult<ApiResult<CompanyTrainingProgramResponse>>> UpdateTrainingTask(
         Guid companyId,
         Guid programId,
         Guid taskId,
         [FromBody] UpdateCompanyTrainingTaskRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new UpdateCompanyTrainingTaskCommand(companyId, programId, taskId, request),
+        await Execute(new UpdateCompanyTrainingTaskCommand(companyId, programId, taskId, request),
             result => result, cancellationToken);
 }

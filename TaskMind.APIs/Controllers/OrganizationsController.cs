@@ -59,10 +59,10 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Lists company applications for administrators to approve or reject.
     /// <para>VI: Liệt kê hồ sơ đăng ký công ty để quản trị viên phê duyệt hoặc từ chối.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<PageResult<OrganizationResult>>>> ListCompanyRegistrationRequests(
+    public async Task<ActionResult<ApiResult<PageResult<OrganizationResult>>>> ListCompanyRegistrationRequests(
         [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default) =>
-        Execute(new ListCompanyRegistrationRequestsQuery(status, page, pageSize),
+        await Execute(new ListCompanyRegistrationRequestsQuery(status, page, pageSize),
             result => new PageResult<OrganizationResult>(
                 result.Items.Select(item => new OrganizationResult(item.Id, item.Name, "Company",
                     item.Email, item.Phone, item.Status)).ToArray(),
@@ -75,10 +75,10 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Lists school applications for administrators to approve or reject.
     /// <para>VI: Liệt kê hồ sơ đăng ký trường học để quản trị viên phê duyệt hoặc từ chối.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<PageResult<OrganizationResult>>>> ListSchoolRegistrationRequests(
+    public async Task<ActionResult<ApiResult<PageResult<OrganizationResult>>>> ListSchoolRegistrationRequests(
         [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default) =>
-        Execute(new ListSchoolRegistrationRequestsQuery(status, page, pageSize),
+        await Execute(new ListSchoolRegistrationRequestsQuery(status, page, pageSize),
             result => new PageResult<OrganizationResult>(
                 result.Items.Select(item => new OrganizationResult(item.Id, item.Name, "School",
                     item.Email, item.Phone, item.Status)).ToArray(),
@@ -91,10 +91,10 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Approves a company registration and provisions its organization workspace.
     /// <para>VI: Phê duyệt đăng ký công ty và khởi tạo không gian làm việc của tổ chức.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<OperationResult>>> ApproveCompanyRegistration(
+    public async Task<ActionResult<ApiResult<OperationResult>>> ApproveCompanyRegistration(
         Guid requestId,
         CancellationToken cancellationToken) =>
-        Execute(new ApproveCompanyRegistrationCommand(requestId),
+        await Execute(new ApproveCompanyRegistrationCommand(requestId),
             (success, message) => new OperationResult(requestId, success ? "success" : "failed", message),
             cancellationToken);
 
@@ -105,10 +105,10 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Rejects a company registration and records the reason for the applicant.
     /// <para>VI: Từ chối đăng ký công ty và lưu lý do để thông báo cho người nộp.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<OperationResult>>> RejectCompanyRegistration(
+    public async Task<ActionResult<ApiResult<OperationResult>>> RejectCompanyRegistration(
         Guid requestId, [FromBody] OrganizationDecisionRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new RejectCompanyRegistrationCommand(requestId, request.Reason),
+        await Execute(new RejectCompanyRegistrationCommand(requestId, request.Reason),
             (success, message) => new OperationResult(requestId, success ? "success" : "failed", message),
             cancellationToken);
 
@@ -119,10 +119,10 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Approves a school registration and provisions its organization workspace.
     /// <para>VI: Phê duyệt đăng ký trường học và khởi tạo không gian làm việc của tổ chức.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<OperationResult>>> ApproveSchoolRegistration(
+    public async Task<ActionResult<ApiResult<OperationResult>>> ApproveSchoolRegistration(
         Guid requestId,
         CancellationToken cancellationToken) =>
-        Execute(new ApproveSchoolRegistrationCommand(requestId),
+        await Execute(new ApproveSchoolRegistrationCommand(requestId),
             (success, message) => new OperationResult(requestId, success ? "success" : "failed", message),
             cancellationToken);
 
@@ -133,10 +133,10 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Rejects a school registration and records the reason for the applicant.
     /// <para>VI: Từ chối đăng ký trường học và lưu lý do để thông báo cho người nộp.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<OperationResult>>> RejectSchoolRegistration(
+    public async Task<ActionResult<ApiResult<OperationResult>>> RejectSchoolRegistration(
         Guid requestId, [FromBody] OrganizationDecisionRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new RejectSchoolRegistrationCommand(requestId, request.Reason),
+        await Execute(new RejectSchoolRegistrationCommand(requestId, request.Reason),
             (success, message) => new OperationResult(requestId, success ? "success" : "failed", message),
             cancellationToken);
 
@@ -185,9 +185,9 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     /// <para>VI: Tạm ngưng không gian công ty và chặn thành viên truy cập cho đến khi được
     ///     kích hoạt lại.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<OperationResult>>> SuspendCompany(
+    public async Task<ActionResult<ApiResult<OperationResult>>> SuspendCompany(
         Guid companyId, CancellationToken cancellationToken) =>
-        Execute(new SuspendCompanyCommand(companyId),
+        await Execute(new SuspendCompanyCommand(companyId),
             (success, message) => new OperationResult(companyId, success ? "success" : "failed", message),
             cancellationToken);
 
@@ -198,10 +198,10 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Reactivates a suspended company workspace.
     /// <para>VI: Kích hoạt lại không gian công ty đang bị tạm ngưng.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<OperationResult>>> ReactivateCompany(
+    public async Task<ActionResult<ApiResult<OperationResult>>> ReactivateCompany(
         Guid companyId,
         CancellationToken cancellationToken) =>
-        Execute(new ReactivateCompanyCommand(companyId),
+        await Execute(new ReactivateCompanyCommand(companyId),
             (success, message) => new OperationResult(companyId, success ? "success" : "failed", message), cancellationToken);
 
     [HttpPost("companies/{companyId:guid}/membership-changes")]
@@ -211,9 +211,9 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Assigns a service package or membership tier to the company.
     /// <para>VI: Gán gói dịch vụ hoặc cấp thành viên cho công ty.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<OperationResult>>> ChangeCompanyMembership(
+    public async Task<ActionResult<ApiResult<OperationResult>>> ChangeCompanyMembership(
         Guid companyId, [FromBody] ServicePackageRequest request, CancellationToken cancellationToken) =>
-        Execute(new ChangeCompanyMembershipCommand(companyId, request.Name),
+        await Execute(new ChangeCompanyMembershipCommand(companyId, request.Name),
             (success, message) => new OperationResult(companyId, success ? "success" : "failed", message),
             cancellationToken);
 
@@ -261,9 +261,9 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     /// <para>VI: Tạm ngưng không gian trường học và chặn thành viên truy cập cho đến khi được
     ///     kích hoạt lại.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<OperationResult>>> SuspendSchool(
+    public async Task<ActionResult<ApiResult<OperationResult>>> SuspendSchool(
         Guid schoolId, CancellationToken cancellationToken) =>
-        Execute(new SuspendSchoolCommand(schoolId),
+        await Execute(new SuspendSchoolCommand(schoolId),
             (success, message) => new OperationResult(schoolId, success ? "success" : "failed", message),
             cancellationToken);
 
@@ -274,10 +274,10 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Reactivates a suspended school workspace.
     /// <para>VI: Kích hoạt lại không gian trường học đang bị tạm ngưng.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<OperationResult>>> ReactivateSchool(
+    public async Task<ActionResult<ApiResult<OperationResult>>> ReactivateSchool(
         Guid schoolId,
         CancellationToken cancellationToken) =>
-        Execute(new ReactivateSchoolCommand(schoolId),
+        await Execute(new ReactivateSchoolCommand(schoolId),
             (success, message) => new OperationResult(schoolId, success ? "success" : "failed", message), cancellationToken);
 
     [HttpPost("schools/{schoolId:guid}/membership-changes")]
@@ -287,9 +287,9 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Assigns a service package or membership tier to the school.
     /// <para>VI: Gán gói dịch vụ hoặc cấp thành viên cho trường học.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<OperationResult>>> ChangeSchoolMembership(
+    public async Task<ActionResult<ApiResult<OperationResult>>> ChangeSchoolMembership(
         Guid schoolId, [FromBody] ServicePackageRequest request, CancellationToken cancellationToken) =>
-        Execute(new ChangeSchoolMembershipCommand(schoolId, request.Name),
+        await Execute(new ChangeSchoolMembershipCommand(schoolId, request.Name),
             (success, message) => new OperationResult(schoolId, success ? "success" : "failed", message),
             cancellationToken);
 
@@ -353,9 +353,9 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Validates an invitation token and activates the invited organization membership.
     /// <para>VI: Xác thực token lời mời và kích hoạt tư cách thành viên tổ chức được mời.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<OperationResult>>> AcceptInvitation(
+    public async Task<ActionResult<ApiResult<OperationResult>>> AcceptInvitation(
         string invitationToken, CancellationToken cancellationToken) =>
-        Execute(new AcceptOrganizationInvitationCommand(invitationToken),
+        await Execute(new AcceptOrganizationInvitationCommand(invitationToken),
             memberId => new OperationResult(memberId, "success", "Đã chấp nhận lời mời."), cancellationToken);
 
     [HttpGet("companies/{companyId:guid}/staff")]
@@ -364,10 +364,10 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Returns a paged staff directory filtered by membership status.
     /// <para>VI: Trả về danh sách nhân viên phân trang, có lọc theo trạng thái thành viên.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<PageResult<OrganizationMemberResult>>>> ListStaff(
+    public async Task<ActionResult<ApiResult<PageResult<OrganizationMemberResult>>>> ListStaff(
         Guid companyId, [FromQuery] string? status, [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default) =>
-        Execute(new ListCompanyStaffQuery(companyId, status, page, pageSize),
+        await Execute(new ListCompanyStaffQuery(companyId, status, page, pageSize),
             result => new PageResult<OrganizationMemberResult>(
                 result.Items.Select(item => new OrganizationMemberResult(item.AccountId,
                     string.Join(" ", item.FirstName, item.LastName).Trim(), item.Email,
@@ -380,10 +380,10 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Assigns an active company staff member to a department. Only that company's administrator may assign roles.
     /// <para>VI: Phân công nhân sự đang hoạt động vào một bộ phận; chỉ quản trị viên công ty đó được phép.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<OperationResult>>> AssignStaffDepartmentRole(
+    public async Task<ActionResult<ApiResult<OperationResult>>> AssignStaffDepartmentRole(
         Guid companyId, Guid staffId, [FromBody] StaffDepartmentRoleRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new AssignStaffDepartmentRoleCommand(companyId, staffId, request.DepartmentRole),
+        await Execute(new AssignStaffDepartmentRoleCommand(companyId, staffId, request.DepartmentRole),
             (success, message) => new OperationResult(staffId, success ? "success" : "failed", message),
             cancellationToken);
 
@@ -393,10 +393,10 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Enables or disables a staff member's access to recruitment management.
     /// <para>VI: Bật hoặc tắt quyền quản lý tuyển dụng của một nhân viên.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<OperationResult>>> SetStaffRecruitmentPermission(
+    public async Task<ActionResult<ApiResult<OperationResult>>> SetStaffRecruitmentPermission(
         Guid companyId, Guid staffId, [FromBody] OrganizationPermissionRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new SetStaffRecruitmentPermissionCommand(companyId, staffId, request.CanManageRecruitment),
+        await Execute(new SetStaffRecruitmentPermissionCommand(companyId, staffId, request.CanManageRecruitment),
             (success, message) => new OperationResult(staffId, success ? "success" : "failed", message),
             cancellationToken);
 
@@ -406,9 +406,9 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Returns recruitment permissions for the currently authenticated organization member.
     /// <para>VI: Trả về quyền tuyển dụng của thành viên tổ chức đang đăng nhập.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<RecruitmentAccessDto>>> GetRecruitmentAccess(
+    public async Task<ActionResult<ApiResult<RecruitmentAccessDto>>> GetRecruitmentAccess(
         CancellationToken cancellationToken) =>
-        Execute(new GetRecruitmentAccessQuery(), result => result, cancellationToken);
+        await Execute(new GetRecruitmentAccessQuery(), result => result, cancellationToken);
 
     [HttpGet("schools/{schoolId:guid}/teachers")]
     [EndpointSummary("List school teachers / Liệt kê giáo viên")]
@@ -416,10 +416,10 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Returns a paged teacher directory for school administration.
     /// <para>VI: Trả về danh sách giáo viên phân trang để trường quản lý.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<PageResult<OrganizationMemberResult>>>> ListTeachers(
+    public async Task<ActionResult<ApiResult<PageResult<OrganizationMemberResult>>>> ListTeachers(
         Guid schoolId, [FromQuery] string? status, [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default) =>
-        Execute(new ListSchoolMembersQuery(schoolId, "Teacher", status, page, pageSize),
+        await Execute(new ListSchoolMembersQuery(schoolId, "Teacher", status, page, pageSize),
             result => new PageResult<OrganizationMemberResult>(
                 result.Items.Select(item => new OrganizationMemberResult(item.AccountId,
                     string.Join(" ", item.FirstName, item.LastName).Trim(), item.Email,
@@ -432,10 +432,10 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Returns a paged student directory for school administration.
     /// <para>VI: Trả về danh sách học viên phân trang để trường quản lý.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<PageResult<OrganizationMemberResult>>>> ListStudents(
+    public async Task<ActionResult<ApiResult<PageResult<OrganizationMemberResult>>>> ListStudents(
         Guid schoolId, [FromQuery] string? status, [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default) =>
-        Execute(new ListSchoolMembersQuery(schoolId, "Student", status, page, pageSize),
+        await Execute(new ListSchoolMembersQuery(schoolId, "Student", status, page, pageSize),
             result => new PageResult<OrganizationMemberResult>(
                 result.Items.Select(item => new OrganizationMemberResult(item.AccountId,
                     string.Join(" ", item.FirstName, item.LastName).Trim(), item.Email,
@@ -448,9 +448,9 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Lists student nominations created by the school and their current status.
     /// <para>VI: Liệt kê đề cử học viên do trường tạo cùng trạng thái hiện tại.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<PageResult<StudentNominationResult>>>> ListSchoolStudentNominations(
+    public async Task<ActionResult<ApiResult<PageResult<StudentNominationResult>>>> ListSchoolStudentNominations(
         Guid schoolId, CancellationToken cancellationToken) =>
-        Execute(new ListSchoolStudentNominationsQuery(schoolId), result =>
+        await Execute(new ListSchoolStudentNominationsQuery(schoolId), result =>
         {
             var items = result.Items.Select(item => new StudentNominationResult(
                 item.Id, item.StudentId, item.StudentName, item.TargetCompanyId,
@@ -464,10 +464,10 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Lists companies that can receive student nominations from this school.
     /// <para>VI: Liệt kê công ty có thể nhận đề cử học viên từ trường này.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<PageResult<NominationCompanyDto>>>> ListNominationCompanies(
+    public async Task<ActionResult<ApiResult<PageResult<NominationCompanyDto>>>> ListNominationCompanies(
         Guid schoolId, [FromQuery] int page = 1, [FromQuery] int pageSize = 100,
         CancellationToken cancellationToken = default) =>
-        Execute(new ListNominationCompaniesQuery(schoolId, page, pageSize),
+        await Execute(new ListNominationCompaniesQuery(schoolId, page, pageSize),
             result => new PageResult<NominationCompanyDto>(
                 result.Items.ToArray(), result.Page, result.PageSize, result.TotalCount), cancellationToken);
 
@@ -479,9 +479,9 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Lists students the selected teacher is permitted to nominate to a company.
     /// <para>VI: Liệt kê học viên mà giáo viên được chọn có quyền đề cử đến công ty.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<PageResult<TeacherNominationCandidateDto>>>> ListTeacherNominationCandidates(
+    public async Task<ActionResult<ApiResult<PageResult<TeacherNominationCandidateDto>>>> ListTeacherNominationCandidates(
         Guid schoolId, Guid teacherId, CancellationToken cancellationToken) =>
-        Execute(new ListTeacherNominationCandidatesQuery(schoolId, teacherId), result =>
+        await Execute(new ListTeacherNominationCandidatesQuery(schoolId, teacherId), result =>
             new PageResult<TeacherNominationCandidateDto>(
                 result.Items.ToArray(), 1, result.Items.Count, result.Items.Count), cancellationToken);
 
@@ -550,9 +550,9 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Lists incoming student nominations for company recruitment staff.
     /// <para>VI: Liệt kê đề cử học viên gửi đến cho bộ phận tuyển dụng công ty.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<PageResult<StudentNominationResult>>>> ListCompanyStudentNominations(
+    public async Task<ActionResult<ApiResult<PageResult<StudentNominationResult>>>> ListCompanyStudentNominations(
         Guid companyId, CancellationToken cancellationToken) =>
-        Execute(new ListCompanyStudentNominationsQuery(companyId), result =>
+        await Execute(new ListCompanyStudentNominationsQuery(companyId), result =>
         {
             var items = result.Items.Select(item => new StudentNominationResult(
                 item.Id, item.StudentId, item.StudentName, item.TargetCompanyId,
@@ -606,9 +606,9 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Lists collaboration proposals received by a company from other companies.
     /// <para>VI: Liệt kê đề xuất hợp tác công ty nhận được từ các công ty khác.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<PageResult<CompanyCollaborationRequestDto>>>> ListCompanyCollaborationRequests(
+    public async Task<ActionResult<ApiResult<PageResult<CompanyCollaborationRequestDto>>>> ListCompanyCollaborationRequests(
         Guid companyId, CancellationToken cancellationToken) =>
-        Execute(new ListCompanyCollaborationRequestsQuery(companyId),
+        await Execute(new ListCompanyCollaborationRequestsQuery(companyId),
             result => new PageResult<CompanyCollaborationRequestDto>(
                 result.Items.ToArray(), 1, Math.Max(1, result.Items.Count), result.Items.Count), cancellationToken);
 
@@ -618,10 +618,10 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Creates a collaboration proposal from the current company to the recipient company.
     /// <para>VI: Tạo đề xuất hợp tác từ công ty hiện tại đến công ty nhận.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<OperationResult>>> CreateCompanyCollaborationRequest(
+    public async Task<ActionResult<ApiResult<OperationResult>>> CreateCompanyCollaborationRequest(
         Guid companyId, [FromBody] CreateCompanyCollaborationRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new CreateCompanyCollaborationRequestCommand(companyId, request),
+        await Execute(new CreateCompanyCollaborationRequestCommand(companyId, request),
             id => new OperationResult(id, "Pending", "Đã gửi yêu cầu hợp tác."), cancellationToken);
 
     [HttpPatch("companies/{companyId:guid}/collaboration-requests/{requestId:guid}/decision")]
@@ -630,10 +630,10 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Accepts or declines a collaboration proposal and records the response.
     /// <para>VI: Chấp nhận hoặc từ chối đề xuất hợp tác và ghi nhận phản hồi.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<OperationResult>>> DecideCompanyCollaborationRequest(
+    public async Task<ActionResult<ApiResult<OperationResult>>> DecideCompanyCollaborationRequest(
         Guid companyId, Guid requestId, [FromBody] NominationDecisionRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new DecideCompanyCollaborationRequestCommand(companyId, requestId,
+        await Execute(new DecideCompanyCollaborationRequestCommand(companyId, requestId,
                 new TaskMind.ApplicationLayer.Features.Organizations.DecideCompanyCollaborationRequest(
                     request.Decision, request.Note)),
             (success, message) => new OperationResult(requestId,
@@ -645,9 +645,9 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Deactivates a staff membership without deleting its audit history.
     /// <para>VI: Vô hiệu hóa thành viên nhân viên nhưng giữ lại lịch sử kiểm toán.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<OperationResult>>> DeactivateStaff(
+    public async Task<ActionResult<ApiResult<OperationResult>>> DeactivateStaff(
         Guid companyId, Guid staffId, CancellationToken cancellationToken) =>
-        Execute(new DeactivateOrganizationMemberCommand(companyId, staffId, "Staff"),
+        await Execute(new DeactivateOrganizationMemberCommand(companyId, staffId, "Staff"),
             (success, message) => new OperationResult(staffId, success ? "success" : "failed", message),
             cancellationToken);
 
@@ -657,9 +657,9 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Deactivates a teacher membership while preserving school records.
     /// <para>VI: Vô hiệu hóa thành viên giáo viên nhưng vẫn giữ hồ sơ của trường.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<OperationResult>>> DeactivateTeacher(
+    public async Task<ActionResult<ApiResult<OperationResult>>> DeactivateTeacher(
         Guid schoolId, Guid teacherId, CancellationToken cancellationToken) =>
-        Execute(new DeactivateOrganizationMemberCommand(schoolId, teacherId, "Teacher"),
+        await Execute(new DeactivateOrganizationMemberCommand(schoolId, teacherId, "Teacher"),
             (success, message) => new OperationResult(teacherId, success ? "success" : "failed", message),
             cancellationToken);
 
@@ -669,9 +669,9 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Deactivates a student membership while preserving academic history.
     /// <para>VI: Vô hiệu hóa thành viên học viên nhưng vẫn giữ lịch sử học tập.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<OperationResult>>> DeactivateStudent(
+    public async Task<ActionResult<ApiResult<OperationResult>>> DeactivateStudent(
         Guid schoolId, Guid studentId, CancellationToken cancellationToken) =>
-        Execute(new DeactivateOrganizationMemberCommand(schoolId, studentId, "Student"),
+        await Execute(new DeactivateOrganizationMemberCommand(schoolId, studentId, "Student"),
             (success, message) => new OperationResult(studentId, success ? "success" : "failed", message),
             cancellationToken);
 
@@ -681,10 +681,10 @@ public sealed class OrganizationsController : ApiScaffoldControllerBase
     ///     Transfers a student to another school and updates their organization membership.
     /// <para>VI: Chuyển học viên sang trường khác và cập nhật thành viên tổ chức tương ứng.</para>
     /// </summary>
-    public Task<ActionResult<ApiResult<OperationResult>>> TransferStudent(
+    public async Task<ActionResult<ApiResult<OperationResult>>> TransferStudent(
         Guid schoolId, Guid studentId, [FromBody] StudentTransferRequest request,
         CancellationToken cancellationToken) =>
-        Execute(new TransferStudentCommand(schoolId, studentId, request.TargetSchoolId),
+        await Execute(new TransferStudentCommand(schoolId, studentId, request.TargetSchoolId),
             (success, message) => new OperationResult(studentId, success ? "success" : "failed", message),
             cancellationToken);
 }
