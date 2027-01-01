@@ -327,11 +327,13 @@ public sealed class EducationReadHandlers(IApplicationDbContext db, ICurrentSess
                 EducationSupport.ToOffset(s.SubmittedAtUtc), s.Point)).ToArray());
     }
 
-    public Task<ServiceResult<IReadOnlyList<AcademicTranscriptResult>>> Handle(
-        GetMyAcademicTranscriptQuery query, CancellationToken ct) =>
-        session.GetUserId() is { } userId
-            ? LoadTranscripts(userId, userId, ct)
-            : Task.FromResult(ServiceResult<IReadOnlyList<AcademicTranscriptResult>>.Unauthorized());
+    public async Task<ServiceResult<IReadOnlyList<AcademicTranscriptResult>>> Handle(
+        GetMyAcademicTranscriptQuery query, CancellationToken ct)
+    {
+        if (session.GetUserId() is not { } userId)
+            return ServiceResult<IReadOnlyList<AcademicTranscriptResult>>.Unauthorized();
+        return await LoadTranscripts(userId, userId, ct);
+    }
 
     public async Task<ServiceResult<IReadOnlyList<AcademicTranscriptResult>>> Handle(GetStudentAcademicTranscriptQuery query, CancellationToken ct)
     {

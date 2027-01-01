@@ -147,20 +147,27 @@ public sealed class RecruitmentHandlers(
         return ServiceResult<RecruitmentJobPostingResult>.Success(ToPostingResult(created.Data));
     }
 
-    public Task<ServiceResult> Handle(PublishJobPostingCommand command, CancellationToken ct) =>
-        ApplyCompanyPostingActionAsync(command.JobPostingId,
+    public async Task<ServiceResult> Handle(PublishJobPostingCommand command, CancellationToken ct)
+    {
+        return await ApplyCompanyPostingActionAsync(command.JobPostingId,
             (company, posting, actor) => DomainRecruitment.Publish(company, posting, actor), ct);
+    }
 
-    public Task<ServiceResult> Handle(CloseJobPostingCommand command, CancellationToken ct) =>
-        ApplyCompanyPostingActionAsync(command.JobPostingId,
+    public async Task<ServiceResult> Handle(CloseJobPostingCommand command, CancellationToken ct)
+    {
+        return await ApplyCompanyPostingActionAsync(command.JobPostingId,
             (company, posting, actor) => DomainRecruitment.Close(company, posting, actor), ct);
+    }
 
-    public Task<ServiceResult> Handle(CancelJobPostingCommand command, CancellationToken ct) =>
-        ApplyCompanyPostingActionAsync(command.JobPostingId,
+    public async Task<ServiceResult> Handle(CancelJobPostingCommand command, CancellationToken ct)
+    {
+        return await ApplyCompanyPostingActionAsync(command.JobPostingId,
             (company, posting, actor) => DomainRecruitment.Cancel(company, posting, actor), ct);
+    }
 
-    public Task<ServiceResult> Handle(AddJobSkillRequirementCommand command, CancellationToken ct) =>
-        ApplyCompanyPostingActionAsync(command.JobPostingId, async (company, posting, actor) =>
+    public async Task<ServiceResult> Handle(AddJobSkillRequirementCommand command, CancellationToken ct)
+    {
+        return await ApplyCompanyPostingActionAsync(command.JobPostingId, async (company, posting, actor) =>
         {
             if (command.Request is null)
                 return ServiceResult.Failure("Thông tin yêu cầu kỹ năng là bắt buộc.");
@@ -171,9 +178,11 @@ public sealed class RecruitmentHandlers(
                 : DomainRecruitment.AddSkillRequirement(company, posting, actor, skill,
                     command.Request.MinLevel, command.Request.IsMandatory, command.Request.UsedFor);
         }, ct);
+    }
 
-    public Task<ServiceResult> Handle(AddInterviewCriterionCommand command, CancellationToken ct) =>
-        ApplyCompanyPostingActionAsync(command.JobPostingId, (company, posting, actor) =>
+    public async Task<ServiceResult> Handle(AddInterviewCriterionCommand command, CancellationToken ct)
+    {
+        return await ApplyCompanyPostingActionAsync(command.JobPostingId, (company, posting, actor) =>
         {
             var request = command.Request;
             return request is null
@@ -181,6 +190,7 @@ public sealed class RecruitmentHandlers(
                 : DomainRecruitment.AddCriterion(company, posting, actor, request.Name, request.ScoringGuide,
                     request.MaxScore, request.PassScore);
         }, ct);
+    }
 
     public async Task<ServiceResult<RecruitmentApplicationResult>> Handle(
         ApplyToJobCommand command, CancellationToken ct)
@@ -284,8 +294,9 @@ public sealed class RecruitmentHandlers(
         return Page(items.Select(ToApplicationResult).ToArray(), query.Page, query.PageSize, total);
     }
 
-    public Task<ServiceResult> Handle(InviteToInterviewCommand command, CancellationToken ct) =>
-        ApplyCompanyApplicationActionAsync(command.ApplicationId, (company, posting, actor) =>
+    public async Task<ServiceResult> Handle(InviteToInterviewCommand command, CancellationToken ct)
+    {
+        return await ApplyCompanyApplicationActionAsync(command.ApplicationId, (company, posting, actor) =>
         {
             var request = command.Request;
             return request is null
@@ -295,14 +306,18 @@ public sealed class RecruitmentHandlers(
                     request.SlotsUtc ?? Array.Empty<DateTime>(),
                     request.DurationMinutes, DateTime.UtcNow);
         }, ct);
+    }
 
-    public Task<ServiceResult> Handle(CancelInterviewCommand command, CancellationToken ct) =>
-        ApplyCompanyApplicationActionAsync(command.ApplicationId,
+    public async Task<ServiceResult> Handle(CancelInterviewCommand command, CancellationToken ct)
+    {
+        return await ApplyCompanyApplicationActionAsync(command.ApplicationId,
             (company, posting, actor) => DomainRecruitment.CancelInterview(company, posting, actor,
                 command.ApplicationId, command.InterviewId), ct);
+    }
 
-    public Task<ServiceResult> Handle(RecordInterviewResultCommand command, CancellationToken ct) =>
-        ApplyCompanyApplicationActionAsync(command.ApplicationId, (company, posting, actor) =>
+    public async Task<ServiceResult> Handle(RecordInterviewResultCommand command, CancellationToken ct)
+    {
+        return await ApplyCompanyApplicationActionAsync(command.ApplicationId, (company, posting, actor) =>
         {
             var request = command.Request;
             return request is null
@@ -311,9 +326,11 @@ public sealed class RecruitmentHandlers(
                     command.InterviewId, request.Scores ?? Array.Empty<ScoreInput>(),
                     request.Note, DateTime.UtcNow);
         }, ct);
+    }
 
-    public Task<ServiceResult> Handle(RejectJobApplicationCommand command, CancellationToken ct) =>
-        ApplyCompanyApplicationActionAsync(command.ApplicationId, (company, posting, actor) =>
+    public async Task<ServiceResult> Handle(RejectJobApplicationCommand command, CancellationToken ct)
+    {
+        return await ApplyCompanyApplicationActionAsync(command.ApplicationId, (company, posting, actor) =>
         {
             var request = command.Request;
             return request is null
@@ -321,9 +338,11 @@ public sealed class RecruitmentHandlers(
                 : DomainRecruitment.Reject(company, posting, actor, command.ApplicationId,
                     request.FailedItemId, request.Explanation);
         }, ct);
+    }
 
-    public Task<ServiceResult> Handle(OfferJobCommand command, CancellationToken ct) =>
-        ApplyCompanyApplicationActionAsync(command.ApplicationId, (company, posting, actor) =>
+    public async Task<ServiceResult> Handle(OfferJobCommand command, CancellationToken ct)
+    {
+        return await ApplyCompanyApplicationActionAsync(command.ApplicationId, (company, posting, actor) =>
         {
             var request = command.Request;
             return request is null
@@ -331,6 +350,7 @@ public sealed class RecruitmentHandlers(
                 : DomainRecruitment.Offer(company, posting, actor, command.ApplicationId,
                     request.StartDateUtc, request.WorkingSchedule, DateTime.UtcNow);
         }, ct);
+    }
 
     public async Task<ServiceResult> Handle(ConfirmInterviewCommand command, CancellationToken ct)
     {
@@ -357,18 +377,24 @@ public sealed class RecruitmentHandlers(
         return result;
     }
 
-    public Task<ServiceResult> Handle(DeclineInterviewCommand command, CancellationToken ct) =>
-        ApplyCandidateApplicationActionAsync(command.ApplicationId,
+    public async Task<ServiceResult> Handle(DeclineInterviewCommand command, CancellationToken ct)
+    {
+        return await ApplyCandidateApplicationActionAsync(command.ApplicationId,
             (posting, userId) => posting.DeclineInterview(userId, command.ApplicationId,
                 command.InterviewId, command.Reason), ct);
+    }
 
-    public Task<ServiceResult> Handle(RespondToJobOfferCommand command, CancellationToken ct) =>
-        ApplyCandidateApplicationActionAsync(command.ApplicationId,
+    public async Task<ServiceResult> Handle(RespondToJobOfferCommand command, CancellationToken ct)
+    {
+        return await ApplyCandidateApplicationActionAsync(command.ApplicationId,
             (posting, userId) => posting.RespondToOffer(userId, command.ApplicationId, command.Accept), ct);
+    }
 
-    public Task<ServiceResult> Handle(WithdrawJobApplicationCommand command, CancellationToken ct) =>
-        ApplyCandidateApplicationActionAsync(command.ApplicationId,
+    public async Task<ServiceResult> Handle(WithdrawJobApplicationCommand command, CancellationToken ct)
+    {
+        return await ApplyCandidateApplicationActionAsync(command.ApplicationId,
             (posting, userId) => posting.Withdraw(userId, command.ApplicationId), ct);
+    }
 
     public async Task<ServiceResult> Handle(CompleteJobHiringCommand command, CancellationToken ct)
     {
